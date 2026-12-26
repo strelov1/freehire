@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserProfile } from '#lib/types.js';
+import type { LocationPreferences, UserProfile } from '#lib/types.js';
 import { profileStore, uploadCvIntoProfile } from './profile.svelte';
 
 const {
@@ -40,10 +40,18 @@ const emptyProfile: UserProfile = {
   updated_at: null,
 };
 
+// What the server holds: a read answers with it, a save replaces it.
+let stored: UserProfile | null;
+/** Another tab, a CV upload or the assistant saved while this tab was not looking. */
+function savedElsewhere(change: Partial<UserProfile>) {
+  stored = { ...(stored ?? emptyProfile), ...change };
+}
+
 beforeEach(async () => {
+  stored = null;
   profileStore.reset();
   extractResumeProfile.mockReset();
-  getProfile.mockReset();
+  getProfile.mockReset().mockImplementation(async () => stored);
   saveProfile
     .mockReset()
     .mockImplementation(
@@ -55,19 +63,26 @@ beforeEach(async () => {
         excluded_sources,
         location_preferences,
         job_languages,
-      ) => ({
-        ...emptyProfile,
-        specializations,
-        skills,
-        seniorities,
-        excluded_skills,
-        excluded_sources,
-        location_preferences,
-        job_languages,
-      }),
+      ) => {
+        savedElsewhere({
+          specializations,
+          skills,
+          seniorities,
+          excluded_skills,
+          excluded_sources,
+          location_preferences,
+          job_languages,
+        });
+        return stored;
+      },
     );
-  await profileStore.save(['backend'], ['go'], [], [], [], null);
+  putProfileTitles.mockReset().mockImplementation(async (titles) => {
+    savedElsewhere({ titles });
+    return stored;
+  });
+  await profileStore.save(['backend'], ['go'], [], null);
   saveProfile.mockClear();
+  getProfile.mockClear();
 });
 
 describe('profile CV merge', () => {
@@ -79,11 +94,12 @@ describe('profile CV merge', () => {
           finish = resolve;
         }),
     );
-    const edit = profileStore.updateSpecializations(['backend', 'devops']);
+    const edit = profileStore.setSpecialization('devops', true);
     await vi.waitFor(() => expect(saveProfile).toHaveBeenCalledOnce());
 
     const importing = profileStore.mergeResumeExtraction(['rust'], ['frontend']);
-    finish({ ...emptyProfile, specializations: ['backend', 'devops'], skills: ['go'] });
+    stored = { ...emptyProfile, specializations: ['backend', 'devops'], skills: ['go'] };
+    finish(stored);
     await edit;
     const result = await importing;
 
@@ -116,6 +132,14 @@ describe('profile CV merge', () => {
     expect(result).toEqual({ addedSkills: 0, addedSpecializations: 0, droppedSpecializations: 0 });
   });
 
+  it('shows a skill the extraction names and another tab has added already', async () => {
+    savedElsewhere({ skills: ['go', 'rust'] });
+    const result = await profileStore.mergeResumeExtraction(['rust'], []);
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(result.addedSkills).toBe(0);
+    expect(profileStore.profile?.skills).toEqual(['go', 'rust']);
+  });
+
   it('caps imported roles while preserving every manually selected role', async () => {
     const roles = [
       'backend',
@@ -129,8 +153,7 @@ describe('profile CV merge', () => {
       'hardware',
       'embedded',
     ];
-    await profileStore.updateSpecializations(roles);
-    saveProfile.mockClear();
+    savedElsewhere({ specializations: roles });
 
     const result = await profileStore.mergeResumeExtraction(['rust'], ['blockchain']);
     expect(profileStore.profile?.specializations).toEqual(roles);
@@ -141,39 +164,36 @@ describe('profile CV merge', () => {
 
 describe('profile job language saves', () => {
   it('preserves languages while skills, roles and location change', async () => {
-    await profileStore.updateJobLanguages(['en', 'ru']);
+    await profileStore.setJobLanguage('en', true);
+    await profileStore.setJobLanguage('ru', true);
     await profileStore.addSkill('rust');
-    await profileStore.updateSpecializations(['devops']);
+    await profileStore.setSpecialization('devops', true);
     await profileStore.updateLocation(null);
     expect(profileStore.profile?.job_languages).toEqual(['en', 'ru']);
     expect(profileStore.profile?.skills).toEqual(['go', 'rust']);
-    expect(profileStore.profile?.specializations).toEqual(['devops']);
+    expect(profileStore.profile?.specializations).toEqual(['backend', 'devops']);
   });
 
   it('clears languages without discarding the rest of the profile', async () => {
-    await profileStore.updateJobLanguages(['en']);
-    await profileStore.updateJobLanguages([]);
+    await profileStore.setJobLanguage('en', true);
+    await profileStore.setJobLanguage('en', false);
     expect(profileStore.profile?.job_languages).toEqual([]);
     expect(profileStore.profile?.skills).toEqual(['go']);
   });
 
   it('keeps the saved languages if the update fails', async () => {
-    await profileStore.updateJobLanguages(['en']);
+    await profileStore.setJobLanguage('en', true);
     saveProfile.mockRejectedValueOnce(new Error('offline'));
-    await expect(profileStore.updateJobLanguages(['ru'])).rejects.toThrow('offline');
+    await expect(profileStore.setJobLanguage('ru', true)).rejects.toThrow('offline');
     expect(profileStore.profile?.job_languages).toEqual(['en']);
   });
 });
 
 describe('followed titles', () => {
-  beforeEach(() => {
-    putProfileTitles.mockReset();
-    syncProfileAlert.mockClear();
-  });
+  beforeEach(() => syncProfileAlert.mockClear());
 
   it('saves through their own endpoint, applies the reply and syncs the alert', async () => {
-    putProfileTitles.mockResolvedValue({ ...emptyProfile, titles: ['Product Owner'] });
-    await profileStore.updateTitles(['Product Owner']);
+    await profileStore.setTitle('Product Owner', true);
     expect(putProfileTitles).toHaveBeenCalledWith(['Product Owner']);
     expect(saveProfile).not.toHaveBeenCalled();
     expect(profileStore.profile?.titles).toEqual(['Product Owner']);
@@ -182,10 +202,9 @@ describe('followed titles', () => {
 
   it('keeps a saved list over a refresh asked before the save', async () => {
     let answerRead!: (p: UserProfile) => void;
-    getProfile.mockReturnValue(new Promise<UserProfile>((resolve) => (answerRead = resolve)));
+    getProfile.mockReturnValueOnce(new Promise<UserProfile>((resolve) => (answerRead = resolve)));
     const refreshing = profileStore.refresh();
-    putProfileTitles.mockResolvedValue({ ...emptyProfile, titles: ['Product Owner'] });
-    await profileStore.updateTitles(['Product Owner']);
+    await profileStore.setTitle('Product Owner', true);
     answerRead({ ...emptyProfile, titles: [] });
     await refreshing;
     expect(profileStore.profile?.titles).toEqual(['Product Owner']);
@@ -194,7 +213,7 @@ describe('followed titles', () => {
   it('leaves the profile and the alert alone when the save is refused', async () => {
     putProfileTitles.mockRejectedValue(new Error('too many titles'));
     const before = profileStore.profile;
-    await expect(profileStore.updateTitles(['A', 'B', 'C', 'D', 'E', 'F'])).rejects.toThrow('too many titles');
+    await expect(profileStore.setTitle('A sixth title', true)).rejects.toThrow('too many titles');
     expect(profileStore.profile).toBe(before);
     expect(syncProfileAlert).not.toHaveBeenCalled();
   });
@@ -244,6 +263,100 @@ describe('companies to avoid', () => {
     await queued;
     expect(excludeCompany).toHaveBeenCalledOnce();
     expect(syncProfileAlert).not.toHaveBeenCalled();
+    expect(profileStore.profile).toBeNull();
+  });
+});
+
+const from = (country: string): LocationPreferences => ({
+  work_modes: [],
+  remote: { regions: [], countries: [country] },
+  base: { country },
+  relocation: { open: false },
+});
+
+describe('a profile saved elsewhere since this tab read it', () => {
+  it('keeps the other fields when this tab edits one', async () => {
+    savedElsewhere({ seniorities: ['lead'], excluded_sources: ['lever'], job_languages: ['en'] });
+    await profileStore.addSkill('rust');
+    expect(stored).toMatchObject({
+      specializations: ['backend'],
+      skills: ['go', 'rust'],
+      seniorities: ['lead'],
+      excluded_sources: ['lever'],
+      job_languages: ['en'],
+    });
+    expect(profileStore.profile).toEqual(stored);
+  });
+
+  it('adds to and drops from the saved list, never replaces it', async () => {
+    savedElsewhere({
+      specializations: ['backend', 'devops'],
+      seniorities: ['lead'],
+      job_languages: ['en'],
+      titles: ['Product Owner'],
+    });
+    await profileStore.setSpecialization('frontend', true);
+    await profileStore.setSeniority('senior', true);
+    await profileStore.setJobLanguage('ru', true);
+    await profileStore.setTitle('Product Manager', true);
+    expect(stored).toMatchObject({
+      specializations: ['backend', 'devops', 'frontend'],
+      seniorities: ['lead', 'senior'],
+      job_languages: ['en', 'ru'],
+      titles: ['Product Owner', 'Product Manager'],
+    });
+
+    savedElsewhere({ specializations: ['backend', 'devops', 'frontend', 'qa'] });
+    await profileStore.setSpecialization('devops', false);
+    await profileStore.setSpecialization('backend', true); // already there: stays in its place
+    expect(stored?.specializations).toEqual(['backend', 'frontend', 'qa']);
+  });
+
+  it('creates an empty profile only when the server has none', async () => {
+    savedElsewhere({ seniorities: ['lead'] });
+    profileStore.reset();
+    await expect(profileStore.createIfMissing()).resolves.toEqual(stored);
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(profileStore.profile).toEqual(stored);
+
+    stored = null;
+    profileStore.reset();
+    await profileStore.createIfMissing();
+    expect(saveProfile).toHaveBeenCalledOnce();
+    expect(profileStore.profile).toEqual(emptyProfile);
+  });
+
+  it('keeps what onboarding does not ask for', async () => {
+    savedElsewhere({ excluded_skills: ['php'], excluded_sources: ['lever'], job_languages: ['en'] });
+    await profileStore.save(['frontend'], ['svelte'], ['senior'], from('pt'));
+    expect(stored).toMatchObject({
+      specializations: ['frontend'],
+      skills: ['svelte'],
+      seniorities: ['senior'],
+      location_preferences: from('pt'),
+      excluded_skills: ['php'],
+      excluded_sources: ['lever'],
+      job_languages: ['en'],
+    });
+  });
+
+  it('saves nothing when the profile cannot be read first', async () => {
+    getProfile.mockRejectedValueOnce(new Error('offline'));
+    const before = profileStore.profile;
+    await expect(profileStore.addSkill('rust')).rejects.toThrow('offline');
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(profileStore.profile).toBe(before);
+  });
+
+  it('sends nothing when the account signs out while the edit is reading', async () => {
+    let answer!: (p: UserProfile | null) => void;
+    getProfile.mockReturnValueOnce(new Promise<UserProfile | null>((resolve) => (answer = resolve)));
+    const edit = profileStore.addSkill('rust');
+    await vi.waitFor(() => expect(getProfile).toHaveBeenCalledOnce());
+    profileStore.reset();
+    answer(stored);
+    await expect(edit).rejects.toThrow('The session changed.');
+    expect(saveProfile).not.toHaveBeenCalled();
     expect(profileStore.profile).toBeNull();
   });
 });

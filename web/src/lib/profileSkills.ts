@@ -1,7 +1,7 @@
 // The skill-set edits behind the job-match block's two answers to a missing skill — "I have
 // it" and "I avoid it" — kept pure and apart from the store that performs them: `PUT
 // /me/profile` replaces the whole profile row, so every write starts by rebuilding these two
-// lists from the copy currently held.
+// lists from the row as saved.
 //
 // The invariant they exist to hold: a skill is never in both lists. `filtersFromProfile`
 // resolves such an overlap by letting the include win and dropping the exclude SILENTLY, so a
