@@ -25,9 +25,12 @@ func (q *Queries) JobChangesAvailableSince(ctx context.Context) (pgtype.Timestam
 }
 
 const jobChangesStartXID = `-- name: JobChangesStartXID :one
-SELECT LEAST(COALESCE(min(xid + 0), 9223372036854775807), pg_snapshot_xmin(pg_current_snapshot())::text::bigint)::bigint AS xid
-FROM job_changes
-WHERE at >= $1
+SELECT LEAST(COALESCE(
+        (SELECT min(f.xid + 0) FROM job_changes f
+         WHERE f.at >= $1::timestamptz AND f.at < $1::timestamptz + interval '6 hours'),
+        (SELECT min(r.xid + 0) FROM job_changes r WHERE r.at >= $1::timestamptz),
+        9223372036854775807),
+    pg_snapshot_xmin(pg_current_snapshot())::text::bigint)::bigint AS xid
 `
 
 // Where a `since` begins, in ONE statement: below the LOWEST transaction id among the entries
@@ -37,6 +40,11 @@ WHERE at >= $1
 // open here may commit before the page query takes its snapshot. Computing both together means
 // no such writer is skipped. The start can reach a little before `since` (a boundary entry may
 // repeat), which a client absorbs through seq. With nothing recorded it is the in-flight bound.
+//
+// Only the first six hours after `since` are read, and the rest when they are empty. A later entry has a
+// lower xid only when its transaction was open for all of that time, and of the first 20M entries none
+// came 15 minutes after one of a younger transaction. Reading all of them took over 20 s for a `since`
+// 19 days back (2026-12-26).
 //
 // min(xid + 0) rather than min(xid), so that the range is read through job_changes_at_idx. The planner
 // does not know that xid and at grow together: for min(xid) it takes job_changes_xid_id_idx, expects to
