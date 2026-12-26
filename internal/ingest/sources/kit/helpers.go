@@ -105,10 +105,10 @@ type Hydration struct {
 	// it the posting is dropped until a later run reads it.
 	MarkUnreadable bool
 	// DeferIdentities yields a DeferredDetail marker for every listed posting left unread —
-	// past the budget, out of time, or a failed detail. A fullCatalog adapter sets it so a
-	// posting the run did not read still refreshes its stored row by identity (and does not
-	// withhold the source-scoped close); the listing must name each posting by the identity a
-	// detail read would store.
+	// past the budget, out of time, or a failed detail — after the ones it read. A fullCatalog
+	// adapter sets it so a posting the run did not read still refreshes its stored row by identity
+	// (and does not withhold the source-scoped close); the listing must name each posting by the
+	// identity a detail read would store.
 	DeferIdentities bool
 }
 
@@ -153,20 +153,23 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 		covered = gate.Covered(companies)
 	}
 
-	// left is what this run does not read, held only when DeferIdentities has to name it.
-	var kept []Job
+	// left is what this run does not read, held only when DeferIdentities has to name it. The
+	// detail workers add to it side by side.
+	var mu sync.Mutex
 	var left []P
-	deferred := 0
 	leave := func(ps ...P) {
-		deferred += len(ps)
 		if h.DeferIdentities {
+			mu.Lock()
+			defer mu.Unlock()
 			left = append(left, ps...)
 		}
 	}
 	// An order of the adapter's own and a backlog lane both pick from every unseen posting;
 	// without either the listing's order stands and the loop never holds more than the budget.
 	pickLater := order != nil || h.Backlog > 0
+	var kept []Job
 	var unseen []P
+	deferred := 0
 	for _, p := range postings {
 		b := base(p)
 		switch {
@@ -178,6 +181,7 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 		case pickLater || len(unseen) < h.MaxNewPerRun:
 			unseen = append(unseen, p)
 		default:
+			deferred++
 			leave(p)
 		}
 	}
@@ -186,26 +190,25 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 	}
 	backlog := min(h.Backlog, h.MaxNewPerRun)
 	picked, past := splitLanes(unseen, h.MaxNewPerRun-backlog, backlog, cmp.Or(h.Now, time.Now()))
+	deferred += len(past)
 	leave(past...)
 
-	deferredMarker := func(p P) Job {
-		b := base(p)
-		return DeferredDetail(b.ExternalID, b.URL, b.Company)
-	}
 	var answered, outOfTime atomic.Int64
 	read := FetchDetails(picked, h.Workers, func(p P) (Job, bool) {
 		if h.nearDeadline(ctx) {
 			outOfTime.Add(1)
-			return deferredMarker(p), h.DeferIdentities
+			leave(p)
+			return Job{}, false
 		}
 		job, ok, err := detail(ctx, p)
 		if err != nil {
 			log.Printf("%s: %s %v failed; deferring: %v", h.Provider, h.Noun, label(p), err)
-			if h.DeferIdentities {
-				return deferredMarker(p), true
+			if !h.MarkUnreadable {
+				leave(p)
+				return Job{}, false
 			}
 			b := base(p)
-			return UnreadableDetail(b.ExternalID, b.URL, b.Company), h.MarkUnreadable
+			return UnreadableDetail(b.ExternalID, b.URL, b.Company), true
 		}
 		answered.Add(1)
 		return job, ok
@@ -223,7 +226,8 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 	}
 	kept = append(slices.Grow(kept, len(read)+len(left)), read...)
 	for _, p := range left {
-		kept = append(kept, deferredMarker(p))
+		b := base(p)
+		kept = append(kept, DeferredDetail(b.ExternalID, b.URL, b.Company))
 	}
 	return kept, nil
 }

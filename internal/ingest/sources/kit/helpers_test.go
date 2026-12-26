@@ -185,6 +185,9 @@ func TestHydrateNewDeferIdentitiesMarksUnreadListings(t *testing.T) {
 	if err != nil || len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, err = %v, want read, failed and past-budget postings", jobs, err)
 	}
+	if jobs[0].ExternalID != "2" {
+		t.Errorf("jobs = %+v, want the posting it read before the markers", jobs)
+	}
 	for _, j := range jobs {
 		wantDeferred := j.ExternalID != "2"
 		if j.Deferred != wantDeferred || j.Unreadable != wantDeferred || (j.ExternalID == "2" && j.Description != "body") {
