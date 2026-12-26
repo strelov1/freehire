@@ -63,25 +63,6 @@ func (q *Queries) GetOrInitFeedSeen(ctx context.Context, arg GetOrInitFeedSeenPa
 	return seen_at, err
 }
 
-const searchDrainHighWater = `-- name: SearchDrainHighWater :one
-SELECT min(j.created_at)::timestamptz AS high_water FROM jobs j
- WHERE j.closed_at IS NULL AND NOT j.is_private AND j.created_at > now() - interval '24 hours'
-   AND EXISTS (SELECT 1 FROM search_outbox o WHERE o.job_id = j.id AND o.failed_at IS NULL)
-`
-
-// The oldest open job (created in the last 24h) still waiting in search_outbox, or NULL when
-// nothing is pending. A feed snapshot stays below it, so a late-indexed job is new on the
-// next visit instead of never. Derived from jobs, not from the outbox alone, so a backfill
-// requeue of old jobs cannot pin it.
-// shortcut: a job stuck in the outbox longer than 24h can never be new; widen the window if
-// the outbox-age alert shows longer stalls.
-func (q *Queries) SearchDrainHighWater(ctx context.Context) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, searchDrainHighWater)
-	var high_water pgtype.Timestamptz
-	err := row.Scan(&high_water)
-	return high_water, err
-}
-
 const setFeedSource = `-- name: SetFeedSource :exec
 INSERT INTO feed_source (user_id, saved_search_id)
 VALUES ($1, $2)

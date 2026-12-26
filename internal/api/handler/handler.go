@@ -249,7 +249,7 @@ func Register(app *fiber.App, cfg Config) {
 	timelineH := newTimelineHandlers(queries)
 	feedH := newFeedHandlers(
 		cfg.MeFeedEnabled, jobSearch, profileSvc, tracking, plans, cvStore,
-		feedStateDB{q: queries, snapshot: cfg.FeedIndexSnapshot},
+		feedStateDB{q: queries, search: jobSearch},
 		cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret),
 	)
 	resumeH := newResumeHandlers(resumeStore, structuredExtractor, facets, profileSvc, atsAnalyzer, queries)
