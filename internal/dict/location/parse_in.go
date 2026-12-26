@@ -58,6 +58,11 @@ type parseState struct {
 	// seen, held back until the whole string has been read and applied only if nothing
 	// else stated one AND they agree. See applyCityFallback.
 	cityFallbackCountries map[string]struct{}
+	// heldCountries are the nameOnlyCountries named inside a hyphenated token, which speak
+	// only where neither a stated country nor a city does. See holdNameOnlyCountry.
+	heldCountries map[string]struct{}
+	// beside keeps townNamedLikeCountry's reading of the location it was last asked about.
+	beside locationNames
 	// Subdivision codes the line states, and the cities it names, are collected over the
 	// whole line: the state usually FOLLOWS the city ("Roseville, CA").
 	statedSubdivisions map[string]struct{}
@@ -102,6 +107,7 @@ func newParseState(location string, known []string) *parseState {
 		tokCountry:            map[string]struct{}{},
 		tokRegion:             map[string]struct{}{},
 		cityFallbackCountries: map[string]struct{}{},
+		heldCountries:         map[string]struct{}{},
 		statedSubdivisions:    map[string]struct{}{},
 		segmentSubdivisions:   map[string]map[string]struct{}{},
 		countryVotes:          map[string]int{},
@@ -110,7 +116,7 @@ func newParseState(location string, known []string) *parseState {
 		p.hint[c] = struct{}{}
 	}
 	_, p.hintAR = p.hint["ar"]
-	p.foreignPostcodes = foreignPostcodeLine(p.toks, p.namesUS, p.hint)
+	p.foreignPostcodes = p.foreignPostcodeLine()
 	return p
 }
 
@@ -137,9 +143,7 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	if tok == "" {
 		return "", false, false
 	}
-	tok = stripCityPrefix(tok)
-	tok = stripAreaWords(tok)
-	tok = stripPostalPrefix(tok)
+	tok = cutPlacePrefix(tok)
 	if p.foreignPostcodes {
 		// The postcode alone, or after its town ("Saint-Denis 97400, La Réunion").
 		if isUSZip(tok) {
@@ -150,6 +154,17 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 			tok = strings.Join(f[:len(f)-1], " ")
 		}
 	}
+	tok = cutPlaceWords(tok)
+	return tok, parenthetical, tok != ""
+}
+
+// cutPlacePrefix cuts what stands before the name of the place a token states.
+func cutPlacePrefix(tok string) string {
+	return stripPostalPrefix(stripAreaWords(stripCityPrefix(tok)))
+}
+
+// cutPlaceWords cuts the words around the name of the place a token states.
+func cutPlaceWords(tok string) string {
 	// The city of an arrondissement, and a compound town written with spaces for its
 	// hyphens ("Issy les Moulineaux"); see location_fr.go.
 	tok = hyphenFolded(frenchPlaceToken(tok))
@@ -160,8 +175,7 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	// "Remote within Canada" -> "canada"; see stripPlacePreposition.
 	tok = stripWorkmodeWords(stripPlacePreposition(tok))
 	// After the work-mode strip, so the known-place guard sees the same token that resolves.
-	tok = stripStoreCode(tok)
-	return tok, parenthetical, tok != ""
+	return stripStoreCode(tok)
 }
 
 // readToken reads the i-th comma-token, already cleaned: each stage either consumes it or
@@ -179,7 +193,7 @@ func (p *parseState) readToken(i int, tok string, parenthetical bool) {
 		return
 	}
 	tok, ok := p.cutClosingCodes(tok)
-	if !ok || p.resolveToken(tok, seg, first, lastCountries, parenthetical) {
+	if !ok || p.resolveToken(i, tok, seg, first, lastCountries, parenthetical) {
 		return
 	}
 	p.resolveDashExport(tok)
@@ -344,7 +358,7 @@ func (p *parseState) cutClosingCodes(tok string) (_ string, ok bool) {
 
 // resolveToken resolves the token through the curated tables and the city dictionary, and
 // reports whether either placed it.
-func (p *parseState) resolveToken(tok string, seg tokenLocation, first bool, lastCountries []string, parenthetical bool) bool {
+func (p *parseState) resolveToken(i int, tok string, seg tokenLocation, first bool, lastCountries []string, parenthetical bool) bool {
 	// Curated geography first, into the scratch sets (authoritative for country/region).
 	clear(p.tokCountry)
 	clear(p.tokRegion)
@@ -355,7 +369,8 @@ func (p *parseState) resolveToken(tok string, seg tokenLocation, first bool, las
 			p.recordSubdivision(code, seg.text)
 		}
 	}
-	resolved := resolveGeoToken(tok, p.prevTok, p.tokCountry, p.tokRegion)
+	resolved := !p.townNamedLikeCountry(i, tok) &&
+		resolveGeoToken(tok, p.prevTok, p.tokCountry, p.tokRegion)
 	// A US state or Canadian province after a town the curated tables placed elsewhere
 	// names that town's North American namesake (withdrawNamesake).
 	if code, ok := resolveSubdivision(tok, p.prevTok); ok && !first {
@@ -446,12 +461,16 @@ func (p *parseState) resolveDashExport(tok string) {
 		return
 	}
 	tailResolved := false
+	lead := strings.TrimSpace(parts[0])
 	for _, part := range parts[1:] {
-		if resolveGeoName(strings.TrimSpace(part), p.countrySet, p.regionSet) {
+		part = strings.TrimSpace(part)
+		if _, ok := stateOfNamesake(lead, part); ok {
+			// "NY-Jamaica", "MO-Cuba": the state's own town.
+			tailResolved = true
+		} else if !p.holdNameOnlyCountry(part) && resolveGeoName(part, p.countrySet, p.regionSet) {
 			tailResolved = true
 		}
 	}
-	lead := strings.TrimSpace(parts[0])
 	if !tailResolved {
 		// "TX-El Paso", "FL-Orlando": a US/CA subdivision code leading a city the
 		// curated maps do not name but GeoNames places in the US or Canada. The
@@ -465,6 +484,15 @@ func (p *parseState) resolveDashExport(tok string) {
 			}
 		}
 	}
+	if owner, ok := stateOfNamesake(strings.TrimSpace(parts[len(parts)-1]), lead); ok {
+		// The same town the other way round: "Jamaica-NY".
+		p.countrySet[owner] = struct{}{}
+		p.regionSet[countryToRegion[owner]] = struct{}{}
+		return
+	}
+	if p.holdNameOnlyCountry(lead) {
+		return
+	}
 	if !resolveGeoName(lead, p.countrySet, p.regionSet) && tailResolved {
 		// The dash-tail is the context that confirms a colliding lead code
 		// ("il" in "IL-Cupertino") as a real US/CA subdivision, the same role
@@ -473,4 +501,17 @@ func (p *parseState) resolveDashExport(tok string) {
 		// the lead's country-code reading (Israel) alongside it, garbling the result.
 		resolveGeoToken(lead, strings.Join(parts[1:], " "), p.countrySet, p.regionSet)
 	}
+}
+
+// holdNameOnlyCountry reports whether name, a part of a hyphenated token, is a
+// nameOnlyCountries country, and holds it for applyCityFallback: "OCONUS-Bahamas" is the
+// Bahamas, while "Briarwood-Jamaica, NY" and "Cuba-Rushford Central School District, New
+// York" are where the rest of the line puts them.
+func (p *parseState) holdNameOnlyCountry(name string) bool {
+	code := nameToCountry[name]
+	if !isNameOnlyCode(code) {
+		return false
+	}
+	p.heldCountries[code] = struct{}{}
+	return true
 }
