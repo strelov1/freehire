@@ -36,6 +36,26 @@ Curated dictionary deriving ISO 3166-1 alpha-2 country codes, region codes, and 
 - **Add country NAMES, never country CODES.** `resolveSubdivision` runs before the bare-code
   branch, so a code would collide with the US/Canada subdivision table (`LA`→Louisiana,
   `MN`→Minnesota). Names are full words and cannot.
+- **A country whose code means something else is read by name only** (`nameOnlyCountries`,
+  `name_only_countries.go`): 101 countries and territories, from Jamaica and Cuba to New
+  Caledonia. Measured 2026-12-25 over 17.6M open postings: bare "NC" stands in 120k, "GA" in
+  119k, "VA" in 108k, and none of them is New Caledonia, Gabon or the Vatican. The code
+  counts right after a place of its own country or the country's name (`codeAfterItsPlace`:
+  "Libreville, GA", "Kingston, JM") and in a source's country field (`NormalizeCountry`),
+  except "NA" ("not applicable") and a code that is also a state's or a province's: adapters
+  pass states there too. A value that is a country for certain (picked in a form, stored, or
+  sent in the country field of a search) goes through `CountryCode`, which takes every code.
+  `isBareCode` is the check for free text, `countryToRegion` the full map for regions. A new
+  country goes there unless its bare code is measured to be safe.
+- **A country name that is also a town in another country is that town when the rest of its
+  location names that country and no other** (`townNamedLikeCountry`, `nameOnlyCountries`
+  only): "Jamaica, US" (Queens), "Liberia, Guanacaste, Costa Rica", "Niger, Nigeria" (the
+  state). A town several countries share names none of them, so "Kingston, Jamaica" stays
+  Jamaica. A location that names nothing else is read by the caller's countries (`ParseIn`:
+  pandapelatam's "Liberia" beside `cr`). Inside a hyphenated token the name speaks only where
+  no country is stated and no city places the line (`holdNameOnlyCountry`): "OCONUS-Bahamas"
+  is the Bahamas, "Briarwood-Jamaica, NY" is not Jamaica. A name that is mostly the other
+  place is withheld instead; the list is on `nameOnlyCountryNames`.
 - **Non-US/CA region names live in `foreignSubdivisionNames`** (`foreign_subdivisions.go`),
   merged into `nameToCountry` at init. Names only; a name with a second reading
   (`Punjab`, `Victoria`, `Berkshire`) is withheld, and the contested territories (Crimea,
@@ -247,11 +267,14 @@ Moved to [AGENT-REFERENCE-COUNTRIES.md](AGENT-REFERENCE-COUNTRIES.md#per-country
 
 ## Limitations
 
-- **The country dictionary is incomplete: 138 of 252 ISO countries carry a region**
-  (2026-11-08); the rest (Cuba, Syria, DR Congo, many dependencies) resolve to nothing. GeoNames `countryInfo.txt` supplies names, but regions
-  are a business taxonomy (`uk` split from `eu`, `cis` spanning the Caucasus and Central
-  Asia, `mena` across Africa and Asia), so a continent→region mapping would misplace
-  Turkey, Egypt, Kazakhstan, the UK and Russia. Placing them is human work.
+- **A few ISO codes stay outside the dictionary** and resolve to nothing: North Korea (its
+  lines are South Korean towns under a mistyped country), Western Sahara, Svalbard (part of
+  Norway), the British Indian Ocean Territory (Diego Garcia), Pitcairn, and the uninhabited
+  territories. Bare "Virgin Islands" (British or American), "Congo" and "Republic of the
+  Congo" are undecided: most lines carrying the last two name a city of the Democratic
+  Republic. Regions are a business taxonomy (`uk` split from `eu`, `cis` spanning
+  the Caucasus and Central Asia, `mena` across Africa and Asia), so placing a country is
+  human work, not GeoNames' continent.
 - **The next coverage gain is in tokenization, not the country list.** Over 100 production
   CV locations, all 38 countries were covered; unresolved strings failed on `·` not being a
   separator (`separatorReplacer`) and the LinkedIn `Greater X` prefix (deliberately not an

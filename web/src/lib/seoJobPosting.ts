@@ -23,11 +23,17 @@ const SALARY_UNIT: Record<string, string> = {
   year: 'YEAR',
 };
 
+// Territories the region facet groups under North America and the UK, which a posting open
+// to "North America" or "UK" does not mean: Bermuda, Greenland, Saint Pierre and Miquelon,
+// Guernsey, the Isle of Man, Jersey.
+const NOT_MEANT_BY_REGION = new Set(['bm', 'gl', 'pm', 'gg', 'im', 'je']);
+
 // Countries of a region, inverted from the generated country→region map (the
 // same grouping internal/location keys the facet on). Built once at module load.
 const REGION_COUNTRIES: Record<string, string[]> = (() => {
   const out: Record<string, string[]> = {};
   for (const [code, region] of Object.entries(COUNTRY_REGION_MAP)) {
+    if (NOT_MEANT_BY_REGION.has(code)) continue;
     (out[region] ??= []).push(code);
   }
   return out;
