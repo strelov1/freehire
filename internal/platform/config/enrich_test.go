@@ -129,3 +129,14 @@ func TestLoadEnrich_defaultsAndOverrides(t *testing.T) {
 		}
 	}
 }
+
+// A knob past int4 is a typo: it falls back like an unparseable one, rather than wrapping into
+// an unrelated number at the int32 conversion the workers bind it with.
+func TestEnvInt_FallsBackWhenPastInt32(t *testing.T) {
+	for raw, want := range map[string]int{"7": 7, "abc": 3, "3000000000": 3} {
+		t.Setenv("ENRICH_MAX_ATTEMPTS", raw)
+		if got := envInt("ENRICH_MAX_ATTEMPTS", 3); got != want {
+			t.Errorf("ENRICH_MAX_ATTEMPTS=%q = %d, want %d", raw, got, want)
+		}
+	}
+}
