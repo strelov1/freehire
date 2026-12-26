@@ -55,9 +55,14 @@ func avatureURLset(locs ...string) string {
 
 func TestAvatureJobID(t *testing.T) {
 	cases := map[string]string{
-		"https://jobs.ea.com/en_US/careers/JobDetail/Senior-Product-Manager/214840": "214840",
-		"https://jobs.ea.com/en_US/careers/JobDetail/Quality-Designer/208332/":      "208332",
-		"https://jobs.ea.com/en_US/careers/JobDetail/No-Id":                         "",
+		"https://jobs.ea.com/en_US/careers/JobDetail/Senior-Product-Manager/214840":       "214840",
+		"https://jobs.ea.com/en_US/careers/JobDetail/Quality-Designer/208332/":            "208332",
+		"https://jobs.ea.com/en_US/careers/JobDetail/No-Id":                               "",
+		"https://recruitment.macquarie.com/en_US/careers/JobDetail?jobId=25740":           "25740",
+		"https://synopsys.avature.net/careers/JobDetail/Intern/20191?businessTitle=ZeBu":  "20191",
+		"https://careers.dubaiholding.com/en_US/careers/SearchJobs/?jobOffset=6":          "",
+		"https://careers.rosewoodhotelgroup.com/en_US/careers/FolderDetail/Waiter/432458": "432458",
+		"https://maximus.avature.net/careers/Job-Description/Diagnostic-Capper/45696":     "45696",
 	}
 	for loc, want := range cases {
 		if got := avatureJobID(loc); got != want {
@@ -163,38 +168,38 @@ func TestAvatureDropsJobWithNoParseableID(t *testing.T) {
 	loc := "https://jobs.ea.com/en_US/careers/JobDetail/No-Numeric-Id"
 	fake := (&routedHTTP{}).
 		route("/careers/sitemap_index.xml", avatureSitemapIndex("https://jobs.ea.com/en_US/careers/sitemap.xml")).
-		route("/en_US/careers/sitemap.xml", avatureURLset(loc)).
-		route("/JobDetail/No-Numeric-Id", avatureDetailHTML)
+		route("/en_US/careers/sitemap.xml", avatureURLset(loc, "https://jobs.ea.com/en_US/careers/JobDetail/Quality-Designer/208332")).
+		route("/JobDetail/", avatureDetailHTML)
 	jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.ea.com"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 0 {
-		t.Fatalf("got %d jobs, want 0 (unparseable id dropped)", len(jobs))
+	if len(jobs) != 1 || jobs[0].ExternalID != "208332" {
+		t.Fatalf("got %+v, want only 208332 (unparseable id dropped)", jobs)
 	}
 }
 
-func TestAvatureMissingEnUSSitemapErrors(t *testing.T) {
-	// The index must advertise an en_US locale sitemap; without it the board can't be crawled,
+func TestAvatureMissingEnglishSitemapErrors(t *testing.T) {
+	// The index must advertise an English locale sitemap; without it the board can't be crawled,
 	// and robots.txt (routed here to advertise nothing beyond /careers/) offers no alternative.
 	fake := (&routedHTTP{}).
 		route("/careers/sitemap_index.xml", avatureSitemapIndex("https://jobs.ea.com/es_ES/careers/sitemap.xml")).
 		route("/robots.txt", "Sitemap: https://jobs.ea.com/careers/sitemap_index.xml\n")
 	_, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.ea.com"})
 	if err == nil {
-		t.Fatal("expected error when no en_US sitemap is advertised")
+		t.Fatal("expected error when no English sitemap is advertised")
 	}
 }
 
 func TestAvatureFallsBackToRobotsTxtPortalWhenCareersIsEmpty(t *testing.T) {
-	// Qatar Airways' actual shape: the conventional /careers/ portal doesn't exist on this
-	// tenant at all (no route registered → GetXML errors), but robots.txt advertises a
-	// same-host "global" portal that carries the real public listing — and that portal's index
-	// has no locale split at all (a single sub-sitemap, no /en_US/ or any other locale segment
-	// in it), unlike EA's per-locale index. The adapter must fall back to the robots.txt portal
-	// and accept its lone sub-sitemap as-is.
+	// Qatar Airways' actual shape: the conventional /careers/ portal doesn't exist on this tenant
+	// at all, but robots.txt advertises a same-host "global" portal that carries the real public
+	// listing — and that portal's index has no locale split at all (a single sub-sitemap, no
+	// /en_US/ or any other locale segment in it), unlike EA's per-locale index. The adapter must
+	// fall back to the robots.txt portal and accept its lone sub-sitemap as-is.
 	job := "https://careers.qatarairways.com/global/JobDetail/Administration-Coordinator/27906"
 	fake := (&routedHTTP{}).
+		routeErr("/careers/sitemap_index.xml", &StatusError{Code: 404}).
 		route("/robots.txt", strings.Join([]string{
 			"User-agent: *",
 			"Sitemap: https://qatarairways.avature.net/hiringmanager/sitemap_index.xml", // different host: must be skipped
@@ -225,6 +230,8 @@ func TestAvatureNoLivePortalAnywhereErrors(t *testing.T) {
 	// (jobs, recruits, bainonyourcampus) resolves to an index with no en_US JobDetail postings.
 	// A tenant with no reachable public listing must error, not silently return zero jobs.
 	fake := (&routedHTTP{}).
+		routeErr("/careers/sitemap_index.xml", &StatusError{Code: 404}).
+		routeErr("/SearchJobs", &StatusError{Code: 404}).
 		route("/robots.txt", strings.Join([]string{
 			"Sitemap: https://careers.bain.com/jobs/sitemap_index.xml",
 			"Sitemap: https://careers.bain.com/recruits/sitemap_index.xml",
