@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -438,9 +439,16 @@ func loadOAuth() map[string]OAuthCredentials {
 	return creds
 }
 
+// interviewSchedulingPilotUserID is 0 (everybody) when unset and -1 (nobody) when unreadable. It is
+// parsed here and not by envInt because a user id is a bigint.
 func interviewSchedulingPilotUserID() int64 {
-	if strings.TrimSpace(os.Getenv("INTERVIEW_SCHEDULING_PILOT_USER_ID")) == "" {
+	raw := os.Getenv("INTERVIEW_SCHEDULING_PILOT_USER_ID")
+	if strings.TrimSpace(raw) == "" {
 		return 0
 	}
-	return int64(envInt("INTERVIEW_SCHEDULING_PILOT_USER_ID", -1))
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return -1
+	}
+	return id
 }
