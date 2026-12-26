@@ -128,6 +128,10 @@ Normalized fields include `service`, `environment`, `version`, `origin`,
 Go events can additionally carry a route template, method, worker and exit code.
 Web client events can carry `url` (the page origin and path) and `user_agent`.
 Booking URLs are recorded as `/booking/[token]`.
+An event whose page died for the visitor also carries `error_id`, the code the error
+page shows, so a code that a visitor quotes finds the event:
+`./scripts/errors.sh query '_time:3d error_id:<code>'`. The broken-pages alert in
+`freehire-ops` takes one such event as a dead page, so send `error.id` for nothing else.
 Use `origin:server` for server alerts and `origin:client` for browser/extension
 alerts. Do not use an arbitrary user-controlled URL as a stream identity.
 
