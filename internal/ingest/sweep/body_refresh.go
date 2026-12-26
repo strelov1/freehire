@@ -137,6 +137,26 @@ func (b BodyRefresh) WithDetailReread(provider string, now time.Time) BodyRefres
 	}
 }
 
+// expiredRereadSlices gives each posting one day of the week.
+const expiredRereadSlices = 7
+
+// ExpiredReread re-reads the postings a source still lists although their stored deadline passed
+// longer than pipeline.DeadlineRecheckWindow ago. An employer republishes a vacancy under its old
+// id weeks after the deadline and only the detail states the new date, so without the re-read the
+// posting stays closed for as long as the source shows it. A source may also just go on listing
+// expired postings (EURES), hence one UTC day a week, until read that day. A page that yields no
+// posting leaves no stamp and is asked for on every crawl of that day. A quiet board is crawled
+// every few days (pipeline.QuietFor) and can miss a posting's day, so there it may take weeks.
+func ExpiredReread(now time.Time) BodyRefresh {
+	const day = 24 * time.Hour
+	midnight := now.Truncate(day) // UTC: Truncate counts from the zero time
+	return BodyRefresh{
+		Cutoff: midnight,
+		Slices: expiredRereadSlices,
+		Slot:   midnight.Unix() / int64(day/time.Second) % expiredRereadSlices,
+	}
+}
+
 // sliceOfDay is the slice a run takes: the one named by the day of the year.
 func sliceOfDay(now time.Time, slices int64) int64 {
 	return int64(now.YearDay()) % slices
