@@ -319,12 +319,6 @@ func (h *resumeHandlers) extractStructuredResume(userID int64, text string, uplo
 	h.importExperience(ctx, userID, st, uploadedAt.UTC().Format(time.RFC3339))
 }
 
-// wireParseStatus is the parse status a client sees, and whether a structure is still owed.
-// A failure is reported as pending-structure (the retry may fill it).
-func wireParseStatus(es resume.ExtractStatus) (status string, pending bool) {
-	return string(es.Status), es.Status == resume.ExtractStatusPending || es.Status == resume.ExtractStatusFailed
-}
-
 // resumeDataOK answers GetResume with the value as the Go type marshals it.
 func resumeDataOK(v any) (*apigen.GetResumeOK, error) {
 	raw, err := json.Marshal(v)
@@ -371,7 +365,7 @@ func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, er
 		log.Printf("resume structured row: user %d: %v", userID, err)
 	} else {
 		es := resume.ResolveExtractStatus(row)
-		resp.ParseStatus, resp.StructurePending = wireParseStatus(es)
+		resp.ParseStatus = string(es.Status)
 		resp.ParseDetail = es.Detail
 	}
 
@@ -380,9 +374,9 @@ func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, er
 	if err != nil {
 		return nil, err
 	}
-	if pr.Pending {
-		resp.StructurePending = true
-	}
+	// Said by the read the lists come from: a CV may have been read since the one above, and the
+	// page takes "pending" to mean that its lists are not known yet.
+	resp.StructurePending = pr.Pending
 	// pr.Structure already carries only identity fields when !pr.Current.
 	st := pr.Structure
 	st.Experience = nil
