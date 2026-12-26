@@ -30,10 +30,10 @@ SELECT t.user_id, t.job_id, t.viewed_at, a.applied_at, t.saved_at,
 -- unchanged. When (and only when) applied_at transitions from
 -- unset to set, bump the job's materialized applied_count in the same statement;
 -- `prior` sees the pre-upsert applied_at, so a re-apply never re-bumps.
--- MUST run inside a transaction that took LockJobForApply first: `prior` reads
+-- MUST run inside a transaction that took LockJob first: `prior` reads
 -- the per-statement snapshot, so without the serializing lock two concurrent
 -- applies would both see applied_at unset and double-bump (same pattern as
--- LockJobForVote for the vote counters).
+-- the vote counters).
 -- `at` is the optional recording date, used when an application is reconstructed
 -- from employer mail: the application demonstrably existed by the time they
 -- wrote, so the mail's timestamp is an honest upper bound and now() would
@@ -301,18 +301,12 @@ FROM user_jobs uj
 JOIN jobs ON jobs.id = uj.job_id
 WHERE uj.user_id = $1 AND uj.dismissed_at IS NOT NULL;
 
--- name: LockJobForApply :exec
--- Take the job row's lock so concurrent applies on the same job serialize. Without
--- it, two applies in the same window under READ COMMITTED each read a snapshot
--- missing the other's user_jobs row and both bump applied_count. Called first in
--- the apply transaction, before MarkJobApplied (same pattern as LockJobForVote).
-SELECT 1 FROM jobs WHERE id = $1 FOR UPDATE;
-
--- name: LockJobForVote :exec
--- Take the job row's lock so concurrent votes on the same job serialize. Without
--- it, two votes in the same window under READ COMMITTED each recompute against a
--- snapshot missing the other's user_jobs row, permanently undercounting the target
--- until the next uncontended vote. Called first in the vote transaction.
+-- name: LockJob :exec
+-- Take the job row's lock so concurrent applies, or concurrent votes, on the same job serialize.
+-- Without it, two writes in the same window under READ COMMITTED each read a snapshot missing the
+-- other's user_jobs row: two applies both bump applied_count, and two votes permanently
+-- undercount the target until the next uncontended vote. Called first in the apply transaction,
+-- before MarkJobApplied, and first in the vote transaction.
 SELECT 1 FROM jobs WHERE id = $1 FOR UPDATE;
 
 -- name: UpsertJobVote :one

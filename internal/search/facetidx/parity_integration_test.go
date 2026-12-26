@@ -413,7 +413,11 @@ func load(t *testing.T, docs []search.JobDocument) (*search.Client, *facetidx.In
 	}
 	b := facetidx.NewBuilder()
 	for _, d := range docs {
-		if err := b.Add(d); err != nil {
+		raw, err := json.Marshal(d)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		if err := b.Add(raw); err != nil {
 			t.Fatalf("facetidx add: %v", err)
 		}
 	}

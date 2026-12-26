@@ -76,28 +76,24 @@ func BodyRefreshFor(days, slice string, now time.Time) (BodyRefresh, error) {
 	}, nil
 }
 
-// deadlineReadLive is the day the application deadline read by freehire#4052 was live.
-var deadlineReadLive = time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
-
 // detailFieldAdded names the hydrating providers whose adapter learned to read a new field from
 // the posting's DETAIL, with the day that reading was live. Such a fix reaches new postings on
 // the next crawl and stored ones never, because a stored posting's detail is not fetched again:
-// freehire#4052 taught five of them to read the application deadline, and every posting they
+// when freehire#4052 taught adapters to read the application deadline, every posting they
 // already held went on showing none (freehire#4124).
 //
 // Add an entry when an adapter fix changes what its detail yields, sizing each day's slice
-// to fit the provider's detail budget alongside new postings. The write
-// stamps hydrated_at past the date, so a posting read once leaves the re-read whether or not the
-// source states the field. An entry past three passes does nothing and can be deleted. A
-// fix to what the LISTING yields is not repaired this way; that remains INGEST_REFETCH_ALL's job.
+// to fit the provider's detail budget alongside new postings. The slice is what keeps the
+// re-read from closing live postings: a withheld row is offered as new, and one an adapter leaves
+// unread past its maxNewPerRun gets no liveness refresh that run, so the backlog of a run must fit
+// the bound. The write stamps hydrated_at past the date, so a posting read once leaves the re-read
+// whether or not the source states the field. An entry past three passes does nothing and can be
+// deleted. A fix to what the LISTING yields is not repaired this way; that remains
+// INGEST_REFETCH_ALL's job.
 var detailFieldAdded = map[string]struct {
 	added  time.Time
 	slices int64
 }{
-	"ess":      {deadlineReadLive, detailRereadSlices},
-	"mojposao": {deadlineReadLive, detailRereadSlices},
-	"nsz":      {deadlineReadLive, detailRereadSlices},
-	"optius":   {deadlineReadLive, detailRereadSlices},
 	// The board in #5857 lists about 8,000 postings. At 125 per day on average,
 	// new pages still have room under the 200-page cap per board and run.
 	"sitemapldjson": {time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC), 64},
@@ -108,14 +104,6 @@ var detailFieldAdded = map[string]struct {
 	// open postings and a weekday's 230 new ones fit the 1,000 posting pages of a run.
 	"infostud": {time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 4},
 }
-
-// detailRereadSlices spreads a detailFieldAdded re-read over a week. The slice is what keeps the
-// re-read from closing live postings: a withheld row is offered as new, and one an adapter leaves
-// unread past its maxNewPerRun gets no liveness refresh that run, so the backlog of a run must fit
-// the bound. Open postings against the bound, measured 2026-11-04: ess 4,212 / 1,200, infostud
-// 3,762 / 1,000, mojposao 2,348 / 1,200, optius 1,342 / 400, nsz 590 / 1,200. A seventh of each
-// fits, and a row outside today's slice is refreshed as usual.
-const detailRereadSlices = 7
 
 // WithDetailReread stops after three passes so a detail that keeps failing does not come
 // back forever. A provider with BODY_REFRESH_DAYS set keeps the operator's own cadence.

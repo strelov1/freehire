@@ -1,5 +1,7 @@
 package location
 
+import "github.com/strelov1/freehire/internal/platform/stringset"
+
 // dutchWorkModePhrases is the Dutch counterpart of germanWorkModePhrases, built from the
 // Dutch crawl.
 //
@@ -94,7 +96,7 @@ var dutchWorkModeTriggers = []string{"thuis", "huis", "hybride", "hybrid", "remo
 // dutchWorkMode derives a work mode from Dutch arrangement prose, "" when none of
 // dutchWorkModePhrases is stated. lower is the description already lowercased.
 func dutchWorkMode(desc, lower string) string {
-	if !containsAny(lower, dutchWorkModeTriggers) {
+	if !stringset.ContainsAny(lower, dutchWorkModeTriggers) {
 		return ""
 	}
 	text := foldMarkup(desc)

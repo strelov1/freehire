@@ -3,6 +3,7 @@ package search
 import (
 	"net/url"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -47,7 +48,7 @@ func TestFilterFromValues_AutoApplyAvailable(t *testing.T) {
 
 func TestFacetSettings_AutoApplyAvailableIsFilterable(t *testing.T) {
 	s := facetSettings()
-	if !contains(s.FilterableAttributes, "auto_apply_available") {
+	if !slices.Contains(s.FilterableAttributes, "auto_apply_available") {
 		t.Errorf("auto_apply_available must be filterable for the auto-apply facet, got %v", s.FilterableAttributes)
 	}
 }

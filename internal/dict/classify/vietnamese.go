@@ -3,8 +3,8 @@ package classify
 import (
 	"slices"
 	"strings"
-	"unicode"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -181,17 +181,7 @@ var vietnameseSeniorityTable = []aliasEntry{
 
 // foldVietnamese prepares a lowercased title for the Vietnamese tables: every tone mark and diacritic is dropped and đ is written d, so "Kế Toán" reads "ke toan" however it was typed or composed.
 func foldVietnamese(lower string) string {
-	var b strings.Builder
-	for _, r := range norm.NFD.String(lower) {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-		case r == 'đ':
-			b.WriteRune('d')
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
+	return strings.ReplaceAll(normalize.DropMarks(lower), "đ", "d")
 }
 
 // hasVietnameseLetter reports whether a lowercased title carries a letter no other Latin-script language in the dictionary writes: ơ, ư, or a tone-marked vowel (ạ to ỹ, the Latin Extended Additional block).

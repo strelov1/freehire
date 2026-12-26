@@ -117,19 +117,6 @@ func TestDrainRejectsInvalidBatchSize(t *testing.T) {
 	}
 }
 
-func TestDrainDoesNotRunHousekeeping(t *testing.T) {
-	store := queuedIndexStore(1, 2, 3, 4)
-	_, _, err := Drain(context.Background(), Runner{Store: store, Indexer: newFakeIndexer()}, DeletionRunner{
-		Store: newFakeDeleteStore(), Deleter: &fakeDeleter{},
-	}, deleteOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(store.reapCalls) != 0 || len(store.pending) != 0 {
-		t.Fatalf("reap calls=%v, pending=%d", store.reapCalls, len(store.pending))
-	}
-}
-
 // A rebuild reaching its bulk load has to stop a run already working through a backlog.
 func TestDrainStopsBetweenWavesWhenAsked(t *testing.T) {
 	var waves int

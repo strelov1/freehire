@@ -17,7 +17,9 @@ SELECT EXISTS(SELECT 1 FROM companies WHERE slug = $1)
 
 // Whether a company row already exists for the slug. The backfill checks this
 // before upserting to log matched-existing vs inserted-reference counts — the
-// upsert itself is blind to which path (insert or update) it took.
+// upsert itself is blind to which path (insert or update) it took. The vote and
+// feedback paths check it to return 404 before writing, since their foreign key would
+// otherwise surface a bad slug as an opaque error on insert, or a silent no-op on clear.
 func (q *Queries) CompanyExists(ctx context.Context, slug string) (bool, error) {
 	row := q.db.QueryRow(ctx, companyExists, slug)
 	var exists bool

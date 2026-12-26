@@ -206,7 +206,6 @@ var turkishGeneralCategoryTable = []aliasEntry{
 	{"tahsilat*", "finance"},
 	{"bordro*", "finance"},
 	{"vergi uzman*", "finance"},
-	{"maliyet muhasebe*", "finance"},
 	{"portfoy*", "finance"},
 	{"satin alma*", "operations"},
 	{"satinalma*", "operations"},

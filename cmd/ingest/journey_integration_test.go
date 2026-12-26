@@ -363,10 +363,6 @@ func (s journeyDrainStore) Fail(ctx context.Context, id int64, msg string, maxAt
 	return row.FailedAt.Valid, err
 }
 
-func (s journeyDrainStore) Reap(ctx context.Context, maxRows int) (int64, error) {
-	return s.q.DeleteIneligibleSearchOutbox(ctx, int32(maxRows)) //nolint:gosec // the test's own small RunOptions
-}
-
 type journeyIndexer struct{ client *search.Client }
 
 func (ix journeyIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdrain.Wait, error) {

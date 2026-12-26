@@ -41,25 +41,15 @@ WHERE r.status = 'pending'
 ORDER BY r.created_at DESC
 LIMIT 500;
 
--- name: MarkReportResolved :one
--- Mark a pending report resolved, recording the deciding moderator and their note. The note
--- shares review_reason with dismiss: both answer "why the moderator decided this", and both
--- are quoted back to the reporter in the decision notice. Scoped to status='pending' so a
--- concurrent second decision affects no row (the service maps 0 rows to ErrAlreadyDecided).
--- Taking the job down is a separate write (CloseJobByID, or RemoveJob for a scam).
+-- name: MarkReportDecided :one
+-- Mark a pending report resolved or dismissed (status), recording the deciding moderator and why.
+-- A resolve's note and a dismiss's reason share review_reason: both answer "why the moderator
+-- decided this", and both are quoted back to the reporter in the decision notice. Scoped to
+-- status='pending' so a concurrent second decision affects no row (the service maps 0 rows to
+-- ErrAlreadyDecided). The job is not touched: taking it down is a separate write (CloseJobByID, or
+-- RemoveJob for a scam).
 UPDATE job_reports
-SET status        = 'resolved',
-    reviewed_by   = sqlc.arg(reviewed_by)::bigint,
-    reviewed_at   = now(),
-    review_reason = sqlc.arg(review_reason)
-WHERE id = sqlc.arg(id) AND status = 'pending'
-RETURNING *;
-
--- name: MarkReportDismissed :one
--- Mark a pending report dismissed with an optional reason, recording the deciding
--- moderator. Scoped to status='pending' (see MarkReportResolved). The job is not touched.
-UPDATE job_reports
-SET status        = 'dismissed',
+SET status        = sqlc.arg(status),
     reviewed_by   = sqlc.arg(reviewed_by)::bigint,
     reviewed_at   = now(),
     review_reason = sqlc.arg(review_reason)

@@ -5,7 +5,7 @@
 // the whole index), so all writes go through one outbox and one worker. Unlike internal/ai/embed
 // there is no open/closed split: a job that closed or became a non-canonical repost after being
 // queued is not claimed (see ClaimSearchOutboxBatch). Such entries are never purged by a reindex
-// (ingest keeps touching the row), so each run reaps them first (Store.Reap).
+// (ingest keeps touching the row), so the daily `search-drain -cleanup` reaps them.
 package searchdrain
 
 import (
@@ -46,9 +46,6 @@ type Store interface {
 	Complete(ctx context.Context, entries []Claimed) error
 	// Fail records a failed attempt for one entry; it reports whether it dead-lettered.
 	Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (deadLettered bool, err error)
-	// Reap deletes up to maxRows live entries Claim can never take (job closed, repost, or gone),
-	// returning how many it removed.
-	Reap(ctx context.Context, maxRows int) (int64, error)
 }
 
 // Indexer pushes a batch of jobs into the live facet index.
@@ -93,13 +90,7 @@ type Stats struct {
 	Indexed      int
 	Failed       int
 	DeadLettered int
-	// Reaped counts entries deleted because Claim could never take them (housekeeping).
-	Reaped int
 }
-
-// reapLimit bounds how many ineligible entries one run deletes, so a large backlog cannot turn
-// a drain tick into a long delete holding row locks the claim waits on.
-const reapLimit = 2000
 
 // Runner drains the queue wave by wave until no claimable entries remain.
 type Runner struct {
@@ -111,37 +102,15 @@ type Runner struct {
 // single entry is recorded and never aborts the run.
 func (r Runner) Run(ctx context.Context, opt RunOptions) (Stats, error) {
 	rn := &run{store: r.Store, indexer: r.Indexer, opt: opt}
-	rn.stats.Reaped = reap(ctx, r.Store)
-
 	_, err := outbox.RunBatch(ctx, outbox.ClaimFunc[Claimed](rn.claim), outbox.RunOptions{
 		BatchSize:    opt.BatchSize,
 		LeaseSeconds: opt.LeaseSeconds,
 		MaxPerRun:    opt.MaxPerRun,
-		OnWave: func(outbox.Stats) {
-			// Heartbeat per wave so a long drain does not go silent.
-			log.Printf("search-drain: progress indexed=%d failed=%d dead=%d",
-				rn.stats.Indexed, rn.stats.Failed, rn.stats.DeadLettered)
-		},
 	}, rn.processWave, nil)
 	if err != nil {
 		return rn.stats, fmt.Errorf("claim: %w", err)
 	}
 	return rn.stats, nil
-}
-
-// reap bounds housekeeping across the whole invocation, not each cooperative wave.
-func reap(ctx context.Context, store Store) int {
-	reapCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	n, err := store.Reap(reapCtx, reapLimit)
-	if err != nil {
-		log.Printf("search-drain: reap ineligible entries (continuing): %v", err)
-		return 0
-	}
-	if n > 0 {
-		log.Printf("search-drain: reaped %d entries whose job closed or became a repost", n)
-	}
-	return int(n)
 }
 
 // run accumulates one Run's options and tallies. One goroutine drives the waves, so no lock.

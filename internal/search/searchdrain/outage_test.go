@@ -71,8 +71,6 @@ func (s *leaseStore) Fail(_ context.Context, outboxID int64, _ string, maxAttemp
 	return false, nil
 }
 
-func (s *leaseStore) Reap(context.Context, int) (int64, error) { return 0, nil }
-
 // unreachableIndexer pushes through the real client, so the error is the one the SDK reports.
 type unreachableIndexer struct{ c *search.Client }
 

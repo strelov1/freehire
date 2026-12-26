@@ -10,6 +10,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -63,18 +64,6 @@ func texts(e enrichedRequirements) []string {
 	return out
 }
 
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 const derivedGo = `[{"text":"5+ years of Go","priority":"required"},{"text":"Kubernetes","priority":"preferred"}]`
 
 func TestSetJobEnrichment_LeavesTheDerivedRequirementsAlone(t *testing.T) {
@@ -100,7 +89,7 @@ func TestSetJobEnrichment_LeavesTheDerivedRequirementsAlone(t *testing.T) {
 		set(t, id, `{"summary":"keep me","requirements":[{"text":"Rust","priority":"required"}]}`)
 
 		got := readRequirements(t, pool, id)
-		if want := []string{"Rust/required"}; !equalStrings(texts(got), want) {
+		if want := []string{"Rust/required"}; !slices.Equal(texts(got), want) {
 			t.Errorf("requirements = %v, want the payload's %v", texts(got), want)
 		}
 		if got.Summary != "keep me" {

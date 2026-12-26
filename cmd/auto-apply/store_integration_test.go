@@ -1,6 +1,6 @@
 //go:build integration
 
-// Integration tests for dbStore — the composed writes (LockJobForApply + MarkJobApplied +
+// Integration tests for dbStore — the composed writes (LockJob + MarkJobApplied +
 // queue retirement, all one transaction) that can only be verified against a real Postgres.
 // Run with: go test -tags=integration ./cmd/auto-apply/
 package main
@@ -24,15 +24,6 @@ func truncateForAutoApply(t *testing.T, pool *pgxpool.Pool) {
 		"TRUNCATE auto_apply_queue, applications, user_jobs, users, jobs RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
-}
-
-func insertUserForTest(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(), "INSERT INTO users (email) VALUES ($1) RETURNING id", email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
 }
 
 // insertCVForTest creates the tailored CV row a claimable queue entry must reference
@@ -67,7 +58,7 @@ func TestDBStore_Submit(t *testing.T) {
 
 	t.Run("records the application and retires the queue entry together", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "submit@example.test")
+		user := testdb.User(t, pool, "submit@example.test")
 		job := insertJobForTest(t, pool, "submit-job")
 		var queueID int64
 		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2) RETURNING id", user, job).Scan(&queueID); err != nil {
@@ -112,7 +103,7 @@ func TestDBStore_Submit(t *testing.T) {
 	// applied_count a second time or create a second applications row.
 	t.Run("a pair that already has a submitted application is not double-counted", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "twice@example.test")
+		user := testdb.User(t, pool, "twice@example.test")
 		job := insertJobForTest(t, pool, "twice-job")
 		var firstQueueID, secondQueueID int64
 		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2) RETURNING id", user, job).Scan(&firstQueueID); err != nil {
@@ -151,7 +142,7 @@ func TestDBStore_Submit(t *testing.T) {
 
 	t.Run("Park records the reasons without touching user_jobs", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "park@example.test")
+		user := testdb.User(t, pool, "park@example.test")
 		job := insertJobForTest(t, pool, "park-job")
 		var queueID int64
 		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2) RETURNING id", user, job).Scan(&queueID); err != nil {
@@ -206,7 +197,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 
 	t.Run("ClaimForPreview leases a tailored, unreviewed entry", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "preview-claim@example.test")
+		user := testdb.User(t, pool, "preview-claim@example.test")
 		job := insertJobForTest(t, pool, "preview-claim-job")
 		queueID := insertTailoredQueueRowForTest(t, pool, user, job)
 
@@ -221,7 +212,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 
 	t.Run("SetPreview persists the preview and records a notification once", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "preview-set@example.test")
+		user := testdb.User(t, pool, "preview-set@example.test")
 		job := insertJobForTest(t, pool, "preview-set-job")
 		queueID := insertTailoredQueueRowForTest(t, pool, user, job)
 
@@ -266,7 +257,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 			Pending: []autoapply.PreviewPending{{Label: "Why us?", WillDraftAtSubmission: true}},
 		}
 		for _, confirmEach := range []bool{false, true} {
-			user := insertUserForTest(t, pool, fmt.Sprintf("preview-auto-%v@example.test", confirmEach))
+			user := testdb.User(t, pool, fmt.Sprintf("preview-auto-%v@example.test", confirmEach))
 			if _, err := pool.Exec(ctx, "UPDATE users SET auto_apply_confirm_each = $2 WHERE id = $1", user, confirmEach); err != nil {
 				t.Fatal(err)
 			}
@@ -291,7 +282,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 
 	t.Run("SetPreview against an already-approved entry writes nothing and does not notify", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "preview-decided@example.test")
+		user := testdb.User(t, pool, "preview-decided@example.test")
 		job := insertJobForTest(t, pool, "preview-decided-job")
 		queueID := insertTailoredQueueRowForTest(t, pool, user, job)
 		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET review_decision = 'approved' WHERE id = $1", queueID); err != nil {
@@ -322,7 +313,7 @@ func TestDBStore_PreviewParkAndFailAreFenced(t *testing.T) {
 	claimOne := func(t *testing.T, email string) autoapply.Claimed {
 		t.Helper()
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, email)
+		user := testdb.User(t, pool, email)
 		insertTailoredQueueRowForTest(t, pool, user, insertJobForTest(t, pool, email+"-job"))
 		claimed, err := store.ClaimForPreview(ctx, 10, 0)
 		if err != nil || len(claimed) != 1 {
@@ -380,7 +371,7 @@ func TestDBStore_Withdraw(t *testing.T) {
 
 	t.Run("deletes an unreviewed row and records why", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "withdraw-unreviewed@example.test")
+		user := testdb.User(t, pool, "withdraw-unreviewed@example.test")
 		job := insertJobForTest(t, pool, "withdraw-unreviewed")
 		cvID := insertCVForTest(t, pool, user)
 		var queueID int64
@@ -419,7 +410,7 @@ func TestDBStore_Withdraw(t *testing.T) {
 
 	t.Run("deletes an approved row under the worker's own claim", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "withdraw-approved@example.test")
+		user := testdb.User(t, pool, "withdraw-approved@example.test")
 		job := insertJobForTest(t, pool, "withdraw-approved")
 		cvID := insertCVForTest(t, pool, user)
 		var queueID int64
@@ -449,7 +440,7 @@ func TestDBStore_Withdraw(t *testing.T) {
 
 	t.Run("refuses a claim another worker has since taken over", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "withdraw-stale@example.test")
+		user := testdb.User(t, pool, "withdraw-stale@example.test")
 		job := insertJobForTest(t, pool, "withdraw-stale")
 		cvID := insertCVForTest(t, pool, user)
 		var queueID int64
@@ -491,7 +482,7 @@ func TestDBStore_Withdraw(t *testing.T) {
 
 	t.Run("never deletes an uncertain submission", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
-		user := insertUserForTest(t, pool, "withdraw-uncertain@example.test")
+		user := testdb.User(t, pool, "withdraw-uncertain@example.test")
 		job := insertJobForTest(t, pool, "withdraw-uncertain")
 		var queueID int64
 		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, submit_uncertain_at) VALUES ($1, $2, 'approved', now()) RETURNING id`, user, job).Scan(&queueID); err != nil {

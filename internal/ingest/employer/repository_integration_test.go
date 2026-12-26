@@ -13,7 +13,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ingest/employer"
@@ -29,7 +28,7 @@ func TestListPending_IncludesCurrentWebsiteAndKeepsUnknownCompanies(t *testing.T
 		{"known", "https://known.test"},
 		{"unknown", ""},
 	} {
-		id := seedUser(t, pool, "hr@"+tc.slug+".test")
+		id := testdb.User(t, pool, "hr@"+tc.slug+".test")
 		if _, err := repo.InsertPending(ctx, id, tc.slug, tc.slug, "hr@"+tc.slug+".test"); err != nil {
 			t.Fatal(err)
 		}
@@ -57,21 +56,11 @@ func TestListPending_IncludesCurrentWebsiteAndKeepsUnknownCompanies(t *testing.T
 	}
 }
 
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
-
 func TestInsertPending_SecondClaimBySameUser_IsAlreadyHasAccount(t *testing.T) {
 	pool := testdb.Pool(t)
 	repo := employer.NewQueriesRepository(db.New(pool), pool)
 	ctx := context.Background()
-	userID := seedUser(t, pool, "founder@acme.test")
+	userID := testdb.User(t, pool, "founder@acme.test")
 
 	if _, err := repo.InsertPending(ctx, userID, "acme", "Acme", "founder@acme.test"); err != nil {
 		t.Fatalf("first InsertPending: %v", err)
@@ -85,8 +74,8 @@ func TestInsertPending_SecondClaimOnSameSlug_IsCompanyAlreadyClaimed(t *testing.
 	pool := testdb.Pool(t)
 	repo := employer.NewQueriesRepository(db.New(pool), pool)
 	ctx := context.Background()
-	userA := seedUser(t, pool, "founder@acme.test")
-	userB := seedUser(t, pool, "other@acme.test")
+	userA := testdb.User(t, pool, "founder@acme.test")
+	userB := testdb.User(t, pool, "other@acme.test")
 
 	if _, err := repo.InsertPending(ctx, userA, "acme", "Acme", "founder@acme.test"); err != nil {
 		t.Fatalf("first InsertPending: %v", err)

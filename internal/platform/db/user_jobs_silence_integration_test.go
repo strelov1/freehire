@@ -15,6 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // applyAt records an application dated at, the state every test here starts from.
@@ -89,7 +91,7 @@ func TestLastActivityFallsBackToTheApplyDate(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 
-	uid := seedAPIKeyUser(t, pool, "silence-nomail@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-nomail@example.test")
 	jid := insertJob(t, pool, "silence-1")
 	applied := time.Now().Add(-30 * 24 * time.Hour).UTC().Truncate(time.Second)
 	applyAt(t, q, uid, jid, applied)
@@ -110,7 +112,7 @@ func TestLastActivityMovesForwardWithMail(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 
-	uid := seedAPIKeyUser(t, pool, "silence-mail@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-mail@example.test")
 	jid := insertJob(t, pool, "silence-2")
 	applied := time.Now().Add(-30 * 24 * time.Hour).UTC().Truncate(time.Second)
 	applyAt(t, q, uid, jid, applied)
@@ -132,7 +134,7 @@ func TestLastActivityIgnoresUnlinkedAndDeletedMail(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 
-	uid := seedAPIKeyUser(t, pool, "silence-ignore@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-ignore@example.test")
 	jid := insertJob(t, pool, "silence-3")
 	other := insertJob(t, pool, "silence-3-other")
 	applied := time.Now().Add(-30 * 24 * time.Hour).UTC().Truncate(time.Second)
@@ -160,7 +162,7 @@ func TestPendingSuggestionClearsOnceConfirmed(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "silence-confirm@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-confirm@example.test")
 	jid := insertJob(t, pool, "silence-4")
 	applyAt(t, q, uid, jid, time.Now().Add(-30*24*time.Hour).UTC().Truncate(time.Second))
 
@@ -192,7 +194,7 @@ func TestLastActivityNullForNonApplications(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 
-	uid := seedAPIKeyUser(t, pool, "silence-saved@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-saved@example.test")
 	jid := insertJob(t, pool, "silence-5")
 	if _, err := q.SaveJob(context.Background(), SaveJobParams{UserID: uid, JobID: jid}); err != nil {
 		t.Fatalf("SaveJob: %v", err)
@@ -216,7 +218,7 @@ func TestAFollowUpDoesNotStopTheSilenceClock(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 
-	uid := seedAPIKeyUser(t, pool, "silence-followup@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-followup@example.test")
 	jid := insertJob(t, pool, "silence-followup-1")
 	applied := time.Now().Add(-24 * 24 * time.Hour).UTC().Truncate(time.Second)
 	applyAt(t, q, uid, jid, applied)
@@ -251,7 +253,7 @@ func TestFollowUpIsRefusedForANonApplication(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 
-	uid := seedAPIKeyUser(t, pool, "silence-followup-2@example.test")
+	uid := testdb.VerifiedUser(t, pool, "silence-followup-2@example.test")
 	jid := insertJob(t, pool, "silence-followup-2")
 	if _, err := q.SaveJob(context.Background(), SaveJobParams{UserID: uid, JobID: jid}); err != nil {
 		t.Fatalf("save: %v", err)

@@ -403,7 +403,6 @@ func runServer(cfg config.Settings) error {
 		SupportLLM:                     supportLLM,
 		SupportReplyTo:                 cfg.OnboardingReplyTo,
 		TypesafeAPIKey:                 cfg.TypesafeAPIKey,
-		AssistantMaxSteps:              cfg.AssistantMaxSteps,
 		AssistantMaxPrompt:             cfg.AssistantMaxPrompt,
 		LLMKeys:                        llmKeys,
 		Speech:                         speechClient,

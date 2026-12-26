@@ -50,8 +50,11 @@ ORDER BY id;
 -- all its company, which most adapters copy onto every posting. A retired board still names
 -- the employer of the postings crawled under it, so it answers too, after a live one;
 -- 'rejected' never does, since no crawl ever read it. Case-insensitive like the identity key.
+-- A region preserves the requested API residency when a provider shares a board slug across
+-- regions; NULL takes any region.
 SELECT * FROM boards
 WHERE provider = sqlc.arg(provider) AND lower(board) = lower(sqlc.arg(board))
+  AND (sqlc.narg(region)::text IS NULL OR region = sqlc.narg(region))
   AND status IN ('pending', 'active', 'retired')
 ORDER BY status = 'retired', id DESC
 LIMIT 1;

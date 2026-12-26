@@ -24,11 +24,7 @@ import (
 func liveService(t *testing.T) (*moderation.Service, *pgxpool.Pool, int64) {
 	t.Helper()
 	pool := testdb.Pool(t)
-	var actorID int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ('moderator@example.test') RETURNING id`).Scan(&actorID); err != nil {
-		t.Fatalf("insert moderator: %v", err)
-	}
+	actorID := testdb.User(t, pool, "moderator@example.test")
 	return moderation.New(moderation.NewQueriesRepository(db.New(pool), pool, 1)), pool, actorID
 }
 

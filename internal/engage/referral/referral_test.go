@@ -167,7 +167,7 @@ func newService(repo *fakeRepo, pinger *fakePinger) *Service {
 }
 
 func newServiceWithBlobs(repo *fakeRepo, pinger *fakePinger, blobs blobstore.Store) *Service {
-	return New(repo, pinger, blobs, Config{CabinetURL: "https://freehire.me/my/referrals"})
+	return New(repo, pinger, blobs, "https://freehire.me/my/referrals")
 }
 
 // ownedOffer is a stored offer belonging to userID, carrying a proof object.
