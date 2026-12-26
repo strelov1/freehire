@@ -131,10 +131,7 @@ func TestClearancejobsReadsOnlyLivePostingsAboveTheBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 3 || !byID["300"].SeenRefresh || byID["100"].ExternalID != "" || byID["200"].ExternalID != "" {
 		t.Fatalf("jobs = %+v, want 300 refreshed and 400/500 read, 100/200 untouched", jobs)
 	}
