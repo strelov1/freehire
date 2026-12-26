@@ -13,19 +13,24 @@ import (
 // Brazilian one. Answering needs the posting's country, which a topic does not carry.
 // Narrow in kind: only authorization depends on a fact the bank lacks. Complete in wording:
 // internal/api/atsapply parks every question this list matches before it reads the bank, so a
-// phrasing missing here ("Are you eligible to work...", the British "authorised", "work
-// permit") is recalled from the bank like any other question.
+// phrasing missing here ("Are you legally allowed to work...", "Working Rights") is recalled
+// from the bank, or answered by the model, like any other question.
 //
 // Every recalling surface (internal/api/atsapply, internal/ai/autofillagent) asks
 // Recallable.
 var workAuthorizationTerms = []string{
-	"authoriz", "authoris", "eligib", "work permit", "permit to work", "right to work",
-	"legally entitled to work", "sponsor", "visa",
+	"authoriz", "authoris", "eligib", "sponsor", "visa", "work permit",
+	"immigration support", "immigration assistance", "immigration case",
+	"right to work", "rights to work", "working rights", "work rights", "right to live", "right to reside",
+	"permit to work", "permission to work", "permissions to work", "permitted to work in",
+	"allowed to work in", "legally allowed to work",
+	"entitled to work", "entitlement to work",
+	"legally work", "legally able to work", "legally available to work",
 }
 
 // IsWorkAuthorization reports whether a question asks about the candidate's right to work.
 func IsWorkAuthorization(question string) bool {
-	lower := strings.ToLower(question)
+	lower := strings.ReplaceAll(strings.ToLower(question), "-", " ")
 	return slices.ContainsFunc(workAuthorizationTerms, func(term string) bool {
 		return strings.Contains(lower, term)
 	})

@@ -39,6 +39,32 @@ func TestIsSensitiveLabel_CatchesAuthorizationToWorkPhrasing(t *testing.T) {
 	}
 }
 
+// Every wording is from a real form (2026-12-26). A false claim to a citizenship can cost the
+// candidate a visa.
+func TestIsSensitiveLabel_CatchesCitizenshipAndImmigrationStanding(t *testing.T) {
+	labels := []string{
+		"Are you a U.S. Citizen?",
+		"Citizenship Status",
+		"Are you a 'US person' within the meaning of the US export control regulations (ITAR / EAR)?",
+		"U.S. Person status per ITAR",
+		"Do you have a green card?",
+		"Are you any of the following “protected individual(s)” as defined in the Immigration and Naturalization Act, 8 U.S.C. 1324b(a)(3)?",
+		"Do you require a work pass to work in Singapore?",
+		"Work Status",
+		"What is your immigration status for the Cayman Islands?",
+		"Are you able to work in the United States?",
+		"Are you currently on OPT or CPT?",
+		"Are you currently in a period of Optional Practical Training (OPT)?",
+		"Are you an alien illegally or unlawfully in the United States?",
+		"Will you now or in the future require BambooHR to file a petition or application for employment-based status on your behalf?",
+	}
+	for _, label := range labels {
+		if !isSensitiveLabel(label) {
+			t.Errorf("isSensitiveLabel(%q) = false, want true", label)
+		}
+	}
+}
+
 func TestIsSensitiveLabel_LeavesOrdinaryQuestionsAlone(t *testing.T) {
 	labels := []string{
 		"Where did you first hear about this role?",
@@ -46,6 +72,8 @@ func TestIsSensitiveLabel_LeavesOrdinaryQuestionsAlone(t *testing.T) {
 		"Why do you want to work here?",
 		"What is your LinkedIn profile?",
 		"Please describe a project you're proud of.",
+		"What would you like to tell us personally?",
+		"Do you have hands-on options trading experience?",
 	}
 	for _, label := range labels {
 		if isSensitiveLabel(label) {
