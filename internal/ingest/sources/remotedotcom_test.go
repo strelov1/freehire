@@ -236,10 +236,7 @@ func TestRemotedotcomFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 		t.Errorf("fetched posting pages %v, want %v (the seen one costs no request)", fake.gotPostings, want)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if got := byID["senior-backend-developer-j1a"]; got.Description != "<p>Build services.</p>" || got.SeenRefresh {
 		t.Errorf("unseen posting: Description=%q SeenRefresh=%v", got.Description, got.SeenRefresh)
 	}
@@ -275,10 +272,7 @@ func TestRemotedotcomFetchNewGatedSkipsBodiesForCoveredEmployers(t *testing.T) {
 		t.Errorf("fetched posting pages %v, want %v (the covered employer costs no request)", fake.gotPostings, want)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 — a covered posting is still yielded, just body-less", len(jobs))
 	}
