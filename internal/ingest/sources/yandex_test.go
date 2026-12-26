@@ -70,10 +70,7 @@ func TestYandexCursorPaginatesAndMapsDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (redirect_url and fast_track items skipped, 2 pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["111"]
 	if !ok {

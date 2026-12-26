@@ -55,7 +55,9 @@ const ROUTE_LIMITS = {
   // 2026-12-16: followed job titles reach the profile filters (the title query, the
   // encoded-length budgets) and the profile store; 203.2 kB: the measured 202.19 kB plus
   // ~1 kB of room.
-  '/onboarding': 203_200,
+  // 2026-12-26: the contact and screening stores read what is stored and send only what the person
+  // changed; 204.2 kB: the measured 203.24 kB plus ~1 kB of room.
+  '/onboarding': 204_200,
   // The expanded skill catalogue measures 316.49 kB on this route.
   // 2026-12-10: the events section adds its API methods to the shared client and its link to
   // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.

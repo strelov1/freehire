@@ -63,8 +63,8 @@ func TestUKGReadySalaryPeriod(t *testing.T) {
 		"WEEK": "", "": "", "FORTNIGHT": "",
 	}
 	for in, want := range cases {
-		if got := ukgreadySalaryPeriod(in); got != want {
-			t.Errorf("ukgreadySalaryPeriod(%q) = %q, want %q", in, got, want)
+		if got := schemaSalaryPeriod(in); got != want {
+			t.Errorf("schemaSalaryPeriod(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

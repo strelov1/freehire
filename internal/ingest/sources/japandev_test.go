@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -15,16 +14,6 @@ const japanDevLeaf = "https://japan-dev.com/cdn/sitemaps/sitemap.xml"
 
 func japanDevIndexXML() string {
 	return `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>` + japanDevLeaf + `</loc></sitemap></sitemapindex>`
-}
-
-func japanDevURLSet(urls ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, u := range urls {
-		fmt.Fprintf(&b, "<url><loc>%s</loc></url>", u)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
 }
 
 type japanDevTestJob struct {
@@ -104,7 +93,7 @@ func japanDevPage(j japanDevTestJob) string {
 
 func japanDevFixture(jobURL, detail string) *routedHTTP {
 	return (&routedHTTP{}).
-		route("/cdn/sitemaps/sitemap.xml", japanDevURLSet(jobURL)).
+		route("/cdn/sitemaps/sitemap.xml", urlsetXML(jobURL)).
 		route("/sitemap.xml", japanDevIndexXML()).
 		route(jobURL, detail)
 }
@@ -166,7 +155,7 @@ func TestJapanDevSeenPostingSkipsDetail(t *testing.T) {
 		jobURL = "https://japan-dev.com/jobs/acme/" + id
 	)
 	http := (&routedHTTP{}).
-		route("/cdn/sitemaps/sitemap.xml", japanDevURLSet(jobURL)).
+		route("/cdn/sitemaps/sitemap.xml", urlsetXML(jobURL)).
 		route("/sitemap.xml", japanDevIndexXML()).
 		routeErr(jobURL, errors.New("detail must not be requested"))
 	jobs, err := NewJapanDev(http).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(got string) bool { return got == id })
@@ -204,7 +193,7 @@ func TestJapanDevFailedNewDetailIsDeferred(t *testing.T) {
 		goodURL = "https://japan-dev.com/jobs/acme/" + goodID
 	)
 	http := (&routedHTTP{}).
-		route("/cdn/sitemaps/sitemap.xml", japanDevURLSet(badURL, goodURL)).
+		route("/cdn/sitemaps/sitemap.xml", urlsetXML(badURL, goodURL)).
 		route("/sitemap.xml", japanDevIndexXML()).
 		routeErr(badURL, errors.New("temporary refusal")).
 		route(goodURL, japanDevPage(japanDevTestJob{Title: "Platform Engineer", Slug: goodID, Company: "Acme", Location: "Tokyo", Body: "<p>Operate systems.</p>"}))

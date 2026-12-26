@@ -23,7 +23,7 @@ Requests to the job sites are answered inside the browser, and production is nev
 export VERIFY_API_PORT=18630   # any free port; the web server takes the next one
 EXTENSION_REDIRECT_ALLOWLIST=ebhfafmnihndlaoibgjnfjhkjlnaencj \
   .agents/skills/verify-freehire/stack.sh up
-node .agents/skills/verify-extension/headless.mjs \
+sh scripts/heavy.sh node .agents/skills/verify-extension/headless.mjs \
   .agents/skills/verify-extension/journeys/contact-fields.mjs
 .agents/skills/verify-freehire/stack.sh down
 ```

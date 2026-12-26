@@ -69,10 +69,7 @@ func TestTaleezHydratesNewPostingsAndRefreshesSeen(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want the refreshed posting and the hydrated one (the 404 is gone)", jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID["fmudc"]; !r.SeenRefresh || r.URL != "https://taleez.com/apply/fmudc" {
 		t.Errorf("seen posting = %+v, want a SeenRefresh at its URL", r)
 	}

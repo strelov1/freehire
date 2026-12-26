@@ -30,6 +30,9 @@ func DecodeText(s string) string {
 // decodeCode returns the character a code stands for, and an unknown code as it is. Of an unknown
 // name html.UnescapeString would still decode a known beginning: "&ltd;" would become "<d;".
 func decodeCode(code string) string {
+	if code == "&Amp;" { // WhatJobs capitalises every word of a name, the code included
+		return "&"
+	}
 	if c := html.UnescapeString(code); c == ";" || !strings.HasSuffix(c, ";") {
 		return c
 	}

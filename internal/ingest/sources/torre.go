@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"log"
-	"math"
 	"strings"
 	"sync/atomic"
 	"unicode"
@@ -25,12 +24,7 @@ import (
 // search moved into the app under /app, which robots.txt disallows; the sitemaps and /post/
 // pages are what robots.txt leaves open. See the Torre traps in AGENTS.md.
 type torre struct {
-	http torreHTTP
-}
-
-type torreHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const torreSitemapIndexURL = "https://torre.ai/sitemap-index.xml"
@@ -39,7 +33,7 @@ const torreSitemapIndexURL = "https://torre.ai/sitemap-index.xml"
 // title. Only the id is the external id; some sitemap entries carry no slug at all.
 var torrePostRE = regexp.MustCompile(`^https://torre\.ai/post/([A-Za-z0-9]+)(?:-[^/?#]*)?$`)
 
-func NewTorre(c torreHTTP) Source { return torre{http: c} }
+func NewTorre(c sitemapBoardHTTP) Source { return torre{http: c} }
 
 func (torre) Provider() string { return "torre" }
 func (torre) Boardless()       {}
@@ -179,7 +173,7 @@ func (p torrePosting) toJob(l torreListing) (Job, bool) {
 		Company:        company,
 		Description:    description,
 		PostedAt:       NotFuture(parseRFC3339(strings.TrimSpace(p.DatePosted))),
-		EmploymentType: torreEmploymentType(p.EmploymentType),
+		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
 	}
 	p.place(&job)
 	p.salary(&job)
@@ -236,7 +230,7 @@ func (p torrePosting) salary(job *Job) {
 	}
 	period := torreSalaryPeriods[strings.ToUpper(strings.TrimSpace(b.Value.UnitText))]
 	currency := strings.ToUpper(strings.TrimSpace(b.Currency))
-	lo, hi := torreBound(b.Value.MinValue), torreBound(b.Value.MaxValue)
+	lo, hi := golangJobsSalaryPart(b.Value.MinValue), golangJobsSalaryPart(b.Value.MaxValue)
 	if lo != nil && hi != nil && *lo == 1 && *hi == 1000 {
 		return
 	}
@@ -244,40 +238,6 @@ func (p torrePosting) salary(job *Job) {
 		return
 	}
 	job.SalaryMin, job.SalaryMax, job.SalaryCurrency, job.SalaryPeriod = lo, hi, currency, period
-}
-
-func torreBound(v *float64) *int {
-	if v == nil || *v <= 0 {
-		return nil
-	}
-	n := int(math.Round(*v))
-	return &n
-}
-
-// torreEmploymentType maps the first schema.org employmentType the posting states onto
-// vocab.EmploymentTypeValues. The field is a list ("CONTRACTOR", "PART_TIME").
-func torreEmploymentType(raw json.RawMessage) string {
-	var many []string
-	if json.Unmarshal(raw, &many) != nil {
-		var one string
-		if json.Unmarshal(raw, &one) != nil {
-			return ""
-		}
-		many = []string{one}
-	}
-	for _, t := range many {
-		switch strings.ToUpper(strings.TrimSpace(t)) {
-		case "FULL_TIME":
-			return "full_time"
-		case "PART_TIME":
-			return "part_time"
-		case "CONTRACTOR", "TEMPORARY":
-			return "contract"
-		case "INTERN":
-			return "internship"
-		}
-	}
-	return ""
 }
 
 // torreUnescape undoes the second string escaping Torre applies to the JobPosting description: once

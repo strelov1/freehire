@@ -3,7 +3,8 @@
 // Neither the owner's Chrome nor production is touched. See "Without the owner's Chrome" in
 // SKILL.md.
 //
-//   VERIFY_API_PORT=<port> node .agents/skills/verify-extension/headless.mjs <journey.mjs> [...]
+//   VERIFY_API_PORT=<port> sh scripts/heavy.sh \
+//     node .agents/skills/verify-extension/headless.mjs <journey.mjs> [...]
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

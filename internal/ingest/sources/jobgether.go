@@ -273,25 +273,15 @@ func (p jobgetherPosting) countryCodes() []string {
 // attribute, a JSON object the apply button is rendered from. A posting applied for on Jobgether
 // itself (isEasyApply) has no destination of ours to record.
 func jobgetherApplyURL(root *xhtml.Node) string {
-	var raw string
-	walk(root, func(n *xhtml.Node) bool {
-		if raw != "" {
-			return false
-		}
-		if n.Type == xhtml.ElementNode && n.Data == "body" {
-			raw = Attr(n, "data-offer")
-			return false
-		}
-		return true
-	})
-	if raw == "" {
+	body := firstByTag(root, "body")
+	if body == nil {
 		return ""
 	}
 	var offer struct {
 		ApplyURL    string `json:"applyUrl"`
 		IsEasyApply bool   `json:"isEasyApply"`
 	}
-	if json.Unmarshal([]byte(raw), &offer) != nil || offer.IsEasyApply {
+	if json.Unmarshal([]byte(Attr(body, "data-offer")), &offer) != nil || offer.IsEasyApply {
 		return ""
 	}
 	u, err := url.Parse(strings.TrimSpace(offer.ApplyURL))

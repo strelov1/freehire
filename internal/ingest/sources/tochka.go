@@ -26,13 +26,7 @@ import (
 // The site's TLS certificate chains to the Russian Trusted Root CA, so the adapter is handed
 // the client from NewRussianTrustedRootClient rather than the shared one.
 type tochka struct {
-	http tochkaHTTP
-}
-
-// tochkaHTTP is the transport tochka needs: the XML sitemap plus HTML vacancy pages.
-type tochkaHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const (
@@ -41,7 +35,7 @@ const (
 )
 
 // NewTochka builds the Tochka Bank adapter over the given HTTP client.
-func NewTochka(c tochkaHTTP) Source { return tochka{http: c} }
+func NewTochka(c sitemapBoardHTTP) Source { return tochka{http: c} }
 
 func (tochka) Provider() string { return "tochka" }
 

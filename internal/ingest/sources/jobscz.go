@@ -34,16 +34,11 @@ import (
 // in the browser from an API robots.txt disallows. Such a posting has no body this adapter may
 // read, so it is not yielded. See providers/jobscz.md.
 type jobscz struct {
-	http jobsczGetter
+	http HeaderTextGetter // the pages, with the bucket cookie attached
 	// detailBudget bounds one run's detail reads; non-positive takes jobsczDetailBudget.
 	detailBudget int
 	// now stamps the run, which picks the rotating share of the detail budget.
 	now func() time.Time
-}
-
-// jobsczGetter is the one transport a crawl needs: the pages, with the bucket cookie attached.
-type jobsczGetter interface {
-	GetTextWithHeaders(ctx context.Context, url string, headers map[string]string) (string, error)
 }
 
 const (
@@ -102,12 +97,12 @@ var jobsczRegions = []string{
 }
 
 // NewJobsCz builds the Jobs.cz adapter over g.
-func NewJobsCz(g jobsczGetter) Source {
+func NewJobsCz(g HeaderTextGetter) Source {
 	return jobscz{http: g, now: time.Now}
 }
 
 // pacedJobsCz holds the listing and the page reads of a run to one limiter.
-func pacedJobsCz(g jobsczGetter) Source {
+func pacedJobsCz(g HeaderTextGetter) Source {
 	return NewJobsCz(jobsczPacer{
 		inner:   g,
 		limiter: rate.NewLimiter(rate.Every(jobsczRequestPeriod), jobsczRequestBurst),
@@ -138,7 +133,7 @@ func jobsCzRedirect(req *http.Request, via []*http.Request) error {
 }
 
 type jobsczPacer struct {
-	inner   jobsczGetter
+	inner   HeaderTextGetter
 	limiter waiter
 }
 
@@ -173,17 +168,12 @@ func (s jobscz) FetchNew(ctx context.Context, _ CompanyEntry, seen func(external
 // get asks for a page, asking again when the edge answers a failure.
 func (s jobscz) get(ctx context.Context, u string) (string, error) {
 	var page string
-	err := retryWhile(ctx, jobsczPageRetries, jobsczRetryBackoff, jobsczRefused, func() error {
+	err := retryWhile(ctx, jobsczPageRetries, jobsczRetryBackoff, isRefused, func() error {
 		var err error
 		page, err = s.http.GetTextWithHeaders(ctx, u, jobsczHeaders)
 		return err
 	})
 	return page, err
-}
-
-func jobsczRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == 403 || se.Code == 429 || se.Code >= 500)
 }
 
 // jobsczItem is one listing card, reduced to what the adapter reads.

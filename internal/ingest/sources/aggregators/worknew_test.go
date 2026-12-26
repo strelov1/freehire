@@ -5,9 +5,10 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
-	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -39,10 +40,7 @@ func (f *worknewFake) GetXML(_ context.Context, u string, v any) error {
 	if f.sitemapBody != nil {
 		return xml.Unmarshal(f.sitemapBody, v)
 	}
-	b, err := os.ReadFile("testdata/worknew/sitemap.xml")
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/worknew/sitemap.xml"))
 	return xml.Unmarshal(b, v)
 }
 
@@ -65,10 +63,7 @@ func (f *worknewFake) PostJSON(_ context.Context, u string, body, v any) error {
 	if f.detailErr != nil {
 		return f.detailErr
 	}
-	b, err := os.ReadFile("testdata/worknew/details.json")
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/worknew/details.json"))
 	var all map[string]json.RawMessage
 	if err := json.Unmarshal(b, &all); err != nil {
 		f.t.Fatal(err)
@@ -88,14 +83,6 @@ func newTestWorkNew(t *testing.T) (worknew, *worknewFake) {
 	return s, fake
 }
 
-func worknewByID(jobs []kit.Job) map[string]kit.Job {
-	out := make(map[string]kit.Job, len(jobs))
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestWorkNewEmptySitemapFailsTheCrawl(t *testing.T) {
 	s, fake := newTestWorkNew(t)
 	fake.sitemapBody = []byte(`<urlset><url><loc>https://www.worknew.co/</loc></url></urlset>`)
@@ -104,23 +91,15 @@ func TestWorkNewEmptySitemapFailsTheCrawl(t *testing.T) {
 	}
 }
 
-func keys(m map[string]kit.Job) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
-}
-
 func TestWorkNewMapsOpenPostings(t *testing.T) {
 	s, _ := newTestWorkNew(t)
 	jobs, err := s.FetchNew(context.Background(), kit.CompanyEntry{Provider: "worknew"}, func(string) bool { return false })
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := worknewByID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 4 {
-		t.Fatalf("jobs = %d %v, want the 4 open postings (closed status, missing record and non-record URLs dropped)", len(jobs), keys(got))
+		t.Fatalf("jobs = %d %v, want the 4 open postings (closed status, missing record and non-record URLs dropped)", len(jobs), slices.Collect(maps.Keys(got)))
 	}
 
 	k := got["recDxYZBvMpyjNSvv"]

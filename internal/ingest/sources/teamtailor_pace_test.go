@@ -50,7 +50,7 @@ func TestTeamtailorPacedInBothWirings(t *testing.T) {
 }
 
 // unwrapTeamtailorGetter reaches the HTMLGetter the adapter was built over.
-func unwrapTeamtailorGetter(s Source) teamtailorHTTP {
+func unwrapTeamtailorGetter(s Source) sitemapBoardHTTP {
 	tt, ok := s.(teamtailor)
 	if !ok {
 		return nil

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 )
@@ -11,20 +10,11 @@ import (
 // few of its entries; each vacancy page keeps its ld+json and, verbatim, the flight row
 // holding the vacancy object plus every text row its "$N" references point into.
 
-func tochkaFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	return string(b)
-}
-
 func tochkaFake(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
-		route("sitemap.xml", tochkaFixture(t, "tochka_sitemap.xml")).
-		route("/vacancies/catalog/analyst-dnk/", tochkaFixture(t, "tochka_vacancy_analyst.html")).
-		route("/vacancies/catalog/menedzher-po-prodazham-vyezdnye-vstrechi-kaluga/", tochkaFixture(t, "tochka_vacancy_kaluga.html"))
+		route("sitemap.xml", readFixture(t, "testdata/tochka_sitemap.xml")).
+		route("/vacancies/catalog/analyst-dnk/", readFixture(t, "testdata/tochka_vacancy_analyst.html")).
+		route("/vacancies/catalog/menedzher-po-prodazham-vyezdnye-vstrechi-kaluga/", readFixture(t, "testdata/tochka_vacancy_kaluga.html"))
 }
 
 func TestTochkaFetchMapsSitemapVacancies(t *testing.T) {
@@ -36,10 +26,7 @@ func TestTochkaFetchMapsSitemapVacancies(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2 (only /vacancies/catalog/<slug>/ entries)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	a := byID["analyst-dnk"]
 	if a.Title != "Senior продуктовый аналитик" {
@@ -178,11 +165,11 @@ func TestTochkaFollowsASitemapIndex(t *testing.T) {
 		`<sitemap><loc>https://hr.tochka.com/sitemap-vacancies.xml</loc></sitemap></sitemapindex>`
 	newFake := func() *routedHTTP {
 		return (&routedHTTP{}).
-			route("/vacancies/catalog/analyst-dnk/", tochkaFixture(t, "tochka_vacancy_analyst.html")).
-			route("/vacancies/catalog/menedzher-po-prodazham-vyezdnye-vstrechi-kaluga/", tochkaFixture(t, "tochka_vacancy_kaluga.html"))
+			route("/vacancies/catalog/analyst-dnk/", readFixture(t, "testdata/tochka_vacancy_analyst.html")).
+			route("/vacancies/catalog/menedzher-po-prodazham-vyezdnye-vstrechi-kaluga/", readFixture(t, "testdata/tochka_vacancy_kaluga.html"))
 	}
 
-	fake := newFake().route("sitemap-vacancies.xml", tochkaFixture(t, "tochka_sitemap.xml")).route("sitemap.xml", index)
+	fake := newFake().route("sitemap-vacancies.xml", readFixture(t, "testdata/tochka_sitemap.xml")).route("sitemap.xml", index)
 	jobs, err := NewTochka(fake).Fetch(context.Background(), CompanyEntry{})
 	if err != nil || len(jobs) != 2 {
 		t.Fatalf("jobs, err = %d, %v; want both vacancies through the index", len(jobs), err)

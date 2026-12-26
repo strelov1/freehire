@@ -48,14 +48,6 @@ func kalibrrFetch(t *testing.T, board string, mutate func(map[string]any)) ([]Jo
 	return jobs, f, err
 }
 
-func kalibrrByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestKalibrrFetchMapsTheBoard(t *testing.T) {
 	jobs, f, err := kalibrrFetch(t, "Indonesia", nil)
 	if err != nil {
@@ -69,7 +61,7 @@ func TestKalibrrFetchMapsTheBoard(t *testing.T) {
 		q.Get("limit") != "2000" || q.Get("offset") != "0" {
 		t.Errorf("query: %v", q)
 	}
-	byID := kalibrrByID(jobs)
+	byID := jobsByID(jobs)
 
 	bca := byID["196084"]
 	if bca.Title != "IT ENGINEER" || bca.Company != "PT Bank Central Asia Tbk" || !bca.IsTechHint {
@@ -111,7 +103,7 @@ func TestKalibrrSalaryAndSharedLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := kalibrrByID(jobs)
+	byID := jobsByID(jobs)
 	m := byID["263258"]
 	if m.SalaryMin == nil || *m.SalaryMin != 100000 || m.SalaryMax == nil || *m.SalaryMax != 150000 ||
 		m.SalaryCurrency != "PHP" || m.SalaryPeriod != "month" {

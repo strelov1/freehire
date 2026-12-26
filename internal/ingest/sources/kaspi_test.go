@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -19,23 +18,14 @@ const (
 	kaspiPartner = "https://job.kaspi.kz/vacancy/menedzher-po-privlecheniyu-partnerov"
 )
 
-func kaspiFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/kaspi/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 // kaspiFake routes the sitemap and every page fixture except the slugs named in skip.
 func kaspiFake(t *testing.T, skip ...string) *routedHTTP {
 	t.Helper()
-	fake := (&routedHTTP{}).route("/sitemap/vacancies.xml", kaspiFixture(t, "sitemap.xml"))
+	fake := (&routedHTTP{}).route("/sitemap/vacancies.xml", readFixture(t, "testdata/kaspi/sitemap.xml"))
 	for _, u := range []string{kaspiDBA, kaspiGid, kaspiJava, kaspiPartner} {
 		slug := kaspiVacancyID(u)
 		if !slices.Contains(skip, slug) {
-			fake.route(u, kaspiFixture(t, slug+".html"))
+			fake.route(u, readFixture(t, "testdata/kaspi/"+slug+".html"))
 		}
 	}
 	return fake
@@ -49,10 +39,7 @@ func kaspiFetch(t *testing.T, fake *routedHTTP) map[string]Job {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	return byID
 }
 
