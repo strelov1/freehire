@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -152,6 +153,18 @@ func TestOJCPSearchRunsTheSameQueryThePublicSearchRuns(t *testing.T) {
 	}
 	if fake.got.Limit != 20 || fake.got.Offset != 40 {
 		t.Errorf("page = %d/%d, want 20/40", fake.got.Limit, fake.got.Offset)
+	}
+}
+
+func TestOJCPSearchTakesACityAndItsCountryAsOnePlace(t *testing.T) {
+	fake := &fakeSearcher{}
+
+	doPost(t, ojcpApp(fake, fakeOJCPStore{}), "/ojcp/v1/search",
+		`{"location":{"city":"Paris","country":"US"}}`)
+
+	want := [][]string{{`cities = "Paris"`}, {`countries = "us"`}}
+	if got, _ := fake.got.Filter.([][]string); !slices.EqualFunc(got, want, slices.Equal[[]string]) {
+		t.Errorf("filter = %v, want both to hold: %v", fake.got.Filter, want)
 	}
 }
 
