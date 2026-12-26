@@ -169,7 +169,7 @@ func TestProfessionTruncatedSitemapFailsTheBoard(t *testing.T) {
 				_, _ = io.WriteString(w, sitemap)
 			}))
 			defer srv.Close()
-			c := newSingleUseConnClient()
+			c := NewSingleUseConnClient()
 			c.httpClient, c.maxRetries, c.backoff = srv.Client(), 0, nil
 			src := NewProfession(c).(profession)
 			src.index = &professionIndex{sitemaps: map[string]string{"itdev": srv.URL}}

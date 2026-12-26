@@ -4,36 +4,25 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
-
-	"golang.org/x/net/html"
 )
 
-// homerunFixture reads a document captured on 2026-10-25, long styles cut: autokan's feed (four
+// testdata/homerun holds documents captured on 2026-10-25, long styles cut: autokan's feed (four
 // vacancies on the employer's own domain, werkenbijautokan.nl, two of them located by the
 // employer as "Hybride" and "Remote") with each vacancy's page; bluegem's lobster-consultant, a
 // page whose JobPosting states TELECOMMUTE; and acato's new-business-developer, whose office has
 // no address and whose page carries an empty ld+json block.
-func homerunFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/homerun/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 var homerunAutokanPages = []string{"sales-ondersteuning", "front-end-developer", "student-bijbaan-3", "sales-medewerker-remote-3"}
 
 func homerunAutokanHTTP(t *testing.T) *routedHTTP {
 	r := &routedHTTP{}
 	for _, p := range homerunAutokanPages {
-		r.route("www.werkenbijautokan.nl/"+p, homerunFixture(t, "posting_autokan_"+p+".html"))
+		r.route("www.werkenbijautokan.nl/"+p, readFixture(t, "testdata/homerun/posting_autokan_"+p+".html"))
 	}
-	return r.route("feed.homerun.co/autokan", homerunFixture(t, "feed_autokan.xml"))
+	return r.route("feed.homerun.co/autokan", readFixture(t, "testdata/homerun/feed_autokan.xml"))
 }
 
 var homerunAutokanEntry = CompanyEntry{Company: "Autokan", Provider: "homerun", Board: "autokan"}
@@ -60,10 +49,7 @@ func TestHomerunMapsAFeedEntryAndItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 4 {
 		t.Fatalf("jobs = %d, want 4", len(byID))
 	}
@@ -91,10 +77,7 @@ func TestHomerunMapsAFeedEntryAndItsPage(t *testing.T) {
 }
 
 func TestHomerunPageStatesTelecommute(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(homerunFixture(t, "posting_bluegem_lobster-consultant.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/homerun/posting_bluegem_lobster-consultant.html")
 	j := Job{Location: "Groningen"}
 	homerunAddPage(&j, root)
 	if !j.Remote || j.WorkMode != "remote" || !slices.Equal(j.Countries, []string{"nl"}) || j.Location != "Groningen" {
@@ -103,10 +86,7 @@ func TestHomerunPageStatesTelecommute(t *testing.T) {
 }
 
 func TestHomerunPageWithoutJobPostingLeavesTheEntry(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(homerunFixture(t, "posting_acato_new-business-developer.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/homerun/posting_acato_new-business-developer.html")
 	j := Job{Location: "Other"}
 	homerunAddPage(&j, root)
 	if j.Location != "Other" || len(j.Countries) != 0 || j.Remote {
@@ -120,16 +100,13 @@ func TestHomerunPageFailures(t *testing.T) {
 	fake := (&routedHTTP{}).
 		routeErr("www.werkenbijautokan.nl/sales-ondersteuning", &StatusError{Method: http.MethodGet, Code: http.StatusTooManyRequests}).
 		routeErr("www.werkenbijautokan.nl/front-end-developer", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound}).
-		route("www.werkenbijautokan.nl/", homerunFixture(t, "posting_autokan_student-bijbaan-3.html")).
-		route("feed.homerun.co/autokan", homerunFixture(t, "feed_autokan.xml"))
+		route("www.werkenbijautokan.nl/", readFixture(t, "testdata/homerun/posting_autokan_student-bijbaan-3.html")).
+		route("feed.homerun.co/autokan", readFixture(t, "testdata/homerun/feed_autokan.xml"))
 	jobs, err := NewHomerun(fake).Fetch(context.Background(), homerunAutokanEntry)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID["job_W4O6B45ovsKe11fvXCMV"]; r.Unreadable || r.Description == "" || r.Location != "Groningen" || len(r.Countries) != 0 {
 		t.Errorf("refused page = %+v, want the feed's entry alone", r)
 	}
