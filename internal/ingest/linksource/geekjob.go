@@ -31,18 +31,6 @@ func (geekjob) Match(u *url.URL) bool {
 	return host(u) == "geekjob.ru" && geekjobVacancyPath.MatchString(u.Path)
 }
 
-// geekjobPosting selects the JobPosting ld+json fields Geekjob publishes.
-type geekjobPosting struct {
-	Title              string `json:"title"`
-	Description        string `json:"description"`
-	DatePosted         string `json:"datePosted"`
-	JobLocationType    string `json:"jobLocationType"`
-	HiringOrganization struct {
-		Name string `json:"name"`
-	} `json:"hiringOrganization"`
-	BaseSalary monetaryAmount `json:"baseSalary"`
-}
-
 // Resolve fetches the vacancy page and parses its JobPosting ld+json. The id comes from the
 // URL path (the page's internal identifier differs and is ignored).
 func (g geekjob) Resolve(ctx context.Context, raw string) (sources.Job, bool, error) {
@@ -66,7 +54,7 @@ func (g geekjob) Resolve(ctx context.Context, raw string) (sources.Job, bool, er
 	if fu, err := url.Parse(final); err != nil || host(fu) != "geekjob.ru" {
 		return sources.Job{}, false, fmt.Errorf("linksource: geekjob link resolved to unexpected host %q", final)
 	}
-	var p geekjobPosting
+	var p salariedPosting
 	if !sources.LDJobPosting(node, &p) {
 		return sources.Job{}, false, fmt.Errorf("linksource: geekjob vacancy %s has no JobPosting ld+json", id)
 	}

@@ -76,7 +76,7 @@ func (s *Service) VoteJob(ctx context.Context, userID int64, slug string, dir Di
 		return Result{}, err
 	}
 	return s.jobTx(ctx, jobID, func(q *db.Queries) (int16, error) {
-		if err := q.LockJobForVote(ctx, jobID); err != nil {
+		if err := q.LockJob(ctx, jobID); err != nil {
 			return 0, err
 		}
 		return q.UpsertJobVote(ctx, db.UpsertJobVoteParams{
@@ -94,7 +94,7 @@ func (s *Service) ClearJob(ctx context.Context, userID int64, slug string) (Resu
 		return Result{}, err
 	}
 	return s.jobTx(ctx, jobID, func(q *db.Queries) (int16, error) {
-		if err := q.LockJobForVote(ctx, jobID); err != nil {
+		if err := q.LockJob(ctx, jobID); err != nil {
 			return 0, err
 		}
 		return 0, q.ClearJobVote(ctx, db.ClearJobVoteParams{UserID: userID, JobID: jobID})
@@ -199,7 +199,7 @@ func (s *Service) jobIDBySlug(ctx context.Context, userID int64, slug string) (i
 }
 
 func (s *Service) requireCompany(ctx context.Context, slug string) error {
-	ok, err := s.q.CompanySlugExists(ctx, slug)
+	ok, err := s.q.CompanyExists(ctx, slug)
 	if err != nil {
 		return err
 	}

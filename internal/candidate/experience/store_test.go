@@ -3,6 +3,8 @@ package experience
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +15,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // fakeRepo is an in-memory owner-scoped Repository, so the Store's rules — sanitize
@@ -138,7 +139,7 @@ func unionSorted(existing, incoming []string) []string {
 	for _, v := range append(append([]string{}, existing...), incoming...) {
 		set[v] = struct{}{}
 	}
-	return stringset.Sorted(set)
+	return slices.Sorted(maps.Keys(set))
 }
 
 func orExisting(existing, incoming string) string {

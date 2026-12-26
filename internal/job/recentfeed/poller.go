@@ -8,22 +8,16 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// Store is the DB dependency Poller needs. *db.Queries satisfies it; tests may
-// supply a fake for anything that does not need real Postgres.
-type Store interface {
-	ClaimRecentFeedOutboxBatch(ctx context.Context, batchSize int32) ([]db.ClaimRecentFeedOutboxBatchRow, error)
-}
-
 // Poller drains recent_feed_outbox on a fixed interval inside the long-lived
 // cmd/server process and publishes the grouped result to a Broadcaster.
 type Poller struct {
-	store       Store
+	store       *db.Queries
 	broadcaster *Broadcaster
 	batchSize   int32
 }
 
 // NewPoller builds a Poller that claims up to batchSize outbox rows per Poll call.
-func NewPoller(store Store, broadcaster *Broadcaster, batchSize int32) *Poller {
+func NewPoller(store *db.Queries, broadcaster *Broadcaster, batchSize int32) *Poller {
 	return &Poller{store: store, broadcaster: broadcaster, batchSize: batchSize}
 }
 

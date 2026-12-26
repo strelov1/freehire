@@ -25,7 +25,6 @@ var frenchCategoryTrades = []aliasEntry{
 	{"pharmacien", "healthcare"},
 	{"preparateur en pharmacie", "healthcare"},
 	{"kinesitherapeute", "healthcare"},
-	{"masseur-kinesitherapeute", "healthcare"},
 	{"kine", "healthcare"},
 	{"orthophoniste", "healthcare"},
 	{"ergotherapeute", "healthcare"},
@@ -154,7 +153,6 @@ var frenchCategoryTrades = []aliasEntry{
 	// sells insurance. A shopping centre is retail.
 	{"centre commercial", "retail"},
 	{"commercial", "sales"},
-	{"technico-commercial", "sales"},
 	// Personal services.
 	{"coiffeur", "personal_services"},
 	{"coiffeurs", "personal_services"},
@@ -167,9 +165,6 @@ var frenchCategoryTrades = []aliasEntry{
 	// Finance and law.
 	{"comptable", "finance"},
 	{"comptables", "finance"},
-	{"aide-comptable", "finance"},
-	{"expert-comptable", "finance"},
-	{"expert comptable", "finance"},
 	{"controleur de gestion", "finance"},
 	{"directeur financier", "finance"},
 	{"responsable financier", "finance"},
@@ -262,6 +257,5 @@ var frenchCategoryTrades = []aliasEntry{
 	{"standardiste", "administration"},
 	{"receptionniste", "administration"}, // the main table's "receptionist"
 	{"administratif", "administration"},
-	{"assistant administratif", "administration"},
 	{"assistant de direction", "administration"},
 }

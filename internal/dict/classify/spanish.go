@@ -2,10 +2,9 @@ package classify
 
 import (
 	"strings"
-	"unicode"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"golang.org/x/text/unicode/norm"
 )
 
 // Spanish titles are not compounds: the role is a HEAD NOUN followed by the field it
@@ -57,24 +56,14 @@ func foldSpanishGender(lower string) string {
 	return strings.Join(strings.Fields(lower), " ")
 }
 
+var spanishOrdinals = strings.NewReplacer("ª", "a", "º", "o")
+
 // foldSpanish prepares a lowercased title for the Spanish tables: the gender forms are
 // cut, the accents dropped ("técnico" → "tecnico", "diseñador" → "disenador") and the
 // ordinal indicators spelled as letters ("1ª" → "1a").
 func foldSpanish(lower string) string {
 	lower = foldSpanishGender(lower)
-	var b strings.Builder
-	for _, r := range norm.NFD.String(lower) {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-		case r == 'ª':
-			b.WriteRune('a')
-		case r == 'º':
-			b.WriteRune('o')
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
+	return spanishOrdinals.Replace(normalize.DropMarks(lower))
 }
 
 // matchSpanishCategory resolves the category of a lowercased title the other tables

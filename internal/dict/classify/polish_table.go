@@ -106,10 +106,7 @@ var polishCategoryTable = []aliasEntry{
 	// sells; a mortgage, a loan or a lease is finance's ("Mortgage Advisor").
 	{"doradc* klient* korporacyjn*", "sales"},
 	{"doradc* klient* biznesow*", "sales"},
-	{"doradczyn* klient* korporacyjn*", "sales"},
-	{"doradczyn* klient* biznesow*", "sales"},
 	{"doradc* ds klient* biznesow*", "sales"},
-	{"doradczyn* ds klient* biznesow*", "sales"},
 	{"doradc* techniczno-handlow*", "sales"},
 	{"doradc* techniczno handlow*", "sales"},
 	{"doradc* ds ubezpieczen*", "sales"},
@@ -155,7 +152,6 @@ var polishCategoryTable = []aliasEntry{
 	// The architects: the security one above, the software and systems ones here, and
 	// "Architect" alone is architecture in the main table too.
 	{"architekt* wnetrz*", "design"},
-	{"architektk* wnetrz*", "design"},
 	{"architekt*", "architecture"},
 	// The analysts, by their field (a bare "Analyst" resolves nothing).
 	{"analityk* danych", "data_analytics"},
@@ -179,7 +175,6 @@ var polishCategoryTable = []aliasEntry{
 	{"administrator* sieci*", "network_engineering"},
 	{"administrator* infrastruktur*", "devops"},
 	{"administrator* system*", "system_administration"},
-	{"administratork* system*", "system_administration"},
 	{"administrator* it", "system_administration"},
 	{"administrator* middleware", "devops"},
 	{"administrowani* system*", "devops"},
@@ -193,7 +188,6 @@ var polishCategoryTable = []aliasEntry{
 	{"sieci teleinformatycznych", "network_engineering"},
 	{"telekomunikacj*", "telecommunications_engineering"},
 	{"inzynier* danych", "data_engineering"},
-	{"inzynierk* danych", "data_engineering"},
 	// The deputy-manager seats of a store and a club are the store's and the club's.
 	{"kierownik* sklep*", "retail"},
 	{"kierowniczk* sklep*", "retail"},
@@ -203,7 +197,6 @@ var polishCategoryTable = []aliasEntry{
 	{"diagnostyk* laboratoryjn*", "healthcare"},
 	{"laboratori* medyczn*", "healthcare"},
 	{"asystent* stomatologiczn*", "healthcare"},
-	{"asystentk* stomatologiczn*", "healthcare"},
 	{"technik* dentystyczn*", "healthcare"},
 	{"techniczk* dentystyczn*", "healthcare"},
 	{"technik* farmaceutyczn*", "healthcare"},
@@ -254,18 +247,13 @@ var polishCategoryTable = []aliasEntry{
 	// Service and the field: the service engineer is industrial engineering, the
 	// service technician a trade ("Service Engineer", "Service Technician").
 	{"inzynier* serwis*", "industrial_engineering"},
-	{"inzynierk* serwis*", "industrial_engineering"},
 	{"technik* serwis*", "skilled_trades"},
 	{"techniczk* serwis*", "skilled_trades"},
 	{"inzynier* jakosci", "industrial_engineering"},
-	{"inzynierk* jakosci", "industrial_engineering"},
 	{"inspektor* kontroli jakosci", "manufacturing"},
 	{"inspektor* jakosci", "manufacturing"},
-	{"inspektork* jakosci", "manufacturing"},
 	{"inzynier* procesu", "industrial_engineering"},
-	{"inzynierk* procesu", "industrial_engineering"},
 	{"inzynier* presales", "solutions_engineering"},
-	{"inzynierk* presales", "solutions_engineering"},
 	{"kosztorysant*", "industrial_engineering"}, // "Estimator"
 	{"geotechnik*", "industrial_engineering"},
 	{"utrzymani* ruchu", "skilled_trades"},
@@ -282,9 +270,7 @@ var polishCategoryTable = []aliasEntry{
 	{"pracownik* gospodarcz*", "personal_services"},
 	// The office: the board's and the office's assistant, the archive, the front desk.
 	{"asystent* zarzad*", "administration"},
-	{"asystentk* zarzad*", "administration"},
 	{"asystent* biur*", "administration"},
-	{"asystentk* biur*", "administration"},
 	{"biur* zarzad*", "administration"},
 	{"obslug* zarzad*", "administration"},
 	{"wsparci* zarzad*", "administration"},
@@ -336,9 +322,7 @@ var polishCategoryTable = []aliasEntry{
 	{"handlowiec", "sales"},
 	{"handlowc*", "sales"},
 	{"przedstawiciel* handlow*", "sales"},
-	{"przedstawicielk* handlow*", "sales"},
 	{"sprzedawc*", "retail"},
-	{"sprzedawczyn*", "retail"},
 	{"kasjer*", "retail"},
 	{"magazynier*", "logistics"},
 	{"kierowc*", "logistics"},
@@ -350,7 +334,6 @@ var polishCategoryTable = []aliasEntry{
 	{"kupiec*", "operations"}, // the buyer ("Buyer")
 	{"kupc*", "operations"},
 	{"rekruter*", "recruiting"},
-	{"rekruterk*", "recruiting"},
 	{"tokarz*", "skilled_trades"}, // "Machinist"
 	{"frezer*", "skilled_trades"},
 	{"hartownik*", "skilled_trades"},
@@ -360,9 +343,7 @@ var polishCategoryTable = []aliasEntry{
 	{"slusarz*", "skilled_trades"},
 	{"kowal", "skilled_trades"},
 	{"pomocnik* mechanik*", "skilled_trades"},
-	{"pomocnik* lakiernik*", "skilled_trades"},
 	{"instruktor*", "education"}, // "Fitness Instructor"
-	{"instruktork*", "education"},
 	{"kucharz*", "hospitality"},
 	{"pracownik* kuchni", "hospitality"},
 	{"kawiarni*", "hospitality"},
@@ -386,7 +367,6 @@ var polishCategoryTable = []aliasEntry{
 	{"hr", "hr"},
 	{"personaln*", "hr"},
 	{"wynagrodzen*", "finance"}, // "Payroll"
-	{"ksiegowosc*", "finance"},
 	{"rachunkowosc*", "finance"},
 	{"finans*", "finance"},
 	{"kontroling*", "finance"},

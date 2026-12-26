@@ -55,7 +55,9 @@ const ROUTE_LIMITS = {
   // 2026-12-16: followed job titles reach the profile filters (the title query, the
   // encoded-length budgets) and the profile store; 203.2 kB: the measured 202.19 kB plus
   // ~1 kB of room.
-  '/onboarding': 203_200,
+  // 2026-12-26: the contact and screening stores read what is stored and send only what the person
+  // changed; 204.2 kB: the measured 203.24 kB plus ~1 kB of room.
+  '/onboarding': 204_200,
   // The expanded skill catalogue measures 316.49 kB on this route.
   // 2026-12-10: the events section adds its API methods to the shared client and its link to
   // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.
@@ -64,7 +66,9 @@ const ROUTE_LIMITS = {
   // 2026-12-21: cancelling a booked meeting (GH #4919) puts the inline CancelInterviewButton
   // and its messages on the application drawer's History tab; 322 kB: the measured 320.89 kB
   // plus ~1 kB of room.
-  '/my/tracking': 322_000,
+  // 2026-12-26: 101 more country codes (contracts.ts) add 300 B and leave 70 B of that room;
+  // 322.9 kB: the measured 321.93 kB plus ~1 kB of room.
+  '/my/tracking': 322_900,
   '/agents': 312_200,
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.

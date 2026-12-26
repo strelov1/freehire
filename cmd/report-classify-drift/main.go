@@ -52,14 +52,9 @@ func run() int {
 		log.Printf("report-classify-drift: %v", err)
 		return 1
 	}
-	resume, err := worker.EnvInt64("REPORT_CLASSIFY_DRIFT_FROM_ID", 0)
-	if err != nil {
-		log.Printf("report-classify-drift: %v", err)
-		return 1
-	}
 
 	q := db.New(pool)
-	bounds, err := q.ClassifyDriftReportBounds(ctx)
+	bounds, err := q.JobIDBounds(ctx)
 	if err != nil {
 		log.Printf("report-classify-drift: bounds: %v", err)
 		return 1
@@ -70,10 +65,7 @@ func run() int {
 	}
 
 	from := bounds.MinID
-	if resume > from {
-		from = resume
-	}
-	log.Printf("report-classify-drift: ids %d..%d from %d, chunk=%d", bounds.MinID, bounds.MaxID, from, step)
+	log.Printf("report-classify-drift: ids %d..%d, chunk=%d", bounds.MinID, bounds.MaxID, step)
 
 	titles := make(map[string]*dictgap.TitleClassification)
 	var examined int64
@@ -99,8 +91,7 @@ func run() int {
 		}
 		select {
 		case <-ctx.Done():
-			log.Printf("report-classify-drift: cancelled at id=%d after %d rows — resume with REPORT_CLASSIFY_DRIFT_FROM_ID=%d",
-				from, examined, from)
+			log.Printf("report-classify-drift: cancelled at id=%d after %d rows", from, examined)
 			return 1
 		case <-time.After(pauseBetweenChunks):
 		}

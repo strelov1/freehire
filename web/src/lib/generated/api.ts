@@ -5464,8 +5464,8 @@ export interface paths {
         };
         /**
          * Your résumé status (enabled / present / uploaded_at).
-         * @description Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries
-         *     the read-only structured résumé, or null when none is current.
+         * @description Unconfigured storage or no résumé is a normal state, answered with `200`. `structured`
+         *     carries the read-only structured résumé, or null when none is current.
          */
         get: operations["getResume"];
         put?: never;

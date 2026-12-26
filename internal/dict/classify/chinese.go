@@ -118,7 +118,6 @@ var chineseRoleCategoryTable = []aliasEntry{
 	{"招商", "sales"},
 	{"行銷", "marketing"},
 	{"营销", "marketing"},
-	{"講師", "education"},
 	{"讲师", "education"},
 	{"教授", "education"},
 
@@ -359,9 +358,7 @@ var chineseRoleCategoryTable = []aliasEntry{
 	{"影音", "creative"},
 
 	// engineering design (draughting)
-	{"建築設計", "engineering_design"},
 	{"建築師", "engineering_design"},
-	{"機械設計", "engineering_design"},
 	{"机械设计", "engineering_design"},
 	{"機構設計", "engineering_design"},
 	{"機構工程", "engineering_design"},
@@ -395,7 +392,6 @@ var chineseRoleCategoryTable = []aliasEntry{
 	{"品質工程", "industrial_engineering"},
 	{"质量工程", "industrial_engineering"},
 	{"品质工程", "industrial_engineering"},
-	{"品質系統工程", "industrial_engineering"},
 	{"生產技術工程", "industrial_engineering"},
 	{"生產技術", "manufacturing"},
 	{"生产技术", "manufacturing"},
@@ -450,13 +446,11 @@ var chineseRoleCategoryTable = []aliasEntry{
 	{"ehs專員", "occupational_safety"},
 	{"職業安全", "occupational_safety"},
 	{"职业安全", "occupational_safety"},
-	{"安全衛生", "occupational_safety"},
 	{"職安", "occupational_safety"},
 	{"勞安", "occupational_safety"},
 	{"工安", "occupational_safety"},
 	{"環安", "occupational_safety"},
 	{"安全员", "occupational_safety"},
-	{"安全管理", "occupational_safety"},
 	{"環保專責", "occupational_safety"},
 	{"環保人員", "occupational_safety"},
 }

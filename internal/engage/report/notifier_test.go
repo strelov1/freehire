@@ -58,7 +58,7 @@ func TestNotice_ResolvedWithTheJobClosed(t *testing.T) {
 	d.Note = "You were right, we took it down"
 	got := notice(t, d)
 
-	// From carries a display name over the configured address — see senderFrom.
+	// From carries a display name over the configured address — see emailnotify.From.
 	if got.to != "lina@example.test" {
 		t.Errorf("to = %q, want the reporter's address", got.to)
 	}

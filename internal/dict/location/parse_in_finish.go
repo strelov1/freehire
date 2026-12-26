@@ -1,9 +1,9 @@
 package location
 
 import (
+	"maps"
+	"slices"
 	"strings"
-
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // finish resolves what the loop held back until the whole line was read, and builds the Geo.
@@ -28,14 +28,14 @@ func (p *parseState) finish() Geo {
 	metroCountry := p.metroCountry()
 	metros := p.withRegionMetros(metroCountry, p.cityMetros(metroCountry, aliasesBySegment))
 
-	countries := stringset.Sorted(p.countrySet)
-	regions := WithoutShadowedGlobal(countries, stringset.Sorted(p.regionSet), p.lower)
+	countries := slices.Sorted(maps.Keys(p.countrySet))
+	regions := WithoutShadowedGlobal(countries, slices.Sorted(maps.Keys(p.regionSet)), p.lower)
 	mode := detectWorkMode(cutIndiaWidePhrases(p.lower))
 
 	return Geo{
 		Countries: countries,
 		Regions:   regions,
-		Cities:    stringset.Sorted(p.citySet),
+		Cities:    slices.Sorted(maps.Keys(p.citySet)),
 		WorkMode:  mode,
 		Metros:    metros,
 	}
@@ -55,11 +55,17 @@ func (p *parseState) finish() Geo {
 // The cities must agree. Each is individually unambiguous, but a line naming two
 // of them ("Recife, Benidorm") is not, and picking the first would make the answer
 // depend on word order — a guess wearing a determinism costume.
+//
+// A country named inside a hyphenated token is weaker still, and speaks where no city does.
 func (p *parseState) applyCityFallback() {
-	if len(p.countrySet) != 0 || len(p.cityFallbackCountries) != 1 {
+	from := p.cityFallbackCountries
+	if len(from) == 0 {
+		from = p.heldCountries
+	}
+	if len(p.countrySet) != 0 || len(from) != 1 {
 		return
 	}
-	for country := range p.cityFallbackCountries {
+	for country := range from {
 		p.countrySet[country] = struct{}{}
 		if r, ok := countryToRegion[country]; ok {
 			p.regionSet[r] = struct{}{}
@@ -106,7 +112,7 @@ func (p *parseState) cityMetros(metroCountry string, aliasesBySegment map[string
 			}
 		}
 	}
-	return stringset.Sorted(metroSet)
+	return slices.Sorted(maps.Keys(metroSet))
 }
 
 // withRegionMetros merges the metros of the metropolitan regions the line named.
@@ -128,5 +134,5 @@ func (p *parseState) withRegionMetros(metroCountry string, metros []string) []st
 	for _, m := range metros {
 		p.regionMetros[m] = struct{}{}
 	}
-	return stringset.Sorted(p.regionMetros)
+	return slices.Sorted(maps.Keys(p.regionMetros))
 }

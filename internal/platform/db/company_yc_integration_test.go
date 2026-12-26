@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // companyInfoString reads a string value by key out of the stored company_info
@@ -217,10 +218,7 @@ func TestUpsertYCCompanyProtectsEmployerAssertedFields(t *testing.T) {
 		 VALUES ('acme', 'Acme', 1999, 42, 'de', 'fintech-employer-set')`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('founder@acme.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "founder@acme.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO company_accounts (user_id, company_slug, company_name, work_email, status, verified_at)
 		 VALUES ($1, 'acme', 'Acme', 'founder@acme.test', 'active', now())`, userID); err != nil {
@@ -265,10 +263,7 @@ func TestUpsertYCCompanyProtectsEmployerAssertedIndustries(t *testing.T) {
 		`INSERT INTO companies (slug, name, industries) VALUES ('acme', 'Acme', ARRAY['logistics'])`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('founder@acme.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "founder@acme.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO company_accounts (user_id, company_slug, company_name, work_email, status, verified_at)
 		 VALUES ($1, 'acme', 'Acme', 'founder@acme.test', 'active', now())`, userID); err != nil {

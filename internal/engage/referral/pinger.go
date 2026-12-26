@@ -32,24 +32,16 @@ var _ Pinger = (*ChannelPinger)(nil)
 // ChannelPinger is the production Pinger: it emails every referrer and additionally
 // messages Telegram when linked. The notice is deliberately minimal, so nothing leaks over
 // the channel itself.
-// Silencer answers whether an account has turned a group of mail off.
-// *emailprefs.Service satisfies it.
-//
-// A referral ping has no selection query to gate — it is sent on the request path of
-// the person asking — so the check is here rather than in SQL. It governs the EMAIL
-// channel only: the Telegram ping is something the referrer connected themselves and
-// turns off where they connected it.
-type Silencer interface {
-	Silenced(ctx context.Context, userID int64, g emailprefs.Group) bool
-}
-
 type ChannelPinger struct {
-	email    emailnotify.Sender
-	from     string
-	tg       TelegramSender
-	layout   *mailtpl.Layout
-	links    *emailprefs.Links
-	silenced Silencer
+	email  emailnotify.Sender
+	from   string
+	tg     TelegramSender
+	layout *mailtpl.Layout
+	links  *emailprefs.Links
+	// A referral ping has no selection query to gate, since it is sent on the request path of
+	// the person asking, so the check is here rather than in SQL. It governs the EMAIL channel
+	// only: the referrer turns Telegram off where they connected it.
+	silenced *emailprefs.Service
 }
 
 // NewChannelPinger builds a ChannelPinger. A nil email sender disables the email channel
@@ -57,7 +49,7 @@ type ChannelPinger struct {
 // enabled channel still sees the request in-cabinet. baseURL is the site origin the mail's
 // branded shell links back to — the cabinet link itself arrives per-call, because it points
 // at one specific request.
-func NewChannelPinger(email emailnotify.Sender, from string, tg TelegramSender, baseURL string, links *emailprefs.Links, silenced Silencer) *ChannelPinger {
+func NewChannelPinger(email emailnotify.Sender, from string, tg TelegramSender, baseURL string, links *emailprefs.Links, silenced *emailprefs.Service) *ChannelPinger {
 	return &ChannelPinger{
 		email:    email,
 		from:     from,

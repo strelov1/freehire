@@ -14,6 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
@@ -128,7 +130,7 @@ func TestJobReminderLifecycle(t *testing.T) {
 
 	t.Run("claim leases only due reminders, delivery marks terminal", func(t *testing.T) {
 		reset(t)
-		uid := insertVerifiedUser(t, pool, "claim@example.test")
+		uid := testdb.VerifiedUser(t, pool, "claim@example.test")
 		dueJob := insertJob(t, pool, "due-job")
 		futureJob := insertJob(t, pool, "future-job")
 

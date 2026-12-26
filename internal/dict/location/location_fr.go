@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -125,18 +126,18 @@ func knownAsWritten(tok string) bool {
 // the country it names rather than a US ZIP: the line names no part of the US, and
 // either states another country ("Paris, 75009, France", "Toulouse (31000), Occitanie")
 // or comes from a caller whose countries do not include the US.
-func foreignPostcodeLine(toks []string, namesUS bool, hint map[string]struct{}) bool {
-	if namesUS {
+func (p *parseState) foreignPostcodeLine() bool {
+	if p.namesUS {
 		return false
 	}
-	for _, tok := range toks {
-		tok = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(tok), parenMark))
-		if c, ok := nameToCountry[tok]; ok && c != "us" {
+	for i, tok := range p.toks {
+		tok = trimToken(tok)
+		if c, ok := nameToCountry[tok]; ok && c != "us" && !p.townNamedLikeCountry(i, tok) {
 			return true
 		}
 	}
-	_, us := hint["us"]
-	return len(hint) > 0 && !us
+	_, us := p.hint["us"]
+	return len(p.hint) > 0 && !us
 }
 
 // contestedCities maps a contested alias and a country to that country's place of the
@@ -168,7 +169,7 @@ var contestedCities = sync.OnceValue(func() map[[2]string]string {
 		}
 	}
 	for key, name := range out {
-		if ambiguous[key] || !strings.EqualFold(dropAccents(name), dropAccents(key[0])) {
+		if ambiguous[key] || !strings.EqualFold(normalize.DropMarks(name), normalize.DropMarks(key[0])) {
 			delete(out, key)
 		}
 	}

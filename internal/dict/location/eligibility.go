@@ -1,10 +1,11 @@
 package location
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // usOnlyPhrases are anchored, US-specific eligibility statements that mark a role
@@ -117,7 +118,7 @@ func EligibilityFromDescription(desc string) (countries, regions []string) {
 			regionSet[r] = struct{}{}
 		}
 	}
-	return stringset.Sorted(countrySet), stringset.Sorted(regionSet)
+	return slices.Sorted(maps.Keys(countrySet)), slices.Sorted(maps.Keys(regionSet))
 }
 
 // ruleAsserted reports whether any one of a rule's phrases is asserted in lower.

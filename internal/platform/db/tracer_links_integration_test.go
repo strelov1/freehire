@@ -40,7 +40,7 @@ func mint(t *testing.T, q *Queries, user int64, cv uuid.UUID, token, path, url s
 
 func seedTracerCV(t *testing.T, pool *pgxpool.Pool, email string) (int64, uuid.UUID) {
 	t.Helper()
-	user := seedCVUser(t, pool, email)
+	user := insertUser(t, pool, email)
 	cv, err := New(pool).CreateCV(context.Background(), CreateCVParams{
 		UserID: user, Title: "General", TemplateID: "classic-ats", Data: []byte(`{}`),
 	})
@@ -142,7 +142,7 @@ func TestMintingAgainstAForeignCVWritesNothing(t *testing.T) {
 	q := New(pool)
 	truncateCVs(t, pool)
 	_, cv := seedTracerCV(t, pool, "owner@example.com")
-	stranger := seedCVUser(t, pool, "stranger@example.com")
+	stranger := insertUser(t, pool, "stranger@example.com")
 
 	_, err := mint(t, q, stranger, cv, "acme-aaaaa", "header.links[0]", "https://evil.example/x")
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -266,7 +266,7 @@ func TestStatsOfAForeignCVAreNotReadable(t *testing.T) {
 	q := New(pool)
 	truncateCVs(t, pool)
 	user, cv := seedTracerCV(t, pool, "mine@example.com")
-	stranger := seedCVUser(t, pool, "nosy@example.com")
+	stranger := insertUser(t, pool, "nosy@example.com")
 
 	if _, err := mint(t, q, user, cv, "acme-aaaaa", "header.links[0]", "https://github.com/ada"); err != nil {
 		t.Fatalf("mint: %v", err)
@@ -338,7 +338,7 @@ func TestSettingTheTracerToggleIsOwnerScoped(t *testing.T) {
 	truncateCVs(t, pool)
 	ctx := context.Background()
 	user, cv := seedTracerCV(t, pool, "toggle@example.com")
-	stranger := seedCVUser(t, pool, "not-mine@example.com")
+	stranger := insertUser(t, pool, "not-mine@example.com")
 
 	n, err := q.SetCVTracerLinks(ctx, SetCVTracerLinksParams{ID: cv, UserID: stranger, TracerLinksEnabled: true})
 	if err != nil {

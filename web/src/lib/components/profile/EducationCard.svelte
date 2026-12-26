@@ -6,18 +6,18 @@
   //
   // A PUT replaces the whole owned block, so every save goes through
   // resumeStore.saveContacts, which queues the block's writers and builds each save from
-  // the block the one before it saved.
+  // the stored block.
   //
   // Everything autosaves (TextAutosave), each section with its own status line. The one
   // deliberate exception is a NEW education entry: it is typed into its own row and
   // joins the list only on "Add", so half an entry is never saved (#3879).
-  import { untrack } from 'svelte';
   import { Award, GraduationCap, Languages as LanguagesIcon, Plus, X } from '@lucide/svelte';
   import { resumeStore } from '#lib/resume.svelte.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
-  import { TextAutosave } from '#lib/textAutosave.js';
+  import { TextAutosave } from '#lib/textAutosave.svelte.js';
   import type { ResumeEducation, ResumeStructured } from '#lib/types.js';
   import { Button } from '#lib/ui/index.js';
+  import { same } from '#lib/values.js';
   import PeriodDateInput from '#lib/components/PeriodDateInput.svelte';
   import SaveStatusLine from '../SaveStatus.svelte';
   import { messages } from './EducationCard.messages';
@@ -44,13 +44,17 @@
       .map((l) => l.trim())
       .filter(Boolean);
 
-  const savedEducation = () => cleanEducation(structured?.education ?? []);
-  const savedLanguages = () => structured?.languages ?? [];
-  const savedCertifications = () => structured?.certifications ?? [];
+  type Lists = Pick<ResumeStructured, 'education' | 'languages' | 'certifications'> | null;
+  const educationOf = (cv: Lists) => cleanEducation(cv?.education ?? []);
+  const languagesOf = (cv: Lists) => cv?.languages ?? [];
+  const certificationsOf = (cv: Lists) => cv?.certifications ?? [];
 
-  let educationRows = $state<ResumeEducation[]>(savedEducation().map((e) => ({ ...e })));
-  let languagesText = $state(savedLanguages().join('\n'));
-  let certificationsText = $state(savedCertifications().join('\n'));
+  // svelte-ignore state_referenced_locally
+  let educationRows = $state<ResumeEducation[]>(educationOf(structured));
+  // svelte-ignore state_referenced_locally
+  let languagesText = $state(languagesOf(structured).join('\n'));
+  // svelte-ignore state_referenced_locally
+  let certificationsText = $state(certificationsOf(structured).join('\n'));
   let newEntry = $state<ResumeEducation>({ degree: '', institution: '', year: undefined });
 
   const educationStatus = new SaveStatus();
@@ -59,62 +63,56 @@
 
   // Owned even when a list ends up empty — otherwise clearing every row is
   // indistinguishable, server-side, from never having edited it, and the CV's own list
-  // reappears on the next read (internal/resume/owned.go).
+  // reappears on the next read (internal/resume/owned.go). A list not owned yet is the CV's,
+  // which may be a newer one than the card shows. While that one is being read, the save starts
+  // from the list the card was filled with.
   const education = new TextAutosave<ResumeEducation[]>({
     status: educationStatus,
     read: () => cleanEducation(educationRows),
-    saved: savedEducation,
-    save: (value) => resumeStore.saveContacts({ education: value, education_set: true }),
+    save: (edit) =>
+      resumeStore.saveContacts((owned, cv) => ({
+        education: edit(owned.education_set ? educationOf(owned) : cv && educationOf(cv)),
+        education_set: true,
+      })),
   });
   const languages = new TextAutosave<string[]>({
     status: languagesStatus,
     read: () => lines(languagesText),
-    saved: savedLanguages,
-    save: (value) => resumeStore.saveContacts({ languages: value, languages_set: true }),
+    save: (edit) =>
+      resumeStore.saveContacts((owned, cv) => ({
+        languages: edit(owned.languages_set ? languagesOf(owned) : cv && languagesOf(cv)),
+        languages_set: true,
+      })),
   });
   const certifications = new TextAutosave<string[]>({
     status: certificationsStatus,
     read: () => lines(certificationsText),
-    saved: savedCertifications,
-    save: (value) => resumeStore.saveContacts({ certifications: value, certifications_set: true }),
+    save: (edit) =>
+      resumeStore.saveContacts((owned, cv) => ({
+        certifications: edit(owned.certifications_set ? certificationsOf(owned) : cv && certificationsOf(cv)),
+        certifications_set: true,
+      })),
   });
 
-  // Follow the saved lists when they change elsewhere (an Undo, a fresh CV parse), each
-  // only while it holds nothing unsent. The boxes are read untracked: a keystroke must
-  // never re-run this (see CandidateContactsEditor for why that eats the keystroke).
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  // Follow the saved lists when they change elsewhere (an Undo, another tab, a fresh CV
+  // parse), each only while it holds nothing unsaved.
   $effect(() => {
-    const saved = savedEducation();
-    if (education.holding) return;
-    if (
-      !same(
-        saved,
-        untrack(() => cleanEducation(educationRows)),
-      )
-    )
-      educationRows = saved.map((e) => ({ ...e }));
+    const saved = educationOf(structured);
+    education.follow(() => {
+      if (!same(saved, cleanEducation(educationRows))) educationRows = saved;
+    });
   });
   $effect(() => {
-    const saved = savedLanguages();
-    if (languages.holding) return;
-    if (
-      !same(
-        saved,
-        untrack(() => lines(languagesText)),
-      )
-    )
-      languagesText = saved.join('\n');
+    const saved = languagesOf(structured);
+    languages.follow(() => {
+      if (!same(saved, lines(languagesText))) languagesText = saved.join('\n');
+    });
   });
   $effect(() => {
-    const saved = savedCertifications();
-    if (certifications.holding) return;
-    if (
-      !same(
-        saved,
-        untrack(() => lines(certificationsText)),
-      )
-    )
-      certificationsText = saved.join('\n');
+    const saved = certificationsOf(structured);
+    certifications.follow(() => {
+      if (!same(saved, lines(certificationsText))) certificationsText = saved.join('\n');
+    });
   });
 
   function removeEducationRow(i: number) {
