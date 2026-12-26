@@ -23,6 +23,7 @@
     isHandoffReferrer,
   } from '#lib/analytics.js';
   import { captureFirstTouch } from '#lib/attribution.js';
+  import { sessionStore } from '#lib/browserStorage.js';
   import TopBar from '#lib/components/TopBar.svelte';
   import CliBanner from '#lib/components/CliBanner.svelte';
   import EmailVerificationBanner from '#lib/components/EmailVerificationBanner.svelte';
@@ -135,7 +136,7 @@
     // from. Independent of analytics consent: it records the visit, not the visitor.
     captureFirstTouch(
       { href: location.href, referrer: document.referrer },
-      sessionStorage,
+      sessionStore(),
       location.hostname,
       isHandoffReferrer,
     );

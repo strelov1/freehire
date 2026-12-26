@@ -71,6 +71,13 @@ describe('captureFirstTouch', () => {
     ).not.toThrow();
     expect(readFirstTouch(broken)).toEqual({});
   });
+
+  it('remembers nothing where the browser refuses storage', () => {
+    expect(() =>
+      captureFirstTouch({ href: 'https://freehire.me/', referrer: '' }, undefined, 'freehire.me', never),
+    ).not.toThrow();
+    expect(readFirstTouch(undefined)).toEqual({});
+  });
 });
 
 describe('GA cookie ids', () => {

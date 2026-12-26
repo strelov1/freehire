@@ -275,18 +275,24 @@ describe('without usable storage', () => {
     expect(() => forgetRecentAuthExpiry()).not.toThrow();
   });
 
-  it('refuses to start a round trip it cannot possibly finish', async () => {
-    // Unlike a read, this one must NOT degrade quietly: without a stored verifier the
-    // return leg can never complete, so sending the member to their provider would spend
-    // a full-page navigation to arrive at "attempt expired".
-    // @ts-expect-error - install a throwing stand-in
-    globalThis.sessionStorage = {
-      getItem: () => null,
-      setItem() {
-        throw new Error('SecurityError');
+  // Unlike a read, this one must NOT degrade quietly: without a stored verifier the
+  // return leg can never complete, so sending the member to their provider would spend
+  // a full-page navigation to arrive at "attempt expired".
+  it.each([
+    ['there is no storage', undefined],
+    [
+      'the storage refuses the write',
+      {
+        getItem: () => null,
+        setItem() {
+          throw new Error('QuotaExceededError');
+        },
+        removeItem() {},
       },
-      removeItem() {},
-    };
+    ],
+  ])('refuses to start a round trip it cannot possibly finish: %s', async (_case, unusable) => {
+    // @ts-expect-error - install a stand-in
+    globalThis.sessionStorage = unusable;
 
     await expect(beginProviderReauthentication('google', '/my/integrations/api-keys')).rejects.toThrow();
     expect(assign).not.toHaveBeenCalled();

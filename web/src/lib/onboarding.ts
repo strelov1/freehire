@@ -18,6 +18,7 @@
 // only the feed BANNER's dismissed/not-dismissed nudge, which is a per-browser
 // presentation concern and correctly forgotten with the storage.
 
+import { localStore } from './browserStorage';
 import type { JobFilters } from './facetModel';
 
 // The facets the narrow-feed "relax" action peels off, narrowest (most specific)
@@ -54,9 +55,8 @@ export function bannerVisible(state: OnboardingLifecycle, hasActiveFilters: bool
 
 /** The stored lifecycle, defaulting to 'unseen' when absent/unavailable. */
 export function loadOnboardingState(): OnboardingLifecycle {
-  if (typeof localStorage === 'undefined') return 'unseen';
   try {
-    const v = localStorage.getItem(ONBOARDING_KEY);
+    const v = localStore()?.getItem(ONBOARDING_KEY);
     return v === 'seen' || v === 'done' ? v : 'unseen';
   } catch {
     return 'unseen';
@@ -67,9 +67,9 @@ export function loadOnboardingState(): OnboardingLifecycle {
  *  value (a completed run of the retired wizard) back to 'seen' — both suppress the
  *  banner identically, so this only matters for not losing information on re-save. */
 export function markSeen(): void {
-  if (typeof localStorage === 'undefined' || loadOnboardingState() === 'done') return;
+  if (loadOnboardingState() === 'done') return;
   try {
-    localStorage.setItem(ONBOARDING_KEY, 'seen');
+    localStore()?.setItem(ONBOARDING_KEY, 'seen');
   } catch {
     // best-effort: private mode / quota / disabled storage
   }

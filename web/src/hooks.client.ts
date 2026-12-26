@@ -1,3 +1,4 @@
+import { sessionStore } from '#lib/browserStorage.js';
 import { fromForeignCodeOnly, installErrorListeners } from '#lib/errorTelemetry.js';
 import { webErrorTelemetry as telemetry } from '#lib/webErrorTelemetry.js';
 import { startTrackersIfAllowed } from '#lib/trackers.js';
@@ -35,7 +36,7 @@ export const handleError: HandleClientError = ({ error, kind }) => {
   const id = Math.random().toString(36).slice(2, 10); // a lookup code, not a secret
   const moduleLoad = isModuleLoadFailure(error) || isUnparsedModule(error);
   if (moduleLoad) {
-    const store = sessionStorageOrUndefined();
+    const store = sessionStore();
     if (claimModuleReload(store, location.href, Date.now())) {
       location.reload();
       return { id };
@@ -47,12 +48,3 @@ export const handleError: HandleClientError = ({ error, kind }) => {
   }
   return { id };
 };
-
-/** This tab's sessionStorage, or undefined where merely reading it throws. */
-function sessionStorageOrUndefined(): Storage | undefined {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return undefined; // access itself throws when storage is blocked
-  }
-}

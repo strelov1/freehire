@@ -310,6 +310,7 @@ func (h *resumeHandlers) extractStructuredResume(userID int64, text string, uplo
 		_ = h.resume.MarkExtractFailed(ctx, userID, "extract failed", *uploadedAt)
 		return
 	}
+	h.fillProfileFromTitles(ctx, userID, st, *uploadedAt)
 	if err := h.resume.SetStructured(ctx, userID, st, extractor.ModelID(), *uploadedAt); err != nil {
 		log.Printf("resume structured persist: user %d: %v", userID, err)
 		_ = h.resume.MarkExtractFailed(ctx, userID, "persist failed", *uploadedAt)
