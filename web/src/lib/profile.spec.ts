@@ -132,6 +132,14 @@ describe('profile CV merge', () => {
     expect(result).toEqual({ addedSkills: 0, addedSpecializations: 0, droppedSpecializations: 0 });
   });
 
+  it('shows a skill the extraction names and another tab has added already', async () => {
+    savedElsewhere({ skills: ['go', 'rust'] });
+    const result = await profileStore.mergeResumeExtraction(['rust'], []);
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(result.addedSkills).toBe(0);
+    expect(profileStore.profile?.skills).toEqual(['go', 'rust']);
+  });
+
   it('caps imported roles while preserving every manually selected role', async () => {
     const roles = [
       'backend',

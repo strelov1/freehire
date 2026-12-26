@@ -194,6 +194,8 @@ class ProfileStore extends UserResource<UserProfile | null> {
       const addedSpecializations = kept.length - current.specializations.length;
       if (addedSkills > 0 || addedSpecializations > 0) {
         await this.#put(gen, { ...current, ...sets, specializations: kept });
+      } else {
+        this.#keep(gen, current);
       }
       return { addedSkills, addedSpecializations, droppedSpecializations: dropped };
     });
