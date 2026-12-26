@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -11,16 +10,8 @@ import (
 	"golang.org/x/net/html"
 )
 
-// epreselecFixture reads a page captured from tierraastur.epreselec.com (2026-10-27: eight open
+// testdata/epreselec holds pages captured from tierraastur.epreselec.com (2026-10-27: eight open
 // offers) through the Scrapling tier; the ASP.NET view state is blanked.
-func epreselecFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/epreselec/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 const epreselecTierraAstur = "tierraastur.epreselec.com/Ofertas/Ofertas.aspx"
 
@@ -29,9 +20,9 @@ const epreselecTierraAstur = "tierraastur.epreselec.com/Ofertas/Ofertas.aspx"
 func epreselecTierraAsturHTTP(t *testing.T) *routedHTTP {
 	r := &routedHTTP{}
 	for _, id := range []string{"3374595", "3372603"} {
-		r.route(epreselecTierraAstur+"?id_oferta="+id, epreselecFixture(t, "job_tierraastur_"+id+".html"))
+		r.route(epreselecTierraAstur+"?id_oferta="+id, readFixture(t, "testdata/epreselec/job_tierraastur_"+id+".html"))
 	}
-	return r.route(epreselecTierraAstur, epreselecFixture(t, "list_tierraastur.html"))
+	return r.route(epreselecTierraAstur, readFixture(t, "testdata/epreselec/list_tierraastur.html"))
 }
 
 var epreselecTierraAsturEntry = CompanyEntry{Company: "Tierra Astur", Provider: "epreselec", Board: "tierraastur"}
@@ -111,7 +102,7 @@ func TestEPreselecRefusesAPageWithoutTheList(t *testing.T) {
 }
 
 func TestEPreselecRefusesAShortList(t *testing.T) {
-	list := strings.Replace(epreselecFixture(t, "list_tierraastur.html"), "Total ofertas: 8", "Total ofertas: 9", 1)
+	list := strings.Replace(readFixture(t, "testdata/epreselec/list_tierraastur.html"), "Total ofertas: 8", "Total ofertas: 9", 1)
 	if _, err := testEPreselec((&routedHTTP{}).route("tierraastur", list), 10).Fetch(context.Background(), epreselecTierraAsturEntry); err == nil {
 		t.Fatal("Fetch: want an error when the list is shorter than the count the page states")
 	}

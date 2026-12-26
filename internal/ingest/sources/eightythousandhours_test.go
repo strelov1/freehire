@@ -62,10 +62,7 @@ func (f *eightyFake) PostJSONWithHeaders(_ context.Context, u string, headers ma
 	if !ok {
 		return fmt.Errorf("no fixture for filter %q", filter)
 	}
-	b, err := os.ReadFile("testdata/eightythousandhours/" + name) //nolint:gosec // fixture name from the test table
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/eightythousandhours/"+name))
 	if filter == "" && page == 0 {
 		f.unfilteredSeen++
 		if f.driftAfterFirst > 0 && f.unfilteredSeen > 1 {

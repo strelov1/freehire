@@ -11,9 +11,9 @@ import (
 
 func newTestAcademicTransfer(t *testing.T) (academicTransfer, *routedHTTP) {
 	fake := (&routedHTTP{}).
-		route("/sitemap-vacancies.xml", nlFixture(t, "academictransfer/sitemap.xml")).
-		route("/jobs/360681/", nlFixture(t, "academictransfer/detail_360681.html")).
-		route("/jobs/360740/", nlFixture(t, "academictransfer/detail_360740.html")).
+		route("/sitemap-vacancies.xml", readFixture(t, "testdata/academictransfer/sitemap.xml")).
+		route("/jobs/360681/", readFixture(t, "testdata/academictransfer/detail_360681.html")).
+		route("/jobs/360740/", readFixture(t, "testdata/academictransfer/detail_360740.html")).
 		routeErr("/jobs/350000/", errors.New("unexpected status 404"))
 	s := NewAcademicTransfer(fake).(academicTransfer)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
@@ -26,7 +26,7 @@ func TestAcademicTransferHydratesUnseenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %d, want the 2 open postings (the closed one is a 404)", len(jobs))
 	}
