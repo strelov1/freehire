@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -109,40 +107,12 @@ func (s karriereat) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exte
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []karriereatPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.fresh, s.backlog, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, karriereatDetailWorkers, func(p karriereatPosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < s.deadlineMargin {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("karriereat: posting %s failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.id, p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("karriereat: requested %d posting pages and none answered", asked)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("karriereat: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if n := len(unseen) - len(picked); n > 0 {
-		log.Printf("karriereat: %d new postings past this run's bound of %d, deferred to later runs", n, s.fresh+s.backlog)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "karriereat", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.fresh + s.backlog, Backlog: s.backlog, Now: s.now(),
+		Workers: karriereatDetailWorkers, Deadline: s.deadlineMargin, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p karriereatPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p karriereatPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads the jobs sitemap, newest first. It failing fails the crawl; so does a sitemap that
