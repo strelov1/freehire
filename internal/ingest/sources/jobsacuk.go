@@ -7,7 +7,6 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -59,36 +58,14 @@ func (s jobsACUK) FetchNew(ctx context.Context, _ CompanyEntry, seen func(string
 	if err != nil {
 		return nil, err
 	}
-	var unseen []listedPosting
-	jobs := make([]Job, 0, len(postings))
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-		} else {
-			unseen = append(unseen, p)
-		}
-	}
 	// Keep a rotating window so listings that are routinely rejected or unreadable cannot
 	// monopolize a bounded batch. The primary search orders the first lane by date placed.
-	picked := hydrationLanes(unseen, jobsACUKFreshPerRun, jobsACUKBacklogPerRun, s.now())
-	var attempted, answered atomic.Int64
-	details := fetchDetails(picked, jobsACUKDetailWorkers, func(p listedPosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < jobsACUKDeadlineMargin {
-			return Job{}, false
-		}
-		attempted.Add(1)
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("jobsacuk: posting %s failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.id, p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if n := attempted.Load(); n > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobsacuk: requested %d posting pages and none answered", n)
-	}
-	return append(jobs, details...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobsacuk", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: jobsACUKFreshPerRun + jobsACUKBacklogPerRun, Backlog: jobsACUKBacklogPerRun, Now: s.now(),
+		Workers: jobsACUKDetailWorkers, Deadline: jobsACUKDeadlineMargin, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p listedPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p listedPosting) any { return p.id },
+		s.detail)
 }
 
 func (s jobsACUK) get(ctx context.Context, u string) (*html.Node, error) {

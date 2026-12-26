@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -132,37 +130,13 @@ func (s saramin) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []saraminCard
-	deferred := 0
-	for _, c := range cards {
-		if seen(c.id) {
-			jobs = append(jobs, Job{ExternalID: c.id, URL: fmt.Sprintf(saraminPostingURL, c.id), SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, c)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, saraminDetailWorkers, func(c saraminCard) (Job, bool) {
-		job, ok, err := s.detail(ctx, c)
-		if err != nil {
-			log.Printf("saramin: posting %s failed; deferring: %v", c.id, err)
-			return unreadableDetail(c.id, fmt.Sprintf(saraminPostingURL, c.id), c.company), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("saramin: attempted to read %d new postings and none answered", len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("saramin: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "saramin", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: saraminDetailWorkers, MarkUnreadable: true}, cards, seen, DetailGate{}, nil,
+		func(c saraminCard) Job {
+			return Job{ExternalID: c.id, URL: fmt.Sprintf(saraminPostingURL, c.id), Company: c.company}
+		},
+		func(c saraminCard) any { return c.id },
+		s.detail)
 }
 
 // list walks every category to its end and returns the distinct postings, newest id first. Any

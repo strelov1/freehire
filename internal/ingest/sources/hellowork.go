@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -112,37 +111,14 @@ func (s hellowork) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []int64
-	for _, id := range ids {
-		ext := strconv.FormatInt(id, 10)
-		if seen(ext) {
-			jobs = append(jobs, Job{ExternalID: ext, URL: fmt.Sprintf(helloworkPostingURL, id), SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, id)
-	}
-	backlog := s.maxNewPerRun / 4
-	picked := hydrationLanes(unseen, s.maxNewPerRun-backlog, backlog, s.now())
-	var answered atomic.Int64
-	read := fetchDetails(picked, helloworkDetailWorkers, func(id int64) (Job, bool) {
-		job, ok, err := s.detail(ctx, id)
-		if err != nil {
-			log.Printf("hellowork: posting %d failed; deferring: %v", id, err)
-			return unreadableDetail(strconv.FormatInt(id, 10), fmt.Sprintf(helloworkPostingURL, id), ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone.
-	if len(picked) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("hellowork: requested %d posting pages and none answered", len(picked))
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("hellowork: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "hellowork", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Backlog: s.maxNewPerRun / 4, Now: s.now(),
+		Workers: helloworkDetailWorkers, MarkUnreadable: true}, ids, seen, DetailGate{}, nil,
+		func(id int64) Job {
+			return Job{ExternalID: strconv.FormatInt(id, 10), URL: fmt.Sprintf(helloworkPostingURL, id)}
+		},
+		func(id int64) any { return id },
+		s.detail)
 }
 
 // list reads the home page, then the landing pages it names, then a slice of the pages those
