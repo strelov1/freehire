@@ -18,34 +18,39 @@
 
   let yearOnly = $state(value?.month === undefined && value?.year !== undefined);
 
-  // "YYYY-MM", the exact string <input type="month"> reads and writes — computed rather
-  // than stored, so switching modes or an external change to `value` never drifts out of
-  // sync with the control.
-  const monthInputValue = $derived(
-    value?.year !== undefined && value.month !== undefined
-      ? `${value.year}-${String(value.month).padStart(2, '0')}`
-      : '',
-  );
+  // The held date as the control writes it ("YYYY-MM" for a month). Computed rather than
+  // stored, so switching modes or an external change to `value` never drifts out of sync with
+  // the control.
+  const held = $derived.by(() => {
+    if (!value) return '';
+    if (yearOnly) return String(value.year);
+    return value.month === undefined ? '' : `${value.year}-${String(value.month).padStart(2, '0')}`;
+  });
+  // What is in the box. It differs from `held` only while a date is being typed.
+  let text = $derived(held);
 
-  function onMonthInput(e: Event) {
-    const raw = (e.currentTarget as HTMLInputElement).value; // "YYYY-MM" or "" (cleared)
-    if (!raw) {
-      value = undefined;
-      return;
-    }
-    // Direct Number(...) calls, not a destructured .map(Number) result — under
-    // noUncheckedIndexedAccess, destructuring an array injects `| undefined` per
-    // index regardless of how the array was built, which PeriodDate's exact optional
-    // month? then rejects.
-    const parts = raw.split('-');
-    value = { year: Number(parts[0]), month: Number(parts[1]) };
+  // The server drops a date whose year is out of these (perioddate.Sanitize).
+  const MIN_YEAR = 1900;
+  const MAX_YEAR = 2100;
+
+  /** The date in `raw`, once it is typed whole. While the year of June 2015 is typed over, a month
+   *  control reports 0002-06, 0020-06 and 0201-06 first. */
+  function parse(raw: string): PeriodDate | undefined {
+    const year = Number(raw.slice(0, 4));
+    const whole = yearOnly ? /^\d{4}$/ : /^\d{4}-\d{2}$/;
+    if (!whole.test(raw) || year < MIN_YEAR || year > MAX_YEAR) return undefined;
+    return yearOnly ? { year } : { year, month: Number(raw.slice(5)) };
   }
 
-  function onYearInput(e: Event) {
-    const raw = (e.currentTarget as HTMLInputElement).value;
-    const year = raw ? Number(raw) : NaN;
-    value = Number.isFinite(year) ? { year } : undefined;
+  function oninput(e: Event) {
+    const { value: raw, validity } = e.currentTarget as HTMLInputElement;
+    const date = parse(raw);
+    // An emptied box is no date. One that reports nothing for part of a date says so (badInput).
+    if (date || (!raw && !validity.badInput)) value = date;
   }
+
+  // Left on part of a date, the box goes back to the one that is held, and would be saved.
+  const onblur = () => (text = held);
 
   // Toggling drops the month: the two controls have no shared in-between state to
   // preserve, and a stale month surviving a switch to "year only" would round-trip back
@@ -61,13 +66,14 @@
     <Input
       type="number"
       inputmode="numeric"
-      min="1900"
-      max="2100"
+      min={MIN_YEAR}
+      max={MAX_YEAR}
       class="w-full text-sm"
       {placeholder}
       aria-label={accessibleName}
-      value={value?.year !== undefined ? String(value.year) : ''}
-      oninput={onYearInput}
+      bind:value={text}
+      {oninput}
+      {onblur}
     />
   {:else}
     <Input
@@ -75,8 +81,9 @@
       class="w-full text-sm"
       {placeholder}
       aria-label={accessibleName}
-      value={monthInputValue}
-      oninput={onMonthInput}
+      bind:value={text}
+      {oninput}
+      {onblur}
     />
   {/if}
   <button
