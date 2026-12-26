@@ -143,7 +143,7 @@ func TestAgentViewWriterClosesBeforeTheShutdownErrorReturn(t *testing.T) {
 			return false
 		}
 		cond, ok := ifStmt.Cond.(*ast.BinaryExpr)
-		if !ok {
+		if !ok || cond.Op != token.NEQ {
 			return false
 		}
 		ident, ok := cond.X.(*ast.Ident)
@@ -152,6 +152,11 @@ func TestAgentViewWriterClosesBeforeTheShutdownErrorReturn(t *testing.T) {
 		}
 		found := false
 		ast.Inspect(ifStmt.Body, func(n ast.Node) bool {
+			// A return inside a nested function literal returns from that literal,
+			// not from runServer, so it cannot make this the error branch.
+			if _, ok := n.(*ast.FuncLit); ok {
+				return false
+			}
 			if _, ok := n.(*ast.ReturnStmt); ok {
 				found = true
 			}
@@ -176,7 +181,7 @@ func TestAgentViewWriterClosesBeforeTheShutdownErrorReturn(t *testing.T) {
 				}
 			}
 		}
-		if isShutdownErrReturn(stmt) {
+		if shutdownStmt == -1 && isShutdownErrReturn(stmt) {
 			shutdownStmt = i
 		}
 	}
