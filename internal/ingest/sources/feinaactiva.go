@@ -7,7 +7,6 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -86,15 +85,8 @@ type feinaactivaOffer struct {
 }
 
 func (s feinaactiva) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	var (
-		mu   sync.Mutex
-		jobs []Job
-	)
-	err := s.FetchStream(ctx, e, func(j Job) {
-		mu.Lock()
-		jobs = append(jobs, j)
-		mu.Unlock()
-	})
+	var jobs []Job
+	err := s.FetchStream(ctx, e, func(j Job) { jobs = append(jobs, j) })
 	return jobs, err
 }
 
