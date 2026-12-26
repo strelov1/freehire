@@ -55,6 +55,10 @@ While a change is not saved, the card SHALL go on showing it. Retry SHALL save t
 SHALL NOT undo what was saved elsewhere since. What the card shows SHALL be what is stored after
 the next save, even if the failed one had been stored and only its answer was lost.
 
+A failed change is sent again by Retry, with the next save and when the person leaves the card.
+The privacy consent is a permission, so when it is sent again it SHALL give way to an answer given
+elsewhere since.
+
 #### Scenario: The save fails
 
 - **WHEN** a save fails after a person typed their name, another tab then saves a phone number,
@@ -65,3 +69,9 @@ the next save, even if the failed one had been stored and only its answer was lo
 
 - **WHEN** a save fails after a person changed their name, and they type the old name again
 - **THEN** the old name is saved, and Retry no longer offers the new one
+
+#### Scenario: A consent that was not saved is refused in another tab
+
+- **WHEN** saving a Yes to the privacy consent fails, and the person answers No in another tab and
+  then leaves the first one
+- **THEN** No is stored

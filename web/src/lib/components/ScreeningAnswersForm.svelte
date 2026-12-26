@@ -167,6 +167,10 @@
       salaryInvalid = !salaryOk(patch);
       noticeInvalid = !noticeOk(patch);
     },
+    // The consent is a permission: a Yes that was not saved must not come back over a No given in
+    // another tab since. The form then shows that No, and Yes can be picked again.
+    resent: (stored, from, made) =>
+      stored.privacy_consent === from.privacy_consent ? made : { ...made, privacy_consent: stored.privacy_consent },
   });
 
   // Follow the stored answers when they change elsewhere (an Undo, another tab).

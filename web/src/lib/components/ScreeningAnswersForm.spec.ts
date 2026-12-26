@@ -259,4 +259,36 @@ describe('ScreeningAnswersForm — autosave', () => {
 
     await waitFor(() => expect(updateScreeningAnswers).toHaveBeenCalledWith({ desired_salary_amount: 120000 }));
   });
+
+  // The consent lets auto-apply agree to an employer's privacy terms.
+  describe('a Yes to the privacy consent that was not saved', () => {
+    const pick = (name: RegExp, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    const retry = () => fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    const sent = (answers: Partial<Answers>) =>
+      waitFor(() => expect(updateScreeningAnswers).toHaveBeenCalledWith(answers));
+
+    beforeEach(async () => {
+      open({});
+      getScreeningAnswers.mockRejectedValueOnce(new Error('offline'));
+      await pick(/privacy/i, 'yes');
+      await screen.findByRole('button', { name: 'Retry' });
+    });
+
+    it('goes out with Retry', async () => {
+      await retry();
+      await sent({ privacy_consent: true });
+    });
+
+    it('goes out with the next answer', async () => {
+      await pick(/relocate/i, 'yes');
+      await sent({ privacy_consent: true, willing_to_relocate: true });
+    });
+
+    it('gives way to a No given in another tab since', async () => {
+      getScreeningAnswers.mockResolvedValue({ privacy_consent: false });
+      await pick(/relocate/i, 'yes');
+      await sent({ willing_to_relocate: true });
+    });
+  });
 });
