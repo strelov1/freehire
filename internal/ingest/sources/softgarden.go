@@ -37,18 +37,11 @@ import (
 // Both paths yield the same native posting id, so a board moving between them updates its
 // stored rows in place.
 type softgarden struct {
-	http softgardenHTTP
-}
-
-// softgardenHTTP is the transport roles the adapter needs: the JSON feed, and HTML for the
-// legacy fallback.
-type softgardenHTTP interface {
-	HTMLGetter
-	JSONGetter
+	http HTMLJSONGetter
 }
 
 // NewSoftgarden builds the softgarden adapter over the given HTTP client.
-func NewSoftgarden(c softgardenHTTP) Source { return softgarden{http: c} }
+func NewSoftgarden(c HTMLJSONGetter) Source { return softgarden{http: c} }
 
 func (softgarden) Provider() string { return "softgarden" }
 

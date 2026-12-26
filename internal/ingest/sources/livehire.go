@@ -45,17 +45,11 @@ const (
 	livehireMaxPages = 50
 )
 
-// livehireHTTP is the transport the adapter needs: the POST search listing and the GET detail.
-type livehireHTTP interface {
-	JSONPoster
-	JSONGetter
-}
-
 // NewLiveHire builds the LiveHire adapter over the given HTTP client.
-func NewLiveHire(c livehireHTTP) Source { return livehire{http: c} }
+func NewLiveHire(c JSONGetPoster) Source { return livehire{http: c} }
 
 type livehire struct {
-	http livehireHTTP
+	http JSONGetPoster
 }
 
 func (livehire) Provider() string { return "livehire" }
@@ -132,13 +126,7 @@ func (s livehire) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, livehirePosting.toJob), nil
 }
 
 // FetchNew is the hydrating crawl: it lists the board, then fetches a posting's detail (the

@@ -3,25 +3,16 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"testing"
 )
 
-// talentstormFixture reads an API answer captured from api.talentstorm.de (2026-10-25), the
+// testdata/talentstorm holds API answers captured from api.talentstorm.de (2026-10-25), the
 // recruiters' names and numbers blanked: advades (four offers, one an open application) and
 // stadt-meinerzhagen (five, two with a stated monthly wage).
-func talentstormFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/talentstorm/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func TestTalentstormMapsOffers(t *testing.T) {
-	fake := (&routedHTTP{}).route("basic/advades?pagination=false", talentstormFixture(t, "list_advades.json"))
+	fake := (&routedHTTP{}).route("basic/advades?pagination=false", readFixture(t, "testdata/talentstorm/list_advades.json"))
 	jobs, err := NewTalentstorm(fake).Fetch(context.Background(), CompanyEntry{Company: "advades GmbH", Provider: "talentstorm", Board: "advades"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -51,7 +42,7 @@ func TestTalentstormMapsOffers(t *testing.T) {
 }
 
 func TestTalentstormStatedWage(t *testing.T) {
-	fake := (&routedHTTP{}).route("stadt-meinerzhagen", talentstormFixture(t, "list_stadt-meinerzhagen.json"))
+	fake := (&routedHTTP{}).route("stadt-meinerzhagen", readFixture(t, "testdata/talentstorm/list_stadt-meinerzhagen.json"))
 	jobs, err := NewTalentstorm(fake).Fetch(context.Background(), CompanyEntry{Provider: "talentstorm", Board: "stadt-meinerzhagen"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)

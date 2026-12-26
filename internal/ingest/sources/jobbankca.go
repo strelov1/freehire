@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -193,7 +192,7 @@ func (s jobbankca) listingPage(ctx context.Context, page int) ([]string, error) 
 	}
 	var ids []string
 	walk(root, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && n.Data == "a" && hasClass(n, "resultJobItem") {
+		if n.Type == html.ElementNode && n.Data == "a" && HasClass(n, "resultJobItem") {
 			if m := jobbankcaPostingID.FindStringSubmatch(Attr(n, "href")); m != nil {
 				ids = append(ids, m[1])
 			}
@@ -204,20 +203,11 @@ func (s jobbankca) listingPage(ctx context.Context, page int) ([]string, error) 
 	return ids, nil
 }
 
-// hasClass reports whether the element's class list names class.
-func hasClass(n *html.Node, class string) bool {
-	for _, c := range strings.Fields(Attr(n, "class")) {
-		if c == class {
-			return true
-		}
-	}
-	return false
-}
-
 // get fetches one page at the pace, asking again when the answer is a refusal or a failure.
+// Through the rotating proxy a refusal is one bad exit, not a verdict on the posting.
 func (s jobbankca) get(ctx context.Context, url string) (*html.Node, error) {
 	var root *html.Node
-	err := retryWhile(ctx, jobbankcaRetries, s.retryBackoff, jobbankcaRefused, func() error {
+	err := retryWhile(ctx, jobbankcaRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -226,13 +216,6 @@ func (s jobbankca) get(ctx context.Context, url string) (*html.Node, error) {
 		return err
 	})
 	return root, err
-}
-
-// jobbankcaRefused reports an answer worth asking again: a refusal, a rate limit or a server
-// failure. Through the rotating proxy a refusal is one bad exit, not a verdict on the posting.
-func jobbankcaRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // detail reads one posting page. ok=false with a nil error is the site's answer that the
@@ -414,7 +397,7 @@ func jobbankcaVisibleText(n *html.Node) string {
 			b.WriteString(n.Data)
 			return
 		}
-		if n.Type == html.ElementNode && hasClass(n, "wb-inv") {
+		if n.Type == html.ElementNode && HasClass(n, "wb-inv") {
 			return
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {

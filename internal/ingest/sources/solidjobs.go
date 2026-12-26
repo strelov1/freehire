@@ -74,13 +74,7 @@ func (s solidjobs) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err := s.http.GetJSON(ctx, url, &resp); err != nil {
 		return nil, fmt.Errorf("solidjobs: division %q: %w", division, err)
 	}
-	jobs := make([]Job, 0, len(resp.Jobs))
-	for _, p := range resp.Jobs {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(resp.Jobs, solidjobsPosting.toJob), nil
 }
 
 // toJob maps an inline posting to a Job, returning ok=false for an unusable posting (no

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -20,15 +19,6 @@ import (
 
 const tenstreetPodium = "1492393"
 
-func tenstreetFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/tenstreet/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // tenstreetFake serves fixed bodies by URL; an unknown URL is a 404.
 type tenstreetFake struct {
 	finals map[string]string
@@ -38,22 +28,15 @@ type tenstreetFake struct {
 }
 
 func (f *tenstreetFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 404, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 404)
 }
 
 func tenstreetPodiumPages(t *testing.T) map[string]string {
 	return map[string]string{
-		"https://pulse.tenstreet.com/share_app_index.php?company_id=" + tenstreetPodium: tenstreetFixture(t, "podium_listing.html"),
-		tenstreetPostingURL(tenstreetPodium, "83575"):                                   tenstreetFixture(t, "podium_job_83575.html"),
-		tenstreetPostingURL(tenstreetPodium, "83647"):                                   tenstreetFixture(t, "podium_job_83647.html"),
-		tenstreetPostingURL(tenstreetPodium, "83960"):                                   tenstreetFixture(t, "podium_job_83960.html"),
+		"https://pulse.tenstreet.com/share_app_index.php?company_id=" + tenstreetPodium: readFixture(t, "testdata/tenstreet/podium_listing.html"),
+		tenstreetPostingURL(tenstreetPodium, "83575"):                                   readFixture(t, "testdata/tenstreet/podium_job_83575.html"),
+		tenstreetPostingURL(tenstreetPodium, "83647"):                                   readFixture(t, "testdata/tenstreet/podium_job_83647.html"),
+		tenstreetPostingURL(tenstreetPodium, "83960"):                                   readFixture(t, "testdata/tenstreet/podium_job_83960.html"),
 	}
 }
 
@@ -88,7 +71,7 @@ func TestTenstreetListingIgnoresAnotherCarriersPosting(t *testing.T) {
 
 func TestTenstreetUnknownCompanyIsBoardGone(t *testing.T) {
 	f := &tenstreetFake{pages: map[string]string{
-		"https://pulse.tenstreet.com/share_app_index.php?company_id=999999999": tenstreetFixture(t, "unknown_company_listing.html"),
+		"https://pulse.tenstreet.com/share_app_index.php?company_id=999999999": readFixture(t, "testdata/tenstreet/unknown_company_listing.html"),
 	}}
 	_, err := NewTenstreet(f).Fetch(context.Background(), CompanyEntry{Board: "999999999", Company: "X"})
 	if !errors.Is(err, ErrBoardGone) {
@@ -117,10 +100,7 @@ func TestTenstreetPostingMapsTitleBodyAndStates(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %d, want 3", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["83960"]
 	if j.Title != "CDL Company Driver" || j.Company != "Podium Logistics" {
@@ -182,7 +162,7 @@ func TestTenstreetFetchHydratesOnlyNewPostings(t *testing.T) {
 
 func TestTenstreetTellsAClosedPostingFromAnUnreadOne(t *testing.T) {
 	pages := tenstreetPodiumPages(t)
-	pages[tenstreetPostingURL(tenstreetPodium, "83647")] = tenstreetFixture(t, "posting_gone.html")
+	pages[tenstreetPostingURL(tenstreetPodium, "83647")] = readFixture(t, "testdata/tenstreet/posting_gone.html")
 	delete(pages, tenstreetPostingURL(tenstreetPodium, "83575")) // a 404
 	f := &tenstreetFake{pages: pages}
 	jobs, err := NewTenstreet(f).Fetch(context.Background(), CompanyEntry{Board: tenstreetPodium, Company: "Podium"})
@@ -207,7 +187,7 @@ func TestTenstreetTellsAClosedPostingFromAnUnreadOne(t *testing.T) {
 
 	// Every new posting unreadable fails the crawl rather than reporting an empty board.
 	f = &tenstreetFake{pages: map[string]string{
-		"https://pulse.tenstreet.com/share_app_index.php?company_id=" + tenstreetPodium: tenstreetFixture(t, "podium_listing.html"),
+		"https://pulse.tenstreet.com/share_app_index.php?company_id=" + tenstreetPodium: readFixture(t, "testdata/tenstreet/podium_listing.html"),
 	}}
 	if _, err := NewTenstreet(f).Fetch(context.Background(), CompanyEntry{Board: tenstreetPodium, Company: "Podium"}); err == nil {
 		t.Error("a crawl that read no posting succeeded")
@@ -215,10 +195,7 @@ func TestTenstreetTellsAClosedPostingFromAnUnreadOne(t *testing.T) {
 }
 
 func TestTenstreetPostingUnderAnotherIDIsNotRead(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(tenstreetFixture(t, "podium_job_83960.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/tenstreet/podium_job_83960.html")
 	if _, ok, err := parseTenstreetPosting(root, "83575"); ok || err == nil {
 		t.Errorf("a page carrying posting 83960 was read as 83575: ok = %v, err = %v", ok, err)
 	}
@@ -242,12 +219,9 @@ func TestTenstreetPostingWithoutBodyIsYielded(t *testing.T) {
 }
 
 func TestTenstreetLocationOnlyArrayUsesRenderedPosting(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<td id="job_title">CDL A Company Driver</td><table><tr><td id="job_title">
+	root := parseHTML(t, `<td id="job_title">CDL A Company Driver</td><table><tr><td id="job_title">
 		CDL A Company Driver ()
-		</td><td id="job_description"><p>Great pay</p></td><td id="job_requirements">License required</td></tr></table><script>var active_job_array = [{"location_type":"select_states","value":"AL"}];</script>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+		</td><td id="job_description"><p>Great pay</p></td><td id="job_requirements">License required</td></tr></table><script>var active_job_array = [{"location_type":"select_states","value":"AL"}];</script>`)
 	j, ok, err := parseTenstreetPosting(root, "6343")
 	if err != nil || !ok || j.Title != "CDL A Company Driver" || !strings.Contains(j.Description, "Great pay") || j.Location != "AL, US" {
 		t.Fatalf("%+v ok=%v err=%v", j, ok, err)

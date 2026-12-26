@@ -20,10 +20,6 @@ import (
 // crawl pages until every posting is collected.
 const jibePageLimit = 100
 
-// jibeDateLayout is Jibe's posted_date format: RFC3339 with a numeric, colon-less zone
-// offset ("2026-06-16T20:41:00+0000"), which time.RFC3339 cannot parse.
-const jibeDateLayout = "2006-01-02T15:04:05-0700"
-
 type jibe struct {
 	http JSONGetter
 }
@@ -183,6 +179,6 @@ func (s jibe) toJob(e CompanyEntry, p jibePosting) (Job, bool) {
 		Description: sanitizeHTML(p.Description),
 		Remote:      workMode == "remote" || isRemote(location),
 		WorkMode:    workMode,
-		PostedAt:    parseLayout(jibeDateLayout, p.PostedDate),
+		PostedAt:    parseRFC3339(p.PostedDate),
 	}, true
 }

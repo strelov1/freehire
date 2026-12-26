@@ -14,18 +14,12 @@ import (
 // a per-job detail fetch assembles every Job — no search API needed. Single-company, boardless
 // (no per-tenant board id).
 type uber struct {
-	http uberHTTP
-}
-
-// uberHTTP is the transport uber needs: an XML sitemap plus HTML detail pages.
-type uberHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 // NewUber builds the Uber adapter over the given HTTP client (the shared Chrome-fingerprint
 // fingerprintHTTP in production — see registry.go).
-func NewUber(c uberHTTP) Source { return uber{http: c} }
+func NewUber(c sitemapBoardHTTP) Source { return uber{http: c} }
 
 func (uber) Provider() string { return "uber" }
 

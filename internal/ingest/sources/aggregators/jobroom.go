@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/yuin/goldmark"
 )
 
 // jobroom adapts Job-Room (job-room.ch), Switzerland's public job portal run by SECO for the
@@ -247,7 +245,7 @@ func (a jobroomAd) toJob() (kit.Job, bool) {
 		Title:          d.Title,
 		Company:        c.Company.Name,
 		CompanyWebsite: c.Company.Website,
-		Description:    kit.SanitizeHTML(jobroomMarkdownHTML(d.Description)),
+		Description:    kit.SanitizeHTML(kit.MarkdownToHTML(d.Description)),
 		PostedAt:       kit.ParseDate(a.Publication.StartDate),
 		EmploymentType: a.employmentType(),
 	}
@@ -280,17 +278,4 @@ func (a jobroomAd) employmentType() string {
 		return "full_time"
 	}
 	return ""
-}
-
-// jobroomMarkdownHTML renders a posting's Markdown body. Raw HTML in it (the "<br />" spacers)
-// is dropped by goldmark's default renderer, and the result is sanitized by the caller anyway.
-func jobroomMarkdownHTML(md string) string {
-	if strings.TrimSpace(md) == "" {
-		return ""
-	}
-	var b strings.Builder
-	if err := goldmark.Convert([]byte(md), &b); err != nil {
-		return ""
-	}
-	return b.String()
 }

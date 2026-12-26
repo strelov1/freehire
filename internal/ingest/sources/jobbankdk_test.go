@@ -84,10 +84,7 @@ func TestJobbankDKHydratesNewPostingsAndRefreshesSeen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// 3163311 answered 410 and is not yielded; the off-host and non-posting URLs are never read.
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want the refreshed and the two hydrated postings", jobs)

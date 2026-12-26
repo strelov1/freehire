@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,10 +38,7 @@ type techInAsiaFakeHTTP struct {
 
 func newTechInAsiaFake(t *testing.T) *techInAsiaFakeHTTP {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/techinasia/list.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/techinasia/list.json"))
 	var r struct {
 		Hits []json.RawMessage `json:"hits"`
 	}
@@ -89,15 +85,6 @@ func (f *techInAsiaFakeHTTP) PostJSONWithHeaders(_ context.Context, u string, he
 	return json.Unmarshal(out, v)
 }
 
-func techInAsiaByID(t *testing.T, jobs []Job) map[string]Job {
-	t.Helper()
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestTechInAsiaFetchMapsTheIndex(t *testing.T) {
 	f := newTechInAsiaFake(t)
 	jobs, err := NewTechInAsia(f).Fetch(context.Background(), CompanyEntry{})
@@ -111,7 +98,7 @@ func TestTechInAsiaFetchMapsTheIndex(t *testing.T) {
 		f.headers["X-Algolia-API-Key"] != "00000000000000000000000000000000" {
 		t.Errorf("credentials not sent from the bundle: %v", f.headers)
 	}
-	byID := techInAsiaByID(t, jobs)
+	byID := jobsByID(jobs)
 
 	g := byID["4448ac55-d7a0-488c-9348-05f4d615d8ce"]
 	if g.Title != "Senior Golang Developer - Banking Industry" || g.Company != "SIGMATECH" {

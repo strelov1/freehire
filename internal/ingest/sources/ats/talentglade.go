@@ -3,9 +3,9 @@ package ats
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
-	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -70,10 +70,7 @@ func (s talentglade) FetchNew(ctx context.Context, entry kit.CompanyEntry, seen 
 	if listing.Company.Slug != entry.Board || listing.Jobs == nil || listing.Total == nil || len(listing.Jobs) != *listing.Total {
 		return nil, fmt.Errorf("talentglade: incomplete listing for %s", entry.Board)
 	}
-	company := strings.TrimSpace(listing.Company.Brand)
-	if company == "" {
-		company = strings.TrimSpace(listing.Company.Name)
-	}
+	company := kit.FirstNonEmpty(strings.TrimSpace(listing.Company.Brand), strings.TrimSpace(listing.Company.Name))
 	if company == "" {
 		return nil, fmt.Errorf("talentglade: missing employer name for %s", entry.Board)
 	}
@@ -116,17 +113,10 @@ func (s talentglade) FetchNew(ctx context.Context, entry kit.CompanyEntry, seen 
 		job.PostedAt = kit.ParseRFC3339(detail.PublishedAt)
 		job.WorkMode = kit.WorkplaceTypeMode(detail.Workplace)
 		job.Remote = job.WorkMode == "remote"
-		if country := location.NormalizeCountry(detail.Country); country != "" {
-			job.Countries = []string{country}
-		}
+		job.Countries = kit.CountryFromCode(detail.Country)
 		return job, true
 	})
-	for _, job := range jobs {
-		if !job.Unreadable {
-			return jobs, nil
-		}
-	}
-	if len(jobs) > 0 {
+	if len(jobs) > 0 && !slices.ContainsFunc(jobs, func(j kit.Job) bool { return !j.Unreadable }) {
 		return nil, fmt.Errorf("talentglade: no readable postings for %s", entry.Board)
 	}
 	return jobs, nil

@@ -135,21 +135,13 @@ func newLevtechFake() *levtechFake {
 	}
 }
 
-func levtechByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestLevtechWalksOpenPagesAndMapsFields(t *testing.T) {
 	f := newLevtechFake()
 	jobs, err := NewLevtech(f).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := levtechByID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 3 || len(got) != 3 {
 		t.Fatalf("jobs = %d, want 3 (duplicate 102 collapsed, closed projects dropped): %+v", len(jobs), jobs)
 	}
@@ -191,7 +183,7 @@ func TestLevtechSeenPostingCostsNoDetailRequest(t *testing.T) {
 	if n := f.details(); n != 1 {
 		t.Errorf("detail requests = %d, want 1 (only the unseen posting)", n)
 	}
-	got := levtechByID(jobs)
+	got := jobsByID(jobs)
 	if !got["101"].SeenRefresh || !got["102"].SeenRefresh || got["103"].SeenRefresh || got["103"].Description == "" {
 		t.Errorf("refresh flags wrong: %+v", got)
 	}
@@ -273,7 +265,7 @@ func TestLevtechAsksARefusedExitAgain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a 403 from one rotating exit must be asked again, got %v", err)
 	}
-	if got := levtechByID(jobs); len(got) != 3 || got["101"].Description == "" {
+	if got := jobsByID(jobs); len(got) != 3 || got["101"].Description == "" {
 		t.Fatalf("jobs = %+v, want all 3 with 101's body read after its refusals", jobs)
 	}
 

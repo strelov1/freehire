@@ -228,7 +228,7 @@ func TestADPMyJobsFetchNewRefreshesKnownAndHydratesNew(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want known and new postings", len(jobs))
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 	known := byID["5001"]
 	if !known.SeenRefresh || known.Title != "Sr. SQE" || known.Description != "" || known.ExternalID != "5001" || known.URL != "https://myjobs.adp.com/acme/cx/job/5001" {
 		t.Errorf("known posting must refresh identity: %+v", known)

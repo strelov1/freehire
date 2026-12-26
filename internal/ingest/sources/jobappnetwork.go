@@ -41,11 +41,6 @@ type jobappnetworkAddress struct {
 	Country         string `json:"country"`
 }
 
-// label renders the address as "City, State, Country", skipping parts the platform left blank.
-func (a jobappnetworkAddress) label() string {
-	return joinNonEmpty(a.City, a.StateOrProvince, a.Country)
-}
-
 // jobappnetworkPosting is one _source in the search proxy's response. The full description is
 // already here — verified identical to what the platform's own posting page renders — so
 // nothing else needs fetching.
@@ -145,7 +140,7 @@ func (jobappnetwork) toJob(e CompanyEntry, clientID int, p jobappnetworkPosting)
 		URL:         fmt.Sprintf(jobappnetworkApplyURL, clientID, p.JobID),
 		Title:       strings.TrimSpace(p.Title),
 		Company:     e.Company,
-		Location:    p.Address.label(),
+		Location:    joinNonEmpty(p.Address.City, p.Address.StateOrProvince, p.Address.Country),
 		Description: sanitizeHTML(p.Description),
 		Countries:   countriesFromCodes([]string{p.Address.Country}),
 		PostedAt:    parseDate(p.CreatedDate),

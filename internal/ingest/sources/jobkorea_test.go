@@ -84,7 +84,7 @@ func (f *jobkoreaFake) GetHTML(_ context.Context, u string) (*html.Node, error) 
 	return html.Parse(bytes.NewReader(raw))
 }
 
-func newJobKoreaForTest(f jobkoreaHTTP) jobkorea {
+func newJobKoreaForTest(f HTMLStreamGetter) jobkorea {
 	s := NewJobKorea(f).(jobkorea)
 	s.limiter = noWait{}
 	s.retryBackoff = time.Millisecond

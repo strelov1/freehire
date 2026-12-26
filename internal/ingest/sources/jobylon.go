@@ -21,18 +21,11 @@ import (
 // sitemap URL each crawl but fetches a posting's detail only when the catalogue does not already
 // have it, so a routine crawl costs only as many detail requests as there are new postings.
 type jobylon struct {
-	http jobylonHTTP
-}
-
-// jobylonHTTP is the client capability the adapter needs: the sitemaps as buffered XML and each
-// job page as parsed HTML (for its ld+json).
-type jobylonHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 // NewJobylon builds the Jobylon adapter over the given client.
-func NewJobylon(c jobylonHTTP) Source { return jobylon{http: c} }
+func NewJobylon(c sitemapBoardHTTP) Source { return jobylon{http: c} }
 
 func (jobylon) Provider() string { return "jobylon" }
 
@@ -124,7 +117,7 @@ func (s jobylon) detail(ctx context.Context, loc string) (Job, bool, error) {
 	if err != nil {
 		return Job{}, false, err
 	}
-	if strings.Contains(metaName(root, "robots"), "noindex") {
+	if strings.Contains(metaContent(root, "name", "robots"), "noindex") {
 		return Job{}, false, nil
 	}
 	var p jobylonPosting
