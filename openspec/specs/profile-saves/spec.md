@@ -52,12 +52,16 @@ gap.
 ### Requirement: A failed save keeps what was typed
 
 While a change is not saved, the card SHALL go on showing it. Retry SHALL save that change, and
-SHALL NOT undo what was saved elsewhere since. What the card shows SHALL be what is stored after
-the next save, even if the failed one had been stored and only its answer was lost.
+SHALL keep what was saved elsewhere since in every field the change does not touch. What the card
+shows SHALL be what is stored after the next save, even if the failed one had been stored and only
+its answer was lost.
 
 A failed change is sent again by Retry, with the next save and when the person leaves the card. A
-Yes to the privacy consent is a permission, so when it is sent again it SHALL give way to another
-answer stored by then. A No SHALL replace whatever is stored.
+Yes to the privacy consent is a permission, so when it is sent again it SHALL give way if the stored
+answer is no longer the one it was given over. A No SHALL replace whatever is stored.
+
+A Yes that was stored with its answer lost, and then taken back in another tab, looks the same as
+one that never arrived, and is sent again. Only a version kept by the server would tell them apart.
 
 #### Scenario: The save fails
 
