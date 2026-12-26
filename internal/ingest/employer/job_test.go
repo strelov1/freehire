@@ -170,16 +170,22 @@ func (m *fakeMinter) Create(ctx context.Context, actorID int64, in moderation.Cr
 // given job repo and minter.
 func activeService(t *testing.T, userID int64, jobs JobRepository, minter Minter) *Service {
 	t.Helper()
-	repo := newFakeRepo()
-	s := New(repo, newFakeCodeIssuer(), &fakeClaimMailer{}, jobs, minter)
-	repo.companies["acme"] = struct{ name, website string }{name: "Acme", website: "https://acme.test"}
-	if _, err := s.Claim(context.Background(), userID, "Acme", "hr@acme.test"); err != nil {
+	s := New(newFakeRepo(), newFakeCodeIssuer(), &fakeClaimMailer{}, jobs, minter)
+	activate(t, s, userID, "Acme")
+	return s
+}
+
+// activate gives userID an active account of the company in s.
+func activate(t *testing.T, s *Service, userID int64, company string) {
+	t.Helper()
+	slug := strings.ToLower(company)
+	s.repo.(*fakeRepo).companies[slug] = struct{ name, website string }{name: company, website: "https://" + slug + ".test"}
+	if _, err := s.Claim(context.Background(), userID, company, "hr@"+slug+".test"); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
 	if _, err := s.ConfirmClaim(context.Background(), userID, "654321"); err != nil {
 		t.Fatalf("ConfirmClaim: %v", err)
 	}
-	return s
 }
 
 func TestListVacancies_ScopedToTheCallersOwn(t *testing.T) {

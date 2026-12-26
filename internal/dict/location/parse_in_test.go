@@ -26,3 +26,12 @@ func TestParse_ReadsALongLineToItsLimit(t *testing.T) {
 		t.Errorf("reading a one-megabyte line took %s", took)
 	}
 }
+
+func TestParse_ReadsEveryStoreOfAChain(t *testing.T) {
+	// A German chain writes all its stores into one line of 13,000 bytes. The large city that places the
+	// small towns of the list may be its last entry.
+	line := strings.Repeat("Augustusburg, Filiale 1922, Marienberger Str. 46; ", 255) + "Stuttgart, Filiale 1, Hauptstr. 1"
+	if got := Parse(line).Cities; !slices.Equal(got, []string{"Augustusburg", "Stuttgart"}) {
+		t.Errorf("cities of a line of %d bytes = %v, want both", len(line), got)
+	}
+}

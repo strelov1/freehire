@@ -61,8 +61,8 @@ func TestUpdateVacancy_RefusesALocationOverTheLimit(t *testing.T) {
 
 func TestUpdateVacancy_RefusesAnotherEmployersVacancy(t *testing.T) {
 	jobs := newFakeJobRepo()
-	sA := activeService(t, 1, jobs, &fakeMinter{})
-	_ = activeService(t, 2, jobs, &fakeMinter{}) // employer B, no vacancy of its own here
+	s := activeService(t, 1, jobs, &fakeMinter{})
+	activate(t, s, 2, "Bravo") // employer B, no vacancy of its own here
 
 	j, err := job.New(job.Draft{Input: jobderive.Input{
 		Source: jobSource, ExternalID: "https://acme.test/jobs/1", Title: "Go Engineer", Company: "Acme",
@@ -73,8 +73,8 @@ func TestUpdateVacancy_RefusesAnotherEmployersVacancy(t *testing.T) {
 	jobs.seed(j.Fields().PublicSlug, 1, j.Fields()) // owned by employer A (userID 1)
 
 	newTitle := "Hijacked"
-	if _, _, err := sA.UpdateVacancy(context.Background(), 2, j.Fields().PublicSlug, VacancyPatch{Title: &newTitle}); err == nil {
-		t.Fatal("want an error: userID 2 editing userID 1's vacancy")
+	if _, _, err := s.UpdateVacancy(context.Background(), 2, j.Fields().PublicSlug, VacancyPatch{Title: &newTitle}); !errors.Is(err, ErrJobNotFound) {
+		t.Errorf("err = %v, want ErrJobNotFound: userID 2 editing userID 1's vacancy", err)
 	}
 }
 

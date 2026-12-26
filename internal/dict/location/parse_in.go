@@ -4,10 +4,10 @@ import (
 	"strings"
 )
 
-// maxLine is how many bytes of a location line are read. The longest real lines, lists of every office of
-// an employer, take about 2,300 (2026-12-26). Some rules compare each part of a line with the others, so
-// the time to read one grows with the square of its length.
-const maxLine = 10_000
+// maxLine is how many bytes of a location line are read. The longest real lines, a retail chain's list of
+// all its stores, take about 13,000 (2026-12-26). Some rules compare each part of a line with the others,
+// so the time to read one grows with the square of its length.
+const maxLine = 20_000
 
 // clipLine cuts a line over maxLine at its last separator, so that no name is read in part ("Nigeria"
 // as "Niger"). One without a separator is no list of places and names nothing.
