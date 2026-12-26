@@ -8,6 +8,19 @@
     walkStop = $bindable(),
     onAutofill,
   }: { autofilling: boolean; walkStop: boolean; onAutofill: () => void } = $props();
+
+  // Stop takes Autofill's place, so the second press of a double click lands on it.
+  const DOUBLE_CLICK_MS = 500;
+  let startedAt = 0;
+
+  function start(e: MouseEvent) {
+    startedAt = e.timeStamp;
+    onAutofill();
+  }
+
+  function stop(e: MouseEvent) {
+    if (e.timeStamp - startedAt > DOUBLE_CLICK_MS) walkStop = true;
+  }
 </script>
 
 <div class="match-footer">
@@ -16,12 +29,12 @@
          there is exactly one thing to do with it, and a disabled
          "Filling…" left the user watching something they could not
          call off. -->
-    <Button class="w-full" variant="outline" size="lg" onclick={() => (walkStop = true)} disabled={walkStop}>
+    <Button class="w-full" variant="outline" size="lg" onclick={stop} disabled={walkStop}>
       {walkStop ? 'Stopping…' : 'Stop'}
       <Square class="size-4" />
     </Button>
   {:else}
-    <Button class="w-full" variant="primary" size="lg" onclick={onAutofill}>
+    <Button class="w-full" variant="primary" size="lg" onclick={start}>
       Autofill
       <RectangleEllipsis class="size-4" />
     </Button>
