@@ -228,6 +228,32 @@ func TestMatchAttributesNameTheFieldsMatchingReads(t *testing.T) {
 	}
 }
 
+// The index answers a query of several words with postings that lack some of them once it
+// runs out of full matches; a digest must not carry those, whichever page they are on.
+func TestMatch_AsksForPostingsWithEveryWord(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	store := &fakeStore{active: []db.ListActiveSubscriptionsRow{
+		{ID: 1, UserID: 1, Query: "q=account+manager", StartAt: ts(now.Add(-48 * time.Hour)), LastSearchedAt: ts(now.Add(-24 * time.Hour))},
+	}}
+	searcher := &indexSearcher{hits: []search.JobDocument{hit(1, now), hit(2, now), hit(3, now)}}
+	cfg := DefaultConfig()
+	cfg.MatchLimit = 2
+	r := New(store, searcher, &fakeNotifier{}, cfg)
+	r.now = func() time.Time { return now }
+
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(searcher.calls) != 2 {
+		t.Fatalf("search calls=%d, want two pages", len(searcher.calls))
+	}
+	for i, call := range searcher.calls {
+		if !call.AllWords {
+			t.Errorf("page %d was asked for without AllWords", i+1)
+		}
+	}
+}
+
 // A never-searched group reads one page, as every search did before paging.
 func TestMatch_FirstSearchReadsOnePage(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)

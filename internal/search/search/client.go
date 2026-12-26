@@ -320,6 +320,10 @@ type SearchParams struct {
 	// Prefix lets the last word of Query match as a word prefix, for a query still being
 	// typed. Off, the last word is read as complete, which is cheaper (see wholeWords).
 	Prefix bool
+	// AllWords returns only documents that hold every word of Query. Off, Meilisearch goes on
+	// to documents that lack the last words once the full matches run out, which suits a page
+	// read from the top but not a list of new postings.
+	AllWords bool
 	// Attributes names the document fields each hit carries. Nil means all of them.
 	Attributes []string
 }
@@ -408,6 +412,9 @@ func buildSearchRequest(p SearchParams) *meilisearch.SearchRequest {
 		Offset:               int64(p.Offset),
 		AttributesToSearchOn: p.QFields,
 		AttributesToRetrieve: p.Attributes,
+	}
+	if p.AllWords {
+		req.MatchingStrategy = meilisearch.All
 	}
 	if len(p.Vector) > 0 {
 		req.Vector = p.Vector
