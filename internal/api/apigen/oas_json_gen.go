@@ -81952,6 +81952,12 @@ func (s *ResolveJobReportRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.RemoveJob.Set {
+			e.FieldStart("remove_job")
+			s.RemoveJob.Encode(e)
+		}
+	}
+	{
 		if s.Note.Set {
 			e.FieldStart("note")
 			s.Note.Encode(e)
@@ -81965,10 +81971,11 @@ func (s *ResolveJobReportRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfResolveJobReportRequest = [3]string{
+var jsonFieldsNameOfResolveJobReportRequest = [4]string{
 	0: "close_job",
-	1: "note",
-	2: "notify_reporter",
+	1: "remove_job",
+	2: "note",
+	3: "notify_reporter",
 }
 
 // Decode decodes ResolveJobReportRequest from json.
@@ -81988,6 +81995,16 @@ func (s *ResolveJobReportRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"close_job\"")
+			}
+		case "remove_job":
+			if err := func() error {
+				s.RemoveJob.Reset()
+				if err := s.RemoveJob.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"remove_job\"")
 			}
 		case "note":
 			if err := func() error {

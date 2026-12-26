@@ -193,14 +193,25 @@ func TestCloseRelayedPostingsOfClosedTwinFollowsEveryEvidenceCloser(t *testing.T
 	truncate(t, pool)
 
 	var specs []string
-	for _, reason := range []string{"unseen", "feed_removed", "probe_expired", "employer_closed", "moderated"} {
+	relays := map[string]int64{}
+	for _, reason := range []string{"unseen", "feed_removed", "probe_expired", "employer_closed", "moderated", "employer_deleted"} {
 		native := seedTwinJob(t, q, pool, "ashby", "acme:"+reason, "https://jobs.ashbyhq.com/acme/"+reason)
 		relay := seedTwinJob(t, q, pool, "telegram", "chan/"+reason+"/0", "https://jobs.ashbyhq.com/acme/"+reason)
 		closeTwin(t, pool, native, reason)
 		specs = append(specs, specOf(relay, "ashby", "acme:"+reason, "https://jobs.ashbyhq.com/acme/"+reason))
+		relays[reason] = relay
 	}
-	if n := closeTwins(t, pool, q, specs); n != 5 {
-		t.Fatalf("closed %d relayed postings, want 5 (one per evidence closer)", n)
+	if n := closeTwins(t, pool, q, specs); n != 6 {
+		t.Fatalf("closed %d relayed postings, want 6 (one per evidence closer)", n)
+	}
+	for twin, relay := range relays {
+		want := "twin_closed"
+		if twin == "employer_deleted" {
+			want = twin // removed for good, so its relay's page must go as well
+		}
+		if got := closeReason(t, pool, relay); got != want {
+			t.Errorf("relay of a twin closed as %s: closed_reason = %q, want %q", twin, got, want)
+		}
 	}
 }
 
