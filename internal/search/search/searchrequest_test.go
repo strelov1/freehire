@@ -3,6 +3,8 @@ package search
 import (
 	"slices"
 	"testing"
+
+	"github.com/meilisearch/meilisearch-go"
 )
 
 func TestSearchRequestWithoutAVectorAsksForNoHybridRanking(t *testing.T) {
@@ -71,6 +73,15 @@ func TestSearchRequestWithQFieldsSetsAttributesToSearchOn(t *testing.T) {
 	req := buildSearchRequest(SearchParams{Query: "systems", QFields: []string{"title"}, Limit: 20})
 	if len(req.AttributesToSearchOn) != 1 || req.AttributesToSearchOn[0] != "title" {
 		t.Errorf("AttributesToSearchOn = %v, want [title]", req.AttributesToSearchOn)
+	}
+}
+
+func TestSearchRequestDemandsEveryWordOnlyWhenAsked(t *testing.T) {
+	if got := buildSearchRequest(SearchParams{Query: "account manager", AllWords: true}).MatchingStrategy; got != meilisearch.All {
+		t.Errorf("MatchingStrategy = %q with AllWords, want %q", got, meilisearch.All)
+	}
+	if got := buildSearchRequest(SearchParams{Query: "account manager"}).MatchingStrategy; got != "" {
+		t.Errorf("MatchingStrategy = %q without AllWords, want the engine's default", got)
 	}
 }
 
