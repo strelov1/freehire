@@ -39,10 +39,7 @@ func TestKekaFetchListsPostings(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["160039"]
 	if !ok {

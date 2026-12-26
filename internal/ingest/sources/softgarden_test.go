@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -297,7 +296,7 @@ func TestSoftgardenStaleFeedWithAnUnreadableSiteFailsTheRead(t *testing.T) {
 // just as old.
 func TestSoftgardenOldFeedWithAServedPostingIsKept(t *testing.T) {
 	const newestDate, oldestDate = "2025-05-05T09:58:08.225+02:00", "2021-03-17T10:00:00.000+01:00"
-	feed := sgDeadFeed(t)
+	feed := readFixture(t, "testdata/softgarden/dead_tenant_feed.json")
 	for name, fake := range map[string]*routedHTTP{
 		"newest page answers": (&routedHTTP{}).
 			route("jobs.feed.json", feed).
@@ -333,7 +332,7 @@ func TestSoftgardenOldFeedWithAServedPostingIsKept(t *testing.T) {
 func TestSoftgardenFreshFeedRequestsNoPostingPage(t *testing.T) {
 	recent := time.Now().AddDate(0, -1, 0).Format(time.RFC3339)
 	fake := (&routedHTTP{}).route("jobs.feed.json",
-		strings.Replace(sgDeadFeed(t), "2025-05-05T09:58:08.225+02:00", recent, 1))
+		strings.Replace(readFixture(t, "testdata/softgarden/dead_tenant_feed.json"), "2025-05-05T09:58:08.225+02:00", recent, 1))
 
 	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
 	if err != nil || len(jobs) != 2 || fake.calls != 1 {
@@ -344,18 +343,9 @@ func TestSoftgardenFreshFeedRequestsNoPostingPage(t *testing.T) {
 // sgStalePages serves the dead tenant's feed and answers 404 for the posting pages it lists.
 func sgStalePages(t *testing.T) *routedHTTP {
 	t.Helper()
-	return sgStalePagesOf(sgDeadFeed(t))
+	return sgStalePagesOf(readFixture(t, "testdata/softgarden/dead_tenant_feed.json"))
 }
 
 func sgStalePagesOf(feed string) *routedHTTP {
 	return (&routedHTTP{}).route("jobs.feed.json", feed).routeErr("acme.career.softgarden.de/jobs/", sgGone)
-}
-
-func sgDeadFeed(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/softgarden/dead_tenant_feed.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
 }

@@ -32,19 +32,13 @@ import (
 // hydrates only postings the catalogue lacks, favoring newer IDs while rotating through a
 // backlog, and refreshes the rest by identity. See providers/jobkorea.md.
 type jobkorea struct {
-	http         jobkoreaHTTP
+	http         HTMLStreamGetter
 	limiter      waiter
 	maxNewPerRun int
 	// retryBackoff is the first pause before a refused page is asked again; it doubles.
 	retryBackoff time.Duration
 	// now drives expiry checks and backlog selection.
 	now func() time.Time
-}
-
-// jobkoreaHTTP is the transport the adapter needs: the sitemaps as a raw stream and the pages.
-type jobkoreaHTTP interface {
-	StreamGetter
-	HTMLGetter
 }
 
 const (
@@ -83,7 +77,7 @@ const (
 var jobkoreaZone = time.FixedZone("KST", 9*60*60)
 
 // NewJobKorea builds the JobKorea adapter over the given client.
-func NewJobKorea(c jobkoreaHTTP) Source {
+func NewJobKorea(c HTMLStreamGetter) Source {
 	return jobkorea{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(jobkoreaRequestInterval), 1),
@@ -276,7 +270,7 @@ func (s jobkorea) detail(ctx context.Context, p jobkoreaPosting) (Job, bool, err
 // get reads one page, asking again after a refusal or a server failure.
 func (s jobkorea) get(ctx context.Context, u string) (*html.Node, error) {
 	var root *html.Node
-	err := retryWhile(ctx, jobkoreaRetries, s.retryBackoff, jobkoreaRefused, func() error {
+	err := retryWhile(ctx, jobkoreaRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -285,11 +279,6 @@ func (s jobkorea) get(ctx context.Context, u string) (*html.Node, error) {
 		return err
 	})
 	return root, err
-}
-
-func jobkoreaRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // jobkoreaGone returns nil when err is the site saying the page does not exist, else err.

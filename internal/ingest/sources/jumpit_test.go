@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,15 +19,6 @@ import (
 // posting (55441892), one listed abroad whose office address is in Seoul (55366649), one open to
 // new graduates (55451145), one filed under two categories that disagree (55425594), and one
 // filed only under the unmapped HW/임베디드 (55482651).
-
-func jumpitFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // jumpitFake serves fixed bodies by URL; an unknown URL is the platform's "Entity Not Found",
 // which it answers with a 400. Safe for the detail workers' concurrent calls.
@@ -66,23 +56,11 @@ func jumpitPage(page int) string { return fmt.Sprintf(jumpitListURL, page, jumpi
 // newJumpitFake serves the listing fixture as page 1 and every fixture detail.
 func newJumpitFake(t *testing.T) *jumpitFake {
 	t.Helper()
-	f := &jumpitFake{bodies: map[string]string{jumpitPage(1): jumpitFixture(t, "jumpit_list.json")}}
+	f := &jumpitFake{bodies: map[string]string{jumpitPage(1): readFixture(t, "testdata/jumpit_list.json")}}
 	for _, id := range jumpitFixtureIDs {
-		f.bodies[fmt.Sprintf(jumpitDetailURL, id)] = jumpitFixture(t, fmt.Sprintf("jumpit_detail_%d.json", id))
+		f.bodies[fmt.Sprintf(jumpitDetailURL, id)] = readFixture(t, "testdata/"+fmt.Sprintf("jumpit_detail_%d.json", id))
 	}
 	return f
-}
-
-func jumpitByID(t *testing.T, jobs []Job) map[string]Job {
-	t.Helper()
-	out := map[string]Job{}
-	for _, j := range jobs {
-		if _, dup := out[j.ExternalID]; dup {
-			t.Fatalf("posting %s yielded twice", j.ExternalID)
-		}
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestJumpitListReadsTheWholeCatalogueInOneRequest(t *testing.T) {
@@ -144,7 +122,7 @@ func TestJumpitHydratesOnlyWhatTheCatalogueLacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := jumpitByID(t, jobs)
+	byID := jobsByID(jobs)
 	if len(byID) != len(jumpitFixtureIDs) {
 		t.Fatalf("yielded %d postings, want %d", len(byID), len(jumpitFixtureIDs))
 	}
@@ -165,7 +143,7 @@ func TestJumpitMapsAPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := jumpitByID(t, jobs)["55441892"]
+	j := jobsByID(jobs)["55441892"]
 	if j.Title != "SAP ABAP 개발 및 운영 담당자" || j.Company != "지에스아이티엠" {
 		t.Errorf("title/company = %q / %q", j.Title, j.Company)
 	}
@@ -203,7 +181,7 @@ func TestJumpitMappingRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := jumpitByID(t, jobs)
+	byID := jobsByID(jobs)
 
 	// Listed abroad, office in Seoul: the listing's region is the work location, and a label
 	// the adapter cannot map states no country rather than the office's.

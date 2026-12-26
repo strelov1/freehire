@@ -2,29 +2,9 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 )
-
-func techtreeFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
-func techtreeSitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
 
 const techtreeNoLDJSON = `<html><head><title>No structured data</title></head><body>
 <div class="prose prose-base"><p>Body text</p></div>
@@ -45,7 +25,7 @@ const techtreeNoProseBody = `<html><head>
 </body></html>`
 
 func TestTechTreeSitemapEnumerationExcludesStaticPages(t *testing.T) {
-	fake := (&routedHTTP{}).route("/sitemap.xml", techtreeFixture(t, "techtree_sitemap.xml"))
+	fake := (&routedHTTP{}).route("/sitemap.xml", readFixture(t, "testdata/techtree_sitemap.xml"))
 	locs, err := sitemapJobLocs(context.Background(), fake, techtreeSitemapURL, techtreeJobID)
 	if err != nil {
 		t.Fatalf("sitemapJobLocs: %v", err)
@@ -64,9 +44,9 @@ func TestTechTreeFetchMapsRealFixtures(t *testing.T) {
 	telepatiaURL := "https://jobs.techtree.dev/job/8773660e-c2c3-4b49-9d03-6f9f76859bc8"
 	secondURL := "https://jobs.techtree.dev/job/0515f6f5-8f30-4cb6-abd2-16bf87137a4d"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", techtreeSitemapXML(telepatiaURL, secondURL, "https://jobs.techtree.dev/talent-scout")).
-		route(telepatiaURL, techtreeFixture(t, "techtree_job_telepatia.html")).
-		route(secondURL, techtreeFixture(t, "techtree_job_second.html"))
+		route("/sitemap.xml", urlsetXML(telepatiaURL, secondURL, "https://jobs.techtree.dev/talent-scout")).
+		route(telepatiaURL, readFixture(t, "testdata/techtree_job_telepatia.html")).
+		route(secondURL, readFixture(t, "testdata/techtree_job_second.html"))
 
 	jobs, err := NewTechTree(fake).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
@@ -134,7 +114,7 @@ func TestTechTreeFetchFailsOnUnreadableSitemap(t *testing.T) {
 func TestTechTreeFetchFailsWhenEveryPostingUnreadable(t *testing.T) {
 	job := "https://jobs.techtree.dev/job/8773660e-c2c3-4b49-9d03-6f9f76859bc8"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", techtreeSitemapXML(job)).
+		route("/sitemap.xml", urlsetXML(job)).
 		route(job, techtreeNoLDJSON) // no ld+json at all -> detail parse fails
 
 	if _, err := NewTechTree(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
@@ -146,8 +126,8 @@ func TestTechTreeDetailDropsPostingWithoutHiringOrganization(t *testing.T) {
 	good := "https://jobs.techtree.dev/job/8773660e-c2c3-4b49-9d03-6f9f76859bc8"
 	bad := "https://jobs.techtree.dev/job/00000000-0000-0000-0000-000000000000"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", techtreeSitemapXML(good, bad)).
-		route(good, techtreeFixture(t, "techtree_job_telepatia.html")).
+		route("/sitemap.xml", urlsetXML(good, bad)).
+		route(good, readFixture(t, "testdata/techtree_job_telepatia.html")).
 		route(bad, techtreeNoHiringOrg)
 
 	jobs, err := NewTechTree(fake).Fetch(context.Background(), CompanyEntry{})
@@ -163,8 +143,8 @@ func TestTechTreeDetailDropsPostingWithoutProseBody(t *testing.T) {
 	good := "https://jobs.techtree.dev/job/8773660e-c2c3-4b49-9d03-6f9f76859bc8"
 	bad := "https://jobs.techtree.dev/job/00000000-0000-0000-0000-000000000001"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", techtreeSitemapXML(good, bad)).
-		route(good, techtreeFixture(t, "techtree_job_telepatia.html")).
+		route("/sitemap.xml", urlsetXML(good, bad)).
+		route(good, readFixture(t, "testdata/techtree_job_telepatia.html")).
 		route(bad, techtreeNoProseBody)
 
 	jobs, err := NewTechTree(fake).Fetch(context.Background(), CompanyEntry{})

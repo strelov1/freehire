@@ -10,16 +10,12 @@ import (
 // minfy.keka.com/careers). One request to the platform's own job-listing API (the one its careers
 // page calls, for both jobListingFormat 1 and 2) returns every open posting with its description,
 // so there is no per-posting detail fetch.
-type kekaHTTP interface {
-	JSONGetter
-}
-
 type keka struct {
-	http kekaHTTP
+	http JSONGetter
 }
 
 // NewKeka builds the Keka adapter over the given HTTP client.
-func NewKeka(c kekaHTTP) Source { return keka{http: c} }
+func NewKeka(c JSONGetter) Source { return keka{http: c} }
 
 func (keka) Provider() string { return "keka" }
 

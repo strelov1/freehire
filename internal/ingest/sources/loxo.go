@@ -205,38 +205,18 @@ const loxoSharedHost = "app.loxo.co"
 // stay under its rate limit while keeping an hourly crawl well within its window.
 const loxoSharedHostGap = 350 * time.Millisecond
 
-// loxoThrottle wraps an HTMLGetter to serialize requests to the shared app.loxo.co host,
-// spacing them by a minimum gap so a burst of boards on that host does not 429. Requests to
-// dedicated subdomains/pods bypass the throttle and keep full concurrency.
-type loxoThrottle struct {
-	inner HTMLGetter
-	gap   time.Duration
-	sem   chan struct{} // capacity 1: a mutex a queued caller can leave when its ctx ends
-	last  time.Time
+// loxoThrottle spaces requests to the shared app.loxo.co host by a minimum gap, so a burst of
+// boards on that host does not 429. Requests to dedicated subdomains/pods bypass the pacing and
+// keep full concurrency.
+type loxoThrottle struct{ inner, paced HTMLGetter }
+
+func newLoxoThrottle(inner HTMLGetter, gap time.Duration) loxoThrottle {
+	return loxoThrottle{inner: inner, paced: pacedHTMLGetter(inner, gap, 1)}
 }
 
-func newLoxoThrottle(inner HTMLGetter, gap time.Duration) *loxoThrottle {
-	return &loxoThrottle{inner: inner, gap: gap, sem: make(chan struct{}, 1)}
-}
-
-func (t *loxoThrottle) GetHTML(ctx context.Context, u string) (*html.Node, error) {
+func (t loxoThrottle) GetHTML(ctx context.Context, u string) (*html.Node, error) {
 	if loxoIsSharedHost(u) {
-		// Hold admission across the sleep so shared-host requests run one at a time, gap apart.
-		select {
-		case t.sem <- struct{}{}:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		if d := loxoNextDelay(t.last, time.Now(), t.gap); d > 0 {
-			select {
-			case <-time.After(d):
-			case <-ctx.Done():
-				<-t.sem
-				return nil, ctx.Err()
-			}
-		}
-		t.last = time.Now()
-		<-t.sem
+		return t.paced.GetHTML(ctx, u)
 	}
 	return t.inner.GetHTML(ctx, u)
 }
@@ -246,16 +226,4 @@ func (t *loxoThrottle) GetHTML(ctx context.Context, u string) (*html.Node, error
 func loxoIsSharedHost(u string) bool {
 	parsed, err := url.Parse(u)
 	return err == nil && parsed.Host == loxoSharedHost
-}
-
-// loxoNextDelay is how long to wait before the next shared-host request given the last one's
-// time: zero on the first request or once the gap has elapsed, else the remaining gap.
-func loxoNextDelay(last, now time.Time, gap time.Duration) time.Duration {
-	if last.IsZero() {
-		return 0
-	}
-	if d := gap - now.Sub(last); d > 0 {
-		return d
-	}
-	return 0
 }

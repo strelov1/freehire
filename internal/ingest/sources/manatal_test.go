@@ -71,7 +71,7 @@ func TestManatalFetchPaginatesAndMaps(t *testing.T) {
 	}
 }
 
-func TestManatalEmploymentType(t *testing.T) {
+func TestSnakeEmploymentType(t *testing.T) {
 	cases := map[string]string{
 		"full_time":  "full_time",
 		"part_time":  "part_time",
@@ -83,8 +83,8 @@ func TestManatalEmploymentType(t *testing.T) {
 		"weird":      "",
 	}
 	for in, want := range cases {
-		if got := manatalEmploymentType(in); got != want {
-			t.Errorf("manatalEmploymentType(%q) = %q, want %q", in, got, want)
+		if got := snakeEmploymentType(in); got != want {
+			t.Errorf("snakeEmploymentType(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

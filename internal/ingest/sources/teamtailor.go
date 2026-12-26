@@ -19,18 +19,11 @@ import (
 // server-rendered HTML carrying a schema.org JobPosting ld+json block, so the description
 // comes from a per-job detail fetch (bounded-concurrency), like the other detail adapters.
 type teamtailor struct {
-	http teamtailorHTTP
-}
-
-// teamtailorHTTP is the client capability teamtailor needs: the listing and job pages as
-// parsed HTML, and the board's RSS feed (remoteStatuses) as XML.
-type teamtailorHTTP interface {
-	HTMLGetter
-	XMLGetter
+	http sitemapBoardHTTP // XML is for the board's RSS feed (remoteStatuses), the pages are HTML
 }
 
 // NewTeamtailor builds the Teamtailor adapter over the given HTTP client.
-func NewTeamtailor(c teamtailorHTTP) Source { return teamtailor{http: c} }
+func NewTeamtailor(c sitemapBoardHTTP) Source { return teamtailor{http: c} }
 
 func (teamtailor) Provider() string { return "teamtailor" }
 

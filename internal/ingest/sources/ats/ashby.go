@@ -251,7 +251,7 @@ func MapAshbyPosting(j AshbyPosting) kit.Job {
 		WorkMode:       mode,
 		Countries:      kit.CountryFromCode(j.Address.PostalAddress.AddressCountry),
 		PostedAt:       kit.ParseRFC3339(j.PublishedAt),
-		EmploymentType: ashbyEmploymentType(j.EmploymentType),
+		EmploymentType: kit.PascalEmploymentType(j.EmploymentType),
 		// team is the narrower label, nested under department on Ashby.
 		Team: kit.FirstNonEmpty(strings.TrimSpace(j.Team), strings.TrimSpace(j.Department)),
 	}
@@ -303,23 +303,6 @@ func ashbySalaryPeriod(interval string) string {
 		return "day"
 	case "1 HOUR":
 		return "hour"
-	default:
-		return ""
-	}
-}
-
-// ashbyEmploymentType maps Ashby's employmentType enum onto the freehire vocabulary,
-// returning "" for an unknown/absent value so the description parser decides.
-func ashbyEmploymentType(t string) string {
-	switch t {
-	case "FullTime":
-		return "full_time"
-	case "PartTime":
-		return "part_time"
-	case "Contract", "Temporary":
-		return "contract"
-	case "Intern", "Internship":
-		return "internship"
 	default:
 		return ""
 	}

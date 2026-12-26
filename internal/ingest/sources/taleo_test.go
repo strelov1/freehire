@@ -64,10 +64,7 @@ func TestTaleoFetch(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["2600197"]
 	if !ok {
@@ -337,7 +334,7 @@ func (f *taleoEndlessFake) PostJSONWithHeaders(_ context.Context, _ string, _ ma
 }
 
 // GetText is unused by this test (it targets listRequisitions directly, before any detail
-// fetch), but taleoHTTP requires it.
+// fetch), but TextHeaderPoster requires it.
 func (f *taleoEndlessFake) GetText(context.Context, string) (string, error) {
 	return "", fmt.Errorf("taleoEndlessFake: GetText not needed for this test")
 }

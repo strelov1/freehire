@@ -14,17 +14,11 @@ import (
 // JobPosting ld+json — the dataart/SuccessFactors shape (sitemap to enumerate, per-posting
 // detail fetch for the posting) over the shared ld+json helper.
 type talentlyft struct {
-	http talentlyftHTTP
-}
-
-// talentlyftHTTP is the transport talentlyft needs: the XML sitemap plus HTML detail pages.
-type talentlyftHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 // NewTalentLyft builds the TalentLyft adapter over the given HTTP client.
-func NewTalentLyft(c talentlyftHTTP) Source { return talentlyft{http: c} }
+func NewTalentLyft(c sitemapBoardHTTP) Source { return talentlyft{http: c} }
 
 func (talentlyft) Provider() string { return "talentlyft" }
 

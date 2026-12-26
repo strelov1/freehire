@@ -52,13 +52,7 @@ func (s jobspresso) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err := s.http.GetXML(ctx, jobspressoFeedURL, &feed); err != nil {
 		return nil, fmt.Errorf("jobspresso: feed: %w", err)
 	}
-	jobs := make([]Job, 0, len(feed.Channel.Items))
-	for _, it := range feed.Channel.Items {
-		if job, ok := it.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(feed.Channel.Items, jobspressoItem.toJob), nil
 }
 
 // toJob maps an RSS item to a Job, returning ok=false for an unusable item — no id (neither a

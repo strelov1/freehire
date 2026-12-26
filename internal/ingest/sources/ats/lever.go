@@ -109,7 +109,7 @@ func MapLeverPosting(p LeverPosting) kit.Job {
 		WorkMode:       kit.WorkplaceTypeMode(p.WorkplaceType),
 		Countries:      kit.CountryFromCode(p.Country),
 		PostedAt:       kit.ParseEpochMillis(p.CreatedAt),
-		EmploymentType: leverEmploymentType(p.Categories.Commitment),
+		EmploymentType: greenhouseEmploymentType(p.Categories.Commitment),
 		// team is the narrower label, nested under department on Lever.
 		Team: kit.FirstNonEmpty(strings.TrimSpace(p.Categories.Team), strings.TrimSpace(p.Categories.Department)),
 	}
@@ -156,26 +156,6 @@ func leverSalaryPeriod(interval string) string {
 		return "month"
 	case "per-hour-wage":
 		return "hour"
-	default:
-		return ""
-	}
-}
-
-// leverEmploymentType maps Lever's free-text categories.commitment (a per-company label
-// like "Regular Full-Time" or "Full-Time Maintenance") onto the freehire vocabulary via
-// keyword containment, in priority order. An unrecognized/ambiguous value (e.g. "Variable
-// Hour") maps to "" so the description parser decides — structured signal only, never a guess.
-func leverEmploymentType(commitment string) string {
-	c := strings.ToLower(commitment)
-	switch {
-	case strings.Contains(c, "intern"):
-		return "internship"
-	case strings.Contains(c, "part-time") || strings.Contains(c, "part time"):
-		return "part_time"
-	case strings.Contains(c, "full-time") || strings.Contains(c, "full time"):
-		return "full_time"
-	case strings.Contains(c, "contract") || strings.Contains(c, "temporary") || strings.Contains(c, "seasonal"):
-		return "contract"
 	default:
 		return ""
 	}

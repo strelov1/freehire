@@ -49,13 +49,7 @@ func (s jobicy) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err := s.http.GetJSON(ctx, fmt.Sprintf(jobicyListURL, jobicyCount), &resp); err != nil {
 		return nil, fmt.Errorf("jobicy: list: %w", err)
 	}
-	jobs := make([]Job, 0, len(resp.Jobs))
-	for _, p := range resp.Jobs {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(resp.Jobs, jobicyPosting.toJob), nil
 }
 
 // toJob maps an inline posting to a Job, returning ok=false for an unusable posting (no

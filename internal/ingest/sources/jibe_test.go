@@ -56,10 +56,7 @@ func TestJibeFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 3 across two pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["5441"]
 	if j.Title != "Software Engineer III" {
