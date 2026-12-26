@@ -14,6 +14,8 @@ func TestParse_FinancialServices(t *testing.T) {
 		{"Private Client Banker - Mount Holly Branch", "financial_services"},
 		{"Senior Credit Analyst", "financial_services"},
 		{"VP Financial Institutions & Business Trade", "financial_services"},
+		{"Head of Structured Finance", "financial_services"},
+		{"Trade Finance Officer - Document Checking", "financial_services"},
 		{"Мобильный банкир", "financial_services"},
 
 		// Payments and cards.
@@ -70,9 +72,12 @@ func TestParse_FinanceTailYields(t *testing.T) {
 		{"Insurance Sales Agent", "sales"},
 		{"Vertriebsmitarbeiter Versicherungen (m/w/d)", "sales"},
 		{"AML Compliance Officer", "legal"},
+		{"Structured Finance Attorney", "legal"},
+		{"Business Analyst - Trade Finance", "business_analysis"},
 
 		{"Software Engineer, Payments", "software_engineering"},
 		{"Payments Engineer", ""},
+		{"Product Engineer - Trade Finance", ""},
 		{"Lead Decision Scientist - Investments", ""},
 		{"SAP Finance Lead", ""},
 		{"Testmanager Versicherung (m/w/d)", "qa"},

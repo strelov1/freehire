@@ -106,7 +106,7 @@ A prefixed form swallows the function after it, so the "product X" pairs are pin
 - **The role decides, not the employer.** An accountant at a bank is `finance`; a bank's engineers, product managers and salespeople keep their craft.
 - **`financeTailTable` (`finance_tail.go`) is read last of all**, behind the per-language chain, so it files only titles nothing else placed. Its words are weak alone ("payments", "claims", "credit"): the phrases in which one means something else come first, and software built for the field ("Payments Engineer", "SAP Finance Lead") resolves nothing. `Categories` reads it per line under the same rule.
 - Left out because most of their titles are elsewhere: bare "bank" (a UK hospital's temporary staff), "asset management" (buildings, plants, licences), "fintech" (the employer), "compliance", "risk", "trading".
-- In 85,146 random open titles (2026-12-26) the tail files 731 as `financial_services` and 396 as `finance`; about 95% are right by hand. Measure a new word the same way.
+- In 85,146 random open titles (2026-12-26) the tail files 711 as `financial_services` and 397 as `finance`; about 95% are right by hand. Measure a new word the same way.
 
 ## German compound heads
 
