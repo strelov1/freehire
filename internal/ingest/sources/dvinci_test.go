@@ -4,24 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
 
-func dvinciFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/dvinci/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // TestDvinciFetchMapsBoardDocument reads the real CADENAS board captured 2026-10-25 (recruiter
 // contact and images scrubbed): 11 publications over 6 openings, all in German.
 func TestDvinciFetchMapsBoardDocument(t *testing.T) {
-	fake := (&routedHTTP{}).route("cadenas.dvinci-hr.com/jobPublication/list.json", dvinciFixture(t, "cadenas.json"))
+	fake := (&routedHTTP{}).route("cadenas.dvinci-hr.com/jobPublication/list.json", readFixture(t, "testdata/dvinci/cadenas.json"))
 	jobs, err := NewDvinci(fake).Fetch(context.Background(), CompanyEntry{Provider: "dvinci", Board: "cadenas.dvinci-hr.com", Company: "CADENAS"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -30,10 +20,7 @@ func TestDvinciFetchMapsBoardDocument(t *testing.T) {
 	if len(jobs) != 11 {
 		t.Fatalf("got %d jobs, want all 11 publications", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID["20287"]; !ok {
 		t.Error("DevOps Engineer (20287) was dropped; it shares an opening with 20267 but is its own posting")
 	}
@@ -83,7 +70,7 @@ func TestDvinciFetchMapsBoardDocument(t *testing.T) {
 
 // One opening published once per language is one job: the lowest publication id is kept.
 func TestDvinciCollapsesTranslations(t *testing.T) {
-	fake := (&routedHTTP{}).route("weig.dvinci-easy.com/jobPublication/list.json", dvinciFixture(t, "weig.json"))
+	fake := (&routedHTTP{}).route("weig.dvinci-easy.com/jobPublication/list.json", readFixture(t, "testdata/dvinci/weig.json"))
 	jobs, err := NewDvinci(fake).Fetch(context.Background(), CompanyEntry{Provider: "dvinci", Board: "weig.dvinci-easy.com", Company: "WEIG"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -100,7 +87,7 @@ func TestDvinciCollapsesTranslations(t *testing.T) {
 // A tenant on the plain template (aekno, captured 2026-10-25) has no renderedContent: the raw
 // fields are the body.
 func TestDvinciPlainTemplate(t *testing.T) {
-	fake := (&routedHTTP{}).route("aekno-karriere.dvinci-easy.com/jobPublication/list.json", dvinciFixture(t, "aekno.json"))
+	fake := (&routedHTTP{}).route("aekno-karriere.dvinci-easy.com/jobPublication/list.json", readFixture(t, "testdata/dvinci/aekno.json"))
 	jobs, err := NewDvinci(fake).Fetch(context.Background(), CompanyEntry{Provider: "dvinci", Board: "aekno-karriere.dvinci-easy.com", Company: "Ärztekammer Nordrhein"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)

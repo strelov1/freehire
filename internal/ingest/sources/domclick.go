@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"fmt"
+	"slices"
 )
 
 // domclick adapts DomClick's public careers API (career.domclick.ru), a single-company
@@ -14,10 +15,9 @@ type domclick struct {
 }
 
 const (
-	domclickListURL      = "https://career.domclick.ru/api/v1/vacancy/"
-	domclickDetailURL    = "https://career.domclick.ru/api/v1/vacancy/detail/%s/"
-	domclickVacancyURL   = "https://career.domclick.ru/vacancy/%s"
-	domclickRemoteFormat = "REMOTE"
+	domclickListURL    = "https://career.domclick.ru/api/v1/vacancy/"
+	domclickDetailURL  = "https://career.domclick.ru/api/v1/vacancy/detail/%s/"
+	domclickVacancyURL = "https://career.domclick.ru/vacancy/%s"
 )
 
 // NewDomclick builds the DomClick adapter over the given HTTP client.
@@ -78,19 +78,8 @@ func (d domclick) detail(ctx context.Context, e CompanyEntry, it dcItem) (Job, b
 		Company:     e.Company,
 		Location:    it.Area.Name,
 		Description: sanitizeHTML(body),
-		Remote:      dcRemote(it.VacancyContent.WorkFormat),
-		PostedAt:    nil, // the careers API carries no publish date
+		// An explicit enum (REMOTE/HYBRID/ON_SITE), so not the text heuristic isRemote.
+		Remote:   slices.Contains(it.VacancyContent.WorkFormat, "REMOTE"),
+		PostedAt: nil, // the careers API carries no publish date
 	}, true
-}
-
-// dcRemote reports whether the list item's work_format marks a remote role. DomClick
-// uses an explicit enum (REMOTE/HYBRID/ON_SITE), so this checks for REMOTE rather than
-// the text heuristic isRemote.
-func dcRemote(formats []string) bool {
-	for _, f := range formats {
-		if f == domclickRemoteFormat {
-			return true
-		}
-	}
-	return false
 }
