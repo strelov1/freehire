@@ -105,8 +105,9 @@ describe('seniorityLabel', () => {
     expect(seniorityLabel('senior')).toBe('Senior');
   });
 
-  test('uses the shared label map for the one value that needs it', () => {
+  test('uses the shared label map for the acronyms', () => {
     expect(seniorityLabel('c_level')).toBe('C-level');
+    expect(seniorityLabel('vp')).toBe('VP');
   });
 });
 

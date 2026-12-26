@@ -66,23 +66,24 @@ type SearchPagination struct {
 // `entry` is inbound-only (a standard word we never publish) and narrows to `junior` alone,
 // so an agent can ask for internships and junior roles separately.
 //
-// `intern`, `staff` and `principal` are ours, not in the standard's documented set
+// `intern`, `staff`, `principal`, `head` and `vp` are ours, not in the standard's documented set
 // (testdata/schemas/tools/search-jobs-input.json); the field is an open string either way.
-//
-// `director` is absent: our `lead` is a team lead, and answering one for the other would be
-// wrong, so it is reported unsupported.
+// A word in neither list is absent here, so it is reported unsupported.
 var seniorityFromStandard = map[string]string{
 	// The standard's words.
 	"entry":     "junior",
 	"mid":       "middle",
 	"senior":    "senior",
 	"lead":      "lead",
+	"director":  "director",
 	"executive": "c_level",
 	// Ours, published verbatim where the standard has no word.
 	"intern":    "intern",
 	"junior":    "junior",
 	"staff":     "staff",
 	"principal": "principal",
+	"head":      "head",
+	"vp":        "vp",
 }
 
 // QueryValues translates an OJCP search into this catalogue's query vocabulary (the

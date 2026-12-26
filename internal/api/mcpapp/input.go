@@ -42,7 +42,7 @@ type SearchInput struct {
 	// The listed values are the WHOLE of vocab.SeniorityValues, held there by
 	// TestSeniorityDescriptionNamesEveryLevel. It is a description, not an enum, so a level
 	// missing from it is still accepted but invisible to the agent reading the schema.
-	Seniority stringList `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, c_level"`
+	Seniority stringList `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, head, director, vp, c_level"`
 	Category  stringList `json:"category,omitempty" jsonschema:"role family, e.g. backend, frontend, devops, data"`
 	Skills    stringList `json:"skills,omitempty" jsonschema:"technologies, e.g. go, kubernetes, react"`
 	// RequireAllSkills turns skills from "any of" into "all of".
@@ -111,7 +111,7 @@ type SimilarJobsInput struct {
 // the answer down by seniority.
 type SalaryInput struct {
 	Category  string `json:"category,omitempty" jsonschema:"role family, e.g. backend, frontend, devops, data"`
-	Seniority string `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, c_level"`
+	Seniority string `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, head, director, vp, c_level"`
 	Country   string `json:"country,omitempty" jsonschema:"ISO 3166-1 alpha-2 code, e.g. DE"`
 }
 

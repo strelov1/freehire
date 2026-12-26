@@ -2872,6 +2872,9 @@
               "lead",
               "staff",
               "principal",
+              "head",
+              "director",
+              "vp",
               "c_level"
             ]
           }
@@ -2895,6 +2898,9 @@
               "lead",
               "staff",
               "principal",
+              "head",
+              "director",
+              "vp",
               "c_level"
             ]
           }

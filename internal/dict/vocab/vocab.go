@@ -32,7 +32,12 @@ var (
 	EmploymentTypeValues = []string{"full_time", "part_time", "contract", "internship", "fellowship", "freelance"}
 	RelocationValues     = []string{"not_supported", "supported", "required"}
 	SalaryPeriodValues   = []string{"year", "month", "day", "hour"}
-	SeniorityValues      = []string{"intern", "junior", "middle", "senior", "lead", "staff", "principal", "c_level"}
+	// SeniorityValues is the career ladder in order: readers list the levels in it, and
+	// internal/candidate/cvmatch counts the rungs between two of them. The last four are the
+	// executive tier: the head of a function, a director, a vice president (senior and executive
+	// ones included), and the C-suite with presidents and general directors. Until 2026-12 all of
+	// it was c_level, so a search for executives was mostly heads of small teams.
+	SeniorityValues = []string{"intern", "junior", "middle", "senior", "lead", "staff", "principal", "head", "director", "vp", "c_level"}
 	// RoleTypeValues answers "does this role manage people?" — an axis none of the
 	// other vocabularies covers. It holds ONE value on purpose. The management side
 	// is legible from a title (`head of`, `director`, a craft-qualified manager);

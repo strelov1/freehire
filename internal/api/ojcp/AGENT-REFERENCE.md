@@ -36,8 +36,9 @@ and the manifest; the two transports that publish it live elsewhere:
   value drops the field (or, for salary, the whole block — a daily rate read as an annual
   one is a wrong answer, not a partial one). `experienceLevel` is an open string whose own
   description invites additional values, so `experienceLevel` translates only the two levels
-  whose meaning is identical in both vocabularies (`middle`, `c_level`) and the remaining SIX
-  go out verbatim — `intern`, `junior`, `senior`, `lead`, `staff`, `principal`. Collapsing
+  whose meaning is identical in both vocabularies (`middle`, `c_level`) and the remaining NINE
+  go out verbatim — `intern`, `junior`, `senior`, `lead`, `staff`, `principal`, `head`,
+  `director`, `vp`. Collapsing
   `staff` and `principal` into `senior` would make an agent's search for one return the
   other; collapsing `intern` into `entry` would answer a junior search with internships.
 
@@ -53,8 +54,8 @@ and the manifest; the two transports that publish it live elsewhere:
   INBOUND.** An empty value there does NOT behave like a missing key. `QueryValues` branches
   on the lookup's `known`, so an empty value takes the found path and applies
   `seniority=""` — an empty filter, silently widening; a missing key reports
-  `filters.experience_level` unsupported, which is the honest answer. `director` is
-  therefore absent rather than empty, and that is deliberate.
+  `filters.experience_level` unsupported, which is the honest answer. A level we cannot
+  express is therefore absent rather than empty.
 
   It is also guarded as a ROUND TRIP rather than a lookup, because its two halves live in
   different files: `seniorityFor` (`jobposting.go`) publishes our value verbatim where the
