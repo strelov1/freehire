@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -228,7 +227,7 @@ func (s saramin) walkCategory(ctx context.Context, cat int) ([]saraminCard, erro
 
 func (s saramin) listPage(ctx context.Context, cat, page int) ([]saraminCard, error) {
 	var root *xhtml.Node
-	err := retryWhile(ctx, saraminRetries, s.retryBackoff, saraminRefused, func() error {
+	err := retryWhile(ctx, saraminRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -252,12 +251,6 @@ func (s saramin) listPage(ctx context.Context, cat, page int) ([]saraminCard, er
 		return nil, errors.New("category listing carries neither posting cards nor an empty result")
 	}
 	return cards, nil
-}
-
-// saraminRefused reports an answer worth asking again: a rate limit or a server failure.
-func saraminRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 var saraminCardID = regexp.MustCompile(`^rec-(\d+)$`)
@@ -323,7 +316,7 @@ func (s saramin) detail(ctx context.Context, c saraminCard) (Job, bool, error) {
 		return Job{}, false, errors.New("listing card is missing its title or employer")
 	}
 	var root *xhtml.Node
-	err := retryWhile(ctx, saraminRetries, s.retryBackoff, saraminRefused, func() error {
+	err := retryWhile(ctx, saraminRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
