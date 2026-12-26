@@ -95,3 +95,53 @@ func fieldsSetInHandlerConfigLiteral(t *testing.T) map[string]bool {
 	}
 	return set
 }
+
+// TestAgentViewWriterClosesBeforeTheShutdownErrorReturn guards the ordering at the end of
+// runServer: the writer must be closed even when ShutdownWithTimeout fails, so its Close
+// call has to sit before the shutdownErr return, not after it. It used to sit after, and a
+// shutdown timeout silently discarded every buffered agent-view event.
+//
+// Source inspection for the same reason as the config test above: runServer cannot be
+// exercised without a database, an LLM client and a Meilisearch, and the invariant is
+// purely the order of two statements.
+func TestAgentViewWriterClosesBeforeTheShutdownErrorReturn(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
+	if err != nil {
+		t.Fatalf("parse main.go: %v", err)
+	}
+	var closePos, shutdownReturnPos token.Pos
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.CallExpr:
+			if sel, ok := node.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Close" {
+				if recv, ok := sel.X.(*ast.Ident); ok && recv.Name == "agentViewWriter" {
+					closePos = node.Pos()
+				}
+			}
+		case *ast.IfStmt:
+			cond, ok := node.Cond.(*ast.BinaryExpr)
+			if !ok {
+				return true
+			}
+			if ident, ok := cond.X.(*ast.Ident); ok && ident.Name == "shutdownErr" {
+				ast.Inspect(node.Body, func(inner ast.Node) bool {
+					if _, ok := inner.(*ast.ReturnStmt); ok {
+						shutdownReturnPos = node.Pos()
+					}
+					return true
+				})
+			}
+		}
+		return true
+	})
+	if closePos == 0 {
+		t.Fatal("found no agentViewWriter.Close() call in main.go — the test cannot see what it checks")
+	}
+	if shutdownReturnPos == 0 {
+		t.Fatal("found no shutdownErr return in main.go — the test cannot see what it checks")
+	}
+	if closePos > shutdownReturnPos {
+		t.Error("agentViewWriter.Close() sits after the shutdownErr return in main.go — " +
+			"a shutdown timeout skips it and loses every buffered agent-view event")
+	}
+}
