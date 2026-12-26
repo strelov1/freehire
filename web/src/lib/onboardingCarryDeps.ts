@@ -20,17 +20,7 @@ export function onboardingCarryDeps(): CarryDeps {
       resumeStore.noteUpload();
     },
     async saveProfile(d) {
-      // Whatever the account already excludes stays excluded.
-      await profileStore.ensureLoaded();
-      const current = profileStore.profile;
-      const saved = await profileStore.save(
-        d.specializations,
-        d.skills,
-        d.seniorities,
-        current?.excluded_skills ?? [],
-        current?.excluded_sources ?? [],
-        d.location,
-      );
+      const saved = await profileStore.save(d.specializations, d.skills, d.seniorities, d.location);
       await syncProfileAlert();
       return saved;
     },

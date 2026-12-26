@@ -48,19 +48,18 @@
 
   async function toggle(title: string) {
     if (status.saving) return;
-    const has = profile.titles.includes(title);
-    if (!has && profile.titles.length >= MAX_TITLES) {
+    const on = !profile.titles.includes(title);
+    if (on && profile.titles.length >= MAX_TITLES) {
       error = format(s.titlesLimit, { max: String(MAX_TITLES) });
       return;
     }
-    const next = has ? profile.titles.filter((v) => v !== title) : [...profile.titles, title];
-    if (!has && titlesQueryLength(next) > MAX_TITLES_QUERY_LENGTH) {
+    if (on && titlesQueryLength([...profile.titles, title]) > MAX_TITLES_QUERY_LENGTH) {
       error = s.titlesTooLong;
       return;
     }
     error = null;
-    if (!has) query = '';
-    await status.run(() => profileStore.updateTitles(next));
+    if (on) query = '';
+    await status.run(() => profileStore.setTitle(title, on));
   }
 </script>
 

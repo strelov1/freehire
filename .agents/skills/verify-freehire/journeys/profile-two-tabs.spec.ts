@@ -80,3 +80,19 @@ test('an older tab keeps the screening answers a newer one gave', async ({ page,
   expect((await answers()).willing_to_relocate).toBe(true);
   await newer.screenshot({ path: shot('3-screening') });
 });
+
+test('an older tab keeps the levels a newer one gave', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await signUp(page);
+  const button = (tab: Page, name: string) => tab.getByRole('button', { name, exact: true });
+  const row = () => saved(page, 'profile');
+
+  const older = await open(page, '/my/profile');
+  const newer = await open(await context.newPage(), '/my/profile');
+  await button(newer, 'Senior').click();
+  await expect.poll(row).toMatchObject({ seniorities: ['senior'] });
+  await button(older, 'Lead').click();
+  await expect.poll(row).toMatchObject({ seniorities: ['senior', 'lead'] });
+  await expect(button(older, 'Senior')).toHaveAttribute('aria-pressed', 'true');
+  await older.screenshot({ path: shot('4-levels') });
+});

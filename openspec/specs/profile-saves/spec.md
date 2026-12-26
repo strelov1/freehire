@@ -8,11 +8,12 @@ and the assistant write the same record.
 ### Requirement: A save from the web app carries only what the person changed
 
 The same profile can be open in several tabs, and a CV upload or the assistant writes it too.
-The contact block, the CV summary, the education lists and the screening answers SHALL be saved
-as the person's own change to what the server holds at that moment. A field they did not touch
-SHALL keep its stored value, and so SHALL an entry of a list they neither added nor removed.
-An entry changed in two tabs SHALL stay in both versions, for the person to choose from. Undo
-and Retry SHALL follow the same rule.
+The contact block, the CV summary, the education lists, the screening answers, the roles, levels
+and skills, the posting languages and the followed titles SHALL be saved as the person's own
+change to what the server holds at that moment. A field they did not touch SHALL keep its stored
+value, and so SHALL an entry of a list they neither added nor removed. An entry changed in two
+tabs SHALL stay in both versions, for the person to choose from. Undo and Retry SHALL follow the
+same rule.
 
 When the stored record cannot be read, nothing SHALL be saved and the card SHALL say so.
 
