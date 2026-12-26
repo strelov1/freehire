@@ -101,8 +101,8 @@ type Hydration struct {
 	// the window, the wall clock when zero.
 	Backlog int
 	Now     time.Time
-	// MarkUnreadable yields an UnreadableDetail marker for a posting whose detail failed. Without
-	// it the posting is dropped until a later run reads it.
+	// MarkUnreadable yields an UnreadableDetail marker for a posting whose detail failed, unless
+	// DeferIdentities names it. Without either the posting is dropped until a later run reads it.
 	MarkUnreadable bool
 	// DeferIdentities yields a DeferredDetail marker for every listed posting left unread —
 	// past the budget, out of time, or a failed detail — after the ones it read. A fullCatalog
@@ -203,12 +203,9 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 		job, ok, err := detail(ctx, p)
 		if err != nil {
 			log.Printf("%s: %s %v failed; deferring: %v", h.Provider, h.Noun, label(p), err)
-			if !h.MarkUnreadable {
-				leave(p)
-				return Job{}, false
-			}
+			leave(p)
 			b := base(p)
-			return UnreadableDetail(b.ExternalID, b.URL, b.Company), true
+			return UnreadableDetail(b.ExternalID, b.URL, b.Company), h.MarkUnreadable && !h.DeferIdentities
 		}
 		answered.Add(1)
 		return job, ok

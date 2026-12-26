@@ -169,9 +169,10 @@ func TestHydrateNewNoneAnsweredVersusOutOfTime(t *testing.T) {
 }
 
 // DeferIdentities keeps every listed posting the run did not read as a Deferred marker, so a
-// fullCatalog source can refresh its stored row and close departed postings by source.
+// fullCatalog source can refresh its stored row and close departed postings by source. It wins
+// over MarkUnreadable, whose marker would withhold that close.
 func TestHydrateNewDeferIdentitiesMarksUnreadListings(t *testing.T) {
-	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, DeferIdentities: true}
+	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, DeferIdentities: true, MarkUnreadable: true}
 	jobs, err := HydrateNew(context.Background(), h, []hydratePosting{{"1", "Failed"}, {"2", "Read"}, {"3", "Past budget"}},
 		func(string) bool { return false }, DetailGate{}, nil, hydrateBase, func(p hydratePosting) any { return p.id },
 		func(_ context.Context, p hydratePosting) (Job, bool, error) {
