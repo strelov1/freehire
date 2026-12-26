@@ -107,10 +107,7 @@ func TestMojeDeloHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want three hydrated and one refreshed (the anonymous one dropped): %+v", len(jobs), jobs)
 	}

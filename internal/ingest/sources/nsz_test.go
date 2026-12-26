@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -15,18 +14,10 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// nszFixture reads what nsz.gov.rs served on 2026-10-29: search pages trimmed to a few cards
+// testdata/nsz holds what nsz.gov.rs served on 2026-10-29: search pages trimmed to a few cards
 // (page 2 repeating one card of page 1, page 3 past the end), and vacancy pages cut to the
 // vacancy block, with the note's contact person, phone and e-mail, and any phone or e-mail in
 // the body, replaced by placeholders.
-func nszFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	b, err := os.ReadFile("testdata/nsz/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return b
-}
 
 // nszFake serves pages by URL. A vacancy id it holds no page for redirects home, which is how
 // the site answers for a vacancy it no longer shows.
@@ -66,15 +57,15 @@ func nszDetailPage(id string) string { return fmt.Sprintf(nszPostingURL, id) }
 func newTestNSZ(t *testing.T) (nsz, *nszFake) {
 	fake := &nszFake{
 		pages: map[string][]byte{
-			nszListPage(1): nszFixture(t, "listing_1.html"),
-			nszListPage(2): nszFixture(t, "listing_2.html"),
-			nszListPage(3): nszFixture(t, "listing_3.html"),
+			nszListPage(1): []byte(readFixture(t, "testdata/nsz/listing_1.html")),
+			nszListPage(2): []byte(readFixture(t, "testdata/nsz/listing_2.html")),
+			nszListPage(3): []byte(readFixture(t, "testdata/nsz/listing_3.html")),
 		},
 		errs: map[string]error{},
-		home: nszFixture(t, "home.html"),
+		home: []byte(readFixture(t, "testdata/nsz/home.html")),
 	}
 	for _, id := range []string{"104454", "104453", "104146", "104097", "104202"} {
-		fake.pages[nszDetailPage(id)] = nszFixture(t, "detail_"+id+".html")
+		fake.pages[nszDetailPage(id)] = []byte(readFixture(t, "testdata/nsz/detail_"+id+".html"))
 	}
 	s := NewNSZ(fake).(nsz)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
@@ -90,7 +81,7 @@ func TestNSZHydratesUnseenVacancies(t *testing.T) {
 	if len(jobs) != 5 {
 		t.Fatalf("got %d jobs, want 5 (page 2 repeats a page-1 card): %+v", len(jobs), jobs)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 
 	teacher := got["104454"]
 	if teacher.Title != "Vaspitač u predškolskoj ustanovi" {
@@ -154,7 +145,7 @@ func TestNSZRefreshesSeenVacancies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNewGated: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if j := got["104454"]; !j.SeenRefresh || j.Description != "" || j.Title != "Vaspitač u predškolskoj ustanovi" {
 		t.Errorf("a stored vacancy must be refreshed by identity, in Latin: %+v", j)
 	}
@@ -179,7 +170,7 @@ func TestNSZCoveredEmployerSkipsDetail(t *testing.T) {
 	if len(asked) != 5 {
 		t.Errorf("Covered asked about %v, want every listed employer", asked)
 	}
-	if j := byExternalID(jobs)["104453"]; j.Description != "" || j.Company != "Dom zdravlja Niš" || j.Location != "Niš" {
+	if j := jobsByID(jobs)["104453"]; j.Description != "" || j.Company != "Dom zdravlja Niš" || j.Location != "Niš" {
 		t.Errorf("covered vacancy = %+v, want body-less with the card's employer and town", j)
 	}
 	for _, id := range fake.detCalls {
@@ -198,7 +189,7 @@ func TestNSZGoneAndFailedDetails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if _, ok := got["104454"]; ok {
 		t.Error("a vacancy that redirects home is gone and must not be yielded")
 	}
@@ -237,21 +228,21 @@ func TestNSZListingFailures(t *testing.T) {
 	})
 	t.Run("an empty page short of the pager's last fails the crawl", func(t *testing.T) {
 		s, fake := newTestNSZ(t)
-		fake.pages[nszListPage(2)] = nszFixture(t, "listing_3.html")
+		fake.pages[nszListPage(2)] = []byte(readFixture(t, "testdata/nsz/listing_3.html"))
 		if fetch(s) == nil {
 			t.Fatal("want an error: page 2 of 2 coming back empty is a truncated listing")
 		}
 	})
 	t.Run("a page that is not the search fails the crawl", func(t *testing.T) {
 		s, fake := newTestNSZ(t)
-		fake.pages[nszListPage(3)] = nszFixture(t, "home.html")
+		fake.pages[nszListPage(3)] = []byte(readFixture(t, "testdata/nsz/home.html"))
 		if fetch(s) == nil {
 			t.Fatal("want an error: a page without the search form proves no end")
 		}
 	})
 	t.Run("an empty catalogue fails the crawl", func(t *testing.T) {
 		s, fake := newTestNSZ(t)
-		fake.pages[nszListPage(1)] = nszFixture(t, "listing_3.html")
+		fake.pages[nszListPage(1)] = []byte(readFixture(t, "testdata/nsz/listing_3.html"))
 		if fetch(s) == nil {
 			t.Fatal("want an error: a national exchange with no vacancy is a failed measurement")
 		}
@@ -259,7 +250,7 @@ func TestNSZListingFailures(t *testing.T) {
 	t.Run("a listing that never ends fails the crawl", func(t *testing.T) {
 		s, fake := newTestNSZ(t)
 		for p := 3; p <= nszMaxPages; p++ {
-			fake.pages[nszListPage(p)] = nszFixture(t, "listing_2.html")
+			fake.pages[nszListPage(p)] = []byte(readFixture(t, "testdata/nsz/listing_2.html"))
 		}
 		if fetch(s) == nil {
 			t.Fatal("want an error: reaching the page ceiling proves no end")

@@ -16,19 +16,13 @@ import (
 // an application/ld+json JobPosting, so title/description/date/location come from a per-job detail
 // fetch under the shared bounded-concurrency pool, like the other detail-fetching adapters.
 
-// metacareersHTTP is the transport metacareers needs: an XML sitemap plus HTML detail pages.
-type metacareersHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type metacareers struct {
-	http metacareersHTTP
+	http sitemapBoardHTTP
 }
 
 // NewMetaCareers builds the Meta adapter over the given HTTP client (the shared Chrome-fingerprint
 // fingerprintHTTP in production).
-func NewMetaCareers(c metacareersHTTP) Source { return metacareers{http: c} }
+func NewMetaCareers(c sitemapBoardHTTP) Source { return metacareers{http: c} }
 
 func (metacareers) Provider() string { return "meta" }
 
