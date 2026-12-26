@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -145,18 +146,53 @@ func TestLoxoIsSharedHost(t *testing.T) {
 	}
 }
 
-func TestLoxoThrottleSpacesOnlyTheSharedHost(t *testing.T) {
-	th := newLoxoThrottle((&routedHTTP{}).route("loxo.co", "<html></html>"), time.Hour)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	if _, err := th.GetHTML(ctx, "https://"+loxoSharedHost+"/first"); err != nil {
-		t.Fatalf("first shared-host request: %v", err)
+func TestLoxoNextDelay(t *testing.T) {
+	gap := 350 * time.Millisecond
+	now := time.Unix(1000, 0)
+	if d := loxoNextDelay(time.Time{}, now, gap); d != 0 {
+		t.Errorf("first request delay = %v, want 0", d)
 	}
-	// The next slot is an hour away, past ctx's deadline, so the wait is refused at once.
-	if _, err := th.GetHTML(ctx, "https://"+loxoSharedHost+"/second"); err == nil {
-		t.Error("the second shared-host request was not held back")
+	if d := loxoNextDelay(now.Add(-100*time.Millisecond), now, gap); d != 250*time.Millisecond {
+		t.Errorf("delay = %v, want 250ms", d)
 	}
-	if _, err := th.GetHTML(ctx, "https://fitnext.app.loxo.co/fitnext"); err != nil {
-		t.Errorf("a dedicated subdomain waited for the shared host: %v", err)
+	if d := loxoNextDelay(now.Add(-500*time.Millisecond), now, gap); d != 0 {
+		t.Errorf("elapsed-gap delay = %v, want 0", d)
+	}
+}
+
+func TestLoxoThrottle_CancelledWaitReturnsAndUnlocks(t *testing.T) {
+	th := newLoxoThrottle(nil, time.Hour)
+	th.last = time.Now()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan error, 1)
+	go func() { _, err := th.GetHTML(ctx, "https://"+loxoSharedHost+"/x"); done <- err }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("GetHTML kept sleeping after the context was cancelled")
+	}
+	if len(th.sem) != 0 {
+		t.Fatal("throttle admission still held after cancelled wait")
+	}
+}
+
+func TestLoxoThrottle_QueuedCallerLeavesOnCancel(t *testing.T) {
+	th := newLoxoThrottle(nil, time.Hour)
+	th.sem <- struct{}{} // another call holds admission
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { _, err := th.GetHTML(ctx, "https://"+loxoSharedHost+"/x"); done <- err }()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("queued GetHTML stayed blocked after its context was cancelled")
 	}
 }

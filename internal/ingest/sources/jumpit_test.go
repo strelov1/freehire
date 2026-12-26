@@ -63,6 +63,18 @@ func newJumpitFake(t *testing.T) *jumpitFake {
 	return f
 }
 
+func jumpitByID(t *testing.T, jobs []Job) map[string]Job {
+	t.Helper()
+	out := map[string]Job{}
+	for _, j := range jobs {
+		if _, dup := out[j.ExternalID]; dup {
+			t.Fatalf("posting %s yielded twice", j.ExternalID)
+		}
+		out[j.ExternalID] = j
+	}
+	return out
+}
+
 func TestJumpitListReadsTheWholeCatalogueInOneRequest(t *testing.T) {
 	f := newJumpitFake(t)
 	list, err := jumpit{http: f}.list(context.Background())
@@ -122,7 +134,7 @@ func TestJumpitHydratesOnlyWhatTheCatalogueLacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := jobsByID(jobs)
+	byID := jumpitByID(t, jobs)
 	if len(byID) != len(jumpitFixtureIDs) {
 		t.Fatalf("yielded %d postings, want %d", len(byID), len(jumpitFixtureIDs))
 	}
@@ -143,7 +155,7 @@ func TestJumpitMapsAPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := jobsByID(jobs)["55441892"]
+	j := jumpitByID(t, jobs)["55441892"]
 	if j.Title != "SAP ABAP 개발 및 운영 담당자" || j.Company != "지에스아이티엠" {
 		t.Errorf("title/company = %q / %q", j.Title, j.Company)
 	}
@@ -181,7 +193,7 @@ func TestJumpitMappingRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := jobsByID(jobs)
+	byID := jumpitByID(t, jobs)
 
 	// Listed abroad, office in Seoul: the listing's region is the work location, and a label
 	// the adapter cannot map states no country rather than the office's.
