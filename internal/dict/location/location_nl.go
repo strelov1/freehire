@@ -6,11 +6,12 @@ import "strings"
 // namesake in another province ("Hengelo OV", "Rijswijk ZH", "Haren GN", "Elst GLD").
 // eures writes them on every such posting. The value says whether the code is Dutch
 // alone: "nh", "nb", "ut" and "fl" are also New Hampshire, New Brunswick, Utah and
-// Florida, and "fr", "gr", "li", "lb" are ISO country codes, so a shared code needs the
-// town before it to be one the dictionary already places in the Netherlands.
+// Florida, "zh" is also the canton of Zürich ("Buchs ZH"), and "fr", "gr", "li", "lb" are
+// ISO country codes, so a shared code needs the town before it to be one the dictionary
+// already places in the Netherlands.
 var dutchProvinceCodes = map[string]bool{
-	"ov": true, "zh": true, "gld": true, "gn": true,
-	"nh": false, "nb": false, "ut": false, "fl": false, "dr": false, "fr": false,
+	"ov": true, "gld": true, "gn": true,
+	"zh": false, "nh": false, "nb": false, "ut": false, "fl": false, "dr": false, "fr": false,
 	"zl": false, "lb": false, "li": false, "gr": false,
 }
 

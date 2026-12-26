@@ -363,6 +363,11 @@ func (p *parseState) cutClosingCodes(tok string) (_ string, ok bool) {
 		p.stateCountry("nl")
 		tok = rest
 	}
+	// "ZH", Zuid-Holland there, is the canton of Zürich after a Swiss town ("winterthur zh").
+	if rest, ok := strings.CutSuffix(tok, " zh"); ok && hasPlaceIn(rest, "ch") {
+		p.stateCountry("ch")
+		tok = rest
+	}
 	// A Brazilian state code closing the token with no separator ("campinas sp").
 	if rest, ok := stripBrazilianState(tok); ok && !p.namesUS {
 		p.stateCountry("br")

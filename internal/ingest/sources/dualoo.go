@@ -27,7 +27,8 @@ import (
 // none of those portals, so walking it reads only what robots allows.
 //
 // The sitemaps carry each posting's URL and lastmod, so every fact is bought with the posting
-// page's schema.org JobPosting. The adapter hydrates only postings the catalogue lacks, newest
+// page: its schema.org JobPosting, or the few facts beside an ad that is a picture
+// (dualooPictureJob). The adapter hydrates only postings the catalogue lacks, newest
 // first plus a moving backlog window (hydrationLanes), and refreshes the rest by identity.
 //
 // It is marked an aggregator because it serves many employers under one provider, which keeps it
@@ -84,9 +85,11 @@ var dualooPostingPath = regexp.MustCompile(`^/(?:portal/[a-z0-9-]+|link)/([0-9a-
 
 // dualooTestSitemap matches the customer sitemaps of the vendor's own test tenants, which publish
 // to the live index: "michele-testing-ag" (duplicates postings),
-// "test-language-prod", and smoke tests named by date ("smoketest-9-3-226-dualoo-ag"). Dualoo AG's own sitemap ("dualoo-ag") is a real employer and is kept, and
+// "test-language-prod", smoke tests named by date ("smoketest-9-3-226-dualoo-ag"), and the demo
+// tenants "vorlagen-ag" and "deg", whose sample ads name Vorlagen AG, Muster AG or Dualoo AG.
+// Dualoo AG's own sitemap ("dualoo-ag") is a real employer and is kept, and
 // "test" must be a whole slug word, so an employer such as Testo is not mistaken for one.
-var dualooTestSitemap = regexp.MustCompile(`^/sitemap_(?:(?:.*-)?(?:smoketest|testing|test)(?:-.*)?|[0-9-]+-dualoo-ag)\.xml$`)
+var dualooTestSitemap = regexp.MustCompile(`^/sitemap_(?:(?:.*-)?(?:smoketest|testing|test)(?:-.*)?|[0-9-]+-dualoo-ag|vorlagen-ag|deg)\.xml$`)
 
 // dualooPosting is one sitemap entry.
 type dualooPosting struct {
@@ -223,12 +226,17 @@ func (s dualoo) detail(ctx context.Context, p dualooPosting) (Job, bool, error) 
 		return Job{}, false, err
 	}
 	var ld dualooLD
-	if !ldJobPosting(root, &ld) {
-		// Not a gone answer: the site answers a removed posting with a 404.
-		return Job{}, false, errNoPosting
+	if ldJobPosting(root, &ld) {
+		job, ok := dualooJob(ld, p)
+		return job, ok, nil
 	}
-	job, ok := dualooJob(ld, p)
-	return job, ok, nil
+	if firstByClass(root, "advertisementPdf") != nil {
+		if job, ok := dualooPictureJob(metaProperty(root, "og:title"), metaProperty(root, "og:description"), p); ok {
+			return job, true, nil
+		}
+	}
+	// Not a gone answer: the site answers a removed posting with a 404.
+	return Job{}, false, errNoPosting
 }
 
 // dualooJob maps a posting's JobPosting to a Job. ok is false for one with no title, employer or
@@ -254,4 +262,59 @@ func dualooJob(ld dualooLD, p dualooPosting) (Job, bool) {
 		j.WorkMode, j.Remote = "remote", true
 	}
 	return j, true
+}
+
+// dualooPlace splits a picture posting's place ("6018 Buttisholz") into postal code and town.
+var dualooPlace = regexp.MustCompile(`^(\d{4,5}) (.+)$`)
+
+// dualooPictureJob maps a posting whose ad is an uploaded document: its page shows a picture of
+// it and carries no JobPosting. The only text is what the page states for link previews, four
+// facts labelled in the posting's language and always in this order: "Firma: Huber Kontech AG |
+// Stellenantritt: ab sofort | Standort: 6018 Buttisholz | Arbeitsverhältnis: unbefristet". ok is
+// false for a page that states anything else.
+func dualooPictureJob(title, preview string, p dualooPosting) (Job, bool) {
+	title = collapseSpace(title)
+	facts := strings.Split(collapseSpace(preview), " | ")
+	if title == "" || len(facts) != 4 {
+		return Job{}, false
+	}
+	_, company, _ := strings.Cut(facts[0], ": ")
+	if company == "" {
+		return Job{}, false
+	}
+	var body strings.Builder
+	for _, fact := range facts[1:] {
+		body.WriteString("<li>" + html.EscapeString(fact) + "</li>")
+	}
+	j := Job{
+		ExternalID:  p.id,
+		URL:         p.url,
+		Title:       title,
+		Company:     company,
+		Description: "<ul>" + body.String() + "</ul>",
+		// The page states no date, and the sitemap's last change is never before the posting.
+		PostedAt: parseDate(p.lastmod),
+	}
+	_, j.Location, _ = strings.Cut(facts[2], ": ")
+	if m := dualooPlace.FindStringSubmatch(j.Location); m != nil {
+		j.Location = m[2]
+		j.FallbackCountries = dualooPostcodeCountry(m[1], company)
+	}
+	return j, true
+}
+
+// dualooPostcodeCountry reads the country of a picture posting off its postal code, for a town
+// the location dictionary does not place by itself. Four digits are Swiss on this Swiss platform,
+// except Liechtenstein's range and an employer that names itself Austrian, whose codes look the
+// same.
+func dualooPostcodeCountry(code, company string) []string {
+	switch {
+	case len(code) != 4:
+		return nil
+	case code >= "9485" && code <= "9498":
+		return []string{"li"}
+	case strings.Contains(company, "Österreich"):
+		return []string{"at"}
+	}
+	return []string{"ch"}
 }
