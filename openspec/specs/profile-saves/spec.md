@@ -55,9 +55,9 @@ While a change is not saved, the card SHALL go on showing it. Retry SHALL save t
 SHALL NOT undo what was saved elsewhere since. What the card shows SHALL be what is stored after
 the next save, even if the failed one had been stored and only its answer was lost.
 
-A failed change is sent again by Retry, with the next save and when the person leaves the card.
-The privacy consent is a permission, so when it is sent again it SHALL give way to an answer given
-elsewhere since.
+A failed change is sent again by Retry, with the next save and when the person leaves the card. A
+Yes to the privacy consent is a permission, so when it is sent again it SHALL give way to another
+answer stored by then. A No SHALL replace whatever is stored.
 
 #### Scenario: The save fails
 
