@@ -93,6 +93,9 @@ func (c *FacetdClient) post(ctx context.Context, path string, body, out any) err
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
+		if out == nil { // the status is the whole answer: a body cut on the way changes nothing
+			return nil
+		}
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 			return fmt.Errorf("facetd %s: decode: %w", path, err)
 		}
@@ -170,12 +173,12 @@ func withoutVectors(docs []JobDocument) []JobDocument {
 // RebuildStep posts one bodyless step of facetd's rebuild: begin, commit or abort. facetd
 // builds the new generation off to the side and swaps it in on commit.
 func (c *FacetdClient) RebuildStep(ctx context.Context, step string) error {
-	return c.post(ctx, "/rebuild/"+step, nil, &struct{}{})
+	return c.post(ctx, "/rebuild/"+step, nil, nil)
 }
 
 // RebuildPush adds documents to the open rebuild, without their vectors.
 func (c *FacetdClient) RebuildPush(ctx context.Context, docs []JobDocument) error {
-	return c.post(ctx, "/rebuild/push", map[string]any{"docs": withoutVectors(docs)}, &struct{}{})
+	return c.post(ctx, "/rebuild/push", map[string]any{"docs": withoutVectors(docs)}, nil)
 }
 
 // Ready returns nil when facetd answers GET /ready with 200, ErrEngineNotReady on 503.

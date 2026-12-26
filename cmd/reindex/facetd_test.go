@@ -142,3 +142,16 @@ func TestRetryFacetdRebuildsTheSecondaryAlone(t *testing.T) {
 		t.Error("a failed retry reported facetd as caught up")
 	}
 }
+
+// facetd has already done the step when it answers 200, so a body cut on the way is no failure.
+func TestFacetdRebuildReadsOnlyTheStatus(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = w.Write([]byte(`{"ok"`))
+	}))
+	defer srv.Close()
+	f, ctx := newFacetdRebuild(srv.URL), context.Background()
+	if err := errors.Join(f.Prepare(ctx), f.Push(ctx, docsOf(1)), f.Promote(ctx)); err != nil {
+		t.Error(err)
+	}
+}
