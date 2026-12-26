@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // infostudFake serves the real fixtures (fetched 2026-10-28): one search page trimmed to four
@@ -50,7 +52,7 @@ func (f *infostudFake) GetText(_ context.Context, u string) (string, error) {
 	f.details = append(f.details, u)
 	id := u[strings.LastIndex(u, "/")+1:]
 	switch id {
-	case "761195", "759819", "763959":
+	case "761195", "759819", "763959", "771090":
 		page := infostudFixture("post_" + id + ".html")
 		if f.archived {
 			page = strings.Replace(page, `"status": "live"`, `"status": "archive"`, 1)
@@ -241,8 +243,18 @@ func TestInfostudStopsNearDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("running out of time is not a failure: %v", err)
 	}
-	if len(f.details) != 0 || len(jobs) != 1 {
-		t.Errorf("details %v jobs %d, want no posting page inside the deadline margin", f.details, len(jobs))
+	if len(f.details) != 0 {
+		t.Errorf("details %v, want no posting page inside the deadline margin", f.details)
+	}
+	// The listing named the three unread ones, so their stored rows must not age into the sweep.
+	deferred := 0
+	for _, j := range jobs {
+		if j.Deferred {
+			deferred++
+		}
+	}
+	if len(jobs) != 4 || deferred != 3 {
+		t.Errorf("jobs %d, deferred %d, want the seen refresh and three deferred identities", len(jobs), deferred)
 	}
 }
 
@@ -293,6 +305,63 @@ func TestInfostudSalary(t *testing.T) {
 		if ok != c.ok || lo != c.lo || period != c.period || (hi == nil) != (c.hi == 0) || (hi != nil && *hi != c.hi) {
 			t.Errorf("%s: got %d-%v %q ok=%v", c.name, lo, hi, period, ok)
 		}
+	}
+}
+
+// Mapei's posting (fetched 2026-12-26) is a picture and the hidden watermark. A body of bare markup
+// would keep it out of the search index, so it carries what the page states beside the picture.
+func TestInfostudImageAdCarriesThePageFacts(t *testing.T) {
+	j, ok, err := newInfostudTest(&infostudFake{}).detail(context.Background(), infostudCard{ID: 771090})
+	if err != nil || !ok {
+		t.Fatalf("detail = ok %v, err %v", ok, err)
+	}
+	want := "<ul><li>Stručna sprema: Fakultet</li><li>Vrsta angažovanja: ugovor na određeno/neodređeno</li>" +
+		"<li>Radno vreme: puno radno vreme</li><li>Smena: 1. smena</li><li>Mesto rada: Leštane, Save Kovačevića 33</li></ul>"
+	if j.Description != want {
+		t.Errorf("body = %q, want %q", j.Description, want)
+	}
+}
+
+func TestInfostudBodyOfAnImageAd(t *testing.T) {
+	const picture = `<style>img { width: 100% }</style><p><a href="https://example.com"><img src="ad.jpg" alt="ad.jpg"></a></p> <p>&nbsp;</p>`
+	card := infostudCard{ID: 1, Title: "Prodavac", Company: "Lidl"}
+	cases := []struct {
+		name  string
+		facts string
+		want  string // "" = the posting is not yielded
+	}{
+		{"no text and no facts", `"shift": null, "educationRequirements": [], "jobWorkplaceAddresses": null`, ""},
+		{
+			"a range of education and two workplaces",
+			`"educationRequirements": [{"level": "min", "srName": "Srednja škola"}, {"level": "max", "srName": "Fakultet"}],
+			 "jobWorkplaceAddresses": [{"city": "Beograd", "address": "Dobanovci"}, {"city": "Temerin", "address": null}]`,
+			"<ul><li>Stručna sprema: Srednja škola - Fakultet</li><li>Mesto rada: Beograd, Dobanovci; Temerin</li></ul>",
+		},
+		{
+			"the salary label still leads",
+			`"shift": "2. smena", "salary": "neto 400 RSD (satnica) ",
+			 "unformattedSalary": {"from": "40000", "to": null, "additional": "hourly", "type": "net", "currency": "RSD"}`,
+			"<p>Plata: neto 400 RSD (satnica)</p><ul><li>Smena: 2. smena</li></ul>",
+		},
+		{
+			"a salary and no facts",
+			`"salary": "neto 400 RSD (satnica) ",
+			 "unformattedSalary": {"from": "40000", "to": null, "additional": "hourly", "type": "net", "currency": "RSD"}`,
+			"<p>Plata: neto 400 RSD (satnica)</p>",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var p infostudPosting
+			if err := json.Unmarshal([]byte("{"+c.facts+"}"), &p); err != nil {
+				t.Fatal(err)
+			}
+			p.TextAd = picture
+			j, ok := infostudJob(p, card)
+			if ok != (c.want != "") || j.Description != c.want {
+				t.Errorf("ok %v body %q, want %q", ok, j.Description, c.want)
+			}
+		})
 	}
 }
 
