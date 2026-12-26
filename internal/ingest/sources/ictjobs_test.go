@@ -119,10 +119,7 @@ func TestICTJobsPreservesUnreadablePostingIdentityOnPartialFailure(t *testing.T)
 	if err != nil || len(jobs) != 2 {
 		t.Fatalf("got %d jobs and %v, want the readable posting and an unreadable marker", len(jobs), err)
 	}
-	byID := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	live := byID["it-security-cyber-security/security-engineer-a-80-100"]
 	if live.URL != ictjobsLiveURL || live.Unreadable || !strings.Contains(live.Description, "Fortinet") {
 		t.Errorf("unexpected readable posting: %+v", live)

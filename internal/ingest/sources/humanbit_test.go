@@ -65,10 +65,7 @@ func TestHumanBitFetchListsAndHydrates(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j1, ok := byID[humanbitJob1ID]
 	if !ok {

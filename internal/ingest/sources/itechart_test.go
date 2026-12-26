@@ -7,16 +7,6 @@ import (
 	"time"
 )
 
-func itechartSitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset>`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 func itechartDetailHTML(title, desc, datePosted, locality string) string {
 	return `<html><head><script type="application/ld+json">` +
 		`{"@context":"https://schema.org/","@type":"JobPosting",` +
@@ -41,7 +31,7 @@ func TestITechArtJobID(t *testing.T) {
 func TestITechArtFetchSitemapThenDetailAndMaps(t *testing.T) {
 	jobURL := "https://itechartgroup.by/job-openings/ai-solution-architect-minsk"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", itechartSitemapXML("https://itechartgroup.by/job-openings", jobURL)).
+		route("sitemap.xml", urlsetXML("https://itechartgroup.by/job-openings", jobURL)).
 		route("/job-openings/ai-solution-architect-minsk", itechartDetailHTML(
 			"AI Solution Architect", "&lt;ul&gt;&lt;li&gt;build&lt;/li&gt;&lt;/ul&gt;&lt;script&gt;x&lt;/script&gt;",
 			"2026-06-14T10:54:08+03:00", "Минск"))
