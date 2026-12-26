@@ -75,6 +75,7 @@ func TestReadWorkAuthQuestion(t *testing.T) {
 			"Will you require sponsorship, and Are you authorized to work in the US?",
 			"Will you require sponsorship and are you a US citizen?",
 			"Are you currently located in Singapore and do you require sponsorship",
+			"Are you currently in Singapore and do you require sponsorship?",
 			"Do you have a valid work permit to work in UK currently and will you need sponsorship in the future?",
 			"Are you authorized to work in a country other than the United States?",
 			"Please confirm that you are not authorized to work in the US without sponsorship",
@@ -117,6 +118,7 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		inEach      = "Are you authorized to work in the US, Canada and Mexico?"
 		inOneOf     = "Are you authorized to work in the US, Canada or Mexico?"
 		atAirport   = "Are you authorized to work from Hong Kong International Airport?"
+		inTown      = "Are you authorized to work in Lebanon, Pennsylvania?"
 		policyFirst = "We are an equal opportunity employer. Are you authorized to work in the US without visa sponsorship?"
 	)
 	cases := []struct {
@@ -149,6 +151,7 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		{usMobileCA, "us", "US", "", "0"},
 		{usMobileUS, "us", "US", "", "1"},
 		{atAirport, "us", "US", "", "0"},
+		{inTown, "us", "US", "", "1"},
 		// Puerto Rico is a part of the United States.
 		{here, "pr", "US", "", "1"},
 

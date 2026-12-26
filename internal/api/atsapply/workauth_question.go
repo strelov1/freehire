@@ -68,8 +68,9 @@ var (
 		`|\bhave to\b[^?]{0,40}?\bsponsor|\b(?:depend\w*|rel(?:y|ies|iant)) (?:up)?on\b[^?]{0,60}?\b(?:sponsor|visa)`)
 	// Another question before the one about sponsorship ("Are you authorized to work in the US, and will
 	// you require sponsorship?") or after it ("... and are you a US citizen?").
-	askedFirst = regexp.MustCompile(`(?i)\b(?:are|do) you\b[^?]{0,40}?\b(?:authori[sz]ed|eligible|entitled|right to work|citizen|resident|green card|located|based|permit)\b`)
-	askedNext  = regexp.MustCompile(`(?i)\band (?:are|do|have) you\b`)
+	askedFirst = regexp.MustCompile(`(?i)\b(?:are|do) you\b[^?]{0,40}?\b(?:authori[sz]ed|eligible|entitled|right to work|citizen|resident|green card|permit)\b` +
+		`|\b(?:are you|do you have)\b[^?]*?\band (?:do|will|would) you\b`)
+	askedNext = regexp.MustCompile(`(?i)\band (?:are|do|have) you\b`)
 	// A right that depends on nobody and does not end.
 	lastingRight = regexp.MustCompile(`(?i)\b(?:any|all|every) (?:\w+ ){0,2}?(?:employers?|company)\b|\bpermanently\b|\bpermanent (?:basis|right|work|legal|authori[sz])\w*|\bindefinite(?:ly)?\b|\bon-?going\b|\b(?:in|and)(?: the)? future\b`)
 

@@ -73,7 +73,8 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 		between = andOrComma
 	}
 	everywhere := !slices.ContainsFunc(between.Split(sentence, -1), func(part string) bool {
-		countries := countriesNamedBy(part)
+		// The "Lebanon" of "in Lebanon, Pennsylvania" is not a country of the sentence.
+		countries := slices.DeleteFunc(countriesNamedBy(part), func(country string) bool { return !slices.Contains(named, country) })
 		return len(countries) > 0 && !slices.ContainsFunc(countries, onList)
 	})
 	needs := statedSponsorship(answers)
