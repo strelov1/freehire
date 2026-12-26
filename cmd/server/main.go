@@ -332,8 +332,8 @@ func runServer(cfg config.Settings) error {
 	go embedProgress.Run(ctx, embedprogress.SampleInterval)
 
 	// Postings served to agents, logged for cmd/rollup-views (internal/application/agentview).
-	// Closed explicitly after app.Shutdown below, not deferred: a Write after Close panics,
-	// and only once the server has stopped serving can none arrive.
+	// Closed at the end of the shutdown sequence: a Write after Close is dropped and
+	// counted, so closing late loses only post-timeout stragglers.
 	var agentViews agentview.Sink
 	var agentViewWriter *agentview.Writer
 	if agentViewWriter = agentview.NewWriter(cfg.AgentViewLogDir); agentViewWriter != nil {
@@ -439,11 +439,15 @@ func runServer(cfg config.Settings) error {
 	// Site-status daily history sampler: needs only the database, so no gate.
 	handler.StartSiteStatusSampler(ctx, pool, db.New(pool), siteStatusSampleInterval)
 
+	// From the listen hook, run after the bind, so the log never precedes a bind failure.
+	app.Hooks().OnListen(func(fiber.ListenData) error {
+		log.Printf("hire listening on :%s", cfg.Port)
+		return nil
+	})
 	// Run the server in a goroutine so main can wait for a shutdown signal.
 	// Fiber's Listen returns nil on graceful shutdown, so any error is fatal.
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- app.Listen(":" + cfg.Port) }()
-	log.Printf("hire listening on :%s", cfg.Port)
 
 	// Registered here because the collector reads the pool at scrape time, so /metrics reports the
 	// pool's occupancy as of the request with no sampling goroutine.
@@ -467,21 +471,38 @@ func runServer(cfg config.Settings) error {
 	// buffered is already counted. Run is stopped first so its flush cannot land after this one.
 	stopUsage()
 	<-usageDone
-	flushCtx, cancelFlush := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancelFlush()
-	if err := apiUsage.Flush(flushCtx); err != nil {
+	usageFlushCtx, cancelUsageFlush := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelUsageFlush()
+	if err := apiUsage.Flush(usageFlushCtx); err != nil {
 		log.Printf("apiusage: final flush: %v", err)
 	}
 	stopImpressions()
 	<-impressionsDone
-	if err := sponsoredImpressions.Flush(flushCtx); err != nil {
+	impressionsFlushCtx, cancelImpressionsFlush := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelImpressionsFlush()
+	if err := sponsoredImpressions.Flush(impressionsFlushCtx); err != nil {
 		log.Printf("sponsored: final impressions flush: %v", err)
+	}
+	// Flush the buffered agent-view events whether or not shutdown finished in time:
+	// Close is safe with handlers in flight (Writes drop and count). The wait is bounded
+	// like the flushes above, so a stalled filesystem cannot hold the exit open.
+	agentViewsClosed := make(chan struct{})
+	go func() {
+		agentViewWriter.Close()
+		close(agentViewsClosed)
+	}()
+	select {
+	case <-agentViewsClosed:
+	case <-time.After(agentViewCloseTimeout):
+		log.Printf("agentview: drain did not finish within %s; abandoning buffered events", agentViewCloseTimeout)
+	}
+	// A snapshot, not a final count: an in-flight handler can still drop one more.
+	if dropped := agentViewWriter.Dropped(); dropped > 0 {
+		log.Printf("agentview: dropped %d events since start (snapshot at shutdown)", dropped)
 	}
 	if shutdownErr != nil {
 		return fmt.Errorf("shutdown: %w", shutdownErr)
 	}
-	// Flushes the buffered agent-view events; no handler can write after the shutdown above.
-	agentViewWriter.Close()
 	return nil
 }
 
@@ -509,3 +530,6 @@ const suggestRefreshInterval = time.Hour
 // apiUsageFlushInterval is how often buffered API request counts are written, and so how
 // many a crash can lose.
 const apiUsageFlushInterval = time.Minute
+
+// agentViewCloseTimeout bounds how long shutdown waits for queued agent views to drain.
+const agentViewCloseTimeout = 5 * time.Second
