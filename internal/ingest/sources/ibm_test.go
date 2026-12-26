@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -34,15 +33,6 @@ func (f *ibmFake) PostJSON(_ context.Context, _ string, body, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func ibmFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 // ibmSyntheticPage builds a page of n hits with ids starting at first, stating total.
 func ibmSyntheticPage(first, n, total int) string {
 	hits := make([]string, n)
@@ -55,7 +45,7 @@ func ibmSyntheticPage(first, n, total int) string {
 // The fixture is a real response (the Italy slice of the index, 2026-10-15): an internship and
 // a professional role under "Multiple Cities", and one with a real city.
 func TestIBMFetchMapsRealResponse(t *testing.T) {
-	f := &ibmFake{pages: map[int]string{0: ibmFixture(t, "ibm_search_italy.json")}}
+	f := &ibmFake{pages: map[int]string{0: readFixture(t, "testdata/ibm_search_italy.json")}}
 	jobs, err := NewIBM(f).Fetch(context.Background(), CompanyEntry{Company: "IBM"})
 	if err != nil {
 		t.Fatal(err)
@@ -63,10 +53,7 @@ func TestIBMFetchMapsRealResponse(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	intern := byID["136943"]
 	if intern.Title != "Internship Cloud FullStack Developer" || intern.Company != "IBM" {
@@ -109,7 +96,7 @@ func TestIBMFetchMapsRealResponse(t *testing.T) {
 // Real response (Netherlands slice): one Remote posting and one stating no work mode, which
 // must stay unknown rather than become onsite.
 func TestIBMFetchWorkModes(t *testing.T) {
-	f := &ibmFake{pages: map[int]string{0: ibmFixture(t, "ibm_search_netherlands.json")}}
+	f := &ibmFake{pages: map[int]string{0: readFixture(t, "testdata/ibm_search_netherlands.json")}}
 	jobs, err := NewIBM(f).Fetch(context.Background(), CompanyEntry{Company: "IBM"})
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +114,7 @@ func TestIBMFetchWorkModes(t *testing.T) {
 }
 
 func TestIBMSearchBodySortsByUniqueID(t *testing.T) {
-	f := &ibmFake{pages: map[int]string{0: ibmFixture(t, "ibm_search_netherlands.json")}}
+	f := &ibmFake{pages: map[int]string{0: readFixture(t, "testdata/ibm_search_netherlands.json")}}
 	if _, err := NewIBM(f).Fetch(context.Background(), CompanyEntry{Company: "IBM"}); err != nil {
 		t.Fatal(err)
 	}
