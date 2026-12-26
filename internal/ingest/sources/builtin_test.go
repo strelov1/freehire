@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -15,24 +14,6 @@ import (
 // cards verbatim (a hybrid, a six-location, a remote and a "Remote or Hybrid" posting), the
 // "No job results" block a page past the end serves, and each posting page's ld+json block
 // (jobBenefits cut to three entries, the employer logo dropped) and heading.
-
-func builtinFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/builtin/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func builtinParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(builtinFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
 
 // builtinFake serves fixed pages by URL; an unknown URL is a 404.
 type builtinFake struct {
@@ -70,7 +51,7 @@ const (
 )
 
 func TestBuiltInCardsReadIdentityEmployerAndWorkMode(t *testing.T) {
-	cards := parseBuiltInCards(builtinParse(t, "list.html"))
+	cards := parseBuiltInCards(parseFixture(t, "testdata/builtin/list.html"))
 	want := []builtinCard{
 		{ID: "11691620", URL: builtinXero, Title: "Senior Product Marketing Manager - Payments", Company: "Xero", WorkMode: "hybrid"},
 		{ID: "11691513", URL: builtinPwC, Title: "Strategy& - Operations Strategy Consultant, Senior Associate", Company: "PwC", WorkMode: "hybrid"},
@@ -81,14 +62,14 @@ func TestBuiltInCardsReadIdentityEmployerAndWorkMode(t *testing.T) {
 	if !slices.Equal(cards, want) {
 		t.Fatalf("cards =\n%+v\nwant\n%+v", cards, want)
 	}
-	if got := parseBuiltInCards(builtinParse(t, "list_past_end.html")); len(got) != 0 {
+	if got := parseBuiltInCards(parseFixture(t, "testdata/builtin/list_past_end.html")); len(got) != 0 {
 		t.Errorf("past-end page yielded cards: %+v", got)
 	}
 }
 
 func TestBuiltInPostingRemote(t *testing.T) {
 	base := builtinCard{ID: "11687409", URL: builtinWasabi, Title: "card title", Company: "Wasabi Technologies", WorkMode: "remote"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_remote.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_remote.html"), base)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -121,7 +102,7 @@ func TestBuiltInPostingRemote(t *testing.T) {
 
 func TestBuiltInPostingTelecommuteMarksRemoteWhenTheCardDidNot(t *testing.T) {
 	base := builtinCard{ID: "11687409", URL: builtinWasabi, Title: "t", Company: "c"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_remote.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_remote.html"), base)
 	if !ok || job.WorkMode != "remote" || !job.Remote {
 		t.Errorf("ok=%v work mode = %q remote = %v", ok, job.WorkMode, job.Remote)
 	}
@@ -129,7 +110,7 @@ func TestBuiltInPostingTelecommuteMarksRemoteWhenTheCardDidNot(t *testing.T) {
 
 func TestBuiltInPostingSeveralLocations(t *testing.T) {
 	base := builtinCard{ID: "11691513", URL: builtinPwC, Title: "t", Company: "PwC", WorkMode: "hybrid"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_multi_location.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_multi_location.html"), base)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -152,7 +133,7 @@ func TestBuiltInPostingSeveralLocations(t *testing.T) {
 
 func TestBuiltInPostingDropsAnAnnualRangeFiledAsHourly(t *testing.T) {
 	base := builtinCard{ID: "10947487", URL: "https://builtin.com/job/x/10947487", Title: "t", Company: "PwC"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_hourly_error.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_hourly_error.html"), base)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -168,7 +149,7 @@ func TestBuiltInPostingDropsAnAnnualRangeFiledAsHourly(t *testing.T) {
 // window (so the same postings arrive under two categories), and every other window as empty.
 func builtinSite(t *testing.T) *builtinFake {
 	t.Helper()
-	list, end := builtinFixture(t, "list.html"), builtinFixture(t, "list_past_end.html")
+	list, end := readFixture(t, "testdata/builtin/list.html"), readFixture(t, "testdata/builtin/list_past_end.html")
 	pages := map[string]string{}
 	for _, category := range builtinCategories {
 		page := builtinPageURL(category)
@@ -177,7 +158,7 @@ func builtinSite(t *testing.T) *builtinFake {
 	}
 	pages[builtinPageURL("dev-engineering")(1)] = list
 	pages[builtinPageURL("data-analytics")(1)] = list
-	pages[builtinWasabi] = builtinFixture(t, "detail_remote.html")
+	pages[builtinWasabi] = readFixture(t, "testdata/builtin/detail_remote.html")
 	return &builtinFake{pages: pages}
 }
 
@@ -205,10 +186,7 @@ func TestBuiltInGatedCrawlBuysOnlyTheBodiesItKeeps(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("jobs = %d, want each of the 4 postings once although two categories list them: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["11691412"].SeenRefresh {
 		t.Error("a seen posting is not a liveness refresh")
 	}
@@ -293,7 +271,7 @@ func TestBuiltInFirstListingPageFailingFailsTheRun(t *testing.T) {
 }
 
 func TestBuiltInEmptyListingFailsTheRun(t *testing.T) {
-	end := builtinFixture(t, "list_past_end.html")
+	end := readFixture(t, "testdata/builtin/list_past_end.html")
 	pages := map[string]string{}
 	for _, category := range builtinCategories {
 		pages[builtinPageURL(category)(1)] = end

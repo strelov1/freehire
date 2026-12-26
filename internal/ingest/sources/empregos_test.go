@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,10 +14,7 @@ import (
 
 func empregosFixture(t *testing.T, name string) empregosResponse {
 	t.Helper()
-	b, err := os.ReadFile("testdata/empregos/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := []byte(readFixture(t, "testdata/empregos/"+name))
 	var r empregosResponse
 	if err := json.Unmarshal(b, &r); err != nil {
 		t.Fatal(err)
@@ -88,10 +84,7 @@ func TestEmpregosMapsPostings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := make(map[string]Job)
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 15 {
 		t.Fatalf("got %d jobs, want the 16 postings minus the hidden employer", len(jobs))
 	}

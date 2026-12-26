@@ -106,10 +106,7 @@ func TestSeniorFetchResolvesSearchesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 3 (both pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	v1, ok := byID["v1"]
 	if !ok {

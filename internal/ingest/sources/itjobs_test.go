@@ -76,10 +76,7 @@ func TestITJobsHydratesNewPostingsNewestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// 518087 (the promoted posting, listed twice) answers 404 and is not yielded.
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want the refreshed and the two hydrated postings", jobs)
@@ -136,14 +133,8 @@ func TestITJobsHydratesNewPostingsNewestFirst(t *testing.T) {
 }
 
 func TestITJobsCardFacts(t *testing.T) {
-	raw, err := os.ReadFile("testdata/itjobs/list.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, err := html.Parse(strings.NewReader(string(raw)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := readFixture(t, "testdata/itjobs/list.html")
+	root := parseHTML(t, raw)
 	byID := map[int64]itjobsCard{}
 	for _, c := range itjobsCards(root) {
 		byID[c.id] = c

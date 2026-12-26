@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"log"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -349,17 +348,9 @@ var itviecSalaryPeriods = map[string]string{
 func itviecSalary(job *Job, p itviecPosting) {
 	period := itviecSalaryPeriods[strings.ToUpper(strings.TrimSpace(p.BaseSalary.Value.UnitText))]
 	currency := strings.ToUpper(strings.TrimSpace(p.BaseSalary.Currency))
-	lo, hi := itviecBound(p.BaseSalary.Value.MinValue), itviecBound(p.BaseSalary.Value.MaxValue)
+	lo, hi := golangJobsSalaryPart(p.BaseSalary.Value.MinValue), golangJobsSalaryPart(p.BaseSalary.Value.MaxValue)
 	if period == "" || len(currency) != 3 || (lo == nil && hi == nil) {
 		return
 	}
 	job.SalaryMin, job.SalaryMax, job.SalaryCurrency, job.SalaryPeriod = lo, hi, currency, period
-}
-
-func itviecBound(v *float64) *int {
-	if v == nil || *v <= 0 {
-		return nil
-	}
-	n := int(math.Round(*v))
-	return &n
 }

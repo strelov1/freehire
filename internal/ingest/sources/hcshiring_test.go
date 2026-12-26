@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -36,24 +35,15 @@ func (f *hcsFake) GetJSON(_ context.Context, u string, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func hcsFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/hcshiring/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 const hcsRegencyBase = "https://regencypark.hcshiring.com"
 
 // hcsRegencyPark is regencypark.hcshiring.com as captured 2026-10-20: sixteen postings over
 // two listing pages, and the body of one of them.
 func hcsRegencyPark(t *testing.T) *hcsFake {
 	return &hcsFake{bodies: map[string]string{
-		hcsRegencyBase + "/api/jobs?page=1":                               hcsFixture(t, "regencypark_page1.json"),
-		hcsRegencyBase + "/api/jobs?page=2":                               hcsFixture(t, "regencypark_page2.json"),
-		hcsRegencyBase + "/api/jobDescriptions?id=69Vh-JzX6EaPPt-WP-GBFA": hcsFixture(t, "regencypark_detail_69Vh.json"),
+		hcsRegencyBase + "/api/jobs?page=1":                               readFixture(t, "testdata/hcshiring/regencypark_page1.json"),
+		hcsRegencyBase + "/api/jobs?page=2":                               readFixture(t, "testdata/hcshiring/regencypark_page2.json"),
+		hcsRegencyBase + "/api/jobDescriptions?id=69Vh-JzX6EaPPt-WP-GBFA": readFixture(t, "testdata/hcshiring/regencypark_detail_69Vh.json"),
 	}, errs: map[string]error{}}
 }
 
@@ -75,10 +65,7 @@ func TestHCSHiringFetchNew(t *testing.T) {
 		t.Fatalf("got %d jobs, want 15 (16 listed, one gone)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID[gone]; ok {
 		t.Error("a posting the platform answers 404 for must be dropped")
 	}

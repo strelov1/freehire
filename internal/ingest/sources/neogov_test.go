@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"golang.org/x/net/html"
 )
 
 // Fixture mirrors the real NEOGOV listing fragment (schooljobs/governmentjobs share it):
@@ -107,10 +106,7 @@ func TestNeogovDetailDescriptionAbsent(t *testing.T) {
 }
 
 func TestFirstByID(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<div><p id="target">hit</p><p id="other">miss</p></div>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, `<div><p id="target">hit</p><p id="other">miss</p></div>`)
 	n := firstByID(root, "target")
 	if n == nil || textContent(n) != "hit" {
 		t.Errorf("firstByID = %v", n)
@@ -176,10 +172,7 @@ func TestNeogovFetchStoresDetailBody(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if got := byID["5371857"].Description; !strings.Contains(got, "Minimum Qualifications") {
 		t.Errorf("job 5371857 description = %q, want full detail body", got)
 	}

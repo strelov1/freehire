@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -21,18 +20,11 @@ type mynaviFake struct {
 
 func newMynaviFake(t *testing.T) *mynaviFake {
 	t.Helper()
-	read := func(name string) string {
-		b, err := os.ReadFile("testdata/mynavi/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
 	return &mynaviFake{t: t, pages: map[string]string{
-		mynaviPageURL("o16", 1):                read("list_o16.html"),
+		mynaviPageURL("o16", 1):                readFixture(t, "testdata/mynavi/list_o16.html"),
 		mynaviPageURL("o16", 2):                `<html><body><div class="pager_text"></div></body></html>`,
-		mynaviBase + "/jobinfo-407963-1-11-1/": read("detail_407963-1-11-1.html"),
-		mynaviBase + "/jobinfo-353384-1-21-1/": read("detail_353384-1-21-1.html"),
+		mynaviBase + "/jobinfo-407963-1-11-1/": readFixture(t, "testdata/mynavi/detail_407963-1-11-1.html"),
+		mynaviBase + "/jobinfo-353384-1-21-1/": readFixture(t, "testdata/mynavi/detail_353384-1-21-1.html"),
 	}}
 }
 
@@ -57,14 +49,6 @@ func (f *mynaviFake) count(prefix string) int {
 		}
 	}
 	return n
-}
-
-func mynaviByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
 }
 
 func TestMynaviListingSkipsAgencyCardsAndReadsTheCounter(t *testing.T) {
@@ -94,7 +78,7 @@ func TestMynaviFetchHydratesNewPostingsFromJSONLD(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 477766-1-1-1 has no recorded detail, so the fake answers 404: the platform's "gone".
-	got := mynaviByID(jobs)
+	got := jobsByID(jobs)
 	if len(got) != 2 {
 		t.Fatalf("jobs = %d, want 2: %+v", len(got), jobs)
 	}
@@ -185,12 +169,9 @@ func TestMynaviAllDetailsFailingFailsTheBoard(t *testing.T) {
 // it as an array failed the whole JobPosting and deferred every such posting forever.
 func TestMynaviSinglePlacePosting(t *testing.T) {
 	f := newMynaviFake(t)
-	b, err := os.ReadFile("testdata/mynavi/detail_417400-1-5-1.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := readFixture(t, "testdata/mynavi/detail_417400-1-5-1.html")
 	u := mynaviBase + "/jobinfo-417400-1-5-1/"
-	f.pages[u] = string(b)
+	f.pages[u] = b
 	j, ok, err := NewMynavi(f).(mynavi).withDetail(context.Background(), Job{ExternalID: "417400-1-5-1", URL: u})
 	if err != nil || !ok {
 		t.Fatalf("withDetail = %v, %v", ok, err)
@@ -204,12 +185,9 @@ func TestMynaviSinglePlacePosting(t *testing.T) {
 }
 
 func TestMynaviDetailWithoutJobPostingUsesVisibleAdvert(t *testing.T) {
-	body, err := os.ReadFile("testdata/mynavi/detail_without_jsonld.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	body := readFixture(t, "testdata/mynavi/detail_without_jsonld.html")
 	base := Job{ExternalID: "328792-2-29-1", URL: mynaviBase + "/jobinfo-328792-2-29-1/", Title: "Internal SE", Company: "Nara", Countries: []string{"jp"}}
-	f := &mynaviFake{t: t, pages: map[string]string{base.URL: string(body)}}
+	f := &mynaviFake{t: t, pages: map[string]string{base.URL: body}}
 	j, ok, err := (mynavi{http: f}).withDetail(context.Background(), base)
 	if err != nil || !ok {
 		t.Fatalf("detail: ok=%v err=%v", ok, err)
@@ -222,7 +200,7 @@ func TestMynaviDetailWithoutJobPostingUsesVisibleAdvert(t *testing.T) {
 	if j.Title != base.Title || j.Company != base.Company || j.Countries[0] != "jp" {
 		t.Errorf("lost listing facts: %+v", j)
 	}
-	f.pages[base.URL] = strings.Replace(string(body), base.URL, mynaviBase+"/jobinfo-999-1-1-1/", 1)
+	f.pages[base.URL] = strings.Replace(body, base.URL, mynaviBase+"/jobinfo-999-1-1-1/", 1)
 	if _, _, err := (mynavi{http: f}).withDetail(context.Background(), base); err == nil {
 		t.Fatal("accepted a different posting's visible advert")
 	}

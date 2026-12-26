@@ -82,10 +82,7 @@ func mtsDetail(project, descr, req, cond string) string {
 const mtsConfigHTML = `<html><body><script>window.__NUXT__=(function(){return {config:{public:{legacyApiBase:"https://api.job.mts.ru/v1",apiKey:"KEY-abc.def-123_xyz",cackleWid:42}}}}())</script></body></html>`
 
 func TestMTSAPIKeyExtraction(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(mtsConfigHTML))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	root := parseHTML(t, mtsConfigHTML)
 	got := mtsExtractAPIKey(root)
 	if got != "KEY-abc.def-123_xyz" {
 		t.Errorf("mtsExtractAPIKey = %q, want KEY-abc.def-123_xyz", got)
@@ -131,10 +128,7 @@ func TestMTSFetchPaginatesMapsAndSendsKey(t *testing.T) {
 		t.Errorf("detail x-api-key = %q, want harvested key", fake.detailKey)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j1, ok := byID["100"]
 	if !ok {

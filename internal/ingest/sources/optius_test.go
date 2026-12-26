@@ -100,14 +100,6 @@ func newTestOptius(f *optiusFake) optius {
 
 var opEntry = CompanyEntry{Provider: "optius"}
 
-func optiusByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestOptiusHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	f := &optiusFake{}
 	jobs, err := newTestOptius(f).FetchNew(context.Background(), opEntry, func(id string) bool { return id == opAustria })
@@ -120,7 +112,7 @@ func TestOptiusHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if n := f.postingRequests(); n != 3 {
 		t.Errorf("posting requests = %d, want 3 (the seen posting costs none)", n)
 	}
-	by := optiusByID(jobs)
+	by := jobsByID(jobs)
 
 	p := by[opProjektant]
 	if p.Title != "Projektant (m/ž)" || p.Company != "Javno podjetje Ljubljanska parkirišča in tržnice, d.o.o." || p.Location != "Ljubljana" {
@@ -225,7 +217,7 @@ func TestOptiusDropsAGonePosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := optiusByID(jobs)[opKrka]; ok || len(jobs) != 3 {
+	if _, ok := jobsByID(jobs)[opKrka]; ok || len(jobs) != 3 {
 		t.Errorf("a 404 posting must not be yielded: %d jobs", len(jobs))
 	}
 }
@@ -239,7 +231,7 @@ func TestOptiusSkipsTheDetailOfAGatedPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k := optiusByID(jobs)[opKrka]; k.ExternalID == "" || k.Description != "" {
+	if k := jobsByID(jobs)[opKrka]; k.ExternalID == "" || k.Description != "" {
 		t.Errorf("a covered posting is yielded body-less: %+v", k)
 	}
 	if n := f.postingRequests(); n != 2 {

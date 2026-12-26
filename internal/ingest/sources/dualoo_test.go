@@ -75,10 +75,7 @@ func TestDualooHydratesNewPostingsAndRefreshesSeen(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want the refreshed posting and the hydrated one (the 404 is gone)", jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID[seenID]; !r.SeenRefresh || r.URL != "https://jobs.dualoo.com/portal/cg0wbpxk/"+seenID+"/detail?lang=DE" {
 		t.Errorf("seen posting = %+v, want a SeenRefresh at its portal URL", r)
 	}

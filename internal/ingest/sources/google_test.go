@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -11,22 +10,10 @@ import (
 	"golang.org/x/net/html"
 )
 
-func googleFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 // TestGoogleExtractDS1 pins the ds:1 blob extraction: the records list and the total
 // count are read out of the embedded AF_initDataCallback payload.
 func TestGoogleExtractDS1(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(googleFixture(t, "google_list.html")))
-	if err != nil {
-		t.Fatalf("parse fixture: %v", err)
-	}
+	root := parseFixture(t, "testdata/google_list.html")
 	records, total, err := extractGoogleDS1(root)
 	if err != nil {
 		t.Fatalf("extractGoogleDS1: %v", err)
@@ -41,7 +28,7 @@ func TestGoogleExtractDS1(t *testing.T) {
 
 // TestGoogleToJob pins the brittle positional mapping of one real record.
 func TestGoogleToJob(t *testing.T) {
-	root, _ := html.Parse(strings.NewReader(googleFixture(t, "google_list.html")))
+	root, _ := html.Parse(strings.NewReader(readFixture(t, "testdata/google_list.html")))
 	records, _, err := extractGoogleDS1(root)
 	if err != nil {
 		t.Fatalf("extract: %v", err)
@@ -108,8 +95,8 @@ func TestGoogleToJobGuards(t *testing.T) {
 // TestGoogleFetchPagesUntilEmpty: the loop pages until a page yields no records.
 func TestGoogleFetchPagesUntilEmpty(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("page=1", googleFixture(t, "google_list.html")).
-		route("page=2", googleFixture(t, "google_empty.html"))
+		route("page=1", readFixture(t, "testdata/google_list.html")).
+		route("page=2", readFixture(t, "testdata/google_empty.html"))
 	jobs, err := NewGoogle(fake).Fetch(context.Background(), CompanyEntry{Company: "Google"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -126,7 +113,7 @@ func TestGoogleFetchPagesUntilEmpty(t *testing.T) {
 // stops without requesting the next page (google_full.html has total=2). A page-2 request
 // would hit the unrouted fake and error, so a clean return proves the early stop.
 func TestGoogleFetchStopsAtTotal(t *testing.T) {
-	fake := (&routedHTTP{}).route("page=1", googleFixture(t, "google_full.html"))
+	fake := (&routedHTTP{}).route("page=1", readFixture(t, "testdata/google_full.html"))
 	jobs, err := NewGoogle(fake).Fetch(context.Background(), CompanyEntry{Company: "Google"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)

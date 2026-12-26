@@ -4,31 +4,22 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// gohireFixture reads a page captured from jobs.gohire.io (2026-10-24, styles cut). The site is
+// testdata/gohire holds pages captured from jobs.gohire.io (2026-10-24, styles cut). The site is
 // dexerto-de5jlhjo, whose listing states "Page 1 of 3, Total 21 jobs"; list_dexerto_past_end is
 // what it answers for ?page=99 — the stated count, and no card.
-func gohireFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/gohire/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 // gohireDexerto routes the dexerto-de5jlhjo listing: two full pages, then a page carrying no
 // card where the third (one posting) would be.
 func gohireDexerto(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
-		route("dexerto-de5jlhjo/?page=1", gohireFixture(t, "list_dexerto_p1.html")).
-		route("dexerto-de5jlhjo/?page=2", gohireFixture(t, "list_dexerto_p2.html")).
-		route("dexerto-de5jlhjo/?page=3", gohireFixture(t, "list_dexerto_past_end.html"))
+		route("dexerto-de5jlhjo/?page=1", readFixture(t, "testdata/gohire/list_dexerto_p1.html")).
+		route("dexerto-de5jlhjo/?page=2", readFixture(t, "testdata/gohire/list_dexerto_p2.html")).
+		route("dexerto-de5jlhjo/?page=3", readFixture(t, "testdata/gohire/list_dexerto_past_end.html"))
 }
 
 func TestGoHireListWalksEveryPage(t *testing.T) {
@@ -55,7 +46,7 @@ func TestGoHireListWalksEveryPage(t *testing.T) {
 }
 
 func TestGoHireFetchMapsAPosting(t *testing.T) {
-	fake := gohireDexerto(t).route("marketing-manager-304991", gohireFixture(t, "detail_304991.html"))
+	fake := gohireDexerto(t).route("marketing-manager-304991", readFixture(t, "testdata/gohire/detail_304991.html"))
 	// Every other posting is already stored, so only this one costs a page request.
 	jobs, err := NewGoHire(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "Dexerto", Provider: "gohire", Board: "dexerto-de5jlhjo"},
@@ -149,7 +140,7 @@ func TestGoHireListingFailures(t *testing.T) {
 	}
 	// A later page failing fails the board too: a salvaged first page would leave the rest of
 	// the site unseen, and the unseen sweep would close live postings.
-	partial := (&routedHTTP{}).route("?page=1", gohireFixture(t, "list_dexerto_p1.html"))
+	partial := (&routedHTTP{}).route("?page=1", readFixture(t, "testdata/gohire/list_dexerto_p1.html"))
 	partial.routeErr("?page=2", errors.New("timeout"))
 	if _, err := NewGoHire(partial).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Board: "dexerto-de5jlhjo"}, func(string) bool { return true }); err == nil {

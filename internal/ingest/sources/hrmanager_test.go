@@ -89,10 +89,7 @@ func TestHRManagerMapsAPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	got, ok := byID["188775"]
 	if !ok {
 		t.Fatal("posting 188775 missing")

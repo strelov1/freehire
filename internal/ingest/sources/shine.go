@@ -23,16 +23,10 @@ import (
 // schema.org JobPosting. The sitemaps go on naming postings that are over, so being listed does
 // not keep a posting open for good: see FetchNewGated.
 type shine struct {
-	http         shineHTTP
+	http         sitemapBoardHTTP
 	limiter      waiter
 	maxNewPerRun int
 	now          func() time.Time
-}
-
-// shineHTTP is the transport the adapter needs: the sitemaps as XML and each posting page.
-type shineHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -57,8 +51,8 @@ const (
 	// shineRotation is how long the runs, one every shineRunEvery, take to read the page of every
 	// listed posting once; a stored posting past shineValidityDays is read twice in that time. On
 	// 2026-12-25 that was about 1,250 pages a run. It equals pipeline.DeadlineRecheckWindow, for
-	// which a closed row stays out of the seen-set: a longer rotation would leave the runs until
-	// its next turn refreshing, and so rewriting, a row that is closed.
+	// which a closed row stays out of the seen-set on every run: a longer rotation would leave the
+	// runs until its next turn refreshing, and so rewriting, a row that is closed.
 	shineRotation = 14 * 24 * time.Hour
 	shineRunEvery = 2 * time.Hour
 	// shineValidityDays is the longest a posting stays up: its page states a validThrough 60 days
@@ -74,7 +68,7 @@ const (
 )
 
 // NewShine builds the adapter over the given client.
-func NewShine(c shineHTTP) Source {
+func NewShine(c sitemapBoardHTTP) Source {
 	return shine{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(shineRequestInterval), 1),
