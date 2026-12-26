@@ -5,23 +5,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
-	"golang.org/x/net/html"
 )
-
-func csjFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/civilservicejobs/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // csjFake serves the site's flow from fixtures: the home page answers with the proof-of-work
 // interstitial until the answer is posted, then the search POST and its "next" link serve the
@@ -41,13 +30,13 @@ func (f *csjFake) GetText(_ context.Context, u string) (string, error) {
 	defer f.mu.Unlock()
 	f.gets = append(f.gets, u)
 	if u == csjBaseURL+"/csr/index.cgi" && !f.answered {
-		return csjFixture(f.t, "challenge.html"), nil
+		return readFixture(f.t, "testdata/civilservicejobs/challenge.html"), nil
 	}
 	if body, ok := f.pages[u]; ok {
 		return body, nil
 	}
 	if strings.Contains(u, "/csr/jobs.cgi?jcode=") {
-		return csjFixture(f.t, "detail.html"), nil
+		return readFixture(f.t, "testdata/civilservicejobs/detail.html"), nil
 	}
 	return "", &StatusError{Code: 404}
 }
@@ -59,7 +48,7 @@ func (f *csjFake) PostFormText(_ context.Context, u string, v url.Values) (strin
 	switch {
 	case v.Get("altcha") != "":
 		f.answered = true
-		return csjFixture(f.t, "home.html"), nil
+		return readFixture(f.t, "testdata/civilservicejobs/home.html"), nil
 	case strings.Contains(u, "esearch.cgi"):
 		return f.search, nil
 	}
@@ -70,10 +59,10 @@ func newCSJFake(t *testing.T) *csjFake {
 	return &csjFake{
 		t: t,
 		pages: map[string]string{
-			csjBaseURL + "/csr/index.cgi?ProtectCaptcha=1":                       csjFixture(t, "challenge.json"),
-			"https://www.civilservicejobs.service.gov.uk/csr/index.cgi?SID=c2lk": csjFixture(t, "listing_last.html"),
+			csjBaseURL + "/csr/index.cgi?ProtectCaptcha=1":                       readFixture(t, "testdata/civilservicejobs/challenge.json"),
+			"https://www.civilservicejobs.service.gov.uk/csr/index.cgi?SID=c2lk": readFixture(t, "testdata/civilservicejobs/listing_last.html"),
 		},
-		search: csjFixture(t, "listing.html"),
+		search: readFixture(t, "testdata/civilservicejobs/listing.html"),
 	}
 }
 
@@ -89,7 +78,7 @@ func (noWait) Wait(context.Context) error { return nil }
 
 func TestSolveAltchaAnswersARealChallenge(t *testing.T) {
 	var ch altchaChallenge
-	if err := json.Unmarshal([]byte(csjFixture(t, "challenge.json")), &ch); err != nil {
+	if err := json.Unmarshal([]byte(readFixture(t, "testdata/civilservicejobs/challenge.json")), &ch); err != nil {
 		t.Fatal(err)
 	}
 	got, err := solveAltcha(ch)
@@ -214,19 +203,16 @@ func TestCSJFailsWhenTheAnswerIsRefused(t *testing.T) {
 type csjRefusingFake struct{ *csjFake }
 
 func (f *csjRefusingFake) PostFormText(context.Context, string, url.Values) (string, error) {
-	return csjFixture(f.t, "challenge.html"), nil
+	return readFixture(f.t, "testdata/civilservicejobs/challenge.html"), nil
 }
 
 func csjFixtureCards(t *testing.T, name string) []csjCard {
 	t.Helper()
-	page, err := csjDecode(csjFixture(t, name))
+	page, err := csjDecode(readFixture(t, "testdata/civilservicejobs/"+name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, page)
 	return csjCards(root)
 }
 
@@ -247,7 +233,7 @@ func TestCSJCardsReadsEveryField(t *testing.T) {
 }
 
 func TestCSJDetailReadsThePosting(t *testing.T) {
-	page, err := csjDecode(csjFixture(t, "detail.html"))
+	page, err := csjDecode(readFixture(t, "testdata/civilservicejobs/detail.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +262,7 @@ func TestCSJDetailReadsThePosting(t *testing.T) {
 }
 
 func TestCSJDetailRefusesTheSignInPage(t *testing.T) {
-	page, err := csjDecode(csjFixture(t, "detail_missing.html"))
+	page, err := csjDecode(readFixture(t, "testdata/civilservicejobs/detail_missing.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,10 +306,7 @@ func TestCSJEmploymentType(t *testing.T) {
 }
 
 func TestCSJFieldValueSeparatesLines(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<div class="vac_display_field_value">Permanent<br>Loan<BR> Secondment </div>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, `<div class="vac_display_field_value">Permanent<br>Loan<BR> Secondment </div>`)
 	if got := csjFieldValue(firstByClass(root, "vac_display_field_value")); got != "Permanent, Loan, Secondment" {
 		t.Errorf("csjFieldValue = %q", got)
 	}
