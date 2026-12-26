@@ -21,7 +21,7 @@ func TestSettings_DeliveryTimingRoundTrips(t *testing.T) {
 	ctx := context.Background()
 	repo := NewQueriesRepository(queries)
 
-	userID := insertReminderIntegrationUser(t, pool, "delivery-timing-settings@example.test")
+	userID := testdb.User(t, pool, "delivery-timing-settings@example.test")
 
 	digestTime := 9 * time.Hour
 	start, end := 22*time.Hour, 8*time.Hour
@@ -62,7 +62,7 @@ func TestSettings_AbsentRowDefaultsToDailyAtNine(t *testing.T) {
 	ctx := context.Background()
 	repo := NewQueriesRepository(queries)
 
-	userID := insertReminderIntegrationUser(t, pool, "delivery-timing-absent@example.test")
+	userID := testdb.User(t, pool, "delivery-timing-absent@example.test")
 
 	got, err := repo.GetSettings(ctx, userID)
 	if err != nil {

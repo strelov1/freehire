@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ import (
 func TestTriageRefusesAnUnknownLabelInsteadOfCoercingIt(t *testing.T) {
 	q := &fakeQueries{}
 
-	_, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "ghosted"})
+	_, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "ghosted"})
 
 	var invalid *InvalidError
 	if !errors.As(err, &invalid) {
@@ -35,7 +36,7 @@ func TestTriageRefusesAnUnknownLabelInsteadOfCoercingIt(t *testing.T) {
 		t.Error("Triage wrote a classification for a label it refused")
 	}
 	for _, want := range mailclassify.SignalValues {
-		if !contains(invalid.Valid, want) {
+		if !slices.Contains(invalid.Valid, want) {
 			t.Errorf("the error omits the valid label %q; it is the model's only route to self-correction", want)
 		}
 	}
@@ -47,7 +48,7 @@ func TestTriageRefusesAnUnknownLabelInsteadOfCoercingIt(t *testing.T) {
 func TestTriageWithoutASlugLeavesTheLinkAlone(t *testing.T) {
 	q := &fakeQueries{}
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "rejection"}); err != nil {
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "rejection"}); err != nil {
 		t.Fatalf("Triage: %v", err)
 	}
 	if q.lastTriage.JobID.Valid {
@@ -60,7 +61,7 @@ func TestTriageWithoutASlugLeavesTheLinkAlone(t *testing.T) {
 func TestTriageWithAnUnknownSlugWritesNothing(t *testing.T) {
 	q := &fakeQueries{jobErr: pgx.ErrNoRows}
 
-	_, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "rejection", Slug: "nope"})
+	_, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "rejection", Slug: "nope"})
 
 	if err == nil {
 		t.Fatal("Triage with an unknown slug succeeded")
@@ -74,7 +75,7 @@ func TestTriageWithAnUnknownSlugWritesNothing(t *testing.T) {
 func TestTriageAdvancesTheStageOfALinkedApplication(t *testing.T) {
 	q := &fakeQueries{jobID: 42, stage: "applied", email: db.GetEmailRow{Source: "hosted"}}
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "interview_invitation", Slug: "go-dev-acme"}); err != nil {
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "interview_invitation", Slug: "go-dev-acme"}); err != nil {
 		t.Fatalf("Triage: %v", err)
 	}
 	if q.advancedTo == "" {
@@ -99,7 +100,7 @@ func TestTriageAdvancesTheStageOfALinkedApplication(t *testing.T) {
 func TestTriageRecordsTheStageItAdvancedAgainstTheMessage(t *testing.T) {
 	q := &fakeQueries{jobID: 42, stage: "applied", email: db.GetEmailRow{Source: "hosted"}}
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812,
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812,
 		Verdict{Signal: "interview_invitation", Slug: "go-dev-acme"}); err != nil {
 		t.Fatalf("Triage: %v", err)
 	}
@@ -119,7 +120,7 @@ func TestTriageRefusesToAdvanceMailFromAnUnknownStore(t *testing.T) {
 	q := &fakeQueries{jobID: 42, stage: "applied", email: db.GetEmailRow{Source: "imap"}}
 	logged := captureLog(t)
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812,
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812,
 		Verdict{Signal: "interview_invitation", Slug: "go-dev-acme"}); err != nil {
 		t.Fatalf("Triage: %v", err)
 	}
@@ -136,7 +137,7 @@ func TestTriageRefusesToAdvanceMailFromAnUnknownStore(t *testing.T) {
 func TestTriageSurvivesAFailedStageAdvance(t *testing.T) {
 	q := &fakeQueries{jobID: 42, stage: "applied", advanceErr: errors.New("deadlock"), email: db.GetEmailRow{Source: "hosted"}}
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "offer", Slug: "go-dev-acme"}); err != nil {
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "offer", Slug: "go-dev-acme"}); err != nil {
 		t.Fatalf("Triage failed because the stage advance did: %v", err)
 	}
 }
@@ -148,7 +149,7 @@ func TestTriageIgnoresAnUntrackedJob(t *testing.T) {
 	q := &fakeQueries{jobID: 42, stageErr: pgx.ErrNoRows, email: db.GetEmailRow{Source: "hosted"}}
 	logged := captureLog(t)
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "offer", Slug: "go-dev-acme"}); err != nil {
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "offer", Slug: "go-dev-acme"}); err != nil {
 		t.Fatalf("Triage: %v", err)
 	}
 	if q.advancedTo != "" {
@@ -169,7 +170,7 @@ func TestTriageLeavesATraceWhenTheStageReadFails(t *testing.T) {
 	q := &fakeQueries{jobID: 42, stageErr: errors.New("connection refused"), email: db.GetEmailRow{Source: "hosted"}}
 	logged := captureLog(t)
 
-	if _, err := New(q, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "offer", Slug: "go-dev-acme"}); err != nil {
+	if _, err := New(q, nil, nil).Triage(context.Background(), 7, 812, Verdict{Signal: "offer", Slug: "go-dev-acme"}); err != nil {
 		t.Fatalf("Triage failed because the stage read did: %v", err)
 	}
 	if q.advancedTo != "" {
@@ -196,7 +197,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // A message that is not the caller's matches no row, and is reported as missing
 // rather than as forbidden.
 func TestMutationsOnAnotherUsersMailAreNotFound(t *testing.T) {
-	svc := New(&fakeQueries{noRows: true}, nil)
+	svc := New(&fakeQueries{noRows: true}, nil, nil)
 	ctx := context.Background()
 
 	for name, call := range map[string]func() error{
@@ -220,7 +221,7 @@ func TestRecordApplicationRefusesMailWithAPendingSuggestion(t *testing.T) {
 	}}
 	apps := &fakeApps{}
 
-	_, err := New(q, apps).RecordApplication(context.Background(), 7, 812, "go-dev-acme")
+	_, err := New(q, apps, nil).RecordApplication(context.Background(), 7, 812, "go-dev-acme")
 
 	if !errors.Is(err, ErrPendingSuggestion) {
 		t.Fatalf("RecordApplication over a pending suggestion = %v, want ErrPendingSuggestion", err)
@@ -241,7 +242,7 @@ func TestRecordApplicationIsDatedByTheMail(t *testing.T) {
 	}
 	apps := &fakeApps{}
 
-	if _, err := New(q, apps).RecordApplication(context.Background(), 7, 812, "go-dev-acme"); err != nil {
+	if _, err := New(q, apps, nil).RecordApplication(context.Background(), 7, 812, "go-dev-acme"); err != nil {
 		t.Fatalf("RecordApplication: %v", err)
 	}
 	if !apps.at.Equal(wrote) {
@@ -263,7 +264,7 @@ func TestRecordApplicationRefusesAnUnknownMailStore(t *testing.T) {
 	}
 	apps := &fakeApps{}
 
-	if _, err := New(q, apps).RecordApplication(context.Background(), 7, 812, "go-dev-acme"); err == nil {
+	if _, err := New(q, apps, nil).RecordApplication(context.Background(), 7, 812, "go-dev-acme"); err == nil {
 		t.Fatal("RecordApplication accepted an unknown mail store")
 	}
 	if apps.calls != 0 {
@@ -281,7 +282,7 @@ func TestOverviewNamesEveryLabelIncludingTheEmptyOnes(t *testing.T) {
 		{Label: "", N: 5, Unread: 5, Unclassified: 5},
 	}}
 
-	got, err := New(q, nil).Overview(context.Background(), 7)
+	got, err := New(q, nil, nil).Overview(context.Background(), 7)
 	if err != nil {
 		t.Fatalf("Overview: %v", err)
 	}
@@ -318,15 +319,6 @@ func TestOverviewNamesEveryLabelIncludingTheEmptyOnes(t *testing.T) {
 	}
 }
 
-func contains(list []string, want string) bool {
-	for _, v := range list {
-		if v == want {
-			return true
-		}
-	}
-	return false
-}
-
 type fakeApps struct {
 	calls  int
 	at     time.Time
@@ -360,7 +352,7 @@ func TestEveryLinkMutationReconcilesTheLedger(t *testing.T) {
 			email: db.GetEmailRow{ID: 812, Source: "gmail"},
 			jobID: 42,
 		}
-		if err := call(New(q, nil)); err != nil {
+		if err := call(New(q, nil, nil)); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if len(q.synced) != 1 {

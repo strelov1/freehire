@@ -51,7 +51,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -414,9 +413,4 @@ func (m *movedSlugs) qualifiedAliases() []slugAlias {
 	}
 	slices.SortFunc(out, func(a, b slugAlias) int { return strings.Compare(a.Alias, b.Alias) })
 	return out
-}
-
-// sorted is called only after the pool has joined.
-func (m *movedSlugs) sorted(set map[string]struct{}) []string {
-	return slices.Sorted(maps.Keys(set))
 }

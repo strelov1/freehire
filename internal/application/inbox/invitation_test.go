@@ -24,7 +24,7 @@ func TestInterviewInvitationReadsTheMessage(t *testing.T) {
 		BodyText:   "45 minutes, focused on distributed systems.",
 		ReceivedAt: pgtype.Timestamptz{Time: received, Valid: true},
 	}}
-	s := New(q, nil)
+	s := New(q, nil, nil)
 
 	msg, err := s.InterviewInvitation(context.Background(), 1, 42)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestInterviewInvitationReadsAnHTMLOnlyBody(t *testing.T) {
 		BodyText: "",
 		BodyHtml: "<html><body><p>We would like to invite you to a 45 minute call.</p></body></html>",
 	}}
-	s := New(q, nil)
+	s := New(q, nil, nil)
 
 	msg, err := s.InterviewInvitation(context.Background(), 1, 42)
 	if err != nil {
@@ -66,7 +66,7 @@ func TestInterviewInvitationReadsAnHTMLOnlyBody(t *testing.T) {
 // arranged outside the mailbox we can see.
 func TestInterviewInvitationReportsWhenThereIsNone(t *testing.T) {
 	q := &fakeQueries{invitationErr: pgx.ErrNoRows}
-	s := New(q, nil)
+	s := New(q, nil, nil)
 
 	_, err := s.InterviewInvitation(context.Background(), 1, 42)
 	if !errors.Is(err, pgx.ErrNoRows) {

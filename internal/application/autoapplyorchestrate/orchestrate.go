@@ -11,7 +11,6 @@
 package autoapplyorchestrate
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -22,7 +21,6 @@ import (
 	"github.com/inngest/inngestgo"
 	inngesterrors "github.com/inngest/inngestgo/errors"
 	"github.com/inngest/inngestgo/step"
-	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // EventSubmit starts one durable run per auto-apply queue entry submission.
@@ -99,16 +97,8 @@ func (cfg Config) reviewWaitTimeout() time.Duration {
 // callHire POSTs to one of the two auto-apply routes and reports a non-2xx status as an
 // error, so a refusal ends the calling step (and, for the tailor call, the whole run)
 // rather than being treated as success.
-func callHire(ctx context.Context, cfg Config, path string, body any) error {
-	var reader io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return fmt.Errorf("encode request: %w", err)
-		}
-		reader = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.HireBaseURL+path, reader)
+func callHire(ctx context.Context, cfg Config, path string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.HireBaseURL+path, nil)
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}
@@ -171,7 +161,7 @@ func Register(client inngestgo.Client, cfg Config) (inngestgo.ServableFunction, 
 			queueID := in.Event.Data.QueueID
 
 			_, err := step.Run(ctx, "tailor", func(ctx context.Context) (any, error) {
-				return nil, callHire(ctx, cfg, "/me/auto-apply/"+queueID+"/tailor", nil)
+				return nil, callHire(ctx, cfg, "/me/auto-apply/"+queueID+"/tailor")
 			})
 			if err != nil {
 				// The entry stays exactly where the tailor endpoint itself already left

@@ -106,9 +106,6 @@ func ProjectCard(s resumeextract.Structured) CandidateCard {
 // cardEducation resolves each degree via edulevel.ForDegree, dropping unresolved entries
 // (see CandidateCard.Education).
 func cardEducation(education []resumeextract.Education) []EducationEntry {
-	if len(education) == 0 {
-		return nil
-	}
 	entries := make([]EducationEntry, 0, len(education))
 	for _, e := range education {
 		level := edulevel.ForDegree(e.Degree)

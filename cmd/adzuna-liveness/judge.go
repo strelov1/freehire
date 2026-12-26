@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/externalid"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -24,7 +25,7 @@ var adzunaHost = regexp.MustCompile(`^www\.adzuna\.(com|[a-z]{2}|com?\.[a-z]{2})
 // is kept because it is what the API issued the link with: a plain request carrying it is
 // answered, and one without it meets a challenge.
 func adzunaPageURL(externalID, rawURL string) (string, bool) {
-	id, ok := postingID(externalID)
+	id, ok := externalid.NumericID(externalID)
 	if !ok {
 		return "", false
 	}
@@ -52,7 +53,7 @@ const wellfoundJobsPrefix = "https://wellfound.com/jobs/"
 // accepted only when it names exactly the row's posting id; any other page's 404 would close a
 // posting nobody asked about.
 func wellfoundPageURL(externalID, url string) (string, bool) {
-	id, ok := postingID(externalID)
+	id, ok := externalid.NumericID(externalID)
 	if !ok {
 		return "", false
 	}
@@ -61,22 +62,6 @@ func wellfoundPageURL(externalID, url string) (string, bool) {
 		return "", false
 	}
 	return url, true
-}
-
-// postingID reads the posting id from a board-namespaced external_id ("it-jobs:5922558051"):
-// the part after the last colon, which must be all digits. Anything else is a row this worker
-// does not understand, and a URL built from it would read some other page.
-func postingID(externalID string) (string, bool) {
-	id := externalID[strings.LastIndex(externalID, ":")+1:]
-	if id == "" {
-		return "", false
-	}
-	for _, r := range id {
-		if r < '0' || r > '9' {
-			return "", false
-		}
-	}
-	return id, true
 }
 
 // canonicalLink finds the page's <link rel="canonical">, whatever order its attributes come in.

@@ -105,7 +105,7 @@ func (n *Notifier) section(d notify.Digest, titled bool) section {
 	listed := d.Listed()
 	rows := make([]mailtpl.Job, 0, len(listed))
 	for _, j := range listed {
-		rows = append(rows, mailtpl.NewJob(j.Title, j.Company, j.SalaryString(), n.jobURL(j)))
+		rows = append(rows, mailtpl.NewJob(j.Title, j.Company, j.SalaryString(), JobURL(n.jobBaseURL, j.Slug, j.StaysOnSite)))
 	}
 	// A message itemizes at most notify.ListLimit jobs; the remainder becomes the
 	// "and N more" tail, linking to the page with the whole match set.
@@ -214,14 +214,14 @@ func (n *Notifier) viewAllURL(d notify.Digest) string {
 	return n.jobBaseURL + "/my/notifications/" + strconv.FormatInt(d.NotificationID, 10) + "/jobs?utm_source=email&utm_medium=email"
 }
 
-// jobURL is the job's click redirect to the employer, counted as an email click. A job with no
+// JobURL is the job's click redirect to the employer, counted as an email click. A job with no
 // employer destination (direct-apply or private) keeps its page, tagged with an
 // email UTM source. Slugs are our own normalized values, so the URL needs no escaping.
-func (n *Notifier) jobURL(j notify.DigestJob) string {
-	if !j.StaysOnSite {
-		return outboundurl.ApplyURL(j.Slug, outboundurl.SrcEmail)
+func JobURL(jobBaseURL, slug string, staysOnSite bool) string {
+	if !staysOnSite {
+		return outboundurl.ApplyURL(slug, outboundurl.SrcEmail)
 	}
-	return n.jobBaseURL + "/jobs/" + j.Slug + "?utm_source=email&utm_medium=email"
+	return jobBaseURL + "/jobs/" + slug + "?utm_source=email&utm_medium=email"
 }
 
 // htmlTemplate is the digest body, the job list only; the surrounding chrome

@@ -22,7 +22,7 @@ func TestListApplyPendingCandidates(t *testing.T) {
 
 	seed := func(key, stage string, age time.Duration, open, applied bool) (int64, int64) {
 		t.Helper()
-		userID := seedNudgeIntegrationUser(t, pool, key+"@example.test")
+		userID := testdb.User(t, pool, key+"@example.test")
 		jobID := seedClosedJob(t, pool, key)
 		if open {
 			if _, err := pool.Exec(ctx, `UPDATE jobs SET closed_at = NULL WHERE id = $1`, jobID); err != nil {

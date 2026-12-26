@@ -20,6 +20,7 @@ import (
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 	"github.com/strelov1/freehire/internal/platform/jev"
+	"github.com/strelov1/freehire/internal/platform/llm"
 )
 
 // Labels are the three answers the question offers.
@@ -131,14 +132,7 @@ func prob(v float64) bool { return v >= 0 && v <= 1 }
 
 func jobText(j Job) string {
 	return fmt.Sprintf("%s at %s\nSeniority: %s\nSkills: %s\n\n%s",
-		j.Title, j.Company, j.Seniority, strings.Join(j.Skills, ", "), truncate(htmltext.ToTextFull(j.Description), maxJobRunes))
-}
-
-func truncate(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
+		j.Title, j.Company, j.Seniority, strings.Join(j.Skills, ", "), llm.TruncateRunes(htmltext.ToTextFull(j.Description), maxJobRunes))
 }
 
 // CVText renders the document as plain text for a question. The contact block is left out
@@ -181,5 +175,5 @@ func CVText(d cv.Document) string {
 			line("- %s", bullet)
 		}
 	}
-	return truncate(b.String(), maxCVRunes)
+	return llm.TruncateRunes(b.String(), maxCVRunes)
 }

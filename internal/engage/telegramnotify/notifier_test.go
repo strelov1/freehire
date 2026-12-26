@@ -407,8 +407,7 @@ func TestNotifier_RenderFoldsAlertsThatDoNotFit(t *testing.T) {
 // A job with no employer destination (direct-apply or private) keeps the
 // freehire page.
 func TestNotifier_PageOnlyJobKeepsItsPage(t *testing.T) {
-	n := NewNotifier(NewClient("t"), "https://freehire.me")
-	if got, want := n.applyURL(notify.DigestJob{Slug: "native-acme", StaysOnSite: true}), "https://freehire.me/jobs/native-acme?utm_source=telegram-bot"; got != want {
-		t.Errorf("applyURL = %q, want %q", got, want)
+	if got, want := ApplyURL("https://freehire.me", "native-acme", true), "https://freehire.me/jobs/native-acme?utm_source=telegram-bot"; got != want {
+		t.Errorf("ApplyURL = %q, want %q", got, want)
 	}
 }

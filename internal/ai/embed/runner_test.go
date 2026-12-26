@@ -3,6 +3,7 @@ package embed
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -225,15 +226,6 @@ func opt() RunOptions {
 	return RunOptions{TargetModel: "e5-test", BatchSize: 500, LeaseSeconds: 300, MaxAttempts: 3}
 }
 
-func has(ids []int64, id int64) bool {
-	for _, x := range ids {
-		if x == id {
-			return true
-		}
-	}
-	return false
-}
-
 func TestRunnerBatchesOpenAndClosed(t *testing.T) {
 	store := newFakeStore()
 	ix := newFakeIndexer()
@@ -292,7 +284,7 @@ func TestRunnerFallsBackToPerItemOnBatchFailure(t *testing.T) {
 	if stats.Indexed != 2 || stats.Failed != 1 {
 		t.Fatalf("stats = %+v, want indexed=2 failed=1 (only the poison job fails)", stats)
 	}
-	if !has(ix.indexed, 1) || !has(ix.indexed, 3) {
+	if !slices.Contains(ix.indexed, 1) || !slices.Contains(ix.indexed, 3) {
 		t.Errorf("indexed = %v, want jobs 1 and 3 to survive the poison job", ix.indexed)
 	}
 	if len(store.failCalls) != 1 || store.failCalls[0].outboxID != 20 {

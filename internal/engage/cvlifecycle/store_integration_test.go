@@ -38,13 +38,6 @@ func newUser(t *testing.T, pool *pgxpool.Pool, label string, uploadedAgo time.Du
 	return id
 }
 
-func exec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
-	t.Helper()
-	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-}
-
 func isHoldout(t *testing.T, pool *pgxpool.Pool, id int64) bool {
 	t.Helper()
 	var h bool
@@ -146,7 +139,7 @@ func TestEnrollment_AtMostOnceAndTheUploadDateNeverMoves(t *testing.T) {
 	}
 
 	// A re-upload, parsed again, is not a new enrollment and does not move the anchor.
-	exec(t, pool, `UPDATE users SET resume_uploaded_at = now(), resume_structured_uploaded_at = now() WHERE id = $1`, id)
+	testdb.Exec(t, pool, `UPDATE users SET resume_uploaded_at = now(), resume_structured_uploaded_at = now() WHERE id = $1`, id)
 	if n := enroll(); n != 0 {
 		t.Fatalf("second enroll = %d, want 0", n)
 	}
@@ -167,13 +160,13 @@ func TestEnrollment_OnlyMailableParsedFreeRecentAccounts(t *testing.T) {
 	q := db.New(pool)
 	ok := newUser(t, pool, "ok", day)
 	unverified := newUser(t, pool, "unverified", day)
-	exec(t, pool, `UPDATE users SET email_verified = false WHERE id = $1`, unverified)
+	testdb.Exec(t, pool, `UPDATE users SET email_verified = false WHERE id = $1`, unverified)
 	unparsed := newUser(t, pool, "unparsed", day)
-	exec(t, pool, `UPDATE users SET resume_extract_status = 'failed' WHERE id = $1`, unparsed)
+	testdb.Exec(t, pool, `UPDATE users SET resume_extract_status = 'failed' WHERE id = $1`, unparsed)
 	reuploaded := newUser(t, pool, "reuploaded", day)
-	exec(t, pool, `UPDATE users SET resume_uploaded_at = now() WHERE id = $1`, reuploaded)
+	testdb.Exec(t, pool, `UPDATE users SET resume_uploaded_at = now() WHERE id = $1`, reuploaded)
 	paying := newUser(t, pool, "paying", day)
-	exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '10 days' WHERE id = $1`, paying)
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '10 days' WHERE id = $1`, paying)
 	old := newUser(t, pool, "old", 30*day)
 
 	if n, err := q.CountCVLifecycleEnrollable(context.Background(), 14); err != nil || n != 1 {
@@ -314,7 +307,7 @@ func TestClaim_RechecksEligibilityInsideTheStatement(t *testing.T) {
 	// Each account is enrolled and due; then one thing changes between list and claim.
 	setup := func(label string) int64 {
 		id, _ := mailable(t, pool, label, 2*day)
-		exec(t, pool, `INSERT INTO cv_lifecycle_enrollments (user_id, uploaded_at, holdout)
+		testdb.Exec(t, pool, `INSERT INTO cv_lifecycle_enrollments (user_id, uploaded_at, holdout)
 			SELECT id, resume_uploaded_at, false FROM users WHERE id = $1`, id)
 		return id
 	}
@@ -337,7 +330,7 @@ func TestClaim_RechecksEligibilityInsideTheStatement(t *testing.T) {
 	}
 	for name, sql := range changes {
 		id := setup("claim-" + name)
-		exec(t, pool, sql, id)
+		testdb.Exec(t, pool, sql, id)
 		if err := claim(id); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("%s: claim = %v, want ErrNoRows", name, err)
 		}
@@ -357,13 +350,13 @@ func TestObserve_PaidForStripeAndRevenueCatEntitledForGrantedOnly(t *testing.T) 
 	if _, err := q.EnrollCVLifecycleUsers(ctx, db.EnrollCVLifecycleUsersParams{WindowDays: 14, MaxRows: 100}); err != nil {
 		t.Fatal(err)
 	}
-	exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '30 days' WHERE id = $1`, users["stripe"])
-	exec(t, pool, `UPDATE users SET pro_until_revenuecat = now() + interval '30 days' WHERE id = $1`, users["revenuecat"])
-	exec(t, pool, `UPDATE users SET ultra_until_stripe = now() + interval '30 days' WHERE id = $1`, users["ultra"])
-	exec(t, pool, `UPDATE users SET pro_until_granted = now() + interval '30 days' WHERE id = $1`, users["granted"])
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '30 days' WHERE id = $1`, users["stripe"])
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_revenuecat = now() + interval '30 days' WHERE id = $1`, users["revenuecat"])
+	testdb.Exec(t, pool, `UPDATE users SET ultra_until_stripe = now() + interval '30 days' WHERE id = $1`, users["ultra"])
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_granted = now() + interval '30 days' WHERE id = $1`, users["granted"])
 	// Paid, but past the observation window: not counted as a conversion of this cohort.
-	exec(t, pool, `UPDATE cv_lifecycle_enrollments SET enrolled_at = now() - interval '100 days' WHERE user_id = $1`, users["late"])
-	exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '30 days' WHERE id = $1`, users["late"])
+	testdb.Exec(t, pool, `UPDATE cv_lifecycle_enrollments SET enrolled_at = now() - interval '100 days' WHERE user_id = $1`, users["late"])
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '30 days' WHERE id = $1`, users["late"])
 
 	if n, err := q.ObserveCVLifecyclePaid(ctx, 90); err != nil || n != 3 {
 		t.Fatalf("paid observed = %d, %v; want 3", n, err)
@@ -386,7 +379,7 @@ func TestObserve_PaidForStripeAndRevenueCatEntitledForGrantedOnly(t *testing.T) 
 	}
 
 	// A granted account that later pays moves on to paid; paid_at is set once.
-	exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '30 days' WHERE id = $1`, users["granted"])
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '30 days' WHERE id = $1`, users["granted"])
 	if _, err := q.ObserveCVLifecyclePaid(ctx, 90); err != nil {
 		t.Fatal(err)
 	}
@@ -402,11 +395,11 @@ func TestObserve_HoldoutsAndUnsubscribedAreObservedToo(t *testing.T) {
 	if _, err := q.EnrollCVLifecycleUsers(context.Background(), db.EnrollCVLifecycleUsersParams{WindowDays: 14, MaxRows: 100}); err != nil {
 		t.Fatal(err)
 	}
-	exec(t, pool, `INSERT INTO notification_settings (user_id, news_email_enabled) VALUES ($1, false)`, mailed)
+	testdb.Exec(t, pool, `INSERT INTO notification_settings (user_id, news_email_enabled) VALUES ($1, false)`, mailed)
 	if n, err := q.ExitCVLifecycleUnsubscribed(context.Background()); err != nil || n != 1 {
 		t.Fatalf("unsubscribed = %d, %v; want 1", n, err)
 	}
-	exec(t, pool, `UPDATE users SET pro_until_revenuecat = now() + interval '30 days' WHERE id IN ($1, $2)`, mailed, held)
+	testdb.Exec(t, pool, `UPDATE users SET pro_until_revenuecat = now() + interval '30 days' WHERE id IN ($1, $2)`, mailed, held)
 	if n, err := q.ObserveCVLifecyclePaid(context.Background(), 90); err != nil || n != 2 {
 		t.Fatalf("paid observed = %d, %v; want 2", n, err)
 	}
@@ -421,7 +414,7 @@ func TestRun_UnsubscribeEndsTheSequence(t *testing.T) {
 	pool := testdb.Pool(t)
 	r, sender := newRunner(t, db.New(pool))
 	id, _ := mailable(t, pool, "unsub", 2*day)
-	exec(t, pool, `INSERT INTO notification_settings (user_id, news_email_enabled) VALUES ($1, false)`, id)
+	testdb.Exec(t, pool, `INSERT INTO notification_settings (user_id, news_email_enabled) VALUES ($1, false)`, id)
 
 	stats, err := r.Run(context.Background())
 	if err != nil {
@@ -494,7 +487,7 @@ func TestDailyClaim_AnotherSendersDayKeepsTheLetterPendingThenSendsTomorrow(t *t
 		t.Fatalf("a letter went out to %d on another sender's day", id)
 	}
 
-	exec(t, pool, `UPDATE mail_day_claims SET day = mail_today() - 1 WHERE user_id = $1`, id)
+	testdb.Exec(t, pool, `UPDATE mail_day_claims SET day = mail_today() - 1 WHERE user_id = $1`, id)
 	if _, err := r.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -507,7 +500,7 @@ func TestPrune_DropsOnlyOldClaims(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
 	id := newUser(t, pool, "prune", day)
-	exec(t, pool, `INSERT INTO mail_day_claims (user_id, day, source) VALUES ($1, mail_today() - 30, 'onboarding'), ($1, mail_today(), 'onboarding')`, id)
+	testdb.Exec(t, pool, `INSERT INTO mail_day_claims (user_id, day, source) VALUES ($1, mail_today() - 30, 'onboarding'), ($1, mail_today(), 'onboarding')`, id)
 	n, err := q.PruneMailDayClaims(context.Background())
 	if err != nil || n != 1 {
 		t.Fatalf("pruned = %d, %v; want 1", n, err)

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/engage/messaging"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestBlockClosesEveryConversationBetweenThePair(t *testing.T) {
@@ -25,7 +26,7 @@ func TestBlockClosesEveryConversationBetweenThePair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := seedUser(t, pool, "c@example.test")
+	c := testdb.VerifiedUser(t, pool, "c@example.test")
 	other, err := start(ctx, svc, a, c, "hi")
 	if err != nil {
 		t.Fatal(err)
@@ -37,11 +38,11 @@ func TestBlockClosesEveryConversationBetweenThePair(t *testing.T) {
 	if err := svc.Block(ctx, a, id); err != nil {
 		t.Fatalf("second block: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, a, b); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, a, b); n != 1 {
 		t.Fatalf("block rows = %d", n)
 	}
 	for _, cid := range []int64{id, second.ID} {
-		if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'closed' AND closed_at IS NOT NULL`, cid); n != 1 {
+		if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'closed' AND closed_at IS NOT NULL`, cid); n != 1 {
 			t.Fatalf("conversation %d not closed", cid)
 		}
 		for _, u := range []int64{a, b} {
@@ -50,7 +51,7 @@ func TestBlockClosesEveryConversationBetweenThePair(t *testing.T) {
 			}
 		}
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'pending'`, other.ID); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'pending'`, other.ID); n != 1 {
 		t.Fatal("the block closed a conversation with someone else")
 	}
 	if blocked, err := svc.Blocked(ctx, b, a); err != nil || !blocked {
@@ -65,8 +66,8 @@ func TestBlockClosesEveryConversationBetweenThePair(t *testing.T) {
 func TestBlockClosesAPendingRequest(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hello")
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func TestBlockClosesAPendingRequest(t *testing.T) {
 	if _, err := svc.Accept(ctx, b, c.ID); !errors.Is(err, messaging.ErrState) {
 		t.Fatalf("accept after block: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversation_reports`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversation_reports`); n != 1 {
 		t.Fatalf("reports = %d, want 1", n)
 	}
 }
@@ -107,13 +108,13 @@ func TestReportValidatesAndIsOncePerReporter(t *testing.T) {
 	if err := svc.Report(ctx, b, id, "harassment", "  rude  "); err != nil {
 		t.Fatal(err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversation_reports WHERE conversation_id = $1`, id); n != 2 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversation_reports WHERE conversation_id = $1`, id); n != 2 {
 		t.Fatalf("reports = %d", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversation_reports WHERE note = 'rude'`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversation_reports WHERE note = 'rude'`); n != 1 {
 		t.Fatal("note not trimmed")
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM user_blocks`); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM user_blocks`); n != 0 {
 		t.Fatal("a report blocked")
 	}
 	if _, err := svc.Send(ctx, a, id, "still open"); err != nil {
@@ -124,7 +125,7 @@ func TestReportValidatesAndIsOncePerReporter(t *testing.T) {
 func TestModeratorListsReportsInThePersonasNamesAndResolves(t *testing.T) {
 	pool, svc, a, b, id := openChat(t)
 	ctx := context.Background()
-	moderator := seedUser(t, pool, "mod@example.test")
+	moderator := testdb.VerifiedUser(t, pool, "mod@example.test")
 	if _, err := svc.Send(ctx, b, id, "send me money"); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestModeratorListsReportsInThePersonasNamesAndResolves(t *testing.T) {
 func TestAccountDeletionRemovesItsConversations(t *testing.T) {
 	pool, svc, a, b, id := openChat(t)
 	ctx := context.Background()
-	c := seedUser(t, pool, "c@example.test")
+	c := testdb.VerifiedUser(t, pool, "c@example.test")
 	started, err := start(ctx, svc, c, b, "hi") // B is the recipient here
 	if err != nil {
 		t.Fatal(err)
@@ -189,20 +190,20 @@ func TestAccountDeletionRemovesItsConversations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, cid := range []int64{id, started.ID} {
-		if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE id = $1`, cid); n != 0 {
+		if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE id = $1`, cid); n != 0 {
 			t.Fatalf("conversation %d survived its participant's deletion", cid)
 		}
-		if n := countRows(t, pool, `SELECT count(*) FROM messages WHERE conversation_id = $1`, cid); n != 0 {
+		if n := testdb.Count(t, pool, `SELECT count(*) FROM messages WHERE conversation_id = $1`, cid); n != 0 {
 			t.Fatalf("messages of %d survived", cid)
 		}
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversation_reports`); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversation_reports`); n != 0 {
 		t.Fatalf("reports = %d, want 0", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM user_blocks WHERE $1 IN (blocker_id, blocked_id)`, b); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM user_blocks WHERE $1 IN (blocker_id, blocked_id)`, b); n != 0 {
 		t.Fatalf("blocks = %d, want 0", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE id = $1`, untouched.ID); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE id = $1`, untouched.ID); n != 1 {
 		t.Fatal("a conversation between two other accounts was deleted")
 	}
 	if list, err := svc.List(ctx, a); err != nil || len(list) != 1 || list[0].ID != untouched.ID {

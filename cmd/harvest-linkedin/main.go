@@ -125,11 +125,7 @@ func runArgs(args []string) int {
 	log.Printf("harvest-linkedin: %d queries, %d existing company slugs, pacing at %.2f req/s",
 		len(queries), len(existing), *pace)
 
-	candidates, st, err := discover(context.Background(), pacedFetch(*pace), queries, existing)
-	if err != nil {
-		log.Printf("harvest-linkedin: %v", err)
-		return 1
-	}
+	candidates, st := discover(context.Background(), pacedFetch(*pace), queries, existing)
 	log.Printf("harvest-linkedin: %d candidate companies from %d queries (%d returned nothing)",
 		len(candidates), st.totalQueries, st.emptyQueries)
 

@@ -46,10 +46,8 @@ func TestBookingTwiceIsRefusedAndTheWinnerShowsOnTheApplication(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 
-	var user, app int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bl@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	var app int64
+	user := testdb.User(t, pool, "bl@example.test")
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO applications (user_id, company_slug, role_title, applied_at) VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`,
 		user).Scan(&app); err != nil {
@@ -142,10 +140,8 @@ func TestCancelFreesTheSlotMarksTheInterviewAndRefusesASecond(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 
-	var user, app int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bl-cancel@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	var app int64
+	user := testdb.User(t, pool, "bl-cancel@example.test")
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO applications (user_id, company_slug, role_title, applied_at) VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`,
 		user).Scan(&app); err != nil {

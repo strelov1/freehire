@@ -51,12 +51,6 @@ type Credentials struct {
 	RedirectURI  string
 }
 
-// Configured reports whether a sign-in can be attempted at all. A half-configured
-// deployment must look "off", not like a flow that fails visibly.
-func (c Credentials) Configured() bool {
-	return c.ClientID != "" && c.ClientSecret != "" && c.RedirectURI != ""
-}
-
 // Token is a minted credential with absolute times rather than the "seconds remaining"
 // LinkedIn returns, since everything downstream compares against a clock.
 type Token struct {

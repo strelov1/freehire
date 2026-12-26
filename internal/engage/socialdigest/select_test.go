@@ -1,6 +1,9 @@
 package socialdigest
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // posting builds a candidate. Views default high enough to clear the floor so a test
 // that is not about the floor does not have to think about it.
@@ -25,21 +28,9 @@ func ids(list []Posting) []int64 {
 	return out
 }
 
-func equalIDs(a, b []int64) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func assertIDs(t *testing.T, got []Posting, want []int64) {
 	t.Helper()
-	if g := ids(got); !equalIDs(g, want) {
+	if g := ids(got); !slices.Equal(g, want) {
 		t.Errorf("got %v, want %v", g, want)
 	}
 }

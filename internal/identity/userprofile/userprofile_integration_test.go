@@ -24,10 +24,7 @@ import (
 func TestCreateIfAbsent_DoesNotReplaceConcurrentProfile(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "profile-initial-race@example.test").Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, "profile-initial-race@example.test")
 	svc := userprofile.New(userprofile.NewQueriesRepository(db.New(pool)))
 	created, err := svc.CreateIfAbsent(ctx, userID, []string{"backend"}, []string{"go"},
 		[]string{"senior"}, []string{"php"}, []string{"hh"},
@@ -54,10 +51,7 @@ func TestUpsertIfUnchanged_GuardsOnUpdatedAt(t *testing.T) {
 	if _, err := pool.Exec(ctx, `TRUNCATE user_profiles, users RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "profile-race@example.test").Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, "profile-race@example.test")
 
 	repo := userprofile.NewQueriesRepository(db.New(pool))
 	created, err := repo.Upsert(ctx, userID, []string{"backend"}, []string{"go"}, []string{}, []string{}, []string{}, []string{"en", "ru"}, nil)
@@ -100,10 +94,7 @@ func TestUpsertIfUnchanged_GuardsOnUpdatedAt(t *testing.T) {
 func TestSave_IncompleteProfileRoundTrip(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "profile-partial@example.test").Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, "profile-partial@example.test")
 	service := userprofile.New(userprofile.NewQueriesRepository(db.New(pool)))
 	for _, values := range []struct{ roles, skills []string }{
 		{[]string{}, []string{}},
@@ -132,10 +123,7 @@ func newProfileUser(t *testing.T, email string) (context.Context, *userprofile.S
 	t.Helper()
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, email)
 	return ctx, userprofile.New(userprofile.NewQueriesRepository(db.New(pool))), userID
 }
 
@@ -226,10 +214,7 @@ func TestExcludeCompany_SurvivesConcurrentAutosaveAndAdditions(t *testing.T) {
 func TestSetTitles_FirstProfileReplaceAndAutosave(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "profile-titles@example.test").Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, "profile-titles@example.test")
 	svc := userprofile.New(userprofile.NewQueriesRepository(db.New(pool)))
 
 	// The first write creates a minimal profile.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/observability"
 )
@@ -21,9 +22,6 @@ const localsSessionVersion = "auth.sessionVersion"
 // localsViaAPIKey is set by RequireAuthOrKey for API-key requests, so handlers can give
 // programmatic callers a narrower view than a browser session.
 const localsViaAPIKey = "auth.viaAPIKey"
-
-// localsKeyScope holds the authenticating key's scope; absent for unscoped cookie sessions.
-const localsKeyScope = "auth.keyScope"
 
 // localsViaCookie is set when the request authenticated with the website's session cookie
 // rather than a Bearer credential (extension JWT or API key).
@@ -59,12 +57,6 @@ func ViaAPIKeyFromContext(ctx context.Context) bool {
 func AgentContext(ctx context.Context, userID int64) context.Context {
 	ctx = context.WithValue(ctx, LocalsUserID, userID)   //nolint:staticcheck // Fiber Locals keys are plain strings
 	return context.WithValue(ctx, localsViaAPIKey, true) //nolint:staticcheck // Fiber Locals keys are plain strings
-}
-
-// KeyScope returns the authenticating key's scope, or "" for a cookie session.
-func KeyScope(c *fiber.Ctx) string {
-	scope, _ := c.Locals(localsKeyScope).(string)
-	return scope
 }
 
 // ViaCookie reports whether the request authenticated via the website's session cookie.
@@ -246,7 +238,6 @@ func RequireAuthOrScopedKey(iss *Issuer, versions TokenVersionLoader, keys APIKe
 			c.Locals(LocalsUserID, b.userID)
 			if b.viaKey {
 				c.Locals(localsViaAPIKey, true)
-				c.Locals(localsKeyScope, b.scope)
 			}
 			return c.Next()
 		}
@@ -295,7 +286,6 @@ func OptionalAuth(iss *Issuer, versions TokenVersionLoader, keys APIKeyAuthentic
 			c.Locals(LocalsUserID, b.userID)
 			if b.viaKey {
 				c.Locals(localsViaAPIKey, true)
-				c.Locals(localsKeyScope, b.scope)
 			}
 		}
 		return c.Next()

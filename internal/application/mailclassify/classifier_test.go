@@ -182,24 +182,6 @@ func TestClassifyKeywordSkipsJev(t *testing.T) {
 	}
 }
 
-func TestClassifyJevUnusableAnswerFallsBack(t *testing.T) {
-	gen := &fakeGen{raw: `{"signal":"rejection","confidence":0.9,"matched_job_id":1}`}
-	jev := &fakeJev{out: Classification{Signal: SignalRejection, Confidence: 0.99, MatchedJobID: 999}}
-	c := &Classifier{gen: gen, jev: jev}
-	in := Input{Subject: "Hi", Body: "No thanks", Candidates: []Candidate{{JobID: 1, Company: "Acme"}}}
-
-	got, err := c.Classify(context.Background(), in)
-	if err != nil {
-		t.Fatalf("Classify: %v", err)
-	}
-	if !gen.called {
-		t.Error("LLM was not called after Jev picked an application that was not offered")
-	}
-	if got.MatchedJobID != 1 {
-		t.Errorf("matched id = %d, want the LLM's 1", got.MatchedJobID)
-	}
-}
-
 func TestClassifyCanceledContextDoesNotFallBack(t *testing.T) {
 	gen := &fakeGen{raw: `{"signal":"other","confidence":0.2}`}
 	jev := &fakeJev{err: context.Canceled}

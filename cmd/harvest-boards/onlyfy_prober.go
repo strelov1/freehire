@@ -79,16 +79,3 @@ func onlyfyGetResolved(ctx context.Context, c httpClient, url string) (*html.Nod
 	root, err := c.GetHTML(ctx, url)
 	return root, url, err
 }
-
-// discover enumerates candidate sites from Common Crawl's index of both domains.
-func (onlyfyProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	var out []string
-	for _, pattern := range []string{"*.onlyfy.jobs", "*.jobbase.io"} {
-		boards, err := commonCrawlCandidates(ctx, c, pattern, recognizedBoard("onlyfy"))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, boards...)
-	}
-	return out, nil
-}

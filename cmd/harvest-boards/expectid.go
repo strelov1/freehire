@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
 )
@@ -76,10 +77,5 @@ func carriesPosting(ctx context.Context, c httpClient, p prober, slug, postingID
 	if len(ids) == 0 {
 		return false, false, nil
 	}
-	for _, id := range ids {
-		if id == postingID {
-			return true, true, nil
-		}
-	}
-	return false, true, nil
+	return slices.Contains(ids, postingID), true, nil
 }

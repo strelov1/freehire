@@ -1,7 +1,9 @@
 package jobhash
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -10,7 +12,7 @@ func TestDescriptionSignatureKeepsMeaningfulWordsOnly(t *testing.T) {
 
 	for _, want := range []string{"build", "services", "scale", "call", "shared"} {
 		if _, ok := got[want]; !ok {
-			t.Errorf("signature missing %q; got %v", want, keys(got))
+			t.Errorf("signature missing %q; got %v", want, slices.Collect(maps.Keys(got)))
 		}
 	}
 	// Markup, entities and short tokens are noise, not vocabulary. "the" and "go" are dropped
@@ -18,7 +20,7 @@ func TestDescriptionSignatureKeepsMeaningfulWordsOnly(t *testing.T) {
 	// unrelated jobs without ever telling two related ones apart.
 	for _, unwanted := range []string{"p", "b", "go", "at", "the", "nbsp", "<p>"} {
 		if _, ok := got[unwanted]; ok {
-			t.Errorf("signature should not contain %q; got %v", unwanted, keys(got))
+			t.Errorf("signature should not contain %q; got %v", unwanted, slices.Collect(maps.Keys(got)))
 		}
 	}
 }
@@ -27,10 +29,10 @@ func TestDescriptionSignatureIsCaseInsensitiveAndDeduplicated(t *testing.T) {
 	got := DescriptionSignature("Kubernetes kubernetes KUBERNETES scaling")
 
 	if len(got) != 2 {
-		t.Errorf("len = %d, want 2 distinct tokens; got %v", len(got), keys(got))
+		t.Errorf("len = %d, want 2 distinct tokens; got %v", len(got), slices.Collect(maps.Keys(got)))
 	}
 	if _, ok := got["kubernetes"]; !ok {
-		t.Errorf("expected the lowercased token; got %v", keys(got))
+		t.Errorf("expected the lowercased token; got %v", slices.Collect(maps.Keys(got)))
 	}
 }
 
@@ -93,12 +95,4 @@ func TestDescriptionSimilarityEmptyIsNeverSimilar(t *testing.T) {
 	if got := DescriptionSimilarity(empty, empty); got != 0 {
 		t.Errorf("empty vs empty = %v, want 0 (two unknowns are not a match)", got)
 	}
-}
-
-func keys(m map[string]struct{}) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }

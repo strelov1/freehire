@@ -77,20 +77,15 @@ func (r *Registry) Names() []string {
 
 // Provider builds the named provider with its callback at
 // origin + /api/v1/auth/oauth/<name>/callback. ok is false when not enabled.
+//
+// Sign-in, re-authentication and the verifier-bound native flow all build their provider here:
+// a provider console registers one callback URL per application, and the flows are told apart at
+// the callback by which state cookie comes back. Apple is used in the latter two only by the
+// same-origin web recent-auth adapter; native clients use their SDK.
 func (r *Registry) Provider(name, origin string) (Provider, bool) {
 	c, ok := r.creds[name]
 	if !ok {
 		return nil, false
 	}
 	return constructors[name](c, origin+"/api/v1/auth/oauth/"+name+"/callback"), true
-}
-
-// ProviderV2 builds a browser provider for the verifier-bound native flow. Apple is used
-// here only by the same-origin web recent-auth adapter; native clients use their SDK.
-//
-// The callback is deliberately the same as Provider's: a provider console registers one
-// callback URL per application. The flows are told apart at the callback by which state
-// cookie comes back.
-func (r *Registry) ProviderV2(name, origin string) (Provider, bool) {
-	return r.Provider(name, origin)
 }

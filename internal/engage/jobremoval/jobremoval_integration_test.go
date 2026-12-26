@@ -136,10 +136,7 @@ func TestRepostingTheSameURLKeepsAPaidRemovalClosed(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 	q := db.New(pool)
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('mod@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "mod@example.test")
 	repost := func(url, slug string) (id int64, closed bool, reason string) {
 		t.Helper()
 		id, err := q.UpsertManualJob(ctx, db.UpsertManualJobParams{Source: "manual", ExternalID: url, URL: url,

@@ -76,19 +76,9 @@ func (c Classification) Sanitize() Classification {
 	if !validSignals[c.Signal] {
 		c.Signal = SignalOther
 	}
-	c.Confidence = clampUnit(c.Confidence)
-	c.MatchConfidence = clampUnit(c.MatchConfidence)
+	c.Confidence = max(0, min(1, c.Confidence))
+	c.MatchConfidence = max(0, min(1, c.MatchConfidence))
 	return c
-}
-
-func clampUnit(v float64) float64 {
-	switch {
-	case v < 0:
-		return 0
-	case v > 1:
-		return 1
-	}
-	return v
 }
 
 // StageImplication is what a status signal says about the application: the stage the message

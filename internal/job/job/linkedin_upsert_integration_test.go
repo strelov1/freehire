@@ -29,9 +29,7 @@ func TestUpsert_LinkedInReusesLegacyIdentityAndHistory(t *testing.T) {
 		VALUES ('linkedin','software engineer:4490679811',$1,'Backend Engineer','existing-linkedin-slug') RETURNING id`, linkedinIdentityURL).Scan(&legacyID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('linkedin-history@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID = testdb.User(t, pool, "linkedin-history@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO user_jobs (user_id,job_id,saved_at) VALUES ($1,$2,now())`, userID, legacyID); err != nil {
 		t.Fatal(err)
 	}

@@ -165,8 +165,8 @@ func TestSystemPromptAsksGeoWhenUnpinned(t *testing.T) {
 	}
 }
 
-// GeoPinned mirrors jobview.geoPinned: a country, or a region more specific than the
-// open-anywhere "global" bucket, counts as pinned; nothing, or only "global", does not.
+// A country, or a region more specific than the open-anywhere "global" bucket, counts as
+// pinned; nothing, or only "global", does not.
 func TestGeoPinned(t *testing.T) {
 	cases := []struct {
 		name       string

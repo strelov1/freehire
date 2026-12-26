@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/externalid"
 )
 
 // fakeStore hands out n adzuna candidates and records what a pass wrote.
@@ -104,7 +105,7 @@ func TestRunFailsWhenNothingWasAnsweredBesideUnreadableRows(t *testing.T) {
 		r := unpaced()
 		read := r.pageURL
 		r.pageURL = func(externalID, url string) (string, bool) {
-			if id, _ := postingID(externalID); id <= strconv.Itoa(unreadable) {
+			if id, _ := externalid.NumericID(externalID); id <= strconv.Itoa(unreadable) {
 				return "", false
 			}
 			return read(externalID, url)

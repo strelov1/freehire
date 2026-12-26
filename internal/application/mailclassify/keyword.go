@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // KeywordConfidence is the confidence a keyword hit reports, high enough to clear
@@ -90,26 +91,16 @@ var keywordRules = []keywordRule{
 // often sits at the END of a long quoted thread. The resulting risk, a quoted old
 // rejection outranking a fresh invitation, is bounded by decisiveRejectionPhrases.
 func KeywordStatus(subject, body string) (StatusSignal, bool) {
+	// The phrases are lowercase, so text is lowercased and tag-stripped to match them.
 	text := strings.ToLower(stripTags.ReplaceAllString(subject+" \n "+body, " "))
 	for _, r := range keywordRules {
-		if !containsAny(text, r.phrases) {
+		if !stringset.ContainsAny(text, r.phrases) {
 			continue
 		}
-		if _, advances := StageFor(r.signal); advances && containsAny(text, decisiveRejectionPhrases) {
+		if _, advances := StageFor(r.signal); advances && stringset.ContainsAny(text, decisiveRejectionPhrases) {
 			return SignalRejection, true
 		}
 		return r.signal, true
 	}
 	return "", false
-}
-
-// containsAny reports whether text holds any of phrases. text must already be lowercased
-// and tag-stripped; the phrases are lowercase.
-func containsAny(text string, phrases []string) bool {
-	for _, p := range phrases {
-		if strings.Contains(text, p) {
-			return true
-		}
-	}
-	return false
 }

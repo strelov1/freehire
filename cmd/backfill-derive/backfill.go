@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -231,8 +233,8 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 		Scanned:    int(scannedN),
 		Updated:    int(updatedN),
 		SlugsMoved: int(slugsN),
-		MovedFrom:  moved.sorted(moved.from),
-		MovedTo:    moved.sorted(moved.to),
+		MovedFrom:  slices.Sorted(maps.Keys(moved.from)),
+		MovedTo:    slices.Sorted(maps.Keys(moved.to)),
 		Aliases:    moved.qualifiedAliases(),
 		ResumeID:   resumeID,
 	}, runErr

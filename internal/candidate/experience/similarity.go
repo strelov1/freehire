@@ -4,6 +4,8 @@ import (
 	"sort"
 
 	"github.com/google/uuid"
+
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // softDupThreshold is the Jaccard similarity on claim meaningful-tokens at which
@@ -62,7 +64,7 @@ func SoftDuplicateClusters(atoms []Atom) [][]uuid.UUID {
 
 		tokens := make([]map[string]bool, len(idxs))
 		for i, atomIdx := range idxs {
-			tokens[i] = newSet(meaningfulTokens(atoms[atomIdx].Claim))
+			tokens[i] = stringset.Of(meaningfulTokens(atoms[atomIdx].Claim)...)
 		}
 		for i := 0; i < len(idxs); i++ {
 			for j := i + 1; j < len(idxs); j++ {

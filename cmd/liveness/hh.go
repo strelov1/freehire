@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/externalid"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -37,21 +38,6 @@ const (
 // hhArchivedFlag matches analyticsParams' archived flag. It is a quoted string there, unlike the
 // HTML-escaped boolean the client-hydration state carries further down the page.
 var hhArchivedFlag = regexp.MustCompile(`"archived": "(true|false)"`)
-
-// hhVacancyID recovers the numeric vacancy id from an hh external id, stored board-scoped as
-// "<professional_role>:<vacancy id>". ok=false for anything that is not a plain number.
-func hhVacancyID(externalID string) (string, bool) {
-	id := externalID[strings.LastIndex(externalID, ":")+1:]
-	if id == "" {
-		return "", false
-	}
-	for _, r := range id {
-		if r < '0' || r > '9' {
-			return "", false
-		}
-	}
-	return id, true
-}
 
 // checkHHLiveAt probes one vacancy page (pageTemplate formatted with the vacancy id, so a test
 // can point it at a stub) and classifies it as described at the top of this file.
@@ -104,7 +90,8 @@ func hhPass(client *http.Client, pageTemplate string) pacedPass {
 		interval:  hhProbeInterval,
 		maxPerRun: hhMaxProbesPerRun,
 		check: func(ctx context.Context, c candidate) pacedVerdict {
-			id, ok := hhVacancyID(c.externalID)
+			// hh external ids are stored board-scoped as "<professional_role>:<vacancy id>".
+			id, ok := externalid.NumericID(c.externalID)
 			if !ok {
 				log.Printf("liveness: hh %s has no vacancy id in external id %q — skipping", c.publicSlug, c.externalID)
 				return pacedVerdict{verdict: liveness.Uncertain}

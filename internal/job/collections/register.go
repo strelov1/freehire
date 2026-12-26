@@ -6,20 +6,6 @@ import (
 	"github.com/strelov1/freehire/internal/dict/normalize"
 )
 
-// RegisterSlug normalizes an organisation name as a public register publishes it
-// into the canonical company slug our catalogue uses, stripping trailing legal
-// forms on the way.
-//
-// The strip matters: normalize.Slug("ACME ROBOTICS LIMITED") is "acme-robotics-limited",
-// which never equals our "acme-robotics".
-//
-// It is normalize.CompanySlug on purpose: Collection.Members looks this value up in a map
-// keyed by the CATALOGUE's company slug, so the two must be one rule. A disagreement silently
-// loses the match, and nothing logs it.
-func RegisterSlug(name string) string {
-	return normalize.CompanySlug(name)
-}
-
 // significantFields splits name on WHITESPACE and drops the trailing legal-form
 // tokens, as many as the company key drops: "Nova Sdn Bhd" and "Nova Pty Ltd" are one
 // significant token, the same `nova` CompanySlug keys them at. Only RequireCountry uses
@@ -167,12 +153,12 @@ func AllOf(gates ...func(Company, Record) bool) func(Company, Record) bool {
 // organisation, on purpose: otherwise a register that cannot disambiguate would lose every
 // duplicate, and the geography rules are the real defence there.
 func DropAmbiguous(records []Record, identityKey string) []Record {
-	// RegisterSlug is costly (Unicode transliteration) and the registers are large, so
+	// CompanySlug is costly (Unicode transliteration) and the registers are large, so
 	// compute it once per record.
 	slugs := make([]string, len(records))
 	identities := make(map[string]map[string]struct{}, len(records))
 	for i, r := range records {
-		slug := RegisterSlug(r.Name)
+		slug := normalize.CompanySlug(r.Name)
 		slugs[i] = slug
 		if slug == "" {
 			continue

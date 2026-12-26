@@ -56,9 +56,6 @@ type Ingester interface {
 // storing a prefix) live here, not at the HTTP door, because the in-app assistant also ingests
 // through this (see the package comment).
 func (s *Service) Ingest(ctx context.Context, userID int64, msgs []IncomingMessage) (IngestResult, error) {
-	if s.ingest == nil {
-		return IngestResult{}, ErrUnavailable
-	}
 	if err := validateBatch(msgs); err != nil {
 		return IngestResult{}, err
 	}

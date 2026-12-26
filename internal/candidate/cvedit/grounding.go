@@ -372,23 +372,13 @@ func repeatError(p Path, pair [2]string) error {
 
 // similarity is the Jaccard overlap of two texts' lowercased word sets.
 func similarity(a, b string) float64 {
-	wa, wb := wordSet(a), wordSet(b)
-	if len(wa) == 0 || len(wb) == 0 {
-		return 0
-	}
-	common := 0
-	for w := range wa {
-		if wb[w] {
-			common++
-		}
-	}
-	return float64(common) / float64(len(wa)+len(wb)-common)
+	return jaccard(wordSet(a), wordSet(b))
 }
 
-func wordSet(s string) map[string]bool {
-	out := map[string]bool{}
+func wordSet(s string) map[string]struct{} {
+	out := map[string]struct{}{}
 	for _, w := range wordPattern.FindAllString(s, -1) {
-		out[strings.ToLower(w)] = true
+		out[strings.ToLower(w)] = struct{}{}
 	}
 	return out
 }

@@ -37,7 +37,7 @@ func TestClosedListingSettlement(t *testing.T) {
 	} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			key := fmt.Sprintf("closure-settlement-%d", i)
-			userID := seedNudgeIntegrationUser(t, pool, key+"@example.test")
+			userID := testdb.User(t, pool, key+"@example.test")
 			jobID := seedClosedJob(t, pool, key)
 			seedApplication(t, pool, userID, jobID, "applied")
 			if _, err := pool.Exec(ctx, `UPDATE applications SET stage = NULLIF($3, ''), applied_at = CASE WHEN $4 THEN now() ELSE NULL END WHERE user_id = $1 AND job_id = $2`, userID, jobID, tc.stage, tc.applied); err != nil {
@@ -88,7 +88,7 @@ func TestJobClosedEpisodeAfterReopening(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 	queries := db.New(pool)
-	userID := seedNudgeIntegrationUser(t, pool, "closure-episode@example.test")
+	userID := testdb.User(t, pool, "closure-episode@example.test")
 	jobID := seedClosedJob(t, pool, "closure-episode")
 	seedApplication(t, pool, userID, jobID, "expired")
 	nudgeID := seedPendingJobClosedNudge(t, pool, userID, jobID)
@@ -121,7 +121,7 @@ func TestSettlementWaitsForConcurrentReopen(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	userID := seedNudgeIntegrationUser(t, pool, "concurrent-reopen@example.test")
+	userID := testdb.User(t, pool, "concurrent-reopen@example.test")
 	jobID := seedClosedJob(t, pool, "concurrent-reopen")
 	seedApplication(t, pool, userID, jobID, "interview")
 	tx, err := pool.Begin(ctx)

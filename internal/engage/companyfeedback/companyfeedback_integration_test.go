@@ -32,16 +32,6 @@ func insertCompany(t *testing.T, pool *pgxpool.Pool, slug, name string) {
 	}
 }
 
-func insertUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user %q: %v", email, err)
-	}
-	return id
-}
-
 func newTestService(t *testing.T) (*Service, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.Pool(t)
@@ -62,7 +52,7 @@ func TestHideRecomputesCountersAndDropsFromTheList(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "acme", "Acme Corp")
 	ctx := context.Background()
-	reviewer := insertUser(t, pool, "reviewer1@example.test")
+	reviewer := testdb.User(t, pool, "reviewer1@example.test")
 
 	fb, summary, err := svc.Upsert(ctx, reviewer, "acme", 5, vocab.CompanyFeedbackTypeValues[0], "Great place to work")
 	if err != nil {
@@ -98,7 +88,7 @@ func TestHideIsIdempotent(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "acme", "Acme Corp")
 	ctx := context.Background()
-	reviewer := insertUser(t, pool, "reviewer2@example.test")
+	reviewer := testdb.User(t, pool, "reviewer2@example.test")
 
 	fb, _, err := svc.Upsert(ctx, reviewer, "acme", 4, vocab.CompanyFeedbackTypeValues[0], "Solid team")
 	if err != nil {

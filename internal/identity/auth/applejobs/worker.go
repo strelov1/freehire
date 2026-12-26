@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/strelov1/freehire/internal/identity/auth/apple"
 )
 
@@ -163,11 +164,4 @@ func (w *Worker) retry(ctx context.Context, j job, cause error) (givenUp bool, e
 		return false, err
 	}
 	return status == "failed", nil
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

@@ -4,26 +4,10 @@ import (
 	"context"
 	"net/http"
 	"testing"
-
-	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
-// jsonStatusGetter serves canned bodies like fakeGetter and answers the listed status for a URL
-// read as JSON.
-type jsonStatusGetter struct {
-	fakeGetter
-	status map[string]int
-}
-
-func (g jsonStatusGetter) GetJSON(ctx context.Context, url string, v any) error {
-	if code, ok := g.status[url]; ok {
-		return &sources.StatusError{Method: http.MethodGet, Code: code, URL: url}
-	}
-	return g.fakeGetter.GetJSON(ctx, url, v)
-}
-
 func TestHROfficeProbe(t *testing.T) {
-	g := jsonStatusGetter{
+	g := statusGetter{
 		fakeGetter: fakeGetter{
 			// middendelfland's listing as captured 2026-10-25, trimmed to ids, and its home page's
 			// site name.

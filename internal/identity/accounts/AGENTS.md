@@ -67,8 +67,9 @@ Four packages split this surface — keep the split:
   *variadically* until 2026-09-06, so `Begin` could answer `(nil, nil)` and the service
   carried eight `if tx != nil` branches to tolerate it — which made both guarantees a
   property of the construction. It has already shipped that way once (`a55cc537`: both call
-  sites omitted the pool, so none of it ever ran). `TestNewQueriesCodeStoreRequiresThePool`
-  pins the signature, because the wrong construction has no runtime shape to assert on.
+  sites omitted the pool, so none of it ever ran). A typed `var` assignment in `codestore.go`
+  pins the signature at compile time, because the wrong construction has no runtime shape to
+  assert on.
 - **A failed guess commits.** `ConfirmVerification` and `ResetPassword` commit the
   transaction on `ErrInvalidCode` before returning it: the bumped attempt counter is what
   bounds guessing, and rolling it back with the refusal would make the limit unreachable.

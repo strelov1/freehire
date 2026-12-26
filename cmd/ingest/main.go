@@ -201,10 +201,7 @@ func run() int {
 		defer cancelCrawl()
 		report, err := reconcileLinkedInOwnership(crawlCtx, db.New(pool), registry["linkedin"], runner.Outbound, reconcileAfter)
 		log.Printf("ingest: LinkedIn ownership reconciliation: %+v error=%v", report, err)
-		if err != nil || report.More {
-			return 1
-		}
-		return 0
+		return reconcileExitCode(report, err)
 	}
 	runStats, crawlErr := runner.Run(crawlCtx, sourceCfg.Sources)
 	cancelCrawl()

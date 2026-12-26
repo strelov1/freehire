@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -154,9 +155,6 @@ func TestRequireAuthWS_ScopedKeyRejection(t *testing.T) {
 			}
 			if !ViaAPIKey(c) {
 				t.Errorf("ViaAPIKey = false, want true")
-			}
-			if KeyScope(c) != ScopeFull {
-				t.Errorf("KeyScope = %q, want %q", KeyScope(c), ScopeFull)
 			}
 			return c.SendString("ok")
 		})

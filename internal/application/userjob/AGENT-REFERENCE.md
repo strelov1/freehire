@@ -14,7 +14,7 @@ Per-user job interactions: view/apply/save/track endpoints backed by the `user_j
 
 ## How it works
 
-The per-user job-tracking use cases — **`RecordView`** (touches `viewed_at`), **`MarkApplied`** (sets `applied_at`; runs in a transaction that takes `LockJobForApply` first, so concurrent applies serialize and `jobs.applied_count` cannot double-bump — same pattern as `LockJobForVote` on the vote path), **`SaveJob`/`UnsaveJob`** (toggles the saved mark), **`TrackJob`** (sets application `stage` and/or `notes`) — live in **`internal/application/jobtracking`** (Fiber/pgx-free service; the HTTP handlers in `internal/api/handler/user_jobs.go` translate the wire format). The SPA records views silently — failures are swallowed and must not break the page.
+The per-user job-tracking use cases — **`RecordView`** (touches `viewed_at`), **`MarkApplied`** (sets `applied_at`; runs in a transaction that takes `LockJob` first, so concurrent applies serialize and `jobs.applied_count` cannot double-bump — same pattern as on the vote path), **`SaveJob`/`UnsaveJob`** (toggles the saved mark), **`TrackJob`** (sets application `stage` and/or `notes`) — live in **`internal/application/jobtracking`** (Fiber/pgx-free service; the HTTP handlers in `internal/api/handler/user_jobs.go` translate the wire format). The SPA records views silently — failures are swallowed and must not break the page.
 
 `internal/application/userjob` itself keeps the shared tracking vocabulary, as **four tables keyed on one list of stages**, each answering a different question about them, and each bound to that list by a test:
 
@@ -23,7 +23,7 @@ The per-user job-tracking use cases — **`RecordView`** (touches `viewed_at`), 
 | `stages.go` | which stages exist (`Stage`, its constants, `Stages`, `ValidStage`) | — |
 | `pipeline.go` | how far along is it, is it settled, and who may move it (`activeRank`, `IsTerminal`, `Forward`, `EmployerMay`) | `TestEveryStageIsRankedOrTerminal` |
 | `internal/job/silence` | how long may it go quiet (`thresholds`, `StateFor`) | `TestSilenceThresholdsCoverExactlyTheActiveStages` (here, in `pipeline_test.go`) |
-| `groups.go` | what coarse state does it show as, and what is it called (`Groups`, `GroupOf`, `Label`) | `TestEveryStageBelongsToExactlyOneGroup` |
+| `groups.go` | what coarse state does it show as, and what is it called (`Groups`, `Label`) | `TestEveryStageBelongsToExactlyOneGroup` |
 
 **A stage is a `userjob.Stage`, and every per-stage answer here is a `switch` over it** (`activeRank`, `IsTerminal`, `Label`), so a stage added to `Stages` fails the `exhaustive` lint at each one until it is decided there; the tests above still bind the answers to each other. Rows and wire fields keep `string` (the column is free text) and convert where a decision is made; `internal/job/silence` keys on strings too, since it sits a layer below this package.
 

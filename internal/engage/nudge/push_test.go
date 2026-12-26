@@ -8,7 +8,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// fakePushTokenLister is a DB-free PushTokenLister.
+// fakePushTokenLister is a DB-free pushnotify.TokenLister.
 type fakePushTokenLister struct {
 	tokens map[int64][]db.UserPushToken
 }

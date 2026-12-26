@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgerr"
@@ -343,8 +342,8 @@ func (s *Store) MergeAtoms(ctx context.Context, userID int64, aID, bID uuid.UUID
 		return Atom{}, fmt.Errorf("get atom b: %w", err)
 	}
 
-	left := mergeCandidate{Atom: atomFromRow(rowA), CreatedAt: timestamptz(rowA.CreatedAt), UpdatedAt: timestamptz(rowA.UpdatedAt)}
-	right := mergeCandidate{Atom: atomFromRow(rowB), CreatedAt: timestamptz(rowB.CreatedAt), UpdatedAt: timestamptz(rowB.UpdatedAt)}
+	left := mergeCandidate{Atom: atomFromRow(rowA), CreatedAt: rowA.CreatedAt.Time, UpdatedAt: rowA.UpdatedAt.Time}
+	right := mergeCandidate{Atom: atomFromRow(rowB), CreatedAt: rowB.CreatedAt.Time, UpdatedAt: rowB.UpdatedAt.Time}
 	if err := validateMergePair(aID, bID, left.Atom, right.Atom); err != nil {
 		return Atom{}, err
 	}
@@ -411,11 +410,4 @@ func atomFromRow(row db.ExperienceAtom) Atom {
 		Metrics: row.Metrics, Skills: row.Skills,
 		Provenance: Provenance(row.Provenance), SourceRef: row.SourceRef,
 	}
-}
-
-func timestamptz(ts pgtype.Timestamptz) time.Time {
-	if !ts.Valid {
-		return time.Time{}
-	}
-	return ts.Time
 }

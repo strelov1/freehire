@@ -17,6 +17,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // Status is a check outcome.
@@ -117,7 +118,7 @@ var sectionKeywords = map[string][]string{
 }
 
 // actionVerbs are strong résumé openers checked at the start of bullet lines.
-var actionVerbs = set(
+var actionVerbs = stringset.Of(
 	"built", "led", "shipped", "designed", "developed", "improved", "reduced",
 	"scaled", "launched", "migrated", "architected", "delivered", "increased",
 	"decreased", "cut", "drove", "owned", "created", "implemented", "optimized",
@@ -178,7 +179,7 @@ func keywordCategory(cvSkills, roleTopSkills []string) (ScoreCategory, []string,
 		c.Items = []LineItem{{Points: keywordMax, Text: "Select a target role to score keyword match", Status: StatusWarn}}
 		return c, nil, nil
 	}
-	owned := set(cvSkills...)
+	owned := stringset.Of(cvSkills...)
 	var strong, missing []string
 	for _, s := range roleTopSkills {
 		if owned[s] {
@@ -244,13 +245,13 @@ func chronologyItem(cv string, weight int) LineItem {
 func sectionsCategory(lower, cvText string) ScoreCategory {
 	// Weights are balanced to fit the summary items while keeping the category max at 15.
 	return ScoreCategory{ID: categorySections, Label: "Section Completeness", Items: []LineItem{
-		item(hasAny(lower, sectionKeywords["experience"]), 4, "Experience section",
+		item(stringset.ContainsAny(lower, sectionKeywords["experience"]), 4, "Experience section",
 			"Add a clearly labelled Experience section", StatusWarn),
-		item(hasAny(lower, sectionKeywords["skills"]), 3, "Skills section",
+		item(stringset.ContainsAny(lower, sectionKeywords["skills"]), 3, "Skills section",
 			"Add a clearly labelled Skills section", StatusWarn),
-		item(hasAny(lower, sectionKeywords["education"]), 3, "Education section",
+		item(stringset.ContainsAny(lower, sectionKeywords["education"]), 3, "Education section",
 			"Add an Education section", StatusWarn),
-		item(hasAny(lower, sectionKeywords["summary"]), 2, "Professional summary",
+		item(stringset.ContainsAny(lower, sectionKeywords["summary"]), 2, "Professional summary",
 			"Add a short professional summary at the top", StatusWarn),
 		summaryDensityItem(cvText, 2),
 		summaryLengthItem(cvText, 1),
@@ -377,7 +378,7 @@ func lengthCategory(words int, cvSkills []string) ScoreCategory {
 	return ScoreCategory{ID: categoryLength, Label: "Length & Density", Items: []LineItem{
 		item(words >= lengthMin && words <= lengthMax, 5, "Reasonable length",
 			lengthFix(words), StatusWarn),
-		item(len(set(cvSkills...)) >= minDensitySkills, 5, "Good keyword density",
+		item(len(stringset.Of(cvSkills...)) >= minDensitySkills, 5, "Good keyword density",
 			"Surface more concrete skills tied to your work", StatusWarn),
 	}}
 }
@@ -437,23 +438,6 @@ func item(ok bool, weight int, passText, failText string, failStatus Status) Lin
 		return LineItem{Points: weight, Text: passText, Status: StatusPass}
 	}
 	return LineItem{Points: weight, Text: failText, Status: failStatus}
-}
-
-func hasAny(lower string, keywords []string) bool {
-	for _, k := range keywords {
-		if strings.Contains(lower, k) {
-			return true
-		}
-	}
-	return false
-}
-
-func set(items ...string) map[string]bool {
-	m := make(map[string]bool, len(items))
-	for _, s := range items {
-		m[s] = true
-	}
-	return m
 }
 
 func topN(in []string, n int) []string {

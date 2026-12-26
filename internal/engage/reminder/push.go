@@ -14,7 +14,7 @@ type PushNotifier = notify.Push[[]ReminderMessage]
 
 // NewPushNotifier builds a PushNotifier resolving devices through tokens and
 // sending through transport.
-func NewPushNotifier(tokens notify.PushTokenLister, transport pushnotify.Notifier) *PushNotifier {
+func NewPushNotifier(tokens pushnotify.TokenLister, transport pushnotify.Notifier) *PushNotifier {
 	return notify.NewPush(tokens, transport, func(ms []ReminderMessage) (title, body, slug string) {
 		title, body = renderReminderBatch(ms)
 		// The deep link needs one destination, so it is carried only when the batch

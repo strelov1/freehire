@@ -13,18 +13,19 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // skillsHeaders and otherHeaders are the section headings we recognize (EN + RU),
 // normalized (lowercased, trimmed, trailing colon stripped). A line matching a
 // Skills heading opens the Skills section; a line matching any heading closes it.
 var (
-	skillsHeaders = set(
+	skillsHeaders = stringset.Of(
 		"skills", "technical skills", "core skills", "key skills",
 		"core competencies", "technologies", "tech stack", "toolset",
 		"навыки", "ключевые навыки", "технологии", "стек",
 	)
-	otherHeaders = set(
+	otherHeaders = stringset.Of(
 		"experience", "work experience", "professional experience",
 		"employment", "employment history", "work history", "education",
 		"projects", "summary", "profile", "objective", "certifications",
@@ -88,12 +89,4 @@ func union(a, b []string) []string {
 		}
 	}
 	return out
-}
-
-func set(items ...string) map[string]bool {
-	m := make(map[string]bool, len(items))
-	for _, s := range items {
-		m[s] = true
-	}
-	return m
 }

@@ -14,7 +14,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"strconv"
 	"strings"
 	"time"
 
@@ -392,21 +391,11 @@ func (r *Runner) Run(ctx context.Context) (Stats, error) {
 // backlog metric the same way. Change one and change the other.
 func recipient(info db.GetSubscriptionForDeliveryRow) (string, bool) {
 	switch info.Channel {
-	case ChannelTelegram:
-		if !info.TelegramChatID.Valid {
-			return "", false
-		}
-		return strconv.FormatInt(info.TelegramChatID.Int64, 10), true
-	case ChannelEmail:
-		if info.AccountEmail == "" {
-			return "", false
-		}
-		return info.AccountEmail, true
-	case ChannelPush:
-		if !info.HasPushDevice {
-			return "", false
-		}
-		return strconv.FormatInt(info.UserID, 10), true
+	case ChannelTelegram, ChannelEmail, ChannelPush:
+		return Recipient(info.Channel, RecipientInfo{
+			UserID: info.UserID, TelegramChatID: info.TelegramChatID,
+			AccountEmail: info.AccountEmail, HasPushDevice: info.HasPushDevice,
+		})
 	case ChannelWebhook:
 		if !info.WebhookEnabled || !info.WebhookUrl.Valid || info.WebhookUrl.String == "" {
 			return "", false

@@ -225,9 +225,6 @@ func (bamboohrProber) probe(ctx context.Context, c httpClient, slug string) (str
 	if err := c.GetJSON(ctx, fmt.Sprintf("https://%s.bamboohr.com/careers/list", slug), &list); err != nil {
 		return "", 0, nil
 	}
-	if len(list.Result) == 0 {
-		return "", 0, nil
-	}
 	return "", len(list.Result), nil
 }
 
@@ -258,9 +255,6 @@ func (workdayProber) probe(ctx context.Context, c httpClient, boardID string) (s
 	n := resp.Total
 	if n == 0 {
 		n = len(resp.JobPostings)
-	}
-	if n == 0 {
-		return "", 0, nil
 	}
 	return "", n, nil
 }

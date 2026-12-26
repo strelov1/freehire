@@ -35,8 +35,5 @@ func (careerplugProber) probe(ctx context.Context, c httpClient, slug string) (s
 			}
 		}
 	})
-	if len(ids) == 0 {
-		return "", 0, nil
-	}
 	return "", len(ids), nil
 }

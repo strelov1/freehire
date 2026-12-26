@@ -88,17 +88,11 @@ func QueryFromValues(v url.Values) (Query, []string) {
 // terms splits a comma-joined filter, trimming terms and dropping blanks, so an absent
 // parameter and an empty one give the same query.
 func terms(raw string) []string {
-	if raw == "" {
-		return nil
-	}
 	var out []string
 	for _, term := range strings.Split(raw, ",") {
 		if t := strings.TrimSpace(term); t != "" {
 			out = append(out, t)
 		}
-	}
-	if len(out) == 0 {
-		return nil
 	}
 	if len(out) > maxFilterTerms {
 		out = out[:maxFilterTerms]

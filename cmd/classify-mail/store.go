@@ -51,10 +51,10 @@ func (s *dbStore) EnqueuePending(ctx context.Context) (int64, error) {
 	return s.q.EnqueuePendingEmailClassification(ctx)
 }
 
-func (s *dbStore) ClaimBatch(ctx context.Context, leaseSeconds, batchSize int) ([]maillink.Claimed, error) {
+func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]maillink.Claimed, error) {
 	rows, err := s.q.ClaimEmailClassificationBatch(ctx, db.ClaimEmailClassificationBatchParams{
 		LeaseSeconds: int32(leaseSeconds),
-		BatchSize:    int32(batchSize),
+		BatchSize:    int32(batch), //nolint:gosec // maillink's own small batch size
 	})
 	if err != nil {
 		return nil, err
@@ -129,9 +129,9 @@ func (s *dbStore) Save(ctx context.Context, outboxID, userID int64, r maillink.R
 	if err := qtx.SetEmailClassification(ctx, db.SetEmailClassificationParams{
 		JobID:           int8OrNull(r.JobID),
 		SuggestedJobID:  int8OrNull(r.SuggestedJobID),
-		LinkSource:      textOrNull(r.LinkSource),
+		LinkSource:      pgconv.Text(r.LinkSource),
 		MatchConfidence: pgtype.Float4{Float32: float32(r.Confidence), Valid: matched},
-		StatusSignal:    textOrNull(string(r.Signal)),
+		StatusSignal:    pgconv.Text(string(r.Signal)),
 		Model:           pgconv.TextValid(model),
 		ID:              r.EmailID,
 		UserID:          userID,
@@ -184,8 +184,4 @@ func (s *dbStore) Fail(ctx context.Context, outboxID int64, cause string, policy
 
 func int8OrNull(v int64) pgtype.Int8 {
 	return pgtype.Int8{Int64: v, Valid: v != 0}
-}
-
-func textOrNull(s string) pgtype.Text {
-	return pgconv.Text(s)
 }

@@ -39,7 +39,7 @@ func NewFacetdClient(baseURL string, hc *http.Client) *FacetdClient {
 }
 
 type facetdFilter struct {
-	Filter json.RawMessage `json:"filter"`
+	Filter any `json:"filter"`
 }
 
 type facetdFacetsReq struct {
@@ -59,66 +59,21 @@ type facetdFacetsResp struct {
 }
 
 func (c *FacetdClient) Facets(ctx context.Context, filter any, facets []string) (FacetEngineAnswer, error) {
-	f, err := facetdFilterJSON(filter)
-	if err != nil {
-		return FacetEngineAnswer{}, err
-	}
 	var r facetdFacetsResp
-	if err := c.post(ctx, "/facets", facetdFacetsReq{facetdFilter{f}, facets}, &r); err != nil {
+	if err := c.post(ctx, "/facets", facetdFacetsReq{facetdFilter{filter}, facets}, &r); err != nil {
 		return FacetEngineAnswer{}, err
 	}
 	return FacetEngineAnswer(r), nil
 }
 
 func (c *FacetdClient) DistinctCount(ctx context.Context, filter any, attr string) (int64, error) {
-	f, err := facetdFilterJSON(filter)
-	if err != nil {
-		return 0, err
-	}
 	var r struct {
 		Count int64 `json:"count"`
 	}
-	if err := c.post(ctx, "/distinct", facetdDistinctReq{facetdFilter{f}, attr}, &r); err != nil {
+	if err := c.post(ctx, "/distinct", facetdDistinctReq{facetdFilter{filter}, attr}, &r); err != nil {
 		return 0, err
 	}
 	return r.Count, nil
-}
-
-// facetdFilterJSON marshals filter and refuses anything that is not null, a
-// string, an array of strings, or an array of arrays of strings.
-func facetdFilterJSON(filter any) (json.RawMessage, error) {
-	b, err := json.Marshal(filter)
-	if err != nil {
-		return nil, fmt.Errorf("%w: filter: %v", ErrEngineUnsupported, err)
-	}
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		return nil, fmt.Errorf("%w: filter: %v", ErrEngineUnsupported, err)
-	}
-	ok := false
-	switch t := v.(type) {
-	case nil, string:
-		ok = true
-	case []any:
-		ok = true
-		for _, e := range t {
-			switch e := e.(type) {
-			case string:
-			case []any:
-				for _, s := range e {
-					if _, isStr := s.(string); !isStr {
-						ok = false
-					}
-				}
-			default:
-				ok = false
-			}
-		}
-	}
-	if !ok {
-		return nil, fmt.Errorf("%w: filter shape %T", ErrEngineUnsupported, filter)
-	}
-	return b, nil
 }
 
 func (c *FacetdClient) post(ctx context.Context, path string, body, out any) error {
@@ -138,6 +93,9 @@ func (c *FacetdClient) post(ctx context.Context, path string, body, out any) err
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
+		if out == nil { // the status is the whole answer: a body cut on the way changes nothing
+			return nil
+		}
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 			return fmt.Errorf("facetd %s: decode: %w", path, err)
 		}
@@ -192,19 +150,35 @@ func (w FacetdWrite) Empty() bool {
 // indexes none and the chunks are most of a document's bytes. A not-ready facetd answers
 // ErrEngineNotReady.
 func (c *FacetdClient) Write(ctx context.Context, w FacetdWrite) error {
-	slim := make([]JobDocument, len(w.Upserts))
-	for i, d := range w.Upserts {
-		d.Vectors = DocumentVectors{}
-		slim[i] = d
-	}
 	body := struct {
 		Upserts   []JobDocument  `json:"upserts"`
 		Close     []int64        `json:"close"`
 		Duplicate []int64        `json:"duplicate"`
 		Delete    []int64        `json:"delete"`
 		Assign    []FacetdAssign `json:"assign,omitempty"`
-	}{slim, w.Close, w.Duplicate, w.Delete, w.Assign}
+	}{withoutVectors(w.Upserts), w.Close, w.Duplicate, w.Delete, w.Assign}
 	return c.post(ctx, "/write", body, &struct{}{})
+}
+
+// withoutVectors copies docs without their `_vectors`, leaving the caller's intact.
+func withoutVectors(docs []JobDocument) []JobDocument {
+	slim := make([]JobDocument, len(docs))
+	for i, d := range docs {
+		d.Vectors = DocumentVectors{}
+		slim[i] = d
+	}
+	return slim
+}
+
+// RebuildStep posts one bodyless step of facetd's rebuild: begin, commit or abort. facetd
+// builds the new generation off to the side and swaps it in on commit.
+func (c *FacetdClient) RebuildStep(ctx context.Context, step string) error {
+	return c.post(ctx, "/rebuild/"+step, nil, nil)
+}
+
+// RebuildPush adds documents to the open rebuild, without their vectors.
+func (c *FacetdClient) RebuildPush(ctx context.Context, docs []JobDocument) error {
+	return c.post(ctx, "/rebuild/push", map[string]any{"docs": withoutVectors(docs)}, nil)
 }
 
 // Ready returns nil when facetd answers GET /ready with 200, ErrEngineNotReady on 503.

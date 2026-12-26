@@ -75,8 +75,7 @@ func (companyBoardFixture) ResolveCompany(context.Context, string) (string, stri
 }
 
 func withEmployerProof(d *nativeDiscovery) *nativeDiscovery {
-	d.boards = companyBoardFixture{}
-	d.importer = linkimport.New(d.pool, d.q, nil, nil, d.registry, d.boards)
+	d.importer = linkimport.New(d.pool, d.q, nil, nil, d.registry, companyBoardFixture{})
 	return d
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,7 +94,7 @@ func TestContent_ScoreLettersUseTheSitesInputs(t *testing.T) {
 	if len(first.Gaps) == 0 || len(first.Gaps) > 3 {
 		t.Errorf("gaps = %v, want one to three", first.Gaps)
 	}
-	if !contains(first.Keywords, "Rust") {
+	if !slices.Contains(first.Keywords, "Rust") {
 		t.Errorf("keywords = %v, want the in-demand skill the CV lacks", first.Keywords)
 	}
 
@@ -216,13 +217,4 @@ func TestContent_OfferInfrastructureErrorsAreNotSkips(t *testing.T) {
 			t.Errorf("%s: err = %v, want a real error", name, err)
 		}
 	}
-}
-
-func contains(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
 }

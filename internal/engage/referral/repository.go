@@ -152,7 +152,7 @@ func (r *QueriesRepository) ApprovedReferrerRecipients(ctx context.Context, comp
 
 // ReferralCVs lists the builder CVs a seeker may attach (ListReferralCVs).
 func (r *QueriesRepository) ReferralCVs(ctx context.Context, userID int64, companySlug string, jobID *int64) ([]CVOption, error) {
-	rows, err := r.q.ListReferralCVs(ctx, db.ListReferralCVsParams{UserID: userID, CompanySlug: companySlug, JobID: int8Ptr(jobID)})
+	rows, err := r.q.ListReferralCVs(ctx, db.ListReferralCVsParams{UserID: userID, CompanySlug: companySlug, JobID: pgconv.Int8(jobID)})
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +174,7 @@ func (r *QueriesRepository) CreateRequest(ctx context.Context, in RequestInput) 
 	row, err := r.q.CreateReferralRequest(ctx, db.CreateReferralRequestParams{
 		SeekerUserID:    in.SeekerUserID,
 		CompanySlug:     in.CompanySlug,
-		JobID:           int8Ptr(in.JobID),
+		JobID:           pgconv.Int8(in.JobID),
 		CvKind:          string(in.CVKind),
 		CvID:            in.CVID,
 		LinkedinUrl:     in.LinkedInURL,
@@ -263,7 +263,7 @@ func offerFromRow(row db.ReferralOffer) Offer {
 		LinkedInURL: row.LinkedinUrl,
 		ProofKey:    row.ProofObjectKey,
 		Status:      OfferStatus(row.Status),
-		DecidedBy:   int64PtrFrom(row.DecidedBy),
+		DecidedBy:   pgconv.Int8Ptr(row.DecidedBy),
 		DecidedAt:   pgconv.TimePtr(row.DecidedAt),
 		CreatedAt:   pgconv.TimePtr(row.CreatedAt),
 	}
@@ -274,7 +274,7 @@ func requestFromRow(row db.ReferralRequest) Request {
 		ID:              row.ID,
 		SeekerUserID:    row.SeekerUserID,
 		CompanySlug:     row.CompanySlug,
-		JobID:           int64PtrFrom(row.JobID),
+		JobID:           pgconv.Int8Ptr(row.JobID),
 		CVKind:          CVKind(row.CvKind),
 		CVID:            row.CvID,
 		LinkedInURL:     row.LinkedinUrl,
@@ -282,7 +282,7 @@ func requestFromRow(row db.ReferralRequest) Request {
 		ContactEmail:    row.ContactEmail.String,
 		Note:            row.Note,
 		Status:          RequestStatus(row.Status),
-		ActedBy:         int64PtrFrom(row.ActedBy),
+		ActedBy:         pgconv.Int8Ptr(row.ActedBy),
 		ActedAt:         pgconv.TimePtr(row.ActedAt),
 		CreatedAt:       pgconv.TimePtr(row.CreatedAt),
 	}
@@ -299,20 +299,3 @@ func mapSlice[T, U any](in []T, f func(T) U) []U {
 
 // int8Val wraps a required int64 as a non-null pgtype.Int8.
 func int8Val(n int64) pgtype.Int8 { return pgtype.Int8{Int64: n, Valid: true} }
-
-// int8Ptr wraps an optional *int64 as a pgtype.Int8, NULL when nil.
-func int8Ptr(n *int64) pgtype.Int8 {
-	if n == nil {
-		return pgtype.Int8{}
-	}
-	return pgtype.Int8{Int64: *n, Valid: true}
-}
-
-// int64PtrFrom unwraps a pgtype.Int8 to *int64, nil when NULL.
-func int64PtrFrom(n pgtype.Int8) *int64 {
-	if !n.Valid {
-		return nil
-	}
-	v := n.Int64
-	return &v
-}

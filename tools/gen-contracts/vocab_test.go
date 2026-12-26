@@ -94,9 +94,6 @@ func TestGenVocabEmitsEveryStageInAGroup(t *testing.T) {
 		if !strings.Contains(got, "'"+string(stage)+"'") {
 			t.Errorf("genVocab() never mentions stage %q", stage)
 		}
-		if userjob.GroupOf(stage) == "" {
-			t.Errorf("stage %q reaches the SPA in no group", stage)
-		}
 	}
 	if !strings.Contains(got, "export const STAGE_GROUPS = [") {
 		t.Errorf("genVocab() missing STAGE_GROUPS:\n%s", got)

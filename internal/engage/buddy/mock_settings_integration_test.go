@@ -11,6 +11,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 	"github.com/strelov1/freehire/internal/engage/slots"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestMockSettingsRefuseAnUnknownZoneAndStoreNothing(t *testing.T) {
@@ -64,7 +65,7 @@ func TestMockSettingsRoundTrip(t *testing.T) {
 
 func TestMockSettingsNeedAnActiveMember(t *testing.T) {
 	pool, _, mocks, _ := mockSetup(t)
-	outsider := seedUser(t, pool, "outsider@example.test")
+	outsider := testdb.User(t, pool, "outsider@example.test")
 
 	_, err := mocks.SaveSettings(context.Background(), outsider, buddy.MockSettings{
 		Timezone: "UTC", MeetingURL: "https://meet.example.test/a", Topics: []string{buddy.TopicCoding},

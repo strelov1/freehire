@@ -63,3 +63,14 @@ func SplitBoards(boards []string) (prefixes, patterns []string) {
 	}
 	return prefixes, patterns
 }
+
+// NumericID reads the platform's posting id from an external_id ("it-jobs:5922558051"): the
+// part after the last colon, which must be all ASCII digits. Anything else answers false, because
+// a URL built from it would read some other page.
+func NumericID(externalID string) (string, bool) {
+	id := externalID[strings.LastIndex(externalID, ":")+1:]
+	if id == "" || strings.Trim(id, "0123456789") != "" {
+		return "", false
+	}
+	return id, true
+}

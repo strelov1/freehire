@@ -9,6 +9,7 @@ package enrich
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
@@ -93,7 +94,7 @@ func TestLive_EnrichmentFillsUnderTheSchema(t *testing.T) {
 		if value == "" {
 			continue
 		}
-		if !contains(allowed, value) {
+		if !slices.Contains(allowed, value) {
 			t.Errorf("%s = %q, outside its vocabulary %v", field, value, allowed)
 		}
 	}
@@ -108,14 +109,4 @@ func TestLive_EnrichmentFillsUnderTheSchema(t *testing.T) {
 		t.Errorf("model returned dictionary-covered facets: seniority=%q work_mode=%q",
 			got.Seniority, got.WorkMode)
 	}
-}
-
-func contains(list []string, v string) bool {
-	for _, item := range list {
-		if item == v {
-			return true
-		}
-	}
-
-	return false
 }
