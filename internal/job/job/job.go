@@ -168,13 +168,14 @@ type Job struct {
 // New constructs a fresh, open, unenriched Job from a draft, running the deterministic
 // derivation (slugs and facets). It is the single construction door for a new posting.
 func New(d Draft) (Job, error) {
-	if d.Source == "" || d.ExternalID == "" || d.Title == "" {
+	in := d.Input
+	in.Title = normalize.DecodeText(in.Title)
+	if in.Source == "" || in.ExternalID == "" || in.Title == "" {
 		return Job{}, ErrInvalidDraft
 	}
 	// Strip a coordinate tail from the location before derivation and storage, as
 	// pipeline.normalizeJob does.
-	in := d.Input
-	in.Location = normalize.CleanLocation(in.Location)
+	in.Location = normalize.CleanLocation(normalize.DecodeText(in.Location))
 	der := jobderive.Derive(in)
 	if d.CanonicalCompanySlug != "" {
 		der.CompanySlug = d.CanonicalCompanySlug
@@ -183,7 +184,7 @@ func New(d Draft) (Job, error) {
 		Source:              d.Source,
 		ExternalID:          d.ExternalID,
 		URL:                 d.URL,
-		Title:               d.Title,
+		Title:               in.Title,
 		Company:             d.Company,
 		CompanySlug:         der.CompanySlug,
 		PublicSlug:          der.PublicSlug,

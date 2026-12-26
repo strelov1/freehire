@@ -163,7 +163,7 @@ func jobIdentity(e sources.CompanyEntry, j sources.Job) (source, externalID stri
 // job.ErrInvalidDraft for a posting with no title/identity, and errPlaceholderPosting for a
 // test posting, both of which the caller skips.
 func normalizeJob(e sources.CompanyEntry, j sources.Job, canon companyCanonical, bodyFromCatalogue bool) (job.Job, error) {
-	if placeholderTitle(j.Title) {
+	if placeholderTitle(normalize.DecodeText(j.Title)) {
 		return job.Job{}, errPlaceholderPosting
 	}
 	source, externalID := jobIdentity(e, j)
