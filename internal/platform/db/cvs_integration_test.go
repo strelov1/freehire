@@ -25,23 +25,13 @@ func truncateCVs(t *testing.T, pool *pgxpool.Pool) {
 	}
 }
 
-func seedCVUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	return id
-}
-
 func TestCVsCRUDRoundTrip(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	truncateCVs(t, pool)
 	ctx := context.Background()
 
-	user := seedCVUser(t, pool, "cv-owner@example.com")
+	user := insertUser(t, pool, "cv-owner@example.com")
 	blob := []byte(`{"header":{"full_name":"Ada"},"summary":"eng"}`)
 
 	created, err := q.CreateCV(ctx, CreateCVParams{UserID: user, Title: "General", TemplateID: "classic-ats", Data: blob})
@@ -89,8 +79,8 @@ func TestCVsOwnerIsolation(t *testing.T) {
 	truncateCVs(t, pool)
 	ctx := context.Background()
 
-	owner := seedCVUser(t, pool, "owner@example.com")
-	other := seedCVUser(t, pool, "other@example.com")
+	owner := insertUser(t, pool, "owner@example.com")
+	other := insertUser(t, pool, "other@example.com")
 
 	created, err := q.CreateCV(ctx, CreateCVParams{UserID: owner, Title: "Mine", TemplateID: "classic-ats", Data: []byte(`{}`)})
 	if err != nil {
@@ -118,7 +108,7 @@ func TestBaseCVAndTailoredCopy(t *testing.T) {
 	truncateCVs(t, pool)
 	ctx := context.Background()
 
-	user := seedCVUser(t, pool, "tailor@example.com")
+	user := insertUser(t, pool, "tailor@example.com")
 
 	// No base CV yet → no row (the caller then seeds one from the résumé).
 	if _, err := q.GetBaseCVByUser(ctx, user); !errors.Is(err, pgx.ErrNoRows) {

@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,15 +19,6 @@ func setDuplicateOf(t *testing.T, pool *pgxpool.Pool, jobID, canonID int64) {
 		"UPDATE jobs SET duplicate_of_role = $1 WHERE id = $2", canonID, jobID); err != nil {
 		t.Fatalf("set duplicate_of: %v", err)
 	}
-}
-
-func contains(ids []int64, want int64) bool {
-	for _, id := range ids {
-		if id == want {
-			return true
-		}
-	}
-	return false
 }
 
 func TestSemanticEnqueue_RepostsExcludedAndRemoved(t *testing.T) {
@@ -53,14 +45,14 @@ func TestSemanticEnqueue_RepostsExcludedAndRemoved(t *testing.T) {
 		t.Fatalf("enqueue: %v", err)
 	}
 
-	ids := semanticOutboxJobIDs(t, pool)
-	if !contains(ids, canon) {
+	ids := outboxJobIDs(t, pool, "semantic_outbox")
+	if !slices.Contains(ids, canon) {
 		t.Errorf("canon %d not enqueued for embedding", canon)
 	}
-	if contains(ids, repost) {
+	if slices.Contains(ids, repost) {
 		t.Errorf("never-embedded repost %d enqueued, want excluded", repost)
 	}
-	if !contains(ids, embeddedRepost) {
+	if !slices.Contains(ids, embeddedRepost) {
 		t.Errorf("embedded repost %d not enqueued for removal", embeddedRepost)
 	}
 

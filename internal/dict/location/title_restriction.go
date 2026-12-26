@@ -1,10 +1,11 @@
 package location
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // bracketSuffixPattern extracts the content of a single-level bracketed or
@@ -53,7 +54,7 @@ func RestrictionFromTitle(title string) (countries, regions []string) {
 	if len(countrySet) == 0 && len(regionSet) == 0 {
 		placeLabelFromTitle(title, countrySet, regionSet)
 	}
-	return stringset.Sorted(countrySet), stringset.Sorted(regionSet)
+	return slices.Sorted(maps.Keys(countrySet)), slices.Sorted(maps.Keys(regionSet))
 }
 
 // titleTrailingBracket is a bracket that ends a title ("Frontend Engineer (LATAM)"), and

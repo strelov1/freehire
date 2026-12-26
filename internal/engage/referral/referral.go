@@ -224,12 +224,6 @@ type Pinger interface {
 	PingReferrer(ctx context.Context, r Recipient, cabinetURL string) error
 }
 
-// Config tunes a Service.
-type Config struct {
-	// CabinetURL is the referrer inbox URL a ping links to (frontend origin + inbox path).
-	CabinetURL string
-}
-
 // Service implements the referral use cases over a Repository and a Pinger.
 type Service struct {
 	repo   Repository
@@ -240,9 +234,10 @@ type Service struct {
 	cabinetURL string
 }
 
-// New builds a Service over the repository, delivery channels and proof storage.
-func New(repo Repository, pinger Pinger, blobs blobstore.Store, cfg Config) *Service {
-	return &Service{repo: repo, pinger: pinger, blobs: blobs, cabinetURL: cfg.CabinetURL}
+// New builds a Service over the repository, delivery channels and proof storage. cabinetURL is
+// the referrer inbox URL a ping links to (frontend origin + inbox path).
+func New(repo Repository, pinger Pinger, blobs blobstore.Store, cabinetURL string) *Service {
+	return &Service{repo: repo, pinger: pinger, blobs: blobs, cabinetURL: cabinetURL}
 }
 
 // SubmitOffer records a member's offer to refer into a company, awaiting moderation. It

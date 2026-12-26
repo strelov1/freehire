@@ -14,12 +14,10 @@ import (
 // Narrow in kind: only authorization depends on a fact the bank lacks. Complete in wording:
 // internal/api/atsapply parks every question this list matches before it reads the bank, so a
 // phrasing missing here ("Are you eligible to work...", the British "authorised", "work
-// permit") is a question the review screen asks and the resolver never reads, and the attempt
-// parks again on every retry.
+// permit") is recalled from the bank like any other question.
 //
 // Every recalling surface (internal/api/atsapply, internal/ai/autofillagent) asks
-// Recallable. The review screen keeps the same list in TypeScript
-// (web/src/lib/answerBank.ts WORK_AUTHORIZATION_TERMS); a test keeps the two in sync.
+// Recallable.
 var workAuthorizationTerms = []string{
 	"authoriz", "authoris", "eligib", "work permit", "permit to work", "right to work",
 	"legally entitled to work", "sponsor", "visa",

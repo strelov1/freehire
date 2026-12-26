@@ -38,7 +38,7 @@ func TestRun_StopSignalLeavesNoSubmittedEntryClaimable(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			truncateForAutoApply(t, pool)
-			user := insertUserForTest(t, pool, "stopped-run@example.test")
+			user := testdb.User(t, pool, "stopped-run@example.test")
 			job := insertJobForTest(t, pool, "stopped-run")
 			if _, err := pool.Exec(context.Background(),
 				"INSERT INTO auto_apply_queue (user_id, job_id, tailored_cv_id, review_decision) VALUES ($1, $2, $3, 'approved')",

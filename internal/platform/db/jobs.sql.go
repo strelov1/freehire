@@ -1502,124 +1502,6 @@ func (q *Queries) ListJobsBySourceAfter(ctx context.Context, arg ListJobsBySourc
 	return items, nil
 }
 
-const listJobsUpdatedAfter = `-- name: ListJobsUpdatedAfter :many
-SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url, hours_per_week_min, hours_per_week_max
-FROM jobs_read
-WHERE id > $1 AND updated_at >= $2
-ORDER BY id
-LIMIT $3
-`
-
-type ListJobsUpdatedAfterParams struct {
-	AfterID   int64              `json:"after_id"`
-	Since     pgtype.Timestamptz `json:"since"`
-	BatchSize int32              `json:"batch_size"`
-}
-
-// Incremental keyset scan: like ListJobsByIDAfter but only rows changed at or after
-// the cutoff. Currently dormant: cmd/reindex has no --since flag, so nothing outside
-// tests calls it. Every write path (UpsertJob, the close sweeps, SetJobEnrichment,
-// UpdateJobDerived on a fingerprint move) stamps updated_at = now(), so this captures
-// new, re-crawled, closed, and re-enriched jobs — enough to bring an index current
-// without re-pushing the whole table. Returns closed rows too, so the caller deletes
-// a freshly-closed job from the index.
-func (q *Queries) ListJobsUpdatedAfter(ctx context.Context, arg ListJobsUpdatedAfterParams) ([]Job, error) {
-	rows, err := q.db.Query(ctx, listJobsUpdatedAfter, arg.AfterID, arg.Since, arg.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Job{}
-	for rows.Next() {
-		var i Job
-		if err := rows.Scan(
-			&i.ID,
-			&i.Source,
-			&i.ExternalID,
-			&i.URL,
-			&i.Title,
-			&i.Company,
-			&i.Location,
-			&i.Remote,
-			&i.Description,
-			&i.PostedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.CompanySlug,
-			&i.Enrichment,
-			&i.EnrichedAt,
-			&i.EnrichmentVersion,
-			&i.PublicSlug,
-			&i.ClosedAt,
-			&i.Countries,
-			&i.Regions,
-			&i.WorkMode,
-			&i.Skills,
-			&i.Seniority,
-			&i.Category,
-			&i.CreatedBy,
-			&i.UpdatedBy,
-			&i.PostingLanguage,
-			&i.EmploymentType,
-			&i.EducationLevel,
-			&i.ExperienceYearsMin,
-			&i.Collections,
-			&i.ContentHash,
-			&i.EnglishLevel,
-			&i.Cities,
-			&i.ViewCount,
-			&i.AppliedCount,
-			&i.RoleFingerprint,
-			&i.SemanticEmbeddedModel,
-			&i.SemanticEmbeddedHash,
-			&i.DuplicateOf,
-			&i.IsTech,
-			&i.SalaryMinManual,
-			&i.SalaryMaxManual,
-			&i.SalaryCurrencyManual,
-			&i.SalaryPeriodManual,
-			&i.UpvoteCount,
-			&i.DownvoteCount,
-			&i.AtsAbsentAt,
-			&i.ClosedReason,
-			&i.IsPrivate,
-			&i.SalaryMinSource,
-			&i.SalaryMaxSource,
-			&i.SalaryCurrencySource,
-			&i.SalaryPeriodSource,
-			&i.CompanySlugFolded,
-			&i.DuplicateOfAggregator,
-			&i.DuplicateOfRole,
-			&i.DuplicateOfFuzzy,
-			&i.RequiresClearance,
-			&i.RequirementsDerived,
-			&i.AiInterviewReports,
-			&i.Metros,
-			&i.SemanticEmbeddedInputHash,
-			&i.ViaRecruiter,
-			&i.ClearanceLevels,
-			&i.Equity,
-			&i.Perks,
-			&i.ApplicationDeadline,
-			&i.Engagement,
-			&i.LastSeenAt,
-			&i.HydratedAt,
-			&i.LivenessStrikes,
-			&i.Team,
-			&i.ApplicationUrl,
-			&i.HoursPerWeekMin,
-			&i.HoursPerWeekMax,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listLiveJobIDsAfter = `-- name: ListLiveJobIDsAfter :many
 SELECT id
 FROM jobs
@@ -1936,7 +1818,7 @@ type UpdateJobDescriptionParams struct {
 // Targeted description rewrite shared by the per-source description-repair workers (e.g.
 // cmd/backfill-echojobs, cmd/backfill-descriptions): sets the description and the refreshed
 // content_hash (recomputed in Go from the row's indexed fields with the new description) so the
-// row re-indexes. Stamps updated_at, which keeps the row in ListJobsUpdatedAfter's window.
+// row re-indexes. Stamps updated_at.
 // Only the description and hash move; the deterministic facets are re-derived separately by
 // cmd/backfill-derive.
 func (q *Queries) UpdateJobDescription(ctx context.Context, arg UpdateJobDescriptionParams) (int64, error) {

@@ -66,25 +66,6 @@ func storedApplyForm(t *testing.T, pool *pgxpool.Pool, jobID int64) (provider st
 	return provider, payload
 }
 
-func queuedCaptureJobIDs(t *testing.T, pool *pgxpool.Pool) []int64 {
-	t.Helper()
-	rows, err := pool.Query(context.Background(),
-		"SELECT job_id FROM apply_form_outbox ORDER BY job_id")
-	if err != nil {
-		t.Fatalf("select apply_form_outbox: %v", err)
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			t.Fatalf("scan job_id: %v", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids
-}
-
 func TestApplyFormStore(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
@@ -127,7 +108,7 @@ func TestApplyFormEnqueue(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got := queuedCaptureJobIDs(t, pool)
+		got := outboxJobIDs(t, pool, "apply_form_outbox")
 		if len(got) != 1 || got[0] != job {
 			t.Errorf("queued = %v, want [%d]", got, job)
 		}
@@ -146,7 +127,7 @@ func TestApplyFormEnqueue(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := queuedCaptureJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "apply_form_outbox"); len(got) != 0 {
 			t.Errorf("queued = %v, want none — a captured posting must not be re-fetched every run", got)
 		}
 	})
@@ -161,7 +142,7 @@ func TestApplyFormEnqueue(t *testing.T) {
 			}
 		}
 
-		if got := queuedCaptureJobIDs(t, pool); len(got) != 1 {
+		if got := outboxJobIDs(t, pool, "apply_form_outbox"); len(got) != 1 {
 			t.Errorf("queued = %v, want exactly one entry", got)
 		}
 	})
@@ -261,7 +242,7 @@ func TestApplyFormCompletionAndFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := queuedCaptureJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "apply_form_outbox"); len(got) != 0 {
 			t.Errorf("queue = %v, want empty after completion", got)
 		}
 	})

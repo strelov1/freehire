@@ -1,6 +1,10 @@
 package location
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
+)
 
 // Argentina: most city-less lines are Buenos Aires written as something the city table
 // does not know:
@@ -158,7 +162,7 @@ var argentineProvinceCapitals = map[string]bool{
 // "Partido de" cut, and the abbreviations of "General" and "Ingeniero" spelled out
 // ("Gral. Pacheco", "Ing. Maschwitz").
 func argentineToken(tok string) string {
-	tok = dropAccents(tok)
+	tok = normalize.DropMarks(tok)
 	tok = strings.TrimPrefix(tok, "partido de ")
 	for _, r := range [][2]string{{"gral. ", "general "}, {"gral ", "general "}, {"ing. ", "ingeniero "}} {
 		if strings.HasPrefix(tok, r[0]) {

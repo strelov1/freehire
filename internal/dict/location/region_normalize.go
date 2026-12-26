@@ -1,11 +1,11 @@
 package location
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // regionAliases are the labels a structured source states for an area that spans
@@ -45,7 +45,7 @@ func NormalizeRegions(in []string) []string {
 	if len(set) == 0 {
 		return nil
 	}
-	return stringset.Sorted(set)
+	return slices.Sorted(maps.Keys(set))
 }
 
 func normalizeRegion(raw string) []string {

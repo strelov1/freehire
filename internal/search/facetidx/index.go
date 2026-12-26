@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/RoaringBitmap/roaring/v2"
-	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ErrUnsupportedFilter is returned for any filter shape the evaluator does not know. The
@@ -107,22 +106,9 @@ func NewBuilder() *Builder {
 	return &Builder{ix: ix}
 }
 
-// Add indexes one document: its JSON as the search drain sends it to Meilisearch (a
-// []byte or json.RawMessage), or any value that marshals to it (search.JobDocument). A job
+// Add indexes one document: its JSON as the search drain sends it to Meilisearch. A job
 // id seen twice is an error: the builder is for a fresh generation, writes come later.
-func (b *Builder) Add(doc any) error {
-	var raw []byte
-	switch d := doc.(type) {
-	case []byte:
-		raw = d
-	case json.RawMessage:
-		raw = d
-	default:
-		var err error
-		if raw, err = json.Marshal(doc); err != nil {
-			return fmt.Errorf("facetidx: marshal document: %w", err)
-		}
-	}
+func (b *Builder) Add(raw []byte) error {
 	fl, err := flatten(raw)
 	if err != nil {
 		return err

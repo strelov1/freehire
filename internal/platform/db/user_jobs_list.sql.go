@@ -296,7 +296,7 @@ type ListUserJobsRow struct {
 // is cleaned against the description before it is served (a worldwide arrangement drops it,
 // refused countries are removed), and that clean-up matters only when the dictionary pinned
 // no place (no country, regions at most 'global') and the model has geography to offer — the
-// jobview.geoPinned test and the fallback in jobview.NewCard. CASE skips the de-TOAST for
+// enrich.GeoPinned test and the fallback in jobview.NewCard. CASE skips the de-TOAST for
 // every other row, so the bulk of the list still ships no description.
 // One pass over this job's mail for both facts. They were correlated subqueries
 // over the same rows with the same predicate written three times; the "pending" test in

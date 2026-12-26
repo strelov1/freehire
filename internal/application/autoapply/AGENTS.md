@@ -128,7 +128,7 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
 `Run` wires `outbox.RunPool` over `Store.Claim`, mirroring `internal/ingest/applyform`'s own
 `cmd/capture-apply-form` runner shape. `process` per claimed item: assemble answers → call
 `SidecarClient.Submit` → map the result to `Store.Submit` (success; composes
-`LockJobForApply` + `MarkJobApplied` + queue retirement in one transaction, in
+`LockJob` + `MarkJobApplied` + queue retirement in one transaction, in
 `cmd/auto-apply/store.go`) / `Store.Park` (unresolved) / `Store.Fail` (transient error) /
 `Store.Withdraw` (the board reported the posting closed; takes the whole `Claimed`).
 `RunStats.Degraded` treats a parked or withdrawn attempt as healthy (the system correctly

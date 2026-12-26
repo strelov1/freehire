@@ -13,27 +13,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/strelov1/freehire/internal/ingest/screeninganswers"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-func insertScreeningAnswersIntegrationUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 func TestStore_GetReturnsNotFoundForAUserWithNoRecord(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
-	userID := insertScreeningAnswersIntegrationUser(t, pool, "screening-notfound@example.test")
+	userID := testdb.User(t, pool, "screening-notfound@example.test")
 	store := screeninganswers.New(screeninganswers.NewQueriesRepository(queries, pool))
 
 	_, err := store.Get(context.Background(), userID)
@@ -45,7 +33,7 @@ func TestStore_GetReturnsNotFoundForAUserWithNoRecord(t *testing.T) {
 func TestStore_UpdateCreatesThenPartiallyMergesOverARealDatabase(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
-	userID := insertScreeningAnswersIntegrationUser(t, pool, "screening-merge@example.test")
+	userID := testdb.User(t, pool, "screening-merge@example.test")
 	store := screeninganswers.New(screeninganswers.NewQueriesRepository(queries, pool))
 	ctx := context.Background()
 
@@ -98,7 +86,7 @@ func TestStore_UpdateCreatesThenPartiallyMergesOverARealDatabase(t *testing.T) {
 func TestStore_AuthorizedCountriesRoundTripThroughPostgresTextArray(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
-	userID := insertScreeningAnswersIntegrationUser(t, pool, "screening-countries@example.test")
+	userID := testdb.User(t, pool, "screening-countries@example.test")
 	store := screeninganswers.New(screeninganswers.NewQueriesRepository(queries, pool))
 	ctx := context.Background()
 
@@ -134,7 +122,7 @@ func TestStore_AuthorizedCountriesRoundTripThroughPostgresTextArray(t *testing.T
 func TestStore_ConcurrentUpdatesForTheSameUserDoNotLoseEachOthersFields(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
-	userID := insertScreeningAnswersIntegrationUser(t, pool, "screening-concurrent@example.test")
+	userID := testdb.User(t, pool, "screening-concurrent@example.test")
 	store := screeninganswers.New(screeninganswers.NewQueriesRepository(queries, pool))
 	ctx := context.Background()
 
@@ -220,7 +208,7 @@ func TestStore_ConcurrentUpdatesForTheSameUserDoNotLoseEachOthersFields(t *testi
 func TestStore_ClearWithdrawsAnswersOverARealDatabase(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
-	userID := insertScreeningAnswersIntegrationUser(t, pool, "screening-clear@example.test")
+	userID := testdb.User(t, pool, "screening-clear@example.test")
 	store := screeninganswers.New(screeninganswers.NewQueriesRepository(queries, pool))
 	ctx := context.Background()
 

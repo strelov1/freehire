@@ -3,7 +3,9 @@ package location
 import (
 	"strings"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // polishWorkModePhrases is the Polish counterpart of frenchWorkModePhrases, built from the
@@ -124,8 +126,8 @@ var polishSplitWeek = regexp.MustCompile(`\b[1-9]\d? ?% (?:zdalnie|zdalna|zdalne
 // polishWorkMode derives a work mode from Polish arrangement prose, "" when none of
 // polishWorkModePhrases is stated.
 func polishWorkMode(desc string) string {
-	text := strings.ReplaceAll(dropAccents(foldMarkup(desc)), "ł", "l")
-	if !containsAny(text, polishWorkModeTriggers) {
+	text := strings.ReplaceAll(normalize.DropMarks(foldMarkup(desc)), "ł", "l")
+	if !stringset.ContainsAny(text, polishWorkModeTriggers) {
 		return ""
 	}
 	// A choice of models or a split week is read before the remote list, whose "praca w

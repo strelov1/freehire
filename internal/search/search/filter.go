@@ -78,32 +78,19 @@ func Lte(attr string, n int) string {
 // NotIn builds `attr NOT IN [a, b, c]` excluding a set of numeric ids. An empty set yields
 // the empty string, so the caller adds no fragment (Meilisearch has no meaningful
 // "NOT IN []").
-func NotIn(attr string, ids []int64) string {
-	if len(ids) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString(attr)
-	b.WriteString(" NOT IN [")
-	for i, id := range ids {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString(strconv.FormatInt(id, 10))
-	}
-	b.WriteByte(']')
-	return b.String()
-}
+func NotIn(attr string, ids []int64) string { return idList(attr, " NOT IN [", ids) }
 
 // In builds `attr IN [a, b, c]` matching a set of numeric ids, the mirror of NotIn. An
 // empty set yields the empty string, like NotIn.
-func In(attr string, ids []int64) string {
+func In(attr string, ids []int64) string { return idList(attr, " IN [", ids) }
+
+func idList(attr, open string, ids []int64) string {
 	if len(ids) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(attr)
-	b.WriteString(" IN [")
+	b.WriteString(open)
 	for i, id := range ids {
 		if i > 0 {
 			b.WriteString(", ")

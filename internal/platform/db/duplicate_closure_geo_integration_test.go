@@ -443,7 +443,7 @@ func TestDuplicateClosureGeo_ACopyStillPlacesAPostingThatNamesNoPlace(t *testing
 	truncate(t, pool)
 
 	// The employer's posting says only that it is open anywhere, and "global" is not a place
-	// (jobview.geoPinned). The copy is then the only word on where the role is open, so it
+	// (enrich.GeoPinned). The copy is then the only word on where the role is open, so it
 	// widens the listing as before.
 	mustUpsert(t, q, closureRow("anywhere-employer", "fp-anywhere", nil, []string{"global"}, nil))
 	mustUpsert(t, q, boardCopy("anywhere-board", "fp-anywhere", []string{"in"}, []string{"apac"}, nil))

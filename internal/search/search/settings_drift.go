@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/meilisearch/meilisearch-go"
+
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // SettingsDrift reports how the LIVE jobs and companies indexes lag this binary's
@@ -40,14 +42,14 @@ func (c *Client) SettingsDrift(ctx context.Context) ([]string, error) {
 func diffSettings(indexUID string, live, want *meilisearch.Settings) []string {
 	var drift []string
 
-	liveSortable := toSet(live.SortableAttributes)
+	liveSortable := stringset.Of(live.SortableAttributes...)
 	for _, attr := range want.SortableAttributes {
 		if !liveSortable[attr] {
 			drift = append(drift, fmt.Sprintf("%s: sortable attribute %q not yet live", indexUID, attr))
 		}
 	}
 
-	liveFilterable := toSet(live.FilterableAttributes)
+	liveFilterable := stringset.Of(live.FilterableAttributes...)
 	for _, attr := range want.FilterableAttributes {
 		if !liveFilterable[attr] {
 			drift = append(drift, fmt.Sprintf("%s: filterable attribute %q not yet live", indexUID, attr))
@@ -61,12 +63,4 @@ func diffSettings(indexUID string, live, want *meilisearch.Settings) []string {
 	}
 
 	return drift
-}
-
-func toSet(xs []string) map[string]bool {
-	set := make(map[string]bool, len(xs))
-	for _, x := range xs {
-		set[x] = true
-	}
-	return set
 }
