@@ -318,7 +318,7 @@ var germanCategoryTable = []aliasEntry{
 	{"verkauf", "retail"},
 
 	// Finance, ahead of the office clerk.
-	{"-kreditsachbearbeiter", "finance"},
+	{"-kreditsachbearbeiter", "financial_services"},
 	{"-buchhalter", "finance"},
 	{"buchhaltung", "finance"},
 	{"-steuerberater", "finance"},
@@ -326,12 +326,23 @@ var germanCategoryTable = []aliasEntry{
 	{"-steuerfachangestellter", "finance"},
 	{"-steuerfachwirt", "finance"},
 	{"-wirtschaftsprüfer", "finance"},
-	{"-finanzberater", "finance"},
-	{"-finanzierungsberater", "finance"},
-	{"-vermögensberater", "finance"},
-	{"-anlageberater", "finance"},
-	{"-bankkaufmann", "finance"},
-	{"-bankkauffrau", "finance"},
+	{"-finanzberater", "financial_services"},
+	{"-finanzierungsberater", "financial_services"},
+	{"-vermögensberater", "financial_services"},
+	{"-anlageberater", "financial_services"},
+	{"-bankkaufmann", "financial_services"},
+	{"-bankkauffrau", "financial_services"},
+	{"-datenbankberater", categoryNone}, // a database consultant
+	{"-bankberater", "financial_services"},
+	{"-bankfachwirt", "financial_services"},
+	{"-bankier", "financial_services"},
+	{"-kreditanalyst", "financial_services"},
+	{"-kreditspezialist", "financial_services"},
+	{"-versicherungskaufmann", "financial_services"},
+	{"-versicherungskauffrau", "financial_services"},
+	{"-versicherungskaufleute", "financial_services"},
+	{"-versicherungsfachmann", "financial_services"},
+	{"-versicherungsfachfrau", "financial_services"},
 
 	// Law.
 	{"-rechtsanwaltsfachangestellte", "legal"},
@@ -408,6 +419,8 @@ var germanCategoryTable = []aliasEntry{
 	{"-verkaufsleiter", "sales"},
 	{"-agenturleiter", "sales"}, // an insurer's agency
 	{"-versicherungsvertreter", "sales"},
+	{"-versicherungsvermittler", "sales"},
+	{"-versicherungsberater", "sales"},
 	{"-handelsvertreter", "sales"},
 	{"-vertriebler", "sales"},
 	{"-makler", "sales"}, // Immobilienmakler, Versicherungsmakler

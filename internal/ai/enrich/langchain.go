@@ -119,6 +119,8 @@ func buildSystemPrompt(askGeo bool) string {
 	// category files the role itself: every posting implies one, so the null rule above
 	// exempts it (#4412).
 	enum("category (the role's job family; \"other\" only when none fits)", vocab.CategoryValues)
+	b.WriteString("  finance is a company's own books (accounting, audit, tax, treasury); financial_services is ")
+	b.WriteString("work in banking, insurance, payments, lending or investment. The role decides, not the employer.\n")
 
 	if askGeo {
 		// countries/regions are the only facets where the model may coin its own label
