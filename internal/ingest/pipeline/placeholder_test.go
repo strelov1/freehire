@@ -19,6 +19,14 @@ func TestPlaceholderTitle(t *testing.T) {
 		"DO NOT APPLY - TEST SC - 10.26.2026":  true,
 		"AC 1.7 test - please ignore this job": true,
 		"Test job- do not apply, eero":         true,
+		"<<ENTER DISPLAY JOB TITLE>> - copy":   true,
+		"<< Enter  the job title>>":            true,
+		">Stellenbezeichnung eintragen<":       true,
+		"<":                                    true,
+		"> - copy - copy":                      true,
+		"<> (W/M) - copy":                      true,
+		">> Fahrer (m/w/d) <<":                 false,
+		"Call Center Manager Job Title":        false,
 		"Test Engineer":                        false,
 		"Software Test Lead":                   false,
 		"Testing Specialist":                   false,
@@ -33,10 +41,11 @@ func TestPlaceholderTitle(t *testing.T) {
 	}
 }
 
-// The placeholder is refused before construction, with its own error, so the caller skips it.
+// The placeholder is refused before construction, with its own error, so the caller skips it. Its
+// title is read as visitors would see it, without the source's HTML codes.
 func TestNormalizeJobRefusesAPlaceholder(t *testing.T) {
 	e := sources.CompanyEntry{Company: "Nozomi Networks", Provider: "bamboohr", Board: "nozominetworks"}
-	_, err := normalizeJob(e, sources.Job{ExternalID: "22", Title: "Test Opening", Company: "Nozomi Networks"}, nil, false)
+	_, err := normalizeJob(e, sources.Job{ExternalID: "22", Title: "Test&nbsp;Opening", Company: "Nozomi Networks"}, nil, false)
 	if !errors.Is(err, errPlaceholderPosting) {
 		t.Fatalf("err = %v, want errPlaceholderPosting", err)
 	}

@@ -2,6 +2,26 @@ package normalize
 
 import "testing"
 
+func TestDecodeTextTurnsHTMLCodesIntoCharacters(t *testing.T) {
+	for in, want := range map[string]string{
+		"Business Development &amp; Growth":     "Business Development & Growth",
+		"French&lt;&gt;Kinyarwanda Interpreter": "French<>Kinyarwanda Interpreter",
+		"Employ&eacute; Polyvalent (H/F)":       "Employé Polyvalent (H/F)",
+		"Driver&#39;s Mate &#8211; Leeds":       "Driver's Mate – Leeds",
+		"Chef&nbsp;de&#xA0;partie":              "Chef de partie", // a no-break space becomes a plain one
+		"R&amp;amp;D Manager":                   "R&D Manager",    // encoded twice
+		"R&D Engineer":                          "R&D Engineer",
+		"AT&T Sales  Rep":                       "AT&T Sales  Rep", // no code, returned as it is
+		"HR &paralegal":                         "HR &paralegal",
+		"Smith &ltd; Driver":                    "Smith &ltd; Driver", // no such code, though "&lt" is one
+		"C&num;&semi; .NET":                     "C#; .NET",
+	} {
+		if got := DecodeText(in); got != want {
+			t.Errorf("DecodeText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestCleanTitleStripsFormatCharacters(t *testing.T) {
 	for in, want := range map[string]string{
 		"Rei\u00adni\u00adgungs\u00adkraft (m/w/d)": "Reinigungskraft (m/w/d)", // soft hyphen
