@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -52,9 +51,14 @@ func pageLimit(raw string, fallback, ceiling int) (int, error) {
 // sign strconv allows.
 var wholeNumber = regexp.MustCompile(`^\+?[0-9]+$`)
 
-// pageOffset clamps an offset into Postgres int4 (see pageParamsBounded).
+// pageOffset clamps an offset into Postgres int4 (see pageParamsBounded). The upper bound is an
+// if, not min: code scanning reads only a comparison as a bound, and without one it reports every
+// int32(offset) as an overflow.
 func pageOffset(offset int) int {
-	return min(max(offset, 0), math.MaxInt32)
+	if offset > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return max(offset, 0)
 }
 
 // contractPageBounded reads a contract operation's page params. The contract declares them
@@ -78,16 +82,12 @@ func contractPageWindowed(ctx context.Context, fallback, ceiling int) (limit, of
 
 // queryIntOr is Fiber's QueryInt over a parsed query: the first value, or fallback when it
 // is absent or not an integer.
-//
-// It is parsed at 32 bits, not by Atoi, so a value past int4 comes back already clamped to
-// MaxInt32 (ParseInt's ErrRange result) instead of as a 64-bit number that a later int32
-// conversion would wrap negative. That is the same value pageOffset clamps to.
 func queryIntOr(query url.Values, key string, fallback int) int {
-	n, err := strconv.ParseInt(query.Get(key), 10, 32)
-	if err != nil && !errors.Is(err, strconv.ErrRange) {
+	n, err := strconv.Atoi(query.Get(key))
+	if err != nil {
 		return fallback
 	}
-	return int(n)
+	return n
 }
 
 // pageParamsWindowed reads a documented list's page params, the limit by pageLimit, and
