@@ -79,14 +79,6 @@ func newTestCVOnline(f cvonlineHTTP) cvonline {
 	return s
 }
 
-func cvonlineByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestCVOnlineFetchReadsNewAndRefreshesSeen(t *testing.T) {
 	f := newCVOnlineFake(t)
 	s := newTestCVOnline(f)
@@ -95,7 +87,7 @@ func TestCVOnlineFetchReadsNewAndRefreshesSeen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	by := cvonlineByID(jobs)
+	by := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("want 3 jobs, got %d", len(jobs))
 	}
@@ -140,7 +132,7 @@ func TestCVOnlineKeepsBodylessPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, ok := cvonlineByID(jobs)["1677104"]
+	j, ok := jobsByID(jobs)["1677104"]
 	if !ok {
 		t.Fatal("posting whose text is an attached file was dropped")
 	}
@@ -203,7 +195,7 @@ func TestCVOnlinePublishedPostingWithoutEmployerIsUnreadable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := cvonlineByID(jobs)["1683926"]; !j.Unreadable || j.URL != page {
+	if j := jobsByID(jobs)["1683926"]; !j.Unreadable || j.URL != page {
 		t.Errorf("want the malformed published posting's unreadable marker, got %+v", j)
 	}
 }
