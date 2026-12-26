@@ -1,8 +1,8 @@
 // A one-at-a-time queue for writes that must each be built from the previous one's
 // result. `PUT /me/profile` replaces the whole profile row, so two claims issued a
 // moment apart would both assemble their payload from the same pre-claim skill list and
-// the second would silently drop the first. Queueing makes each write read the store
-// after its predecessor has applied.
+// the second would silently drop the first. Queueing makes each write read what its
+// predecessor saved.
 
 /** Create a queue. Each call runs its job only once every job queued before it has
  *  settled, and resolves (or rejects) with that job's own outcome. A failing job rejects

@@ -33,6 +33,10 @@ type Options<T> = {
   /** Told when `valid` refuses a value, on the timed save as well as on leaving the card,
    *  so a card that can mark the field at once does. */
   refused?: (value: T) => void;
+  /** What may be saved when an edit that failed is sent again, by Retry, the next save or on
+   *  leaving the card: somebody may have changed the same field since. Given what is stored, what
+   *  the edit was made on and what it makes of the stored value. */
+  resent?: (stored: T, from: T, made: T) => T;
 };
 
 export class TextAutosave<T> {
@@ -90,7 +94,7 @@ export class TextAutosave<T> {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     if (!this.#dirty) return true;
-    const { status, read, save, valid, refused } = this.#opts;
+    const { status, read, save, valid, refused, resent } = this.#opts;
     const next = read();
     if (valid && !valid(next)) {
       refused?.(next);
@@ -116,11 +120,13 @@ export class TextAutosave<T> {
         // Read as the save is sent: the one before it may have landed since.
         from = this.#agreed;
         let at = from;
-        for (const to of [...this.#unsure, next]) {
-          stored = withEdit(stored, at, to);
+        let made = stored;
+        for (const to of this.#unsure) {
+          made = withEdit(made, at, to);
           at = to;
         }
-        return stored;
+        if (resent) made = resent(stored, from, made);
+        return withEdit(made, at, next);
         // Not `await`, which the dev build stretches past the start of the next save.
       }).then(
         () => {
