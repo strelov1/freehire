@@ -1,3 +1,4 @@
+import { COUNTRY_ALIASES } from '#lib/facetCountries.js';
 import { countryLabel } from '#lib/facets.js';
 
 // Words a location line uses to state the work arrangement rather than a place. The card
@@ -16,22 +17,15 @@ const ARRANGEMENT_WORDS = new Set([
   '100% remote',
 ]);
 
-// Spellings of a country that are neither its ISO code nor the name the flag shows, but
-// that location lines use constantly: "New York, USA" must lose its "USA" the way
-// "Berlin, Germany" loses "Germany".
-const COUNTRY_ALIASES: Record<string, string[]> = {
-  us: ['usa', 'u.s.', 'u.s.a.', 'united states of america'],
-  gb: ['uk', 'u.k.'],
-};
-
 /**
  * The part of a posting's location line the browse card has not already said. The card
  * names the country beside its flag and the arrangement in a chip, so seven postings of
  * one employer in seven cities all read "Croatia" until opened (freehire#3894) — the city
  * is the only part missing. Strips the segments that repeat a shown country (by name,
- * code or common alias) or an arrangement word — including inside a trailing
- * parenthetical, so "Remote (US)" says nothing new while "Zagreb (Sesvete)" stays whole —
- * and returns null when nothing is left, so a bare "Remote" or "Germany" adds no caption.
+ * code or common alias: "New York, USA" loses its "USA") or an arrangement word —
+ * including inside a trailing parenthetical, so "Remote (US)" says nothing new while
+ * "Zagreb (Sesvete)" stays whole — and returns null when nothing is left, so a bare
+ * "Remote" or "Germany" adds no caption.
  */
 export function cardLocation(location: string | undefined, countries: string[] | undefined): string | null {
   const shown = new Set<string>(ARRANGEMENT_WORDS);

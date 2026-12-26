@@ -15,6 +15,7 @@ describe('cardLocation', () => {
     expect(cardLocation('JP - Sagamihara', ['jp'])).toBe('Sagamihara');
     expect(cardLocation('New York, USA', ['us'])).toBe('New York');
     expect(cardLocation('London, UK', ['gb'])).toBe('London');
+    expect(cardLocation('Istanbul, Turkey', ['tr'])).toBe('Istanbul');
   });
 
   it('drops the arrangement words the work-mode chip already states', () => {

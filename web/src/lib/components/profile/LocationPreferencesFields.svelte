@@ -6,7 +6,7 @@
   // the caller decides whether that means "buffer until Save" or "write it now".
   import { COUNTRY_OPTIONS, countryLabel, REGION_OPTIONS, WORK_MODE_OPTIONS } from '#lib/facets.js';
   import { searchCities } from '#lib/facetOptions.js';
-  import { buildLocationPreferences } from '#lib/profileLocation.js';
+  import { asksReach, asksRelocation, buildLocationPreferences } from '#lib/profileLocation.js';
   import type { DerivedLocation, LocationPreferences } from '#lib/types.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
@@ -41,10 +41,11 @@
   let remoteCountries = $state.raw<string[]>(value?.remote?.countries ?? []);
   // Where the user IS. Seeded from what they stated, falling back to what their CV was read
   // to say — so someone who has uploaded a CV confirms a fact rather than retyping it. The
-  // derivation only ever fills an UNSTATED field: a saved base always wins, and an ambiguous
-  // derivation (more than one country) offers nothing rather than guessing.
+  // derivation only ever fills an UNSTATED base: a saved one always wins, a country alone
+  // included, and an ambiguous derivation (more than one country) offers nothing rather than
+  // guessing.
   // svelte-ignore state_referenced_locally
-  const derived0 = derivedLocation;
+  const derived0 = value?.base?.country ? null : derivedLocation;
   const derivedCountry = (derived0?.countries.length === 1 ? derived0.countries[0] : '') ?? '';
   const derivedCity = (derived0?.cities.length === 1 ? derived0.cities[0] : '') ?? '';
   // svelte-ignore state_referenced_locally
@@ -62,42 +63,48 @@
 
   // "Where you're based": one combined search field (city + country in one pick, like a
   // maps-style autocomplete) instead of a country dropdown beside a separate city search
-  // — picking a result sets both at once. Mirrors CompanyPicker.svelte's typeahead pattern.
-  // svelte-ignore state_referenced_locally
-  let baseQuery = $state(
-    baseCity && baseCountry
-      ? `${baseCity}, ${countryLabel(baseCountry)}`
-      : baseCity || (baseCountry ? countryLabel(baseCountry) : ''),
-  );
+  // — picking a result sets both at once. The base changes only when a place is chosen or
+  // the field is left empty: half-typed text is not where anyone lives.
+  const baseText = () => [baseCity, baseCountry && countryLabel(baseCountry)].filter(Boolean).join(', ');
+  let baseQuery = $state(baseText());
   // Per instance — ProfileForm and the Location view can both be mounted.
   const baseId = $props.id();
   const baseInputId = `${baseId}-base`;
 
-  function onBaseInput() {
-    // Typing invalidates whatever was picked before — half a city/country pair is
-    // worse than none, so both clear together until a fresh pick lands.
-    if (baseCity || baseCountry) {
-      baseCity = '';
-      baseCountry = '';
-      emit();
-    }
-  }
-
-  function pickBase(row: { value: string; country: string }) {
-    baseCity = row.value;
-    baseCountry = row.country;
+  function setBase(city: string, country: string) {
+    baseCity = city;
+    baseCountry = country;
     emit();
   }
 
-  // Work format gates the two "where would you take work" sub-forms: remote reach shows
-  // only when Remote is accepted, relocation only for On-site/Hybrid. Hidden fields linger
-  // in local state (re-selecting the format restores the draft) but are not saved —
-  // buildLocationPreferences reads the same gates.
+  function onNoPlace() {
+    if (!baseQuery.trim() && (baseCity || baseCountry)) setBase('', '');
+    baseQuery = baseText();
+  }
+
+  // Work format gates the two "where would you take work" sub-forms (asksReach,
+  // asksRelocation). Hidden fields linger in local state (re-selecting the format restores
+  // the draft) but are not saved — buildLocationPreferences reads the same gates.
   //
   // The physical BASE is deliberately not among them — see buildLocationPreferences's doc
   // comment for why.
-  const wantsRemote = $derived(workModes.includes('remote'));
-  const wantsPhysical = $derived(workModes.includes('onsite') || workModes.includes('hybrid'));
+
+  // Whether an empty reach is an answer ("anywhere"). For someone who opened the card with
+  // physical work only it was never asked, until they edit it.
+  // svelte-ignore state_referenced_locally
+  let reachStated = asksReach(workModes) || remoteRegions.length > 0 || remoteCountries.length > 0;
+
+  function toggleFormat(mode: string) {
+    workModes = toggleIn(workModes, mode);
+    // Physical work was bounded by home. Dropping the last format must not open the search
+    // to the whole world, so the reach starts there. With no home known it starts empty, and
+    // from here on the card shows it, so it counts as answered.
+    if (workModes.length === 0 && !reachStated) {
+      if (baseCountry) remoteCountries = [baseCountry];
+      reachStated = true;
+    }
+    emit();
+  }
 
   function toggleIn(list: string[], v: string): string[] {
     return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -129,7 +136,12 @@
 {#snippet regionPills(selected: string[], onToggle: (v: string) => void)}
   <div class="flex flex-wrap gap-1.5">
     {#each REGION_OPTIONS as opt (opt.value)}
-      <button type="button" onclick={() => onToggle(opt.value)} class={pillCls(selected.includes(opt.value))}>
+      <button
+        type="button"
+        aria-pressed={selected.includes(opt.value)}
+        onclick={() => onToggle(opt.value)}
+        class={pillCls(selected.includes(opt.value))}
+      >
         {opt.label}
       </button>
     {/each}
@@ -163,10 +175,8 @@
       {#each WORK_MODE_OPTIONS as opt (opt.value)}
         <button
           type="button"
-          onclick={() => {
-            workModes = toggleIn(workModes, opt.value);
-            emit();
-          }}
+          aria-pressed={workModes.includes(opt.value)}
+          onclick={() => toggleFormat(opt.value)}
           class={pillCls(workModes.includes(opt.value))}
         >
           {opt.label}
@@ -185,28 +195,29 @@
       id={baseInputId}
       bind:value={baseQuery}
       placeholder={s.cityOrCountry}
-      onInput={onBaseInput}
-      onPick={pickBase}
+      home={baseCountry}
+      onPick={(place) => setBase(place.city, place.country)}
+      {onNoPlace}
     />
   </div>
 
-  {#if workModes.length === 0}
-    <span class="text-xs text-muted-foreground">{s.pickFormatFirst}</span>
-  {/if}
-
-  <!-- Remote reach — only relevant once Remote is accepted. -->
-  {#if wantsRemote}
+  <!-- How far work may be: remote work's reach, or any work's while no format is picked. -->
+  {#if asksReach(workModes)}
     <div class="flex flex-col gap-1.5">
-      <span class="text-xs font-medium text-muted-foreground">{s.remoteReach}</span>
+      <span class="text-xs font-medium text-muted-foreground">
+        {workModes.length === 0 ? s.anyFormatReach : s.remoteReach}
+      </span>
       {@render geoReach(
         remoteRegions,
         (v) => {
           remoteRegions = toggleIn(remoteRegions, v);
+          reachStated = true;
           emit();
         },
         remoteCountries,
         (v) => {
           remoteCountries = toggleIn(remoteCountries, v);
+          reachStated = true;
           emit();
         },
       )}
@@ -214,7 +225,7 @@
   {/if}
 
   <!-- Relocation — only meaningful for someone who would take physical work. -->
-  {#if wantsPhysical}
+  {#if asksRelocation(workModes)}
     <div class="flex flex-col gap-2">
       <label class="flex items-center gap-2 text-sm">
         <input
