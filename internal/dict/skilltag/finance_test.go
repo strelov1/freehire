@@ -37,6 +37,7 @@ func TestParse_FinanceCraft(t *testing.T) {
 		{"Credit appraisal of SME borrowers.", "credit-risk"},
 		{"Build credit scorecards.", "credit-risk"},
 		{"Commercial underwriting authority.", "underwriting"},
+		{"Assess each driving record during underwriting.", "underwriting"},
 		{"Loan processing from application to closing.", "lending"},
 		{"Loan servicing and escrow.", "lending"},
 		{"Residential mortgage lending.", "mortgage-lending"},
@@ -122,7 +123,12 @@ func TestParse_FinanceBoilerplateIsNoSkill(t *testing.T) {
 
 // On a CV the bare words are work the person did, not an employer's pitch.
 func TestParse_DigitalTransformationOnACV(t *testing.T) {
-	for _, text := range []string{"Skills: Digital Transformation, Payments", "led digital transformation of the branch network"} {
+	for _, text := range []string{
+		"Skills: Digital Transformation, Payments",
+		"led digital transformation of the branch network",
+		"Digital transformation of the branch network",
+		"DIGITAL TRANSFORMATION",
+	} {
 		if got := Parse(text, WithResumeAcronyms()); !slices.Contains(got, "digital-transformation") {
 			t.Errorf("Parse(%q) on a CV = %v, want digital-transformation", text, got)
 		}
@@ -139,6 +145,7 @@ func TestParse_InterbankSwift(t *testing.T) {
 		{"Java services for SEPA, RTGS and SWIFT.", network, language},
 		{"Payments operations in SWIFT, with SQL. Ensure swift resolution of cases.", network, language},
 		{"Java developer for cross-border & Swift payments.", network, language},
+		{"Java services for SWIFT messaging.", network, language},
 		{"Swift, Kotlin and Java for our payments app.", language, network},
 		{"IOS DEVELOPER: SWIFT, XCODE. Build the payments app.", language, network},
 		{"Senior Swift engineer, SwiftUI, card payments.", language, network},
@@ -147,6 +154,16 @@ func TestParse_InterbankSwift(t *testing.T) {
 		got := Parse(tc.text)
 		if !slices.Contains(got, tc.want) || slices.Contains(got, tc.not) {
 			t.Errorf("Parse(%q) = %v, want %q and not %q", tc.text, got, tc.want, tc.not)
+		}
+	}
+}
+
+// A text may name the network and the language: both count.
+func TestParse_InterbankSwiftBesideTheLanguage(t *testing.T) {
+	const text = "Use the SWIFT programming language and Java to integrate SWIFT payments."
+	for _, want := range []string{"payment-systems", "swift"} {
+		if got := Parse(text); !slices.Contains(got, want) {
+			t.Errorf("Parse(%q) = %v, want it to contain %q", text, got, want)
 		}
 	}
 }

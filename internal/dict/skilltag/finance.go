@@ -1,10 +1,6 @@
 package skilltag
 
-import (
-	"strings"
-
-	"github.com/strelov1/freehire/internal/platform/regexp"
-)
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // financePhraseAliases is the craft of banks, payment companies, investors and insurers, and the
 // finance words an executive's CV carries ("P&L", "M&A", "FP&A"). Each spelling was counted in
@@ -77,7 +73,7 @@ var financePhraseAliases = []phraseAlias{
 	{"mobile wallet", "payment-systems"}, {"mobile wallets", "payment-systems"},
 	{"e-wallet", "payment-systems"}, {"e-wallets", "payment-systems"},
 	{"ewallet", "payment-systems"}, {"ewallets", "payment-systems"},
-	// The bare "SWIFT" needs its capitals and a payments context: see maskInterbankSwift.
+	// The bare "SWIFT" needs its capitals and a payments context: see casedContextPhrases.
 	{"swift payment", "payment-systems"}, {"swift payments", "payment-systems"},
 	{"swift message", "payment-systems"}, {"swift messages", "payment-systems"},
 	{"swift messaging", "payment-systems"},
@@ -245,28 +241,16 @@ var financePhraseAliases = []phraseAlias{
 var (
 	fraudNoticeRE         = regexp.MustCompile(`\bfraud[-_\s]+prevention[-_\s]+notice\b|\bfraud[-_\s]+detection,?[-_\s]+to[-_\s]+verify[-_\s]+applicant`)
 	capitalMarketsMottoRE = regexp.MustCompile(`\b(?:trust|confidence)[-_\s]+in[-_\s]+(?:the[-_\s]+)?capital[-_\s]+markets\b`)
-	drivingRecordRE       = regexp.MustCompile(`\bdriving[-_\s]+record\b[^.\n]{0,40}\bunderwriting\b`)
+	drivingRecordRE       = regexp.MustCompile(`\bdriving[-_\s]+record\b[^.\n]{0,40}\bunderwriting[-_\s]+(?:standards|guidelines|requirements|criteria)\b`)
 )
 
-// swiftNetworkRE is the interbank network SWIFT: in capitals, or beside what it carries.
-var swiftNetworkRE = regexp.MustCompile(`\bSWIFT\b|\b[Ss]wift[-_\s]+(?:payments?|messag(?:es?|ing)|transfers|network)\b`)
-
-// swiftPaymentsContextRE and appleContextRE decide what "SWIFT" in capitals names. An iOS posting
-// may shout the language's name, and a bank's app team writes about payments too.
+// The interbank network SWIFT against the programming language Swift (casedContextPhrases). In
+// capitals it needs payments words in the text; in title case, right after it, what the network
+// carries. An iOS posting may shout the language's name, and a bank's app team writes about payments
+// too, so a text that names Apple's tools, Kotlin or the language as such always means the language.
 var (
-	swiftPaymentsContextRE = regexp.MustCompile(`(?i)\b(?:payments?|iso[-_\s]*20022|sepa|rtgs|correspondent[-_\s]+bank(?:s|ing)?|wire[-_\s]+transfers?|trade[-_\s]+finance|letters?[-_\s]+of[-_\s]+credit|remittances?|settlements?)\b`)
-	appleContextRE         = regexp.MustCompile(`(?i)\b(?:ios|xcode|swiftui|uikit|objective[-_\s]*c|kotlin)\b`)
+	paymentsContextRE = regexp.MustCompile(`(?i)\b(?:payments?|iso[-_\s]*20022|sepa|rtgs|correspondent[-_\s]+bank(?:s|ing)?|wire[-_\s]+transfers?|trade[-_\s]+finance|letters?[-_\s]+of[-_\s]+credit|remittances?|settlements?|swift[-_\s]+(?:messag(?:es?|ing)|transfers|network))\b`)
+	appleContextRE    = regexp.MustCompile(`(?i)\b(?:ios|xcode|swiftui|uikit|objective[-_\s]*c|kotlin|swift[-_\s]+(?:programming|language))\b`)
+	swiftMessageRE    = regexp.MustCompile(`\bSwift[-_\s]+(?:payments?|messag(?:es?|ing)|transfers|network)\b`)
+	swiftNetworkRE    = regexp.MustCompile(`\bSWIFT\b|\b[Ss]wift[-_\s]+(?:payments?|messag(?:es?|ing)|transfers|network)\b`)
 )
-
-// maskInterbankSwift blanks the network's name, so that the word pass does not read it as the
-// programming language. ok says whether the text names the network.
-func maskInterbankSwift(cased string) (masked string, ok bool) {
-	// Few descriptions hold the word at all, and looking for it is far cheaper than the patterns.
-	if !strings.Contains(cased, "SWIFT") && !strings.Contains(cased, "wift") {
-		return cased, false
-	}
-	if !swiftNetworkRE.MatchString(cased) || appleContextRE.MatchString(cased) || !swiftPaymentsContextRE.MatchString(cased) {
-		return cased, false
-	}
-	return swiftNetworkRE.ReplaceAllString(cased, " "), true
-}

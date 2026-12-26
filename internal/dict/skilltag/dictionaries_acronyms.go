@@ -3,6 +3,7 @@ package skilltag
 import (
 	"slices"
 
+	"github.com/strelov1/freehire/internal/dict/wordmatch"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -203,9 +204,11 @@ var resumeAcronyms = map[string]string{
 	"Retool":         "retool",
 	"Product Design": "product-design",
 	// A consultancy's or a vendor's pitch in half of the postings that say it (financePhraseAliases);
-	// on a CV it is work the person did, written in either case.
+	// on a CV it is work the person did, in a skill list, a sentence or a heading.
 	"Digital Transformation": "digital-transformation",
+	"Digital transformation": "digital-transformation",
 	"digital transformation": "digital-transformation",
+	"DIGITAL TRANSFORMATION": "digital-transformation",
 }
 
 // categoryScopedAcronym pairs a canonical with the job categories it may resolve for (see
@@ -266,11 +269,26 @@ type casedContextPhrase struct {
 	surface, canonical string
 	// requiresContext is matched against the case-preserved text (the acronym pass's input).
 	requiresContext *regexp.Regexp
+	// excludesContext, when set, is the context in which the same capitals name something else.
+	excludesContext *regexp.Regexp
+	// hides, when set, is erased from what the word pass reads once the surface has resolved: the
+	// same letters are another skill's word alias.
+	hides *regexp.Regexp
+}
+
+// matches reports whether the case-preserved text carries the surface as a word, in its context.
+func (p casedContextPhrase) matches(cased string) bool {
+	return wordmatch.Contains(cased, p.surface, wordmatch.UnicodeBoundary) &&
+		p.requiresContext.MatchString(cased) &&
+		(p.excludesContext == nil || !p.excludesContext.MatchString(cased))
 }
 
 // casedContextPhrases: "Cursor" is a bare capitalised word, unlike the lowercase phrases above
 // ("cursor ide") that already resolve it unconditionally.
 var casedContextPhrases = []casedContextPhrase{
-	{"Cursor", "cursor", besideAnotherCodingTool},
-	{"Make", "make-com", besideAnotherAutomationTool},
+	{surface: "Cursor", canonical: "cursor", requiresContext: besideAnotherCodingTool},
+	{surface: "Make", canonical: "make-com", requiresContext: besideAnotherAutomationTool},
+	// The interbank network SWIFT, which the word pass would read as the programming language.
+	{surface: "SWIFT", canonical: "payment-systems", requiresContext: paymentsContextRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
+	{surface: "Swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
 }

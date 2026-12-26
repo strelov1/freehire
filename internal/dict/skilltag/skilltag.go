@@ -399,19 +399,19 @@ func Parse(text string, opts ...Option) []string {
 	// carries no punctuation, so the dotted/hyphenated-suffix guard has nothing to
 	// protect here.
 	cased := stripMarkup(text)
+	// What the word pass reads: cased, less the surfaces that a context phrase hides from it.
+	wordCased := cased
 	for _, p := range casedContextPhrases {
 		// A capital is a fact here, not a preference: "cursor" lowercase is the pointer.
-		if strings.Contains(cased, p.surface) && p.requiresContext.MatchString(cased) {
-			strong[p.canonical] = struct{}{}
+		if !p.matches(cased) {
+			continue
+		}
+		addCanonical(p.canonical, strong, standalone)
+		if p.hides != nil {
+			wordCased = p.hides.ReplaceAllString(wordCased, " ")
 		}
 	}
 	matchAcronyms(cased, sharedAcronyms, strong, standalone)
-	// The interbank network SWIFT is hidden from the word pass, which knows only the programming
-	// language of that name.
-	wordCased, network := maskInterbankSwift(cased)
-	if network {
-		addCanonical("payment-systems", strong, standalone)
-	}
 	if o.resumeAcronyms {
 		matchAcronyms(cased, resumeAcronyms, strong, standalone)
 	}
@@ -454,7 +454,7 @@ func Parse(text string, opts ...Option) []string {
 	// however often it recurs.
 	lowercaseOnly := map[string]bool{}
 	wordNorm := norm
-	if network {
+	if wordCased != cased {
 		wordNorm = normalize(maskIndustrialAPI(wordCased))
 	}
 	for _, tok := range wordTokens(wordNorm) {

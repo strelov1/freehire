@@ -374,7 +374,7 @@ export const SKILL_ALIASES = {
   'digital-asset-management': ['digital asset management'],
   'digital-banking': ['digital banking', 'internet banking', 'mobile banking', 'online banking'],
   'digital-forensics': ['digital forensics'],
-  'digital-transformation': ['Digital Transformation', 'digital transformation', 'digital transformation program', 'digital transformation programme', 'digital transformation programmes', 'digital transformation programs', 'digital transformation project', 'digital transformation projects', 'digital transformation roadmap', 'digital transformation strategy', 'lead digital transformation', 'leading digital transformation'],
+  'digital-transformation': ['DIGITAL TRANSFORMATION', 'Digital Transformation', 'Digital transformation', 'digital transformation', 'digital transformation program', 'digital transformation programme', 'digital transformation programmes', 'digital transformation programs', 'digital transformation project', 'digital transformation projects', 'digital transformation roadmap', 'digital transformation strategy', 'lead digital transformation', 'leading digital transformation'],
   'dimensional-modeling': ['dimensional modeling', 'dimensional modelling', 'modelado dimensional', 'modelagem dimensional', 'modelisation dimensionnelle', 'modélisation dimensionnelle'],
   'dirx': ['dirx', 'dirx directory', 'dirx identity'],
   'disaster-recovery': ['disaster recovery'],
