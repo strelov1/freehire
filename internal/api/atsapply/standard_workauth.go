@@ -67,8 +67,12 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 	// "No" takes both sides known, and no other country of the question on the list: "in the US or
 	// Canada?" on a posting in the US is not a "no" from a candidate who may work in Canada.
 	notListed := len(authorized) > 0 && len(asked) > 0 && !listed && !slices.ContainsFunc(named, onList)
-	// "In the US or Canada" takes one of them, "in the US and Canada" takes both.
-	everywhere := !slices.ContainsFunc(andWord.Split(sentence, -1), func(part string) bool {
+	// "In the US, Canada or Mexico" takes one of them, "in the US, Canada and Mexico" takes each.
+	between := andWord
+	if !orWord.MatchString(sentence) {
+		between = andOrComma
+	}
+	everywhere := !slices.ContainsFunc(between.Split(sentence, -1), func(part string) bool {
 		countries := countriesNamedBy(part)
 		return len(countries) > 0 && !slices.ContainsFunc(countries, onList)
 	})
@@ -93,7 +97,8 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 }
 
 var (
-	andWord = regexp.MustCompile(`(?i)\s(?:and|&)\s`)
+	andWord    = regexp.MustCompile(`(?i)\s(?:and|&)\s`)
+	andOrComma = regexp.MustCompile(`(?i)\s(?:and|&)\s|,`)
 	// Whether an employer has to sponsor them is for the candidate to say. Whether they need a visa or a
 	// permit at all follows from their list of countries too.
 	employerSupport = regexp.MustCompile(`(?i)\b(?:sponsor|support|assist|help|petition|immigration case)`)
@@ -116,7 +121,7 @@ func sponsorshipAnswers(label string, answers map[string]string, facts Facts) bo
 }
 
 // employerName is two capitals or more after a word that leads to an employer: "for US Mobile Inc".
-var employerName = regexp.MustCompile(`\b(?:for|at|by|with|from)(?: \p{Lu}[\pL\d&'’-]*){2,}`)
+var employerName = regexp.MustCompile(`\b(?:for|at|by|with)(?: \p{Lu}[\pL\d&'’-]*){2,}`)
 
 // countriesNamedBy returns the countries a question names, without the one in an employer's name:
 // "authorized to work in Canada for US Mobile Inc" is about Canada.
@@ -151,7 +156,8 @@ var (
 	leadingYesNo = regexp.MustCompile(`(?i)^\W*(?:yes|no)\b\W*`)
 	// "No, I am not authorized to work in the US without sponsorship" says that it is needed.
 	deniesRight = regexp.MustCompile(`(?i)(?:\bnot|n['’]t) (?:\w+ ){0,3}?(?:authori[sz]ed|eligible|entitled|permitted|allowed|able|have|hold|possess)\b`)
-	claimsRight = regexp.MustCompile(`(?i)\bi(?: am|['’]m| have| hold)\b (?:\w+ ){0,3}?(?:authori[sz]|eligib|entitle|permi|allowed|right)`)
+	claimsRight = regexp.MustCompile(`(?i)\bi(?: am|['’]m| have| hold)\b (?:\w+ ){0,3}?(?:authori[sz]|eligib|entitle|permi|allowed|right)` +
+		`|^\W*(?:(?:yes|no)\b\W*)?i can (?:(?:legally|lawfully|currently|now) ){0,2}work\b`)
 	statesRight = regexp.MustCompile(`(?i)\b(?:authori[sz]|eligib|entitle|permit|allowed|right|legal|lawful|can work|able to work)`)
 )
 

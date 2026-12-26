@@ -78,7 +78,8 @@ var identityTokens = []string{
 // never guessed or drafted, only taken from a fact the candidate stated (see
 // labelAnswerKeyFor's visa_sponsorship_needed case) or left to park.
 func isSensitiveLabel(label string) bool {
-	return containsAnyTerm(label, sensitiveTerms) || containsAnyTerm(label, identityTerms) ||
+	return containsAnyTerm(label, sensitiveTerms) || containsAnyTerm(strings.ReplaceAll(label, "-", " "), sensitiveTerms) ||
+		containsAnyTerm(label, identityTerms) ||
 		containsAnyWord(label, identityTokens) || containsAnyWholePhrase(label, standingPhrases)
 }
 

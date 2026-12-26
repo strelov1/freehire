@@ -52,6 +52,7 @@ func TestIsSensitiveLabel_CatchesCitizenshipAndImmigrationStanding(t *testing.T)
 		"Do you require a work pass to work in Singapore?",
 		"Work Status",
 		"What is your immigration status for the Cayman Islands?",
+		"What is your immigration-status?",
 		"Are you able to work in the United States?",
 		"Are you currently on OPT or CPT?",
 		"Are you currently in a period of Optional Practical Training (OPT)?",

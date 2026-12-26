@@ -25,6 +25,7 @@ func TestReadWorkAuthQuestion(t *testing.T) {
 			"For Snowflake to anticipate possible immigration timelines and obligations, could you confirm you are currently authorized to work in the country to which you are applying?",
 			"Are you authorized to work lawfully in the United States for Cirque du Soleil Entertainment Group?",
 			"Have you the necessary legal permissions to work?",
+			"Are you legally authorized to work in the United States?Please answer Yes or No.",
 		},
 		asksSponsorship: {
 			"Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status)?",
@@ -36,6 +37,8 @@ func TestReadWorkAuthQuestion(t *testing.T) {
 			"Do you require permission to work in the UK?",
 			"Will you need employer support (such as visa sponsorship) now or in the future to work in this role?",
 			"Will you now or in the future require N26 to commence an immigration case in order to employ you?",
+			"If you're not a US citizen, will you require sponsorship?",
+			"Do you now, and will you in the future, require sponsorship to work in the United States?",
 		},
 		asksUnsponsored: {
 			"Are you authorized to work in the United States without sponsorship?",
@@ -70,12 +73,16 @@ func TestReadWorkAuthQuestion(t *testing.T) {
 			"Are you authorized to work in the US with TS/SCI Clearance?",
 			"Are you a US citizen and will you require sponsorship?",
 			"Will you require sponsorship, and Are you authorized to work in the US?",
+			"Will you require sponsorship and are you a US citizen?",
+			"Are you currently located in Singapore and do you require sponsorship",
+			"Do you have a valid work permit to work in UK currently and will you need sponsorship in the future?",
 			"Are you authorized to work in a country other than the United States?",
 			"Please confirm that you are not authorized to work in the US without sponsorship",
 			// What follows the question turns it, or tells those on a visa how to answer.
 			"Are you authorized to work in the US without sponsorship? Answer No if you are on any visa.",
 			"Will you now or in the future require Appian to sponsor you? (Please note that if you are in F-1 OPT/STEM OPT, H-4 EAD, etc. you must answer YES to this question).",
 			"Do you have the right to work in the UK? Without requiring sponsorship",
+			"Are you authorized to work in the US? Answer No if you require employer sponsorship.",
 			"Are you legally authorized to work in the country in which this position is posted? (Answer Yes if you are a citizen. Answer No if you are on any visa.)",
 			// A region is no country, and no list of its countries is kept.
 			"Are you authorized to work in North America?",
@@ -107,6 +114,9 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		inBoth      = "Are you legally allowed to work in both the US and Canada?"
 		usMobileCA  = "Are you authorized to work lawfully in Canada for US Mobile Inc?"
 		usMobileUS  = "Are you authorized to work lawfully in the US for US Mobile Inc?"
+		inEach      = "Are you authorized to work in the US, Canada and Mexico?"
+		inOneOf     = "Are you authorized to work in the US, Canada or Mexico?"
+		atAirport   = "Are you authorized to work from Hong Kong International Airport?"
 		policyFirst = "We are an equal opportunity employer. Are you authorized to work in the US without visa sponsorship?"
 	)
 	cases := []struct {
@@ -132,9 +142,13 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		{inBoth, "us", "US", "", ""},
 		{inBoth, "us", "US,CA", "", "1"},
 		{inBoth, "us", "BR", "", "0"},
+		{inEach, "us", "US,MX", "", ""},
+		{inEach, "us", "US,CA,MX", "", "1"},
+		{inOneOf, "us", "US,MX", "", "1"},
 		// A country in the employer's name is not the one asked about.
 		{usMobileCA, "us", "US", "", "0"},
 		{usMobileUS, "us", "US", "", "1"},
+		{atAirport, "us", "US", "", "0"},
 		// Puerto Rico is a part of the United States.
 		{here, "pr", "US", "", "1"},
 
@@ -211,6 +225,7 @@ func TestResolve_SponsorshipStatement(t *testing.T) {
 		noRight     = "Yes, I do not have the right to work in the US without sponsorship"
 		rightAndNo  = "I am legally authorized to work in the US and require employer sponsorship."
 		national    = "I am a national of the United States with full right to work"
+		canAndNeed  = "I can legally work in the US, but require sponsorship"
 	)
 	for _, tc := range []struct{ label, first, second, list, needs, want string }{
 		{require, needsVisa, citizen, "US", "no", ""},
@@ -228,6 +243,8 @@ func TestResolve_SponsorshipStatement(t *testing.T) {
 		{require, rightAndNo, authorized, "BR", "yes", ""},
 		{require, rightAndNo, authorized, "US", "yes", rightAndNo},
 		{require, needsVisa, national, "US", "no", ""},
+		{require, canAndNeed, authorized, "BR", "yes", ""},
+		{require, canAndNeed, authorized, "US", "yes", canAndNeed},
 	} {
 		field := MergedField{ID: "question_1", Label: tc.label, Kind: "select", Required: true, Options: []applyform.Option{
 			{Label: tc.first, Value: tc.first}, {Label: tc.second, Value: tc.second},

@@ -34,8 +34,9 @@ var (
 	// A question and the note that narrows it: "...in the UK? (without a visa or sponsorship)".
 	askedSentence = regexp.MustCompile(`(?i)([^?]*[\pL\d][^?]*)\?+(\s*\(without\b[^)]*\))?`)
 	sentenceEnd   = regexp.MustCompile(`[.!]\s+[\p{Lu}\d*"“(]`)
-	// What stands after a plain question and turns it: "... in the UK? Without requiring sponsorship".
-	turnedAfter = regexp.MustCompile(`(?i)\?[^?]*(?:\bwithout\b|\bnot (?:need|require)\b)`)
+	// What stands after a plain question and turns it: "... in the UK? Without requiring sponsorship",
+	// "... Answer No if you require sponsorship".
+	turnedAfter = regexp.MustCompile(`(?i)\?[^?]*(?:\bwithout\b|\bnot (?:need|require)\b|\b(?:answer|select|mark|indicate|choose|respond)\w*\W+no\W+(?:if|when)\b)`)
 	howToAnswer = regexp.MustCompile(`(?i)\b(?:answer|select|mark|indicate|choose|respond)\w*\b[^?]{0,60}?\b(?:yes|no)\b`)
 	onVisa      = regexp.MustCompile(`(?i)\b(?:f-?1|j-?1|h-?1-?b1?|h-?4|tn|opt|cpt|ead|non-?immigrant|international candidate|already on one)\b` +
 		`|\b(?:on|hold|have|under|your) (?:[\w/-]+ ){0,4}?(?:visas?|permit)\b`)
@@ -65,8 +66,10 @@ var (
 	needsSupport  = regexp.MustCompile(`(?i)\b(?:need|requir|necess|seek)\w*[^?]{0,120}?\b(?:sponsor|visa|permit|immigration (?:case|petition|support|assistance|help))` +
 		`|\b(?:need|require) (?:\w+ ){0,4}?(?:authori[sz]ation|permission)\b` +
 		`|\bhave to\b[^?]{0,40}?\bsponsor|\b(?:depend\w*|rel(?:y|ies|iant)) (?:up)?on\b[^?]{0,60}?\b(?:sponsor|visa)`)
-	// "Are you authorized to work in the US, and will you require sponsorship?"
-	authorizedFirst = regexp.MustCompile(`(?i)\b(?:are|do) you\b[^?]{0,40}?\b(?:authori[sz]ed|eligible|entitled|right to work|citizen|resident|green card)\b`)
+	// Another question before the one about sponsorship ("Are you authorized to work in the US, and will
+	// you require sponsorship?") or after it ("... and are you a US citizen?").
+	askedFirst = regexp.MustCompile(`(?i)\b(?:are|do) you\b[^?]{0,40}?\b(?:authori[sz]ed|eligible|entitled|right to work|citizen|resident|green card|located|based|permit)\b`)
+	askedNext  = regexp.MustCompile(`(?i)\band (?:are|do|have) you\b`)
 	// A right that depends on nobody and does not end.
 	lastingRight = regexp.MustCompile(`(?i)\b(?:any|all|every) (?:\w+ ){0,2}?(?:employers?|company)\b|\bpermanently\b|\bpermanent (?:basis|right|work|legal|authori[sz])\w*|\bindefinite(?:ly)?\b|\bon-?going\b|\b(?:in|and)(?: the)? future\b`)
 
@@ -140,7 +143,7 @@ func workAuthAskOf(sentence string) workAuthAsk {
 			return asksUnsponsored
 		}
 		if at := needsSupport.FindStringIndex(sentence); at != nil {
-			if first := authorizedFirst.FindStringIndex(sentence); first != nil && first[1] <= at[0] {
+			if first := askedFirst.FindStringIndex(sentence); first != nil && first[1] <= at[0] || askedNext.MatchString(sentence[at[0]:]) {
 				return asksSomethingElse
 			}
 			return asksSponsorship

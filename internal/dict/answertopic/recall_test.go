@@ -13,6 +13,7 @@ func TestRecallable_RefusesWorkAuthorizationOnly(t *testing.T) {
 		"Are you legally entitled to work in Australia?",
 		"Are you legally allowed to work in the country where this job is located?",
 		"Are you able to legally work in the United States without restrictions?",
+		"Are you allowed to work here?",
 		"Working Rights",
 		"Do you require immigration support either now OR in the future?",
 		"What is your current right-to-work status?",
