@@ -16,6 +16,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/ingest/directapply"
 	"github.com/strelov1/freehire/internal/ingest/employer"
+	"github.com/strelov1/freehire/internal/ingest/moderation"
 	"github.com/strelov1/freehire/internal/job/job"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -99,11 +100,12 @@ func (h *employerHandlers) register(api fiber.Router, mw middleware, contract fi
 
 // employerError maps the employer package's sentinels, plus the accounts code-flow
 // sentinels ConfirmClaim/Claim can surface (same shape as recoveryError), onto HTTP
-// statuses. employer.ErrInvalid carries a user-facing message for the 400 body; anything
-// else falls through to RenderError as a 500.
+// statuses. employer.ErrInvalid, and moderation.ErrInvalid from the checks a vacancy shares
+// with a moderator's posting, carry a user-facing message for the 400 body; anything else
+// falls through to RenderError as a 500.
 func employerError(err error) error {
 	switch {
-	case errors.Is(err, employer.ErrInvalid):
+	case errors.Is(err, employer.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	case errors.Is(err, employer.ErrPublicWebmailDomain):
 		return fiber.NewError(fiber.StatusForbidden, "work email must be at a company domain, not a public email provider")
