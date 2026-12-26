@@ -37,7 +37,11 @@ export default async function drive({ panel, show, shot, sleep, person }) {
   await page.fill('#f5', '+34 600 000 000');
   await page.fill('#f6', '7');
   // One answer to keep: the years. The other person's number is not one.
-  await panel.sees('Save my answers (1)');
+  await panel.press('Save my answers (1)');
+  await panel.sees('Save to your profile');
+  const [, offered] = (await panel.text()).split('Save to your profile');
+  assert.match(offered, /años de experiencia/);
+  assert.doesNotMatch(offered, /emergencia/);
   await shot('1-double-press');
 
   page = await show(FORM, `${JOB}/2`);

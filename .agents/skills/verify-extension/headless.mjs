@@ -84,12 +84,17 @@ async function openPanel(context) {
     waiting.get(id)?.(error ? { error } : result);
     waiting.delete(id);
   };
+  // A closed panel answers nothing more: fail the call instead of waiting for it.
+  const closed = new Promise((_, fail) => {
+    socket.onclose = () => fail(new Error('the side panel closed'));
+  });
+  closed.catch(() => {});
   let calls = 0;
-  const send = (method, params = {}) =>
-    new Promise((done) => {
-      waiting.set(++calls, done);
-      socket.send(JSON.stringify({ id: calls, method, params }));
-    });
+  const send = (method, params = {}) => {
+    const answer = new Promise((done) => waiting.set(++calls, done));
+    socket.send(JSON.stringify({ id: calls, method, params }));
+    return Promise.race([answer, closed]);
+  };
   const read = async (expression) =>
     (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
   const text = () => read('document.body.innerText');
@@ -122,7 +127,6 @@ async function openPanel(context) {
 
 async function run(journeys) {
   const evidence = process.env.VERIFY_EVIDENCE ?? mkdtempSync(join(tmpdir(), 'verify-extension-'));
-  const profile = mkdtempSync(join(tmpdir(), 'verify-extension-profile-'));
   const extension = join(ROOT, 'extension');
   if (!existsSync(join(extension, 'node_modules'))) {
     execFileSync('pnpm', ['install', '--frozen-lockfile'], { cwd: extension, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -135,11 +139,17 @@ async function run(journeys) {
   });
   const build = join(extension, '.output/chrome-mv3-dev');
   const { chromium } = createRequire(join(ROOT, 'web/package.json'))('@playwright/test');
-  const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium',
-    args: [`--load-extension=${build}`, `--disable-extensions-except=${build}`, `--remote-debugging-port=${CDP_PORT}`],
-  });
+  const profile = mkdtempSync(join(tmpdir(), 'verify-extension-profile-'));
+  let context;
   try {
+    context = await chromium.launchPersistentContext(profile, {
+      channel: 'chromium',
+      args: [
+        `--load-extension=${build}`,
+        `--disable-extensions-except=${build}`,
+        `--remote-debugging-port=${CDP_PORT}`,
+      ],
+    });
     await signUp(context.request);
     const panel = await openPanel(context);
     const consent = context.waitForEvent('page', (page) => page.url().includes('/extension/connect'));
@@ -178,12 +188,13 @@ async function run(journeys) {
         console.log(`ok    ${name}`);
       } catch (err) {
         process.exitCode = 1;
-        console.log(`FAIL  ${name}: ${err.message}\n--- the panel said\n${await panel.text()}`);
+        console.log(`FAIL  ${name}: ${err.message}`);
+        console.log(`--- the panel said\n${await panel.text()}`);
         await shot('failed');
       }
     }
   } finally {
-    await context.close();
+    await context?.close();
     rmSync(profile, { recursive: true, force: true });
     console.log(`Evidence: ${evidence}`);
   }

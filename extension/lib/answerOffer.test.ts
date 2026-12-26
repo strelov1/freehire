@@ -36,12 +36,15 @@ describe('answersToOffer', () => {
   });
 
   // Kept, it would answer the next employer's question with this employer's manager.
-  it("leaves out another person's contact details", () => {
-    const offers = answersToOffer(
-      [field('E-mail do gestor', 'boss@b.c'), field('Teléfono (de emergencia)', '+34 600 000 000')],
-      new Set(),
-    );
-    expect(offers).toEqual([]);
+  it.each(['E-mail do gestor', 'Correo del gestor', 'Teléfono (de emergencia)', 'Nombre del contacto de emergencia'])(
+    "leaves out another person's contact detail: %s",
+    (label) => {
+      expect(answersToOffer([field(label, 'theirs')], new Set())).toEqual([]);
+    },
+  );
+
+  it('offers the name of a thing, though it opens like the name of a person', () => {
+    expect(answersToOffer([field('Nombre de la universidad', 'UPM')], new Set())).toHaveLength(1);
   });
 
   // What freehire itself wrote came FROM the profile or the bank; offering it back is noise.

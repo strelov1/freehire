@@ -280,7 +280,7 @@ export function normalizeLabel(label: string): string {
 export function matchFieldKey(label: string): string | null {
   const text = plain(label);
   if (!text) return null;
-  const opening = openingOf(text);
+  const opening = openingOf(text, SYNONYMS);
   if (opening) return ofAnother(opening) ? null : opening.key;
   const whole = WHOLE.find(({ synonyms }) => synonyms.includes(undecorated(text)));
   if (whole) return whole.key;
@@ -311,7 +311,9 @@ export function matchFieldKeys(fields: Labelled[]): (string | null)[] {
   const formsWith = (asks: (key: string | null, label: string) => boolean) =>
     new Set(fields.filter((f, i) => asks(keys[i] ?? null, f.label)).map(formOf));
   const first = formsWith((key) => key === 'firstName');
-  const last = formsWith((key, label) => key === 'lastName' || (key === null && SURNAME.test(plain(label))));
+  const last = formsWith(
+    (key, label) => key === 'lastName' || (key === null && SURNAME.test(plain(label)) && !asksOfAnother(label)),
+  );
   return fields.map((f, i) => {
     const paired = first.has(formOf(f)) && last.has(formOf(f));
     return !paired && LONE_NAMES.has(undecorated(plain(f.label))) ? 'fullName' : (keys[i] ?? null);
@@ -319,10 +321,15 @@ export function matchFieldKeys(fields: Labelled[]): (string | null)[] {
 }
 
 /** Whether a label asks for a contact detail of someone else ("E-mail do gestor"): not the
- *  candidate's to fill, and not an answer to keep for the next form either. */
+ *  candidate's to fill, and not an answer to keep for the next form either. "Nombre de la
+ *  universidad" is one to keep, for a thing has a name too, though no email or phone. */
 export function asksOfAnother(label: string): boolean {
-  const opening = openingOf(plain(label));
-  return opening !== undefined && ofAnother(opening);
+  const text = plain(label);
+  const opening = openingOf(text, SYNONYMS);
+  if (opening) return ofAnother(opening);
+  const whole = openingOf(text, WHOLE);
+  if (!whole) return false;
+  return whole.key === 'email' || whole.key === 'phone' ? ofAnother(whole) : EMERGENCY.test(whole.rest);
 }
 
 /** The form of a label the synonyms are compared to: "Nombre(s) y Apellido(s) *" is "nombre y
@@ -350,8 +357,8 @@ interface Opening {
   rest: string;
 }
 
-function openingOf(text: string): Opening | undefined {
-  for (const { key, synonyms } of SYNONYMS) {
+function openingOf(text: string, table: typeof SYNONYMS): Opening | undefined {
+  for (const { key, synonyms } of table) {
     const synonym = synonyms.find((s) => opensWith(text, s));
     if (synonym !== undefined) return { key, rest: text.slice(synonym.length) };
   }
@@ -361,12 +368,14 @@ function openingOf(text: string): Opening | undefined {
 /** The keys a label may ask for about someone else. */
 const CONTACT_KEYS = new Set(['fullName', 'firstName', 'lastName', 'email', 'phone', 'city']);
 
+const EMERGENCY = /emergen[cz]|urgenc|notfall/;
+
 /** Whether the words after a contact detail make it someone else's: "Teléfono de emergencia",
  *  "Téléphone portable d'urgence", "E-mail do gestor". "Teléfono de contacto" and "Vorname des
  *  Bewerbers" are the candidate's own. */
 function ofAnother({ key, rest }: Opening): boolean {
   if (!CONTACT_KEYS.has(key)) return false;
-  if (/emergen[cz]|urgenc|notfall/.test(rest)) return true;
+  if (EMERGENCY.test(rest)) return true;
   const ofSomeone = /^(\S+ )?(del?|d[aiou]|des|della|dell|d)[ '’]/;
   const ofCandidate =
     / (contact[eo]?|contato|contatto|candidat[eo]?|postulante|solicitante|bewerbers?|bewerberin|kandidat(en|in))$/;
