@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -248,7 +247,7 @@ func helloworkLinks(root *html.Node, pageURL string) (postings []int64, landings
 func (s hellowork) page(ctx context.Context, u string) (*html.Node, string, error) {
 	var root *html.Node
 	var pageURL string
-	err := retryWhile(ctx, helloworkRetries, s.retryBackoff, helloworkRefused, func() error {
+	err := retryWhile(ctx, helloworkRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -257,13 +256,6 @@ func (s hellowork) page(ctx context.Context, u string) (*html.Node, string, erro
 		return err
 	})
 	return root, pageURL, err
-}
-
-// helloworkRefused reports an answer worth asking again: a refusal, a rate limit or a server
-// failure.
-func helloworkRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // helloworkLD is the part of the posting page's schema.org JobPosting the adapter reads.
@@ -396,13 +388,9 @@ func helloworkTechCategory(cat string) bool {
 // to the vocabulary's value. The kind of contract wins over the hours: a fixed-term full-time
 // posting is a contract.
 func helloworkEmploymentType(raw json.RawMessage) string {
-	var many []string
-	if err := json.Unmarshal(raw, &many); err != nil {
-		var one string
-		if json.Unmarshal(raw, &one) != nil {
-			return ""
-		}
-		many = []string{one}
+	many, err := oneOrMany[string](raw)
+	if err != nil {
+		return ""
 	}
 	has := func(want ...string) bool {
 		for _, v := range many {

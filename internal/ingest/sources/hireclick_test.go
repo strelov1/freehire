@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,14 +12,6 @@ import (
 // The fixtures under testdata/hireclick were recorded from a live tenant (williamsnd) with the
 // two things that make these pages megabytes cut out: the base64 payloads of the inlined logo
 // images and the ASP.NET __VIEWSTATE value. Neither carries anything the adapter reads.
-func hireclickFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/hireclick/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(raw)
-}
 
 // hireclickFake serves the recorded board: its job board page, its four-posting list, and two
 // posting pages. Of the other two postings, 260964 redirects back to the job board (the
@@ -30,10 +21,10 @@ func hireclickFake(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
 		routeRedirect("/view/260964", "https://williamsnd.hireclick.com/jobboard/").
 		routeErr("/view/263839", &StatusError{Method: http.MethodGet, Code: http.StatusBadGateway}).
-		route("/view/254235", hireclickFixture(t, "williamsnd_view_254235.html")).
-		route("/view/260782", hireclickFixture(t, "williamsnd_view_260782.html")).
-		route("GetSettingsAndJobs?orgGUID=FC454F65-3845-46EA-AB2F-9D91956D90AF", hireclickFixture(t, "williamsnd_jobs.json")).
-		route("/jobboard/jobboard.aspx", hireclickFixture(t, "williamsnd_jobboard.html"))
+		route("/view/254235", readFixture(t, "testdata/hireclick/williamsnd_view_254235.html")).
+		route("/view/260782", readFixture(t, "testdata/hireclick/williamsnd_view_260782.html")).
+		route("GetSettingsAndJobs?orgGUID=FC454F65-3845-46EA-AB2F-9D91956D90AF", readFixture(t, "testdata/hireclick/williamsnd_jobs.json")).
+		route("/jobboard/jobboard.aspx", readFixture(t, "testdata/hireclick/williamsnd_jobboard.html"))
 }
 
 var hireclickEntry = CompanyEntry{Company: "Williams County", Provider: "hireclick", Board: "williamsnd"}
@@ -57,10 +48,7 @@ func TestHireClickFetchMapsPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs (%v), want 3: two read, one unreadable, the redirected one dropped", len(jobs), byID)
 	}
@@ -151,7 +139,7 @@ func TestHireClickUnknownTenantFails(t *testing.T) {
 func TestHireClickListFailureFailsTheBoard(t *testing.T) {
 	fake := (&routedHTTP{}).
 		routeErr("GetSettingsAndJobs", errors.New("connection reset")).
-		route("/jobboard/jobboard.aspx", hireclickFixture(t, "williamsnd_jobboard.html"))
+		route("/jobboard/jobboard.aspx", readFixture(t, "testdata/hireclick/williamsnd_jobboard.html"))
 	if _, err := NewHireClick(fake).Fetch(context.Background(), hireclickEntry); err == nil {
 		t.Fatal("Fetch succeeded although the job list could not be read")
 	}

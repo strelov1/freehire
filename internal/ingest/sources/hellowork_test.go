@@ -178,10 +178,7 @@ func TestHelloWorkFetchReadsNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// 2 refreshed + 3 read; no posting page was requested for a seen id.
 	if len(jobs) != 5 {
 		t.Fatalf("got %d jobs, want 5", len(jobs))

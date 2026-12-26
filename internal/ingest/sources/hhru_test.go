@@ -199,10 +199,7 @@ func TestHHFetchNewHydratesOnlyNew(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The new posting is hydrated with its body; the seen one is a SeenRefresh with no detail fetch.
 	if d := byID["101"].Description; !strings.Contains(d, "Full body for the new role") {
 		t.Errorf("new posting not hydrated: %q", d)

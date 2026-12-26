@@ -113,10 +113,7 @@ func TestHerpFetchExpandsGroupsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2: %+v", len(jobs), jobs)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	job1, ok := byID["job1"]
 	if !ok {
 		t.Fatal("job1 not found in results")
@@ -164,10 +161,7 @@ func TestHerpFetchMarksOnlyFailedDetailUnreadable(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (job1 readable, job2 marked unreadable): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if job1 := byID["job1"]; job1.Unreadable || job1.Title != "Backend Engineer" {
 		t.Errorf("job1 = %+v, want a fully readable, non-unreadable job", job1)
 	}
