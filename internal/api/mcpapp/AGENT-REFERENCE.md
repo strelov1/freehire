@@ -73,8 +73,9 @@ agent composed or summarised; a person with no CV is sent to `/my/profile`. It g
 `storeFirstCV`, the website's own upload use case — so the stored document, the free extraction
 (`plan.WithFreeAI`, set inside the derivation) and the experience import are a paste on the
 profile page, including what it adds to the profile: once the work history is read, skills found in
-it are added to the profile's skills, and a profile that states no specialization takes the role and
-level its latest job titles name (both changeable with `update_profile`). Its atoms are `cv_import`,
+it are added to the profile's skills, and a profile that states no specialization takes the role its
+latest job titles name, and the level of the latest one if it states no level (both changeable with
+`update_profile`). Its atoms are `cv_import`,
 which is honest only because the text is the person's CV document. It refuses an account that
 already has a CV (409) — replacing the person's document stays a website act — under the
 per-user upload lock (`resume.Store.PutIfAbsent`, `pg_advisory_xact_lock`) every upload takes,

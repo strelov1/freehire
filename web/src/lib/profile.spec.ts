@@ -162,6 +162,23 @@ describe('profile CV merge', () => {
   });
 });
 
+describe('re-reading the profile', () => {
+  it('says whether its own answer was applied', async () => {
+    await expect(profileStore.refresh()).resolves.toBe(true);
+
+    getProfile.mockRejectedValueOnce(new Error('offline'));
+    await expect(profileStore.refresh()).resolves.toBe(false);
+
+    const older = profileStore.refresh();
+    await expect(profileStore.refresh()).resolves.toBe(true);
+    await expect(older).resolves.toBe(false);
+
+    const previousAccount = profileStore.refresh();
+    profileStore.reset();
+    await expect(previousAccount).resolves.toBe(false);
+  });
+});
+
 describe('profile job language saves', () => {
   it('preserves languages while skills, roles and location change', async () => {
     await profileStore.setJobLanguage('en', true);

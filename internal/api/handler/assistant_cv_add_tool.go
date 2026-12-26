@@ -53,7 +53,8 @@ type addCVResult struct {
 const addCVNext = "Show the person every suggested value, ask which to keep, and save only the ones " +
 	"they confirm with update_profile. Their work history is read in the background; skills found " +
 	"in it are then added to the profile's skills, and a profile that states no specialization takes " +
-	"the role and level its latest job titles name. Both can be changed with update_profile. " +
+	"the role its latest job titles name, and the level of the latest one if it states no level. Both " +
+	"can be changed with update_profile. " +
 	"get_setup_status reports when reading is done."
 
 // addCVTool stores a CV the person supplied, as text, for an account that has none, through
@@ -75,7 +76,8 @@ func (h *assistantHandlers) addCVTool(origin string) assistant.Tool {
 			"on the website. Returns the profile values the CV suggests (specializations, seniorities, " +
 			"skills) for the person to confirm. Once the work history has been read in the background, " +
 			"skills found in it are added to the profile's skills, and a profile that states no " +
-			"specialization takes the role and level its latest job titles name, as with an upload on the website.",
+			"specialization takes the role its latest job titles name, and the level of the latest one if " +
+			"it states no level, as with an upload on the website.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
