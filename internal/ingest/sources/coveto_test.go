@@ -4,26 +4,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// covetoFixture reads a page captured verbatim from k60360.coveto.de (2026-10-25): the RSS feed
+// testdata/coveto holds pages captured verbatim from k60360.coveto.de (2026-10-25): the RSS feed
 // (32 open postings), two posting pages, and the notices a switched-off tenant (k29972) and a
 // tenant without the feed (k10519) serve at the feed's address.
-func covetoFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/coveto/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func covetoBoard60360(t *testing.T) *routedHTTP {
-	return (&routedHTTP{}).route("k60360.coveto.de/public/rss/", covetoFixture(t, "rss_k60360.xml"))
+	return (&routedHTTP{}).route("k60360.coveto.de/public/rss/", readFixture(t, "testdata/coveto/rss_k60360.xml"))
 }
 
 func TestCovetoFeedListsEveryPosting(t *testing.T) {
@@ -49,18 +40,15 @@ func TestCovetoFeedListsEveryPosting(t *testing.T) {
 
 func TestCovetoMapsPostingPages(t *testing.T) {
 	fake := covetoBoard60360(t).
-		route("-1934.html", covetoFixture(t, "detail_k60360_1934.html")).
-		route("-1937.html", covetoFixture(t, "detail_k60360_1937.html"))
+		route("-1934.html", readFixture(t, "testdata/coveto/detail_k60360_1934.html")).
+		route("-1937.html", readFixture(t, "testdata/coveto/detail_k60360_1937.html"))
 	jobs, err := NewCoveto(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "Stadtmission Nürnberg", Provider: "coveto", Board: "k60360"},
 		func(id string) bool { return id != "1934" && id != "1937" })
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	// A field-sales post the employer filed as TELECOMMUTE, for a subsidiary of the tenant.
 	r := byID["1934"]
@@ -125,9 +113,9 @@ func TestCovetoUnreadablePostingIsAMarker(t *testing.T) {
 // posting, and must not become a marker that recurs every run — while a posting page missing
 // its JobPosting still must.
 func TestCovetoOpenApplicationIsDroppedNotMarked(t *testing.T) {
-	page := covetoFixture(t, "detail_k13466_4736_open_application.html")
+	page := readFixture(t, "testdata/coveto/detail_k13466_4736_open_application.html")
 	fake := (&routedHTTP{}).
-		route("k13466.coveto.de/public/rss/", covetoFixture(t, "rss_k13466.xml")).
+		route("k13466.coveto.de/public/rss/", readFixture(t, "testdata/coveto/rss_k13466.xml")).
 		route("-4736.html", page).
 		route("-4735.html", page) // a real posting's address answering without a JobPosting
 	jobs, err := NewCoveto(fake).(HydratingSource).FetchNew(context.Background(),
@@ -154,7 +142,7 @@ func TestCovetoOpenApplicationIsDroppedNotMarked(t *testing.T) {
 }
 
 func TestCovetoSwitchedOffTenantIsGone(t *testing.T) {
-	fake := (&routedHTTP{}).route("k29972.coveto.de/public/rss/", covetoFixture(t, "rss_inactive.html"))
+	fake := (&routedHTTP{}).route("k29972.coveto.de/public/rss/", readFixture(t, "testdata/coveto/rss_inactive.html"))
 	_, err := NewCoveto(fake).Fetch(context.Background(), CompanyEntry{Provider: "coveto", Board: "k29972"})
 	if !errors.Is(err, ErrBoardGone) {
 		t.Fatalf("err = %v, want ErrBoardGone", err)
@@ -164,7 +152,7 @@ func TestCovetoSwitchedOffTenantIsGone(t *testing.T) {
 // A tenant that never enabled the feed still has live postings; this adapter cannot list them,
 // which is a failure to report, not a board to retire.
 func TestCovetoFeedNotEnabledIsNotGone(t *testing.T) {
-	fake := (&routedHTTP{}).route("k10519.coveto.de/public/rss/", covetoFixture(t, "rss_disabled.html"))
+	fake := (&routedHTTP{}).route("k10519.coveto.de/public/rss/", readFixture(t, "testdata/coveto/rss_disabled.html"))
 	_, err := NewCoveto(fake).Fetch(context.Background(), CompanyEntry{Provider: "coveto", Board: "k10519"})
 	if err == nil || errors.Is(err, ErrBoardGone) {
 		t.Fatalf("err = %v, want an ordinary failure", err)

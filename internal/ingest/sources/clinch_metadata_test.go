@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"testing"
 )
 
@@ -50,13 +49,10 @@ func TestClinchRealDetailMetadata(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			body, err := os.ReadFile("testdata/clinch/" + tc.name + ".html")
-			if err != nil {
-				t.Fatal(err)
-			}
+			body := readFixture(t, "testdata/clinch/"+tc.name+".html")
 			url := "https://" + tc.host + "/jobs/" + tc.slug
 			sitemap := (&routedHTTP{}).route("/sitemap.xml", clinchSitemapXML(url))
-			detail := &routedDetail{routes: map[string]string{url: string(body)}}
+			detail := &routedDetail{routes: map[string]string{url: body}}
 			jobs, err := NewClinch(sitemap, detail).Fetch(context.Background(), CompanyEntry{Board: tc.host, Company: tc.company})
 			if err != nil || len(jobs) != 1 {
 				t.Fatalf("Fetch = %v, %v", jobs, err)
