@@ -233,10 +233,7 @@ func hasPlaceIn(tok, country string) bool {
 // Bergamo. It needs the town to be a place of next's country and not of code's, so
 // "Berlin, DE, AT" stays a list of two countries.
 func subdivisionBeforeCountry(code, prevTok, next string) bool {
-	if len(code) != 2 || prevTok == "" || next == "" {
-		return false
-	}
-	if _, iso := countryToRegion[code]; !iso {
+	if !isBareCode(code) || prevTok == "" || next == "" {
 		return false
 	}
 	country := countryOf(next)
@@ -259,10 +256,7 @@ func subdivisionBeforeCountry(code, prevTok, next string) bool {
 // so "San Jose, CA, CA" stays Californian and a town nobody knows proves nothing.
 func countryCodeClosingCity(tok string, toks []string, segs []tokenLocation, i int) bool {
 	owner, ok := subdivisionToCountry[tok]
-	if !ok || len(tok) != 2 || owner == tok {
-		return false
-	}
-	if _, iso := countryToRegion[tok]; !iso {
+	if !ok || owner == tok || !isBareCode(tok) {
 		return false
 	}
 	// The location's other place tokens, nearest first; a work-mode word is not a place.
@@ -333,7 +327,7 @@ func countryOf(tok string) string {
 	if c := nameToCountry[tok]; c != "" {
 		return c
 	}
-	if _, iso := countryToRegion[tok]; iso && len(tok) == 2 {
+	if isBareCode(tok) {
 		return tok
 	}
 	return ""
