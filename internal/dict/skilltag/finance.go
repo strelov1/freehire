@@ -238,12 +238,24 @@ var financePhraseAliases = []phraseAlias{
 	{"leading digital transformation", "digital-transformation"},
 }
 
-// financeTerms is what WithSpellingsOnly leaves out: a finance phrase names one kind of its
-// canonical's craft.
+// financeOneThing are the finance canonicals whose phrases are one thing written in full or cut
+// short ("Sarbanes-Oxley", "SOX"), not kinds of a craft.
+var financeOneThing = map[string]bool{
+	"fp-and-a":                 true,
+	"iso-20022":                true,
+	"mergers-and-acquisitions": true,
+	"p-and-l-management":       true,
+	"sox":                      true,
+}
+
+// financeTerms is what WithSpellingsOnly leaves out: the finance phrases that name one kind of
+// their canonical's craft.
 var financeTerms = func() map[string]bool {
 	out := make(map[string]bool, len(financePhraseAliases))
 	for _, p := range financePhraseAliases {
-		out[collapseSeparators(p.alias)] = true
+		if !financeOneThing[p.canonical] {
+			out[collapseSeparators(p.alias)] = true
+		}
 	}
 	return out
 }()

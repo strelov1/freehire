@@ -364,7 +364,9 @@ func Parse(text string, opts ...Option) []string {
 		if !p.matches(cased) {
 			continue
 		}
-		addCanonical(p.canonical, strong, standalone)
+		if !p.kind || !o.spellingsOnly {
+			addCanonical(p.canonical, strong, standalone)
+		}
 		if p.hides != nil {
 			wordCased = p.hides.ReplaceAllString(wordCased, " ")
 		}

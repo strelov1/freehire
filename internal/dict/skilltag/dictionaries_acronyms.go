@@ -274,6 +274,9 @@ type casedContextPhrase struct {
 	// hides, when set, is erased from what the word pass reads once the surface has resolved: the
 	// same letters are another skill's word alias.
 	hides *regexp.Regexp
+	// kind marks a surface that names one kind of the canonical's craft, not the canonical itself
+	// (WithSpellingsOnly).
+	kind bool
 }
 
 // matches reports whether the case-preserved text carries the surface as a word, in its context.
@@ -289,8 +292,8 @@ var casedContextPhrases = []casedContextPhrase{
 	{surface: "Cursor", canonical: "cursor", requiresContext: besideAnotherCodingTool},
 	{surface: "Make", canonical: "make-com", requiresContext: besideAnotherAutomationTool},
 	// The interbank network SWIFT, which the word pass would read as the programming language.
-	{surface: "SWIFT", canonical: "payment-systems", requiresContext: paymentsContextRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
-	{surface: "Swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
+	{surface: "SWIFT", canonical: "payment-systems", requiresContext: paymentsContextRE, excludesContext: appleContextRE, hides: swiftNetworkRE, kind: true},
+	{surface: "Swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE, kind: true},
 	// A skill list has no capitals to go by ("java, swift payments").
-	{surface: "swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
+	{surface: "swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE, kind: true},
 }

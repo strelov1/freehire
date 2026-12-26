@@ -175,6 +175,26 @@ func TestWithSpellingsOnly_TellsKindsApart(t *testing.T) {
 			t.Errorf("Canonicalize(%q) = %v without the option, want its skill", term, got)
 		}
 	}
+	// SWIFT is one payment system, and still no programming language.
+	text = "Reconciled SWIFT messages in ISO 20022 with k8s."
+	if got := Parse(text, WithSpellingsOnly()); !slices.Equal(got, []string{"iso-20022", "kubernetes"}) {
+		t.Errorf("Parse(%q) = %v, want iso-20022 and kubernetes", text, got)
+	}
+}
+
+// A name written in full or cut short is the same thing, so WithSpellingsOnly keeps it.
+func TestWithSpellingsOnly_KeepsTwoSpellingsOfOneThing(t *testing.T) {
+	for long, short := range map[string]string{
+		"Sarbanes-Oxley":                  "SOX",
+		"Financial Planning and Analysis": "FP&A",
+		"Mergers & Acquisitions":          "M&A",
+		"Profit and loss":                 "P&L",
+	} {
+		full, cut := Canonicalize([]string{long}, WithSpellingsOnly()), Canonicalize([]string{short}, WithSpellingsOnly())
+		if len(full) != 1 || !slices.Equal(full, cut) {
+			t.Errorf("Canonicalize(%q) = %v and Canonicalize(%q) = %v, want one skill", long, full, short, cut)
+		}
+	}
 }
 
 // On a CV the bare words are work the person did, not an employer's pitch.

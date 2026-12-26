@@ -74,13 +74,14 @@ func TestGroundingRefusesATechnologyOrNameFromNowhere(t *testing.T) {
 
 // The dictionary files both risks under one skill, which finds jobs and proves nothing on a CV.
 func TestGroundingRefusesAnotherKindOfTheSameCraft(t *testing.T) {
-	ev := Evidence{Text: "Reported market risk to the board, ran KYC reviews and sanctions screening"}
-	for _, chip := range []string{"Operational risk", "Operational risk 2024", "Anti-Money Laundering", "Enhanced due diligence"} {
+	ev := Evidence{Text: "Reported market risk to the board, ran KYC reviews and sanctions screening, " +
+		"reconciled SWIFT messages under Sarbanes-Oxley"}
+	for _, chip := range []string{"Operational risk", "Operational risk 2024", "Anti-Money Laundering", "Enhanced due diligence", "payment-systems"} {
 		repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: chip})
 		requireUngrounded(t, err, repo, chip)
 	}
 
-	for _, chip := range []string{"Market risk", "Know Your Customer"} {
+	for _, chip := range []string{"Market risk", "Know Your Customer", "SWIFT", "SOX"} {
 		if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: chip}); err != nil {
 			t.Errorf("%q was refused: %v", chip, err)
 		}

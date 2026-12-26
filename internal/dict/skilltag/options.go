@@ -26,7 +26,7 @@ func WithResumeAcronyms() Option {
 	return func(o *options) { o.resumeAcronyms = true }
 }
 
-// WithSpellingsOnly leaves out the finance phrases: they file several kinds of one craft under a
+// WithSpellingsOnly leaves out the finance phrases that file several kinds of one craft under a
 // canonical ("market risk" and "operational risk" are both risk-management). Both kinds find the
 // same jobs, but one is not a spelling of the other. The CV editor asks exactly that before it lets
 // a claim through (cvedit.grounds).
