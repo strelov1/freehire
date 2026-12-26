@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -12,18 +11,10 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// oorwinFixture reads an answer captured verbatim from api.oorwin.ai (2026-10-26): unicom's
+// testdata/oorwin holds answers captured verbatim from api.oorwin.ai (2026-10-26): unicom's
 // listing (nine postings), two of their details, the platform's answer for a posting taken down
-// and for a portal label it does not know. The details are stored without arrFormData — the
-// ~600 KB application form every detail carries, which the adapter does not read.
-func oorwinFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	b, err := os.ReadFile("testdata/oorwin/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return b
-}
+// and for a portal label it does not know. The details are stored without arrFormData — the ~600
+// KB application form every detail carries, which the adapter does not read.
 
 // oorwinFake answers listings through list and details from fixtures keyed by job id; an
 // unknown id answers the platform's "no longer active".
@@ -59,7 +50,7 @@ func (f *oorwinFake) PostJSON(_ context.Context, url string, body, v any) error 
 		if !ok {
 			name = "detail_expired.json"
 		}
-		return json.Unmarshal(oorwinFixture(f.t, name), v)
+		return json.Unmarshal([]byte(readFixture(f.t, "testdata/oorwin/"+name)), v)
 	}
 	return fmt.Errorf("unexpected body %T", body)
 }
@@ -72,7 +63,7 @@ const (
 func oorwinUnicom(t *testing.T) *oorwinFake {
 	return &oorwinFake{
 		t:    t,
-		list: func(oorwinListRequest) []byte { return oorwinFixture(t, "list_unicom.json") },
+		list: func(oorwinListRequest) []byte { return []byte(readFixture(t, "testdata/oorwin/list_unicom.json")) },
 		details: map[string]string{
 			oorwinJava: "detail_" + oorwinJava + ".json",
 			oorwinERP:  "detail_" + oorwinERP + ".json",
@@ -113,10 +104,7 @@ func TestOorwinMapsADetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 9 {
 		t.Fatalf("got %d postings, want 9", len(byID))
 	}
@@ -198,7 +186,7 @@ func TestOorwinBoundsHydrationPerRun(t *testing.T) {
 }
 
 func TestOorwinUnknownBoardIsGone(t *testing.T) {
-	fake := &oorwinFake{t: t, list: func(oorwinListRequest) []byte { return oorwinFixture(t, "list_gone.json") }}
+	fake := &oorwinFake{t: t, list: func(oorwinListRequest) []byte { return []byte(readFixture(t, "testdata/oorwin/list_gone.json")) }}
 	_, err := NewOorwin(fake).Fetch(context.Background(), CompanyEntry{Provider: "oorwin", Board: "accel"})
 	if !errors.Is(err, ErrBoardGone) {
 		t.Fatalf("err = %v, want ErrBoardGone", err)

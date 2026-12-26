@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
@@ -16,10 +15,7 @@ func (s optiusRecordedDetail) GetHTML(context.Context, string) (*html.Node, erro
 }
 
 func TestOptiusImageAdvertWithUnescapedJSONLDQuotes(t *testing.T) {
-	b, err := os.ReadFile("testdata/optius/posting_unescaped_quotes.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := []byte(readFixture(t, "testdata/optius/posting_unescaped_quotes.html"))
 	s := optius{http: optiusRecordedDetail(b)}
 	j, ok, err := s.detail(context.Background(), optiusCard{})
 	if err != nil || !ok {
@@ -48,10 +44,7 @@ func TestOptiusQuoteRepairPreservesEscapesAndRejectsOtherBrokenFields(t *testing
 		{"other schema", `{"@type":"Article","description":"Say "hello".","datePosted":"2026-11-15"}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root, err := html.Parse(strings.NewReader(`<script type="application/ld+json">` + tc.raw + `</script>`))
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := parseHTML(t, `<script type="application/ld+json">`+tc.raw+`</script>`)
 			var p optiusLD
 			if got := optiusJobPosting(root, &p); got != tc.want {
 				t.Fatalf("decoded=%v want %v", got, tc.want)
@@ -64,10 +57,7 @@ func TestOptiusQuoteRepairPreservesEscapesAndRejectsOtherBrokenFields(t *testing
 }
 
 func TestOptiusQuoteRepairStopsAtEveryJSONProperty(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<script type="application/ld+json">{"@type":"JobPosting","description":"Say "hello".","x-meta_2":"keep","datePosted":"2026-11-15"}</script>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, `<script type="application/ld+json">{"@type":"JobPosting","description":"Say "hello".","x-meta_2":"keep","datePosted":"2026-11-15"}</script>`)
 	var posting optiusLD
 	if !optiusJobPosting(root, &posting) || posting.Description != `Say "hello".` {
 		t.Fatalf("property content leaked into description: %q", posting.Description)
