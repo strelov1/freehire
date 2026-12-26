@@ -20,18 +20,11 @@ import (
 // a crawl costs its list pages plus one request per NEW offer rather than one per offer.
 // Boards are paged; page 1's hidden marker row reports the total, giving a clean stop condition.
 type erecruiter struct {
-	http erecruiterHTTP
-}
-
-// erecruiterHTTP is the transport erecruiter needs: GetText for the JSONP list, GetHTML for
-// each per-offer detail page.
-type erecruiterHTTP interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter
 }
 
 // NewErecruiter builds the eRecruiter adapter over the given HTTP client.
-func NewErecruiter(c erecruiterHTTP) Source { return erecruiter{http: c} }
+func NewErecruiter(c HTMLTextGetter) Source { return erecruiter{http: c} }
 
 func (erecruiter) Provider() string { return "erecruiter" }
 
