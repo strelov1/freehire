@@ -241,26 +241,31 @@ func TestAvatureReadsTheMarketplacePortalAndSkipsTheInternalOne(t *testing.T) {
 	// Fortrex dropped /careers/ for a "careersmarketplace" portal, listed in robots.txt after the
 	// staff-only one, which answers with postings too.
 	const host = "https://fortrex.avature.net/"
-	fake := (&routedHTTP{}).
-		routeErr("/careers/sitemap_index.xml", &StatusError{Code: 404}).
-		route("/robots.txt", strings.Join([]string{
-			"Sitemap: " + host + "hiringmanager/sitemap_index.xml",
-			"Sitemap: " + host + "internalcareers/sitemap_index.xml",
-			"Sitemap: " + host + "careersmarketplace/sitemap_index.xml",
-		}, "\n")).
-		route("/internalcareers/sitemap_index.xml", avatureSitemapIndex(host+"internalcareers/sitemap.xml")).
-		route("/internalcareers/sitemap.xml", avatureURLset(host+"internalcareers/JobDetail/Staff-Only/1")).
-		route("/careersmarketplace/sitemap_index.xml", avatureSitemapIndex(host+"en_US/careersmarketplace/sitemap.xml")).
-		route("/en_US/careersmarketplace/sitemap.xml", avatureURLset(host+"en_US/careersmarketplace/Home")).
-		route("/en_US/careersmarketplace/SearchJobs", avatureSearchHTML("", host+"en_US/careersmarketplace/JobDetail/Site-Supervisor/3962")).
-		route("/JobDetail/", avatureDetailHTML)
+	gone := &StatusError{Code: 404}
+	for name, careers := range map[string]*routedHTTP{
+		"no index":                   (&routedHTTP{}).routeErr("/careers/sitemap_index.xml", gone),
+		"an index without a sitemap": (&routedHTTP{}).route("/careers/sitemap_index.xml", avatureSitemapIndex(host+"careers/sitemap.xml")).routeErr("/careers/sitemap.xml", gone).routeErr("/careers/SearchJobs", gone),
+	} {
+		fake := careers.
+			route("/robots.txt", strings.Join([]string{
+				"Sitemap: " + host + "hiringmanager/sitemap_index.xml",
+				"Sitemap: " + host + "internalcareers/sitemap_index.xml",
+				"Sitemap: " + host + "careersmarketplace/sitemap_index.xml",
+			}, "\n")).
+			route("/internalcareers/sitemap_index.xml", avatureSitemapIndex(host+"internalcareers/sitemap.xml")).
+			route("/internalcareers/sitemap.xml", avatureURLset(host+"internalcareers/JobDetail/Staff-Only/1")).
+			route("/careersmarketplace/sitemap_index.xml", avatureSitemapIndex(host+"en_US/careersmarketplace/sitemap.xml")).
+			route("/en_US/careersmarketplace/sitemap.xml", avatureURLset(host+"en_US/careersmarketplace/Home")).
+			route("/en_US/careersmarketplace/SearchJobs", avatureSearchHTML("", host+"en_US/careersmarketplace/JobDetail/Site-Supervisor/3962")).
+			route("/JobDetail/", avatureDetailHTML)
 
-	jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "fortrex.avature.net"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if got, want := avatureIDs(jobs), []string{"3962"}; !slices.Equal(got, want) {
-		t.Fatalf("ids = %v, want %v", got, want)
+		jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "fortrex.avature.net"})
+		if err != nil {
+			t.Fatalf("%s: Fetch: %v", name, err)
+		}
+		if got, want := avatureIDs(jobs), []string{"3962"}; !slices.Equal(got, want) {
+			t.Fatalf("%s: ids = %v, want %v", name, got, want)
+		}
 	}
 }
 

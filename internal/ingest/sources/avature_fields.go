@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/platform/htmltext"
 )
 
 // The names tenants give the sidebar facts. Avature lets each tenant label its own fields, so every
@@ -137,7 +139,7 @@ func avatureBody(root *html.Node, ld avatureLD) string {
 	}
 	var sections []string
 	for _, n := range findItemprops(root, "description") {
-		if section := innerHTML(n); strings.TrimSpace(sanitizeHTML(section)) != "" {
+		if section := innerHTML(n); strings.TrimSpace(htmltext.ToTextFull(sanitizeHTML(section))) != "" {
 			sections = append(sections, section)
 		}
 	}

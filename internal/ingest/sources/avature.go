@@ -123,8 +123,8 @@ var avatureLocaleSegment = regexp.MustCompile(`/[a-z]{2}_[A-Z]{2}/`)
 
 // avatureJobLocs resolves one portal's sitemap index into its postings: those its sitemap names
 // (utility routes like AgentCreate are excluded) or, when it names none or answers with an empty
-// body (Radiology Partners), those its search page lists. A portal the tenant does not have (404)
-// has none.
+// body (Radiology Partners), those its search page lists. A portal the tenant does not have (its
+// index or its sitemap answers 404) has none.
 func avatureJobLocs(ctx context.Context, c avatureHTTP, indexURL string) ([]avaturePosting, error) {
 	index, err := getSitemap(ctx, c, indexURL)
 	if isGone(err) {
@@ -148,7 +148,7 @@ func avatureJobLocs(ctx context.Context, c avatureHTTP, indexURL string) ([]avat
 		return entries, nil
 	}
 	entries, err = avatureSearchLocs(ctx, c, strings.TrimSuffix(listURL, "sitemap.xml")+"SearchJobs")
-	if len(entries) == 0 && err == nil && sitemapErr != nil {
+	if len(entries) == 0 && err == nil && sitemapErr != nil && !isGone(sitemapErr) {
 		return nil, fmt.Errorf("sitemap %s: %w", listURL, sitemapErr)
 	}
 	return entries, err
