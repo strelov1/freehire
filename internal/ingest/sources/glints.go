@@ -29,17 +29,11 @@ import (
 // glints.com answers a plain Go client 403, so production crawls it through the Scrapling tier's
 // impersonating fetcher (scraplingtier.go).
 type glints struct {
-	http         glintsHTTP
+	http         sitemapBoardHTTP
 	limiter      waiter
 	maxNewPerRun int
 	// now dates the backlog window; nil is time.Now.
 	now func() time.Time
-}
-
-// glintsHTTP is the transport the adapter needs: the sitemaps as XML and each posting page.
-type glintsHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -68,7 +62,7 @@ const (
 )
 
 // NewGlints builds the adapter over the given client.
-func NewGlints(c glintsHTTP) Source {
+func NewGlints(c sitemapBoardHTTP) Source {
 	return glints{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(glintsRequestInterval), 1),
@@ -345,8 +339,8 @@ func glintsJob(root *html.Node, l glintsLink) (Job, bool) {
 }
 
 // glintsDeadline reads the posting's expiry as a UTC day: the site states it either as a bare date
-// or as that date at midnight. It is not passed through NotFuture, which is for a posted_at and
-// would drop every deadline more than two days away.
+// or as that date at midnight (VietnamWorks: at 23:59:59 local time). It is not passed through
+// NotFuture, which is for a posted_at and would drop every deadline more than two days away.
 func glintsDeadline(s string) *time.Time {
 	if len(s) < len("2006-01-02") {
 		return nil

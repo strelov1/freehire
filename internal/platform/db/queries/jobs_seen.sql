@@ -104,7 +104,7 @@ WITH existing AS MATERIALIZED (
     -- application method is external or unknown, so only a fresh detail read that proves
     -- on-site Apply (the ordinary upsert) may publish it. A mere re-listing proves nothing,
     -- so a touch leaves such a row exactly as it is, whatever allow_reopen says. So does a
-    -- posting removed for good (employer_deleted, a paid removal): it never comes back.
+    -- posting removed for good (employer_deleted, a scam or a paid removal): it never comes back.
     WHERE jobs.id = e.id AND e.closed_reason NOT IN ('native_source_pending', 'employer_deleted')
       AND NOT e.already_expired
       AND (sqlc.arg(allow_reopen)::boolean OR NOT e.would_reopen)

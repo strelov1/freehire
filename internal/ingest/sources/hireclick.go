@@ -61,13 +61,7 @@ func (hireclick) Provider() string { return "hireclick" }
 func (hireclick) FullBoardListing() {}
 
 func (s hireclick) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	postings, err := s.list(ctx, e)
-	if err != nil {
-		return nil, err
-	}
-	return fetchDetails(postings, defaultDetailWorkers, func(p hireclickPosting) (Job, bool) {
-		return s.detail(ctx, e, p)
-	}), nil
+	return s.FetchNew(ctx, e, func(string) bool { return false })
 }
 
 // FetchNew is the hydrating crawl: it lists the whole board, but fetches a posting's page only
@@ -147,17 +141,10 @@ func (s hireclick) list(ctx context.Context, e CompanyEntry) ([]hireclickPosting
 // HireclickOrgGUID returns the value of the board page's #hdnOrgGuid hidden input, or "".
 // Exported for cmd/harvest-boards, whose prober reads the same input to address the same list.
 func HireclickOrgGUID(root *html.Node) string {
-	var guid string
-	walk(root, func(n *html.Node) bool {
-		if guid != "" {
-			return false
-		}
-		if n.Type == html.ElementNode && n.Data == "input" && Attr(n, "id") == "hdnOrgGuid" {
-			guid = strings.TrimSpace(Attr(n, "value"))
-		}
-		return true
-	})
-	return guid
+	if n := firstByID(root, "hdnOrgGuid"); n != nil {
+		return strings.TrimSpace(Attr(n, "value"))
+	}
+	return ""
 }
 
 // HireclickJobIDPattern captures the numeric posting id from a "/jb/<slug>/view/<id>" URL. The

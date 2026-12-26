@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
@@ -126,10 +125,7 @@ func TestErecruiterFetchMapsFieldsAndStopsAtTotal(t *testing.T) {
 		t.Fatalf("listCalls = %d, want 1 (total reached after page 1)", fake.listCalls)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The two multi-city variants must NOT collapse: distinct offerId → distinct ExternalID.
 	if _, ok := byID["4882522"]; !ok {
 		t.Error("offerId 4882522 (Łódź) missing — multi-city variant collapsed?")
@@ -247,13 +243,10 @@ func TestErecruiterFetchStopsOnEmptyPage(t *testing.T) {
 // description — the head of a real Offer.aspx page (Poczta Polska, captured 2026-10-28) — and
 // reports the list's grand total rather than the rows on page 1.
 func TestProbeErecruiterBoardNamesTheEmployer(t *testing.T) {
-	page, err := os.ReadFile("testdata/erecruiter/offer_head_pocztapolska.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := readFixture(t, "testdata/erecruiter/offer_head_pocztapolska.html")
 	rows := `<tr jobOfferId='1' offerId='5017297' externalJobOfferId='554974' externalJobOfferRegionId='276130' comId='18799200' skkResult='offer'><td class='skk_positionName'>MANAGER</td><td>Warszawa</td></tr>` +
 		`<tr tp='84' tr='840' pn='1' ps='10' style='display:none;'></tr>`
-	fake := &erecruiterFake{list: map[string]string{"pn=1": jsonp(rows), "oid=5017297": string(page)}}
+	fake := &erecruiterFake{list: map[string]string{"pn=1": jsonp(rows), "oid=5017297": page}}
 	company, offers, err := ProbeErecruiterBoard(context.Background(), fake, "993ad47d358f45b1b84493910533445b")
 	if err != nil {
 		t.Fatalf("ProbeErecruiterBoard: %v", err)
@@ -278,20 +271,13 @@ func TestProbeErecruiterBoardKeepsALiveBoardWithoutAName(t *testing.T) {
 // list pages (31 offers, the marker row stating tr=31) and the detail page of offer 5015393.
 func erecruiterRealFake(t *testing.T) *erecruiterFake {
 	t.Helper()
-	read := func(name string) string {
-		b, err := os.ReadFile("testdata/erecruiter/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
 	return &erecruiterFake{
 		list: map[string]string{
-			"pn=1": read("echo_list_p1.jsonp"),
-			"pn=2": read("echo_list_p2.jsonp"),
-			"pn=3": read("echo_list_p3.jsonp"),
+			"pn=1": readFixture(t, "testdata/erecruiter/echo_list_p1.jsonp"),
+			"pn=2": readFixture(t, "testdata/erecruiter/echo_list_p2.jsonp"),
+			"pn=3": readFixture(t, "testdata/erecruiter/echo_list_p3.jsonp"),
 		},
-		detail: map[string]string{"oid=5015393": read("echo_offer_5015393.html")},
+		detail: map[string]string{"oid=5015393": readFixture(t, "testdata/erecruiter/echo_offer_5015393.html")},
 	}
 }
 
@@ -320,10 +306,7 @@ func TestErecruiterFetchNewHydratesOnlyUnseen(t *testing.T) {
 		t.Errorf("listCalls = %d, want 3 (31 offers at 15 a page)", fake.listCalls)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	fresh, ok := byID["5015393"]
 	if !ok || fresh.SeenRefresh {
 		t.Fatalf("offer 5015393 = %+v, want a hydrated (non-refresh) job", fresh)

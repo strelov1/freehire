@@ -22,7 +22,7 @@ import (
 // (the amount is printed on the posting itself), and it is earned only when the candidate
 // arrives carrying a referral code. See applyURL.
 type micro1 struct {
-	http micro1HTTP
+	http sitemapBoardHTTP
 	// referral is the micro1 referral code outbound links are attributed to, from
 	// MICRO1_REFERRAL_CODE (see registry.go). Empty means unattributed: the URL stays the
 	// canonical board posting, which is what an installation that is not a micro1 referrer —
@@ -30,17 +30,11 @@ type micro1 struct {
 	referral string
 }
 
-// micro1HTTP is the transport micro1 needs: the XML sitemap plus HTML detail pages.
-type micro1HTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 const micro1SitemapURL = "https://jobs.micro1.ai/sitemap.xml"
 
 // NewMicro1 builds the micro1 adapter over the given HTTP client, attributing outbound links
 // to the given micro1 referral code (empty = unattributed, see micro1.referral).
-func NewMicro1(c micro1HTTP, referral string) Source {
+func NewMicro1(c sitemapBoardHTTP, referral string) Source {
 	if !micro1ReferralCodePattern.MatchString(referral) {
 		referral = "" // absent or malformed: crawl unattributed rather than emit a broken link
 	}
@@ -120,7 +114,7 @@ func (m micro1) detail(ctx context.Context, ce CompanyEntry, jobURL string) (Job
 		Description: sanitizeHTML(desc),
 		Remote:      workMode == "remote" || isRemote(d.JobRoleName+" "+location),
 		WorkMode:    workMode,
-		Skills:      micro1Skills(d.RequiredSkills),
+		Skills:      minedSkills(d.RequiredSkills),
 		PostedAt:    parseLayout("2006-01-02 15:04:05", d.CreateDatetime),
 	}, true
 }
@@ -137,14 +131,15 @@ func micro1WorkMode(locationType string) string {
 	}
 }
 
-// micro1Skills canonicalizes micro1's required_skills through the shared skilltag dictionary,
-// so the Skills facet carries canonical names rather than the platform's raw spellings.
+// minedSkills canonicalizes a platform's own skill list (micro1, PyjamaHR, HumanBit) through the
+// shared skilltag dictionary, so the Skills facet carries canonical names rather than the
+// platform's raw spellings.
 //
-// Parse, not Canonicalize, deliberately: micro1's entries are not always atomic names ("Basics
-// C++", a qualifier ahead of the technology), so an entry must be MINED, not matched whole.
+// Parse, not Canonicalize, deliberately: the entries are not always atomic names ("Basics C++",
+// "stakeholder management"), so an entry must be MINED, not matched whole.
 // Joining into one blob keeps that ability; the cost is that a lone ambiguous entry needs a
 // second strong term (corroboration rule).
-func micro1Skills(skills []string) []string {
+func minedSkills(skills []string) []string {
 	return skilltag.Parse(strings.Join(skills, "\n"), skilltag.WithSkillList())
 }
 

@@ -58,10 +58,10 @@
     // still replace it.
     save: (edit) =>
       resumeStore.saveContacts(() => {
-        const { headline, summary } = edit({ headline: UNTOUCHED, summary: UNTOUCHED });
+        const next = edit({ headline: UNTOUCHED, summary: UNTOUCHED });
         return {
-          ...(headline !== UNTOUCHED && { headline, headline_set: true }),
-          ...(summary !== UNTOUCHED && { summary, summary_set: true }),
+          ...(next.headline !== UNTOUCHED && { headline: next.headline, headline_set: true }),
+          ...(next.summary !== UNTOUCHED && { summary: next.summary, summary_set: true }),
         };
       }),
   });

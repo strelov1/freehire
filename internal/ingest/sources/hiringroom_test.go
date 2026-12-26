@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -23,19 +22,10 @@ const hrStefPage = "https://stefaniniitsolutionsperu.hiringroom.com/jobs/getVaca
 // hrStefPortal is the tenant's public portal; a served one means the portal is on.
 const hrStefPortal = "https://stefaniniitsolutionsperu.hiringroom.com/jobs"
 
-func hrFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/hiringroom/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func hrCards(t *testing.T, name string) []hiringroomCard {
 	t.Helper()
 	var p hiringroomPage
-	if err := json.Unmarshal([]byte(hrFixture(t, name)), &p); err != nil {
+	if err := json.Unmarshal([]byte(readFixture(t, "testdata/hiringroom/"+name)), &p); err != nil {
 		t.Fatal(err)
 	}
 	cards, err := parseHiringRoomCards(p.Data.HTMLContent)
@@ -85,8 +75,8 @@ func (f *hrFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
 // does not fail.
 func TestHiringRoomUnpublishedVacanciesAreNotAFailure(t *testing.T) {
 	f := &hrFake{missing: 404, pages: map[string]string{
-		hrStefPortal: "<html></html>", hrStefPage + "1": hrFixture(t, "stefanini_page1.json"),
-		hrStefPage + "2": hrFixture(t, "stefanini_page2.json"),
+		hrStefPortal: "<html></html>", hrStefPage + "1": readFixture(t, "testdata/hiringroom/stefanini_page1.json"),
+		hrStefPage + "2": readFixture(t, "testdata/hiringroom/stefanini_page2.json"),
 	}}
 	jobs, err := NewHiringRoom(f).Fetch(context.Background(), CompanyEntry{Board: "stefaniniitsolutionsperu", Company: "Stefanini"})
 	if err != nil {
@@ -128,7 +118,7 @@ func TestHiringRoomJobMapsThePicklists(t *testing.T) {
 }
 
 func TestHiringRoomDescriptionJoinsSections(t *testing.T) {
-	root, _ := html.Parse(strings.NewReader(hrFixture(t, "emblue_vacancy.html")))
+	root, _ := html.Parse(strings.NewReader(readFixture(t, "testdata/hiringroom/emblue_vacancy.html")))
 	desc, ok := hiringroomDescription(root)
 	if !ok {
 		t.Fatal("vacancy not read")
@@ -138,7 +128,7 @@ func TestHiringRoomDescriptionJoinsSections(t *testing.T) {
 		t.Errorf("sections missing or out of order: %d %d %d", d, r, b)
 	}
 	// The catch-all vacancy is a vacancy page with an empty body, not an unreadable page.
-	root, _ = html.Parse(strings.NewReader(hrFixture(t, "stefanini_catchall_vacancy.html")))
+	root, _ = html.Parse(strings.NewReader(readFixture(t, "testdata/hiringroom/stefanini_catchall_vacancy.html")))
 	if desc, ok := hiringroomDescription(root); !ok || desc != "" {
 		t.Errorf("catch-all = %q, %v", desc, ok)
 	}
@@ -152,9 +142,9 @@ func TestHiringRoomFetchWalksToTheTotal(t *testing.T) {
 	vacancy := "https://stefaniniitsolutionsperu.hiringroom.com/jobs/get_vacancy/"
 	f := &hrFake{pages: map[string]string{
 		hrStefPortal:                         "<html></html>",
-		hrStefPage + "1":                     hrFixture(t, "stefanini_page1.json"),
-		hrStefPage + "2":                     hrFixture(t, "stefanini_page2.json"),
-		vacancy + "66984666bb7169324800e116": hrFixture(t, "emblue_vacancy.html"),
+		hrStefPage + "1":                     readFixture(t, "testdata/hiringroom/stefanini_page1.json"),
+		hrStefPage + "2":                     readFixture(t, "testdata/hiringroom/stefanini_page2.json"),
+		vacancy + "66984666bb7169324800e116": readFixture(t, "testdata/hiringroom/emblue_vacancy.html"),
 		// 66708149410915a44e5d9e93 has no page: deferred.
 	}}
 	seen := func(id string) bool { return id == "6675a00fc0bd43544f2ce222" }
@@ -180,17 +170,17 @@ func TestHiringRoomFetchFails(t *testing.T) {
 	ctx := context.Background()
 	e := CompanyEntry{Board: "stefaniniitsolutionsperu", Company: "Stefanini"}
 	// The second page fails before the total is reached.
-	f := &hrFake{pages: map[string]string{hrStefPortal: "<html></html>", hrStefPage + "1": hrFixture(t, "stefanini_page1.json")}}
+	f := &hrFake{pages: map[string]string{hrStefPortal: "<html></html>", hrStefPage + "1": readFixture(t, "testdata/hiringroom/stefanini_page1.json")}}
 	if _, err := NewHiringRoom(f).Fetch(ctx, e); err == nil {
 		t.Error("a walk short of the total succeeded")
 	}
 	// A page that repeats the previous one adds nothing.
-	f = &hrFake{pages: map[string]string{hrStefPortal: "<html></html>", hrStefPage + "1": hrFixture(t, "stefanini_page1.json"), hrStefPage + "2": hrFixture(t, "stefanini_page1.json")}}
+	f = &hrFake{pages: map[string]string{hrStefPortal: "<html></html>", hrStefPage + "1": readFixture(t, "testdata/hiringroom/stefanini_page1.json"), hrStefPage + "2": readFixture(t, "testdata/hiringroom/stefanini_page1.json")}}
 	if _, err := NewHiringRoom(f).Fetch(ctx, e); err == nil {
 		t.Error("a repeated page succeeded")
 	}
 	// Every new vacancy unreadable.
-	f = &hrFake{pages: map[string]string{hrStefPortal: "<html></html>", hrStefPage + "1": hrFixture(t, "stefanini_page1.json"), hrStefPage + "2": hrFixture(t, "stefanini_page2.json")}}
+	f = &hrFake{pages: map[string]string{hrStefPortal: "<html></html>", hrStefPage + "1": readFixture(t, "testdata/hiringroom/stefanini_page1.json"), hrStefPage + "2": readFixture(t, "testdata/hiringroom/stefanini_page2.json")}}
 	if _, err := NewHiringRoom(f).Fetch(ctx, e); err == nil {
 		t.Error("a crawl that read no vacancy page succeeded")
 	}
@@ -202,7 +192,7 @@ func TestHiringRoomFetchFails(t *testing.T) {
 // A tenant whose public portal is off answers 404 on /jobs; the crawl stops there, before the
 // pager and before any vacancy page.
 func TestHiringRoomPortalOffYieldsNothing(t *testing.T) {
-	f := &hrFake{missing: 404, pages: map[string]string{hrStefPage + "1": hrFixture(t, "stefanini_page1.json")}}
+	f := &hrFake{missing: 404, pages: map[string]string{hrStefPage + "1": readFixture(t, "testdata/hiringroom/stefanini_page1.json")}}
 	jobs, err := NewHiringRoom(f).Fetch(context.Background(), CompanyEntry{Board: "stefaniniitsolutionsperu", Company: "Stefanini"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs = %+v, err = %v", jobs, err)

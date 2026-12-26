@@ -23566,7 +23566,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = ResolveJobReportOperation
-										r.summary = "Resolve a report, optionally closing the job and telling the reporter."
+										r.summary = "Resolve a report, optionally taking the job down and telling the reporter."
 										r.operationID = "resolveJobReport"
 										r.operationGroup = ""
 										r.pathPattern = "/reports/{id}/resolve"

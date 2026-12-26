@@ -19,16 +19,6 @@ const compleoDetailHTML = `<html><head>
 "identifier":{"@type":"PropertyValue","name":"Compleo Job ID","value":"HJ06276A"}}
 </script></head><body></body></html>`
 
-func compleoSitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 // Compleo publishes one sitemap for the whole platform, so a board is a slice of it: only the
 // postings under this tenant's path segment belong to the configured company.
 func TestCompleoFetchTakesOnlyTheBoardsPostings(t *testing.T) {
@@ -39,7 +29,7 @@ func TestCompleoFetchTakesOnlyTheBoardsPostings(t *testing.T) {
 
 	fake := (&routedHTTP{}).
 		route("/wafx/jobdetail/HJ06276A", compleoDetailHTML).
-		route("/sitemap.xml", compleoSitemapXML(mine, theirs, neighbour, "https://jobs.compleo.app/wafx/home"))
+		route("/sitemap.xml", urlsetXML(mine, theirs, neighbour, "https://jobs.compleo.app/wafx/home"))
 
 	jobs, err := NewCompleo(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "WA FENIX", Provider: "compleo", Board: "wafx",
@@ -88,7 +78,7 @@ func TestCompleoFetchFailsWhenNoListedPostingReadable(t *testing.T) {
 	b := "https://jobs.compleo.app/wafx/jobdetail/HJ06277B"
 	down := &StatusError{Method: "GET", Code: 503, URL: b}
 	entry := CompanyEntry{Company: "WA FENIX", Provider: "compleo", Board: "wafx"}
-	sitemap := compleoSitemapXML(a, b)
+	sitemap := urlsetXML(a, b)
 
 	all := (&routedHTTP{}).routeErr("/jobdetail/", down).route("/sitemap.xml", sitemap)
 	if _, err := NewCompleo(all).Fetch(context.Background(), entry); err == nil {
@@ -106,7 +96,7 @@ func TestCompleoFetchFailsWhenNoListedPostingReadable(t *testing.T) {
 		t.Fatalf("partial read: jobs=%d err=%v, want 1 job and nil", len(jobs), err)
 	}
 
-	empty := (&routedHTTP{}).route("/sitemap.xml", compleoSitemapXML())
+	empty := (&routedHTTP{}).route("/sitemap.xml", urlsetXML())
 	if jobs, err := NewCompleo(empty).Fetch(context.Background(), entry); err != nil || len(jobs) != 0 {
 		t.Fatalf("empty sitemap: jobs=%d err=%v, want success", len(jobs), err)
 	}

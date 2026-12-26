@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -11,17 +10,10 @@ import (
 	"golang.org/x/net/html"
 )
 
-// meincheckinFixture reads pages captured from mein-check-in.de on 2026-10-25 with their inline
-// <style>/<script> bodies and base64 images emptied: two tenants' start pages (ksk-ratzeburg,
-// 19 menu entries; sv-informatik, 16; the vr tenant 85095004), three position pages, and the 404 an unknown tenant gets.
-func meincheckinFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/meincheckin/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/meincheckin holds pages captured from mein-check-in.de on 2026-10-25 with their
+// inline <style>/<script> bodies and base64 images emptied: two tenants' start pages
+// (ksk-ratzeburg, 19 menu entries; sv-informatik, 16; the vr tenant 85095004), three position
+// pages, and the 404 an unknown tenant gets.
 
 // meincheckinFake serves pages by exact URL. A start page is asked for on www and answered from
 // the tenant's own host, as the platform redirects it.
@@ -46,7 +38,7 @@ func (f *meincheckinFake) GetHTMLResolved(_ context.Context, u string) (*html.No
 	if !ok {
 		return nil, "", &StatusError{Code: 404}
 	}
-	root, err := html.Parse(strings.NewReader(meincheckinFixture(f.t, s.page)))
+	root, err := html.Parse(strings.NewReader(readFixture(f.t, "testdata/meincheckin/"+s.page)))
 	return root, s.final, err
 }
 
@@ -59,7 +51,7 @@ func (f *meincheckinFake) GetHTML(_ context.Context, u string) (*html.Node, erro
 	if !ok {
 		return nil, &StatusError{Code: 404}
 	}
-	return html.Parse(strings.NewReader(meincheckinFixture(f.t, name)))
+	return html.Parse(strings.NewReader(readFixture(f.t, "testdata/meincheckin/"+name)))
 }
 
 const (
@@ -144,7 +136,7 @@ func TestMeinCheckInReadsAnInternshipSection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if got["ksk-ratzeburg/156"].EmploymentType != "internship" {
 		t.Errorf("156 EmploymentType = %q, want internship for the Praktika section", got["ksk-ratzeburg/156"].EmploymentType)
 	}
@@ -162,7 +154,7 @@ func TestMeinCheckInClosedAndUnreadablePositions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if !got["ksk-ratzeburg/61083"].Unreadable {
 		t.Error("a 503 must be an unreadable marker, not a drop")
 	}

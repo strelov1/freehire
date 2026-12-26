@@ -42,10 +42,7 @@ func TestClinchDescriptionPreservesBlockStructureAsSanitizedHTML(t *testing.T) {
 	// A real posting is multi-block; the description must keep paragraph/list boundaries
 	// (stored as sanitized HTML like every other adapter) rather than flatten to run-together
 	// text.
-	node, err := html.Parse(strings.NewReader(clinchDetailHTML(`<p>First sentence.</p><ul><li>Alpha</li><li>Beta</li></ul><p>Last.</p>`)))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	node := parseHTML(t, clinchDetailHTML(`<p>First sentence.</p><ul><li>Alpha</li><li>Beta</li></ul><p>Last.</p>`))
 	got := clinchDescription(node)
 	want := `<p>First sentence.</p><ul><li>Alpha</li><li>Beta</li></ul><p>Last.</p>`
 	if got != want {
@@ -54,10 +51,7 @@ func TestClinchDescriptionPreservesBlockStructureAsSanitizedHTML(t *testing.T) {
 }
 
 func TestClinchDescriptionEmptyWhenNoBlock(t *testing.T) {
-	node, err := html.Parse(strings.NewReader(`<html><body><p>no description block here</p></body></html>`))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	node := parseHTML(t, `<html><body><p>no description block here</p></body></html>`)
 	if got := clinchDescription(node); got != "" {
 		t.Errorf("clinchDescription = %q, want empty", got)
 	}

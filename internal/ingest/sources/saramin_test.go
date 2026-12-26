@@ -30,10 +30,7 @@ func saraminFixture(t *testing.T, name string) *html.Node {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := html.Parse(strings.NewReader(string(b)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, string(b))
 	return root
 }
 
@@ -138,10 +135,7 @@ func TestSaraminFetchNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 3 {
 		t.Fatalf("jobs = %d, want 3 (each posting once)", len(byID))
 	}
@@ -253,10 +247,7 @@ func TestSaraminListPageFailureFailsCrawl(t *testing.T) {
 
 func TestSaraminUnexpectedHTMLDoesNotEndCategory(t *testing.T) {
 	f := newSaraminFake(t)
-	page, err := html.Parse(strings.NewReader(`<html><body><div class="info_empty">No suggestions</div></body></html>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := parseHTML(t, `<html><body><div class="info_empty">No suggestions</div></body></html>`)
 	f.lists["2/2"] = page
 	s := newSaraminTest(t, f)
 	if _, err := s.Fetch(context.Background(), CompanyEntry{}); err == nil || !strings.Contains(err.Error(), "category 2: page 2:") {
@@ -279,11 +270,22 @@ func TestSaraminEmptyListingFails(t *testing.T) {
 
 func TestSaraminLabels(t *testing.T) {
 	now := time.Date(2026, 12, 30, 3, 0, 0, 0, time.UTC)
-	if d := saraminDeadline("~01.05(월)", now); d == nil || d.Format("2006-01-02") != "2027-01-05" {
-		t.Errorf("a deadline across new year = %v", d)
-	}
-	if d := saraminDeadline("~12.31(목)", now); d == nil || d.Format("2006-01-02") != "2026-12-31" {
-		t.Errorf("same-year deadline = %v", d)
+	// The label omits the year, and its weekday tells it. A posting may stay listed past its
+	// deadline: reading that one as next year's would reopen it until then.
+	for _, tc := range []struct{ label, today, want string }{
+		{"~12.31(목)", "2026-12-30", "2026-12-31"},
+		{"~01.05(화)", "2026-12-30", "2027-01-05"},
+		{"~12.20(일)", "2027-01-05", "2026-12-20"},
+		{"~09.20(일)", "2026-12-30", "2026-09-20"},
+		{"~09.20(월)", "2026-12-30", "2027-09-20"},
+	} {
+		today, err := time.Parse(time.DateOnly, tc.today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := saraminDeadline(tc.label, today); d == nil || d.Format(time.DateOnly) != tc.want {
+			t.Errorf("%s read on %s = %v, want %s", tc.label, tc.today, d, tc.want)
+		}
 	}
 	for _, open := range []string{"상시채용", "채용시", ""} {
 		if d := saraminDeadline(open, now); d != nil {

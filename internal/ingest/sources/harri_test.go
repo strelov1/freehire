@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -52,15 +51,6 @@ func (f *harriFake) PostJSON(_ context.Context, _ string, body, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func harriFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/harri/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 var harriBrindisaIDs = []string{"2843559", "2836139", "2836137", "2835987", "2829995", "2827291", "2825947"}
 
 func harriDetailURL(id string) string {
@@ -73,16 +63,16 @@ func harriDetailURL(id string) string {
 func harriBrindisa(t *testing.T) *harriFake {
 	f := &harriFake{
 		gets: map[string]string{
-			"https://gateway.harri.com/core/api/v1/profile/slug/brindisakitchenscareers": harriFixture(t, "brindisakitchenscareers_slug.json"),
+			"https://gateway.harri.com/core/api/v1/profile/slug/brindisakitchenscareers": readFixture(t, "testdata/harri/brindisakitchenscareers_slug.json"),
 		},
 		getErr: map[string]error{},
 		pages: map[int]string{
-			0: harriFixture(t, "brindisakitchenscareers_start0.json"),
-			4: harriFixture(t, "brindisakitchenscareers_start4.json"),
+			0: readFixture(t, "testdata/harri/brindisakitchenscareers_start0.json"),
+			4: readFixture(t, "testdata/harri/brindisakitchenscareers_start4.json"),
 		},
 	}
 	for _, id := range harriBrindisaIDs {
-		f.gets[harriDetailURL(id)] = harriFixture(t, "job_"+id+".json")
+		f.gets[harriDetailURL(id)] = readFixture(t, "testdata/harri/job_"+id+".json")
 	}
 	return f
 }
@@ -253,11 +243,11 @@ func TestHarriDetailOutcomes(t *testing.T) {
 // TestHarriRemotePosting hydrates a Wendy's UK district-manager posting whose Timing states
 // FULL_TIME + FULLY_REMOTE (captured 2026-10-20).
 func TestHarriRemotePosting(t *testing.T) {
-	row := harriFixture(t, "remote_row_2845499.json")
+	row := readFixture(t, "testdata/harri/remote_row_2845499.json")
 	f := &harriFake{
 		gets: map[string]string{
 			"https://gateway.harri.com/core/api/v1/profile/slug/wendysukcareers": `{"data": {"id": 4358924, "type": "brand", "is_archived": false}, "status_code": 200, "status": "SUCCESS"}`,
-			harriDetailURL("2845499"): harriFixture(t, "job_2845499.json"),
+			harriDetailURL("2845499"): readFixture(t, "testdata/harri/job_2845499.json"),
 		},
 		pages: map[int]string{0: fmt.Sprintf(`{"data":{"hits":1,"results":[%s]}}`, row)},
 	}

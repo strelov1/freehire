@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -27,18 +26,9 @@ func (f *gethiredFake) GetXMLResolved(_ context.Context, url string, v any) (str
 	return final, xml.Unmarshal([]byte(f.body), v)
 }
 
-func gethiredFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/gethired/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // The fixtures are live feeds recorded 2026-10-20, byte for byte.
 func TestGetHiredFetch(t *testing.T) {
-	fake := &gethiredFake{body: gethiredFixture(t, "millersmarketnorwalk.xml")}
+	fake := &gethiredFake{body: readFixture(t, "testdata/gethired/millersmarketnorwalk.xml")}
 	jobs, err := NewGetHired(fake).Fetch(context.Background(), CompanyEntry{
 		Provider: "gethired", Board: "millersmarketnorwalk", Company: "Miller's Market",
 	})
@@ -80,7 +70,7 @@ func TestGetHiredFetch(t *testing.T) {
 // The slug is minted once and kept through a title edit, so the feed can carry a posting
 // titled "...East" under a "...west-1" slug; the slug, not the title, is the identity.
 func TestGetHiredFetchRemoteAndStableSlug(t *testing.T) {
-	fake := &gethiredFake{body: gethiredFixture(t, "conturavetusainc.xml")}
+	fake := &gethiredFake{body: readFixture(t, "testdata/gethired/conturavetusainc.xml")}
 	jobs, err := NewGetHired(fake).Fetch(context.Background(), CompanyEntry{
 		Provider: "gethired", Board: "conturavetusainc", Company: "Contura Vet USA Inc",
 	})

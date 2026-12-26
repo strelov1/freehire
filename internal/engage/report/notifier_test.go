@@ -76,6 +76,36 @@ func TestNotice_ResolvedWithTheJobClosed(t *testing.T) {
 	}
 }
 
+func TestNotice_JobWithoutAPageIsNotLinked(t *testing.T) {
+	d := reported()
+	d.JobClosed, d.JobSlug = true, ""
+	got := notice(t, d)
+
+	for name, body := range map[string]string{"HTML": got.html, "text": got.text} {
+		if strings.Contains(body, "/jobs/") || strings.Contains(body, "Open the listing") {
+			t.Errorf("the %s body links to a page that is gone:\n%s", name, body)
+		}
+	}
+}
+
+// Two people reported one scam and the first report already had it removed.
+func TestNotice_JobGoneBeforeTheDecisionIsNotCalledUp(t *testing.T) {
+	for _, outcome := range []string{report.OutcomeResolved, report.OutcomeDismissed} {
+		d := reported()
+		d.Outcome, d.JobSlug = outcome, ""
+		got := notice(t, d)
+
+		for name, body := range map[string]string{"HTML": got.html, "text": got.text} {
+			if !strings.Contains(body, "no longer on freehire") {
+				t.Errorf("%s: the %s body does not say the listing is gone:\n%s", outcome, name, body)
+			}
+			if strings.Contains(body, "still up") || strings.Contains(body, "left the listing") {
+				t.Errorf("%s: the %s body says the listing is still there:\n%s", outcome, name, body)
+			}
+		}
+	}
+}
+
 func TestNotice_ResolvedWithTheJobLeftOpen(t *testing.T) {
 	d := reported()
 	d.Note = "Fixed — the job is now marked hybrid"

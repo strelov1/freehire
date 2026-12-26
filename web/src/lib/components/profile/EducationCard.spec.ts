@@ -121,6 +121,23 @@ describe('EducationCard — autosave', () => {
     );
   });
 
+  it('keeps an entry that a new CV has added since', async () => {
+    render(EducationCard, { props: { structured } });
+    getResume.mockResolvedValue({
+      present: true,
+      structured: { ...structured, education: [...structured.education, { degree: 'MSc' }] },
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove 1' }));
+
+    await waitFor(() =>
+      expect(putResumeContacts).toHaveBeenCalledWith({
+        education: [expect.objectContaining({ degree: 'MSc' })],
+        education_set: true,
+      }),
+    );
+  });
+
   it('keeps an entry added in another tab', async () => {
     render(EducationCard, { props: { structured } });
     getResume.mockResolvedValue({

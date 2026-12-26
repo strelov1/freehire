@@ -60,7 +60,6 @@ func markersOf(s Source) string {
 		{"streaming", declares[StreamingSource](s)},
 		{"coverageGated", declares[CoverageGated](s)},
 		{"companyDescriber", declares[CompanyDescriber](s)},
-		{"nationalMarket", declares[nationalMarket](s)},
 		{"regionScopedBoards", declares[RegionScopedBoards](s)},
 	} {
 		if m.has {
@@ -203,7 +202,7 @@ epam
 eploy fullBoardListing hydrating
 epreselec fullBoardListing hydrating
 erecruiter hydrating
-ess boardless aggregator fullCatalog hydrating coverageGated nationalMarket
+ess boardless aggregator fullCatalog hydrating coverageGated
 eures aggregator fullBoardListing hydrating
 factorial
 feinaactiva boardless aggregator streaming
@@ -273,7 +272,7 @@ hubstafftalent boardless aggregator hydrating
 humanbit fullBoardListing
 huntflow
 hurma
-hzz boardless aggregator fullCatalog hydrating coverageGated nationalMarket
+hzz boardless aggregator fullCatalog hydrating coverageGated
 ibm boardless fullBoardListing
 icims fullBoardListing
 ictjobs boardless aggregator hydrating
@@ -283,7 +282,7 @@ indeed aggregator hydrating sweepGrace=720h0m0s
 infoempleo boardless aggregator hydrating coverageGated
 infojobs boardless aggregator fullCatalog hydrating
 infojobsbr aggregator hydrating coverageGated
-infostud boardless aggregator fullCatalog hydrating coverageGated nationalMarket
+infostud boardless aggregator fullCatalog hydrating coverageGated
 inhire
 inploi fullBoardListing hydrating
 instaffo boardless aggregator
@@ -360,8 +359,8 @@ meituan boardless fullBoardListing
 meta boardless
 micro1 boardless
 mindsight
-mojedelo boardless aggregator fullCatalog hydrating coverageGated nationalMarket
-mojposao aggregator fullBoardListing hydrating coverageGated nationalMarket
+mojedelo boardless aggregator fullCatalog hydrating coverageGated
+mojposao aggregator fullBoardListing hydrating coverageGated
 mokahr fullBoardListing hydrating
 mts boardless
 mtslink boardless
@@ -375,7 +374,7 @@ njoyn boardValidator fullBoardListing hydrating
 nodesk boardless aggregator
 nofluffjobs boardless aggregator hydrating
 northstone
-nsz boardless aggregator hydrating coverageGated nationalMarket
+nsz boardless aggregator hydrating coverageGated
 occ aggregator hydrating
 odoo
 onapply boardless aggregator
@@ -383,7 +382,7 @@ onlyfy fullBoardListing hydrating
 onstrider boardless
 oorwin fullBoardListing hydrating
 opencats
-optius boardless aggregator fullCatalog hydrating coverageGated nationalMarket
+optius boardless aggregator fullCatalog hydrating coverageGated
 oracle hydrating
 orion boardless
 ozon boardless
@@ -400,7 +399,7 @@ personio fullBoardListing emptyBoardListing
 phenom hydrating
 pinpoint
 polymer fullBoardListing
-posaohr boardless aggregator hydrating coverageGated nationalMarket
+posaohr boardless aggregator hydrating coverageGated
 potok fullBoardListing hydrating
 powertofly boardless aggregator fullCatalog
 pracuj boardless aggregator hydrating coverageGated

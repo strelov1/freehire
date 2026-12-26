@@ -3,27 +3,18 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 )
 
-// rostelecomFixture reads a trimmed real response captured from job.rt.ru.
-func rostelecomFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/rostelecom/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/rostelecom holds trimmed real responses captured from job.rt.ru.
 
 func rostelecomFake(t *testing.T) *routedHTTP {
 	t.Helper()
 	return (&routedHTTP{}).
-		route("page=0&", rostelecomFixture(t, "vacancies_p0.json")).
-		route("page=1&", rostelecomFixture(t, "vacancies_p1.json")).
-		route("page=2&", rostelecomFixture(t, "vacancies_p2.json"))
+		route("page=0&", readFixture(t, "testdata/rostelecom/vacancies_p0.json")).
+		route("page=1&", readFixture(t, "testdata/rostelecom/vacancies_p1.json")).
+		route("page=2&", readFixture(t, "testdata/rostelecom/vacancies_p2.json"))
 }
 
 func rostelecomFetch(t *testing.T, fake *routedHTTP) map[string]Job {
@@ -32,10 +23,7 @@ func rostelecomFetch(t *testing.T, fake *routedHTTP) map[string]Job {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != len(jobs) {
 		t.Fatalf("duplicate external ids in %d jobs", len(jobs))
 	}
@@ -143,7 +131,7 @@ func TestRostelecomEmptyListYieldsNoJobs(t *testing.T) {
 // gathered would let the unseen sweep close the postings the empty page should have held.
 func TestRostelecomShortListingFailsCrawl(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("page=0&", rostelecomFixture(t, "vacancies_p0.json")).
+		route("page=0&", readFixture(t, "testdata/rostelecom/vacancies_p0.json")).
 		route("page=1&", `{"totalPages":3,"totalCount":6,"vacancies":[]}`)
 	if _, err := NewRostelecom(fake).Fetch(context.Background(), CompanyEntry{Company: "Rostelecom"}); err == nil {
 		t.Fatal("Fetch succeeded with a listing short of totalCount")
@@ -153,9 +141,9 @@ func TestRostelecomShortListingFailsCrawl(t *testing.T) {
 // A page repeating ids already read does not count toward totalCount: distinct ids do.
 func TestRostelecomRepeatedPageFailsCrawl(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("page=0&", rostelecomFixture(t, "vacancies_p0.json")).
-		route("page=1&", rostelecomFixture(t, "vacancies_p0.json")).
-		route("page=2&", rostelecomFixture(t, "vacancies_p0.json"))
+		route("page=0&", readFixture(t, "testdata/rostelecom/vacancies_p0.json")).
+		route("page=1&", readFixture(t, "testdata/rostelecom/vacancies_p0.json")).
+		route("page=2&", readFixture(t, "testdata/rostelecom/vacancies_p0.json"))
 	if _, err := NewRostelecom(fake).Fetch(context.Background(), CompanyEntry{Company: "Rostelecom"}); err == nil {
 		t.Fatal("Fetch succeeded with 3 distinct ids against totalCount 6")
 	}

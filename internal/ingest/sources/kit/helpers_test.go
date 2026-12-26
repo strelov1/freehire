@@ -391,7 +391,7 @@ func TestOneOrMany(t *testing.T) {
 func TestElementLookups(t *testing.T) {
 	root, err := html.Parse(strings.NewReader(
 		`<div class="job-card"><p class="card">one</p><p class="card wide">two</p></div>` +
-			`<script>first</script><script id="data">{"a":1}</script>`))
+			`<script>first</script><script id="data">{"a":1}</script><script id="data">{"a":2}</script>`))
 	if err != nil {
 		t.Fatal(err)
 	}

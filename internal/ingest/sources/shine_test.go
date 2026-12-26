@@ -103,10 +103,7 @@ func TestShineHydratesNewPostingsNewestFirst(t *testing.T) {
 	if len(f.pages) != 4 {
 		t.Errorf("read %d pages, want 4", len(f.pages))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The one read comes first, though the stored one is newer: a run may be cut short in its writes.
 	if len(jobs) != 2 || jobs[0].ExternalID != shinePageID || !byID["19825107"].SeenRefresh {
 		t.Fatalf("jobs = %+v, want one read, then the stored posting refreshed", jobs)

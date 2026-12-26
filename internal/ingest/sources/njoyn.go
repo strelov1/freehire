@@ -416,9 +416,6 @@ func njoynListingRow(tr *html.Node, cols njoynColumns) (njoynRow, bool) {
 // njoynPostingRef reads a posting link's Jobid and BRID (the query keys are spelled in either
 // case across a site's pages).
 func njoynPostingRef(href string) (id, brid string) {
-	if href == "" {
-		return "", ""
-	}
 	u, err := url.Parse(html.UnescapeString(href))
 	if err != nil {
 		return "", ""

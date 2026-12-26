@@ -158,7 +158,7 @@ func (s meincheckin) detail(ctx context.Context, e CompanyEntry, board string, p
 // meincheckinJob maps a position page's microdata. Every property is read inside its own scope:
 // "name" occurs in the identifier, the organisation and the place alike.
 func meincheckinJob(root *xhtml.Node, e CompanyEntry, p meincheckinPosition) (Job, bool) {
-	posting := itemscopeOf(root, "http://schema.org/JobPosting")
+	posting := firstByAttr(root, "itemtype", "http://schema.org/JobPosting")
 	if posting == nil {
 		return Job{}, false
 	}
@@ -202,22 +202,6 @@ func meincheckinEmploymentType(section string) string {
 		return "internship"
 	}
 	return ""
-}
-
-// itemscopeOf returns the first element declaring itemscope of the given itemtype.
-func itemscopeOf(root *xhtml.Node, itemtype string) *xhtml.Node {
-	var found *xhtml.Node
-	walk(root, func(n *xhtml.Node) bool {
-		if found != nil {
-			return false
-		}
-		if n.Type == xhtml.ElementNode && Attr(n, "itemtype") == itemtype {
-			found = n
-			return false
-		}
-		return true
-	})
-	return found
 }
 
 // firstItemprop returns the first element under root carrying the itemprop, or nil.
