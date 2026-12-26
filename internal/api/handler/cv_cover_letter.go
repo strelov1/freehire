@@ -214,6 +214,9 @@ func coverLetterBand(c *fiber.Ctx) coverletter.Band {
 	return bandOf(c.Query("band"))
 }
 
+// bandOf reads a requested length. An unrecognised value takes the standard band rather than
+// refusing: the bands are a product decision, and in the chat a round of budget spent correcting
+// a typo teaches the model nothing.
 func bandOf(requested string) coverletter.Band {
 	if requested == string(coverletter.BandShort) {
 		return coverletter.BandShort

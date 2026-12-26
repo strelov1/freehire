@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -13,15 +12,6 @@ import (
 // The fixtures are real ptsecurity.com pages captured 2026-10-14, trimmed to what the adapter
 // reads: the listing keeps its ld+json and the ONE flight row carrying the vacancy-list
 // payload (verbatim); each vacancy page keeps its ld+json and its article-content element.
-
-func ptsecurityFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	return string(b)
-}
 
 // ptsecurityListingPage builds a listing page whose flight carries the given vacancy-list
 // payload, in the shape the site renders it.
@@ -37,12 +27,12 @@ func jsString(s string) string {
 
 func TestPtsecurityFetchMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/about/vacancy/391799/", ptsecurityFixture(t, "ptsecurity_vacancy_391799.html")).
-		route("/about/vacancy/394319/", ptsecurityFixture(t, "ptsecurity_vacancy_394319.html")).
-		route("/about/vacancy/vacancy/", ptsecurityFixture(t, "ptsecurity_vacancy_vacancy.html")).
+		route("/about/vacancy/391799/", readFixture(t, "testdata/ptsecurity_vacancy_391799.html")).
+		route("/about/vacancy/394319/", readFixture(t, "testdata/ptsecurity_vacancy_394319.html")).
+		route("/about/vacancy/vacancy/", readFixture(t, "testdata/ptsecurity_vacancy_vacancy.html")).
 		// Every other vacancy the real listing names answers with a page carrying no
 		// article, so it surfaces as an unreadable marker rather than vanishing.
-		route("/about/vacancy/?page=1", ptsecurityFixture(t, "ptsecurity_list.html")).
+		route("/about/vacancy/?page=1", readFixture(t, "testdata/ptsecurity_list.html")).
 		route("/about/vacancy/", `<html><body></body></html>`)
 
 	jobs, err := NewPtsecurity(fake).Fetch(context.Background(),
@@ -53,10 +43,7 @@ func TestPtsecurityFetchMapsListingAndDetail(t *testing.T) {
 	if len(jobs) != 17 {
 		t.Fatalf("got %d jobs, want the listing's 17", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	red := byID["391799"]
 	if red.Unreadable {
@@ -180,7 +167,7 @@ func TestPtsecurityEmptyListingIsNotAnError(t *testing.T) {
 
 func TestPtsecurityReadingNoneFails(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("?page=1", ptsecurityFixture(t, "ptsecurity_list.html")).
+		route("?page=1", readFixture(t, "testdata/ptsecurity_list.html")).
 		route("/about/vacancy/", `<html><body></body></html>`)
 	if _, err := NewPtsecurity(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a crawl that listed vacancies and read none of them must fail")
@@ -190,8 +177,8 @@ func TestPtsecurityReadingNoneFails(t *testing.T) {
 func TestPtsecurityGoneVacancyIsDropped(t *testing.T) {
 	fake := (&routedHTTP{}).
 		routeErr("/about/vacancy/394319/", &StatusError{Code: 404}).
-		route("/about/vacancy/391799/", ptsecurityFixture(t, "ptsecurity_vacancy_391799.html")).
-		route("?page=1", ptsecurityFixture(t, "ptsecurity_list.html")).
+		route("/about/vacancy/391799/", readFixture(t, "testdata/ptsecurity_vacancy_391799.html")).
+		route("?page=1", readFixture(t, "testdata/ptsecurity_list.html")).
 		route("/about/vacancy/", `<html><body></body></html>`)
 	jobs, err := NewPtsecurity(fake).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -21,24 +20,6 @@ const (
 	work180AUPage    = "https://work180.com/en-au/for-women/employer/transgrid/job/1083968/manager-business-improvement-and-strategic-in"
 	work180USPage    = "https://work180.com/en-us/for-women/employer/comparative/job/535122/senior-software-developer-full-stack"
 )
-
-func work180Fixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func work180Parse(t *testing.T, body string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
 
 // work180Fake serves fixed sitemaps and pages by URL; an unknown URL is a 404.
 type work180Fake struct {
@@ -73,8 +54,8 @@ func (f *work180Fake) GetHTML(_ context.Context, url string) (*html.Node, error)
 
 func newWORK180Fake(t *testing.T) *work180Fake {
 	return &work180Fake{
-		xml:   map[string]string{work180AUSitemap: work180Fixture(t, "work180_jobs_sitemap_au.xml")},
-		pages: map[string]string{work180AUPage: work180Fixture(t, "work180_detail_au.html")},
+		xml:   map[string]string{work180AUSitemap: readFixture(t, "testdata/work180_jobs_sitemap_au.xml")},
+		pages: map[string]string{work180AUPage: readFixture(t, "testdata/work180_detail_au.html")},
 	}
 }
 
@@ -134,7 +115,7 @@ func TestWORK180JobURLKeepsOnlyTheBoardsOwnLocale(t *testing.T) {
 
 func TestWORK180PostingMapsTheJobPostingAndTheApplicationLink(t *testing.T) {
 	l := work180Listing{ID: 1083968, URL: work180AUPage, EmployerSlug: "transgrid"}
-	job, ok := parseWORK180Posting(work180Parse(t, work180Fixture(t, "work180_detail_au.html")), l)
+	job, ok := parseWORK180Posting(parseFixture(t, "testdata/work180_detail_au.html"), l)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -161,7 +142,7 @@ func TestWORK180PostingMapsTheJobPostingAndTheApplicationLink(t *testing.T) {
 
 func TestWORK180RemotePostingStatesNoPlace(t *testing.T) {
 	l := work180Listing{ID: 535122, URL: work180USPage, EmployerSlug: "comparative"}
-	job, ok := parseWORK180Posting(work180Parse(t, work180Fixture(t, "work180_detail_us_remote.html")), l)
+	job, ok := parseWORK180Posting(parseFixture(t, "testdata/work180_detail_us_remote.html"), l)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -174,9 +155,9 @@ func TestWORK180RemotePostingStatesNoPlace(t *testing.T) {
 }
 
 func TestWORK180PostingRefusesAnotherPostingsPageAndAClosedOne(t *testing.T) {
-	page := work180Fixture(t, "work180_detail_au.html")
+	page := readFixture(t, "testdata/work180_detail_au.html")
 	other := work180Listing{ID: 1071913, URL: work180AUPage, EmployerSlug: "transgrid"}
-	if _, ok := parseWORK180Posting(work180Parse(t, page), other); ok {
+	if _, ok := parseWORK180Posting(parseHTML(t, page), other); ok {
 		t.Error("a page rendering another posting was stored under the sitemap's id")
 	}
 	l := work180Listing{ID: 1083968, URL: work180AUPage, EmployerSlug: "transgrid"}
@@ -184,15 +165,15 @@ func TestWORK180PostingRefusesAnotherPostingsPageAndAClosedOne(t *testing.T) {
 	if expired == page {
 		t.Fatal("fixture lost its expired field")
 	}
-	if _, ok := parseWORK180Posting(work180Parse(t, expired), l); ok {
+	if _, ok := parseWORK180Posting(parseHTML(t, expired), l); ok {
 		t.Error("an expired posting was yielded")
 	}
 }
 
 func TestWORK180EmailApplicationKeepsTheWORK180Page(t *testing.T) {
-	page := strings.Replace(work180Fixture(t, "work180_detail_au.html"), `\"applicationType\":\"EXTERNAL\"`, `\"applicationType\":\"EMAIL\"`, 1)
+	page := strings.Replace(readFixture(t, "testdata/work180_detail_au.html"), `\"applicationType\":\"EXTERNAL\"`, `\"applicationType\":\"EMAIL\"`, 1)
 	l := work180Listing{ID: 1083968, URL: work180AUPage, EmployerSlug: "transgrid"}
-	job, ok := parseWORK180Posting(work180Parse(t, page), l)
+	job, ok := parseWORK180Posting(parseHTML(t, page), l)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -218,10 +199,7 @@ func TestWORK180GatedCrawlSpendsPagesOnlyOnUncoveredNewPostings(t *testing.T) {
 	if strings.Join(asked, ",") != "transgrid,cummins-australia" {
 		t.Errorf("coverage asked about %v", asked)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if j := byID["21552"]; !j.SeenRefresh {
 		t.Errorf("seen posting = %+v, want a refresh", j)
 	}

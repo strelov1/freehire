@@ -15,17 +15,6 @@ const avitoSitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemap><loc>https://career.avito.com/sitemap-iblock-9.xml</loc></sitemap>
 </sitemapindex>`
 
-// avitoVacancySitemap builds a <urlset> sub-sitemap from the given locs.
-func avitoVacancySitemap(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 // avitoDetail is a vacancy page: the full <title> (which carries the display city as a
 // "в городе <city>" suffix), the JobPosting ld+json job title, and the ld+json
 // addressLocality (which Avito always reports as the HQ "Москва", even for remote roles).
@@ -67,8 +56,8 @@ func TestAvitoFetchEnumeratesDedupsAndMaps(t *testing.T) {
 
 	fake := (&routedHTTP{}).
 		route("/sitemap.xml", avitoSitemapIndex).
-		route("sitemap-iblock-2.xml", avitoVacancySitemap(remoteURL, onsiteURL, dupURL, catURL)).
-		route("sitemap-iblock-9.xml", avitoVacancySitemap("https://career.avito.com/directions/ux/")).
+		route("sitemap-iblock-2.xml", urlsetXML(remoteURL, onsiteURL, dupURL, catURL)).
+		route("sitemap-iblock-9.xml", urlsetXML("https://career.avito.com/directions/ux/")).
 		route("prodazhi/19548", avitoDetail(
 			"Вакансия Авито «Менеджер по работе с клиентами» в городе Удалённая работа",
 			"Менеджер по работе с клиентами", "Москва", "2026-05-15T16:24:19+03:00")).
@@ -84,10 +73,7 @@ func TestAvitoFetchEnumeratesDedupsAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (dedup by id, category skipped)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	remote, ok := byID["19548"]
 	if !ok {
@@ -134,8 +120,8 @@ func TestAvitoLocationFallsBackToAddressLocality(t *testing.T) {
 	loc := "https://career.avito.com/vacancies/prodazhi/30001/"
 	fake := (&routedHTTP{}).
 		route("/sitemap.xml", avitoSitemapIndex).
-		route("sitemap-iblock-2.xml", avitoVacancySitemap(loc)).
-		route("sitemap-iblock-9.xml", avitoVacancySitemap()).
+		route("sitemap-iblock-2.xml", urlsetXML(loc)).
+		route("sitemap-iblock-9.xml", urlsetXML()).
 		// <title> carries no "в городе" suffix → location comes from ld+json addressLocality.
 		route("prodazhi/30001", avitoDetail("Аналитик данных — Авито", "Аналитик данных", "Казань", "2026-04-01T09:00:00+03:00"))
 
@@ -165,8 +151,8 @@ func TestAvitoFetchSkipsFailedDetailAndMissingJobPosting(t *testing.T) {
 
 	fake := (&routedHTTP{}).
 		route("/sitemap.xml", avitoSitemapIndex).
-		route("sitemap-iblock-2.xml", avitoVacancySitemap(good, noLD, dead)).
-		route("sitemap-iblock-9.xml", avitoVacancySitemap()).
+		route("sitemap-iblock-2.xml", urlsetXML(good, noLD, dead)).
+		route("sitemap-iblock-9.xml", urlsetXML()).
 		route("prodazhi/40001", avitoDetail("Вакансия Авито «Kept» в городе Москва", "Kept", "Москва", "2026-04-01T09:00:00+03:00")).
 		route("prodazhi/40002", `<html><head><title>No posting</title></head><body>nothing</body></html>`)
 	// 40003 has no route → GetHTML fails for it.

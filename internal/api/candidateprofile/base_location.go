@@ -50,16 +50,6 @@ func (a *Assembler) locationPreferences(ctx context.Context, userID int64) (user
 	return prefs, nil
 }
 
-// baseLocation renders the profile's base as "City, Country" (or whichever is stated);
-// empty when there is no profile or base.
-func (a *Assembler) baseLocation(ctx context.Context, userID int64) (string, error) {
-	prefs, err := a.locationPreferences(ctx, userID)
-	if err != nil {
-		return "", err
-	}
-	return formatBase(prefs.Base), nil
-}
-
 // workModes lists the profile's accepted work modes, sorted and comma-joined; empty when it
 // states none.
 func workModes(prefs userprofile.LocationPreferences) string {

@@ -389,11 +389,6 @@ func mapCVError(err error) error {
 	}
 }
 
-// cvPathID parses the :id route param as a CV's UUID (see cvID).
-func cvPathID(c *fiber.Ctx) (uuid.UUID, error) {
-	return cvID(c.Params("id"))
-}
-
 // cvID parses a CV's UUID. A malformed id cannot name any CV, so it is reported as
 // missing rather than as a bad request — keeping "not a CV" and "not yours" the same
 // answer, which is what stops the id from being probeable.

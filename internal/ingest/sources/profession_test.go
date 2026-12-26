@@ -179,10 +179,7 @@ func TestProfessionFetch(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("Fetch returned %d jobs, want 2: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	hybrid, ok := byID["2990578"]
 	if !ok {
@@ -422,16 +419,6 @@ func TestProfessionITBoardIsUnfiltered(t *testing.T) {
 	}
 	if len(jobs) != 2 {
 		t.Fatalf("Fetch returned %d jobs, want both: %+v", len(jobs), jobs)
-	}
-}
-
-// TestProfessionITBoardNames pins the enumeration cmd/backfill-profession-it-tech reads
-// to build its search predicate — sorted, so the predicate is deterministic.
-func TestProfessionITBoardNames(t *testing.T) {
-	got := ProfessionITBoardNames()
-	want := []string{"itdev", "itops"}
-	if !slices.Equal(got, want) {
-		t.Errorf("ProfessionITBoardNames() = %v, want %v", got, want)
 	}
 }
 

@@ -10,6 +10,8 @@ import (
 
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
+
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // fillTimeout bounds one field's interaction; a field responds immediately or was never a real target.
@@ -66,7 +68,7 @@ var captchaRefusalMarkers = []string{
 // isCaptchaRefusal reports whether the page text is a board declining to verify rather than
 // declining the content of the application.
 func isCaptchaRefusal(bodyText string) bool {
-	return containsAny(strings.ToLower(bodyText), captchaRefusalMarkers)
+	return stringset.ContainsAny(strings.ToLower(bodyText), captchaRefusalMarkers)
 }
 
 // captchaRefusal carries a refusal that is safe to retry. It answers errors.Is for

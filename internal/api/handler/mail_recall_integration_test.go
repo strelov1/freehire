@@ -20,6 +20,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/tmc/langchaingo/llms"
 
 	"github.com/strelov1/freehire/internal/application/mailrecall"
@@ -87,11 +88,7 @@ func seedRecallFixture(t *testing.T, pool *pgxpool.Pool) recallFixture {
 	ctx := context.Background()
 	q := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('recall-http@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "recall-http@example.test")
 	jobID, slug := seedRecallJob(t, pool, "recall-http-job", "Backend Engineer", "Derq")
 	if _, err := q.MarkJobApplied(ctx, db.MarkJobAppliedParams{
 		UserID: userID, JobID: jobID, EventSource: "user",
@@ -256,11 +253,7 @@ func TestRecallApplicationMail_RefusesAnApplicationThatIsNotTheCallers(t *testin
 	model := &recallModel{reply: verdictsJSON(t, 1)}
 	app, iss := recallApp(t, pool, model)
 
-	var stranger int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ('recall-stranger@example.test') RETURNING id`).Scan(&stranger); err != nil {
-		t.Fatalf("seed stranger: %v", err)
-	}
+	stranger := testdb.User(t, pool, "recall-stranger@example.test")
 
 	status, _ := postRecall(t, app, iss, stranger, fx.slug)
 	if status != fiber.StatusNotFound {
@@ -517,11 +510,7 @@ func TestLinkRecalledMailRefusesAnotherCallersApplication(t *testing.T) {
 	box := &fakeMailbox{store: func(string) error { return nil }}
 	app, iss := recallSearchApp(t, pool, &recallModel{reply: verdictsJSON(t)}, box)
 
-	var stranger int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ('recall-link-stranger@example.test') RETURNING id`).Scan(&stranger); err != nil {
-		t.Fatalf("seed stranger: %v", err)
-	}
+	stranger := testdb.User(t, pool, "recall-link-stranger@example.test")
 	if status := postLink(t, app, iss, stranger, fx.slug, "g-new"); status != fiber.StatusNotFound {
 		t.Fatalf("status %d, want 404", status)
 	}

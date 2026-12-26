@@ -142,10 +142,7 @@ func TestVouchWorkModeAndLocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if byID["h"].WorkMode != "hybrid" {
 		t.Errorf("hybrid job WorkMode = %q, want hybrid", byID["h"].WorkMode)
 	}

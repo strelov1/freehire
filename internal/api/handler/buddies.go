@@ -58,16 +58,6 @@ func buddyError(err error) error {
 	return messagingError(err)
 }
 
-type buddyCardSummaryResponse struct {
-	Category  string `json:"category"`
-	Seniority string `json:"seniority"`
-	Country   string `json:"country"`
-}
-
-func toBuddyCardSummary(c buddy.CardSummary) buddyCardSummaryResponse {
-	return buddyCardSummaryResponse{Category: c.Category, Seniority: c.Seniority, Country: c.Country}
-}
-
 func buddyCardSummaryOut(c buddy.CardSummary) apigen.BuddyCardSummary {
 	return apigen.BuddyCardSummary{Category: c.Category, Seniority: c.Seniority, Country: c.Country}
 }

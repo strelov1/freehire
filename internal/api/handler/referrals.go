@@ -485,21 +485,13 @@ func (h *referralHandlers) renderOwnerCV(c *fiber.Ctx, cvID uuid.UUID, ownerID i
 	if h.cvRenderer == nil {
 		return fiber.NewError(fiber.StatusNotImplemented, "PDF rendering is not available")
 	}
-	rec, err := h.cvStore.Get(c.Context(), cvID, ownerID)
-	if err != nil {
-		return mapCVError(err)
-	}
-	tmpl, err := cv.ResolveTemplate(rec.TemplateID)
-	if err != nil {
-		return mapCVError(err)
-	}
 	// Untraced on purpose, even for a CV whose owner has tracing on: this PDF is read inside the
 	// product by someone the candidate already shared it with, so a click here says nothing about
 	// an employer opening an application and would only pollute the count.
-	pdf, err := h.cvRenderer.Render(c.Context(), rec.Document, tmpl,
-		headshotForTemplate(c.Context(), h.photos, ownerID, tmpl), cv.LinkHrefs{})
+	untraced := ownedCVPDF{store: h.cvStore, renderer: h.cvRenderer, photos: h.photos}
+	pdf, err := untraced.render(c.Context(), ownerID, cvID)
 	if err != nil {
-		return err
+		return mapCVError(err)
 	}
 	c.Set(fiber.HeaderContentType, "application/pdf")
 	c.Set(fiber.HeaderContentDisposition, `inline; filename="cv.pdf"`)

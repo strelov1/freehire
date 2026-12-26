@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 
@@ -48,7 +47,7 @@ import (
 //     so mapping it would flatten categories the dictionary already places more precisely. Left to
 //     the dictionary and the enrichment pass.
 type profession struct {
-	http professionHTTP
+	http sitemapBoardHTTP
 	// index memoizes the sitemap index for the life of the adapter, which is one crawl: the
 	// pipeline shares an adapter across every board it visits. See professionIndex.
 	index *professionIndex
@@ -84,15 +83,8 @@ func (i *professionIndex) get(ctx context.Context, c XMLGetter) (map[string]stri
 	return sitemaps, nil
 }
 
-// professionHTTP is the transport profession needs: the sitemaps as XML, and each
-// posting page as HTML for both its ld+json block and its rendered body sections.
-type professionHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 // NewProfession builds the Profession.hu adapter over the given HTTP client.
-func NewProfession(c professionHTTP) Source {
+func NewProfession(c sitemapBoardHTTP) Source {
 	return profession{http: c, index: &professionIndex{}}
 }
 
@@ -264,18 +256,6 @@ var professionITBoards = map[string]bool{"itdev": true, "itops": true}
 // cmd/harvest-boards, so the harvest cannot offer a board the crawl would refuse.
 func ProfessionCrawlsCategory(board string) bool {
 	return professionITBoards[strings.ToLower(strings.TrimSpace(board))]
-}
-
-// ProfessionITBoardNames returns the platform's dedicated IT board names, sorted, for a caller
-// that must enumerate them: cmd/backfill-profession-it-tech scopes its SQL predicate to exactly
-// these boards, so a third IT board reaches it with no second edit.
-func ProfessionITBoardNames() []string {
-	names := make([]string, 0, len(professionITBoards))
-	for board := range professionITBoards {
-		names = append(names, board)
-	}
-	slices.Sort(names)
-	return names
 }
 
 // ProfessionConfirmsTech reports whether a STORED (source, external_id) pair belongs to one of

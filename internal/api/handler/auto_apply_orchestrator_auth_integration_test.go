@@ -107,7 +107,7 @@ func TestPostAutoApplyTailor_HumanCredentialStillOwnershipScopedWithSecretConfig
 	job := insertAutoApplyJob(t, pool, "human-foreign")
 	queueID := insertAutoApplyQueueRow(t, pool, owner, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", otherCookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusNotFound {

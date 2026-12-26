@@ -28,7 +28,7 @@ func TestPostAutoApplyReview_ForeignEntryIsNotFound(t *testing.T) {
 	job := insertAutoApplyJob(t, pool, "review-foreign")
 	queueID := insertAutoApplyQueueRow(t, pool, owner, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", otherCookie,
 		autoApplyReviewRequest{Decision: "approved"})
 	defer resp.Body.Close()
@@ -47,7 +47,7 @@ func TestPostAutoApplyReview_NoTailoredCVYetIsRefused(t *testing.T) {
 	job := insertAutoApplyJob(t, pool, "review-no-cv")
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "approved"})
 	defer resp.Body.Close()
@@ -86,7 +86,7 @@ func TestPostAutoApplyReview_ApprovingMakesTheEntryClaimable(t *testing.T) {
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 	setTailoredCV(t, pool, userID, job, queueID)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "approved"})
 	defer resp.Body.Close()
@@ -115,7 +115,7 @@ func TestPostAutoApplyReview_DecliningParksAndExcludesFromClaim(t *testing.T) {
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 	setTailoredCV(t, pool, userID, job, queueID)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "declined"})
 	defer resp.Body.Close()
@@ -157,7 +157,7 @@ func TestPostAutoApplyReview_DecisionCannotBeRecordedTwice(t *testing.T) {
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 	setTailoredCV(t, pool, userID, job, queueID)
 
-	first := autoApplyRequest(t, app, fiber.MethodPost,
+	first := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "approved"})
 	defer first.Body.Close()
@@ -165,7 +165,7 @@ func TestPostAutoApplyReview_DecisionCannotBeRecordedTwice(t *testing.T) {
 		t.Fatalf("first review status = %d, want 200", first.StatusCode)
 	}
 
-	second := autoApplyRequest(t, app, fiber.MethodPost,
+	second := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "declined"})
 	defer second.Body.Close()
@@ -225,7 +225,7 @@ func TestPostAutoApplyReview_IsCookieOnly(t *testing.T) {
 		t.Fatalf("decision recorded after a key request: %v err=%v", decided, err)
 	}
 
-	resp = autoApplyRequest(t, app, fiber.MethodPost, path, cookie, autoApplyReviewRequest{Decision: "approved"})
+	resp = assistantRequest(t, app, fiber.MethodPost, path, cookie, autoApplyReviewRequest{Decision: "approved"})
 	_ = resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("approval from the browser: status = %d, want 200", resp.StatusCode)

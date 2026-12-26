@@ -24,10 +24,7 @@ const aijobsListingFixture = `<html><body><ul>
 </ul></body></html>`
 
 func TestAijobsListingLinksMatchesOnlyJobPostings(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(aijobsListingFixture))
-	if err != nil {
-		t.Fatalf("html.Parse: %v", err)
-	}
+	root := parseHTML(t, aijobsListingFixture)
 	got := aijobsListingLinks(root)
 	want := []string{
 		"/job/data-specialist-petah-tikva-center-district-il-268449/",
@@ -322,10 +319,7 @@ func TestAijobsPostedTextRecognizesBothLabels(t *testing.T) {
 		`<span>Published 15d ago</span>`: "15d ago",
 	}
 	for markup, want := range cases {
-		root, err := html.Parse(strings.NewReader("<html><body>" + markup + "</body></html>"))
-		if err != nil {
-			t.Fatalf("html.Parse: %v", err)
-		}
+		root := parseHTML(t, "<html><body>"+markup+"</body></html>")
 		if got := aijobsPostedText(root); got != want {
 			t.Errorf("aijobsPostedText(%q) = %q, want %q", markup, got, want)
 		}
@@ -339,10 +333,7 @@ func TestAijobsCompanyNameFromSlug(t *testing.T) {
 		"/company/multi-word-co-42/":     "Multi Word Co",
 	}
 	for href, want := range cases {
-		root, err := html.Parse(strings.NewReader(`<html><body><a href="` + href + `">@ x</a></body></html>`))
-		if err != nil {
-			t.Fatalf("html.Parse: %v", err)
-		}
+		root := parseHTML(t, `<html><body><a href="`+href+`">@ x</a></body></html>`)
 		if got := aijobsCompanyName(root); got != want {
 			t.Errorf("aijobsCompanyName(%q) = %q, want %q", href, got, want)
 		}

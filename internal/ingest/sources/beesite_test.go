@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -22,15 +21,6 @@ const (
 	bsPorschePage = "https://jobs.porsche.com/index.php?ac=jobad&id="
 )
 
-func bsFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/beesite/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // bsFake answers every search URL with one fixed page and serves posting pages by URL.
 type bsFake struct {
 	search string
@@ -48,14 +38,7 @@ func (f *bsFake) GetJSON(_ context.Context, u string, v any) error {
 }
 
 func (f *bsFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 500, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 500)
 }
 
 func TestBeeSiteSearchURL(t *testing.T) {
@@ -66,7 +49,7 @@ func TestBeeSiteSearchURL(t *testing.T) {
 }
 
 func TestBeeSiteRecordWithBodyNeedsNoPage(t *testing.T) {
-	f := &bsFake{search: bsFixture(t, "mercedes_search.json")}
+	f := &bsFake{search: readFixture(t, "testdata/beesite/mercedes_search.json")}
 	jobs, err := NewBeeSite(f).Fetch(context.Background(), CompanyEntry{Board: "mercedes-benz-beesite-production-gjb.app.beesite.de", Company: "Mercedes-Benz"})
 	if err != nil {
 		t.Fatal(err)
@@ -88,12 +71,12 @@ func TestBeeSiteRecordWithBodyNeedsNoPage(t *testing.T) {
 }
 
 func TestBeeSitePageDescription(t *testing.T) {
-	root, _ := html.Parse(strings.NewReader(bsFixture(t, "porsche_posting_ldjson.html")))
+	root, _ := html.Parse(strings.NewReader(readFixture(t, "testdata/beesite/porsche_posting_ldjson.html")))
 	desc := beesitePageDescription(root)
 	if !strings.HasPrefix(desc, "<h2>Aufgaben</h2>") || strings.Contains(desc, "&lt;") {
 		t.Errorf("ld+json body = %.200q", desc)
 	}
-	root, _ = html.Parse(strings.NewReader(bsFixture(t, "porsche_posting_no_ldjson.html")))
+	root, _ = html.Parse(strings.NewReader(readFixture(t, "testdata/beesite/porsche_posting_no_ldjson.html")))
 	if desc := beesitePageDescription(root); !strings.Contains(desc, "Interface person between Customer and Chassis software department") {
 		t.Errorf("container body = %.300q", desc)
 	}
@@ -104,8 +87,8 @@ func TestBeeSitePageDescription(t *testing.T) {
 }
 
 func TestBeeSiteFetchHydratesOnlyNewPostings(t *testing.T) {
-	f := &bsFake{search: bsFixture(t, "porsche_search.json"), pages: map[string]string{
-		bsPorschePage + "17854": bsFixture(t, "porsche_posting_ldjson.html"),
+	f := &bsFake{search: readFixture(t, "testdata/beesite/porsche_search.json"), pages: map[string]string{
+		bsPorschePage + "17854": readFixture(t, "testdata/beesite/porsche_posting_ldjson.html"),
 		// 15853's page fails: deferred, not stored body-less.
 	}}
 	seen := func(id string) bool { return id == "16329" }
@@ -133,12 +116,12 @@ func TestBeeSiteFetchFails(t *testing.T) {
 	ctx := context.Background()
 	e := CompanyEntry{Board: bsPorsche, Company: "Porsche"}
 	// The search states more postings than it serves.
-	short := strings.Replace(bsFixture(t, "porsche_search.json"), `"SearchResultCountAll": 3`, `"SearchResultCountAll": 4`, 1)
+	short := strings.Replace(readFixture(t, "testdata/beesite/porsche_search.json"), `"SearchResultCountAll": 3`, `"SearchResultCountAll": 4`, 1)
 	if _, err := NewBeeSite(&bsFake{search: short}).Fetch(ctx, e); err == nil {
 		t.Error("a listing short of the stated total succeeded")
 	}
 	// Every new posting's page unreadable.
-	if _, err := NewBeeSite(&bsFake{search: bsFixture(t, "porsche_search.json")}).Fetch(ctx, e); err == nil {
+	if _, err := NewBeeSite(&bsFake{search: readFixture(t, "testdata/beesite/porsche_search.json")}).Fetch(ctx, e); err == nil {
 		t.Error("a crawl that read no posting page succeeded")
 	}
 	if _, err := NewBeeSite(&bsFake{}).Fetch(ctx, CompanyEntry{Board: "jobs.porsche.com", Company: "x"}); err == nil {

@@ -32,20 +32,3 @@ type fakeProfiles struct{ prefs string }
 func (f fakeProfiles) Get(context.Context, int64) (userprofile.Profile, error) {
 	return userprofile.Profile{LocationPreferences: json.RawMessage(f.prefs)}, nil
 }
-
-// The profile's base is read and rendered; with no reader there is nothing to add.
-func TestBaseLocation_RendersTheProfileBase(t *testing.T) {
-	a := (&Assembler{}).WithProfileLocation(fakeProfiles{prefs: `{"base":{"city":"Florianópolis","country":"br"}}`})
-
-	got, err := a.baseLocation(context.Background(), 1)
-	if err != nil {
-		t.Fatalf("baseLocation: %v", err)
-	}
-	if got != "Florianópolis, Brazil" {
-		t.Errorf("baseLocation = %q", got)
-	}
-
-	if got, _ := (&Assembler{}).baseLocation(context.Background(), 1); got != "" {
-		t.Errorf("no profile reader: baseLocation = %q, want empty", got)
-	}
-}

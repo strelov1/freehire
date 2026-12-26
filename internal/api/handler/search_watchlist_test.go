@@ -26,7 +26,7 @@ func (f *fakeWatchlist) Slugs(_ context.Context, userID int64) ([]string, error)
 
 // watchlistApp mounts /jobs/search with both personal company lookups. userID 0 is an
 // anonymous caller; a nil lookup is left unwired.
-func watchlistApp(s searcher, userID int64, watch watchlistLookup, former formerEmployerLookup) *fiber.App {
+func watchlistApp(s searcher, userID int64, watch slugLookup, former slugLookup) *fiber.App {
 	h := &searchHandlers{search: s, watchlist: watch, formerEmployers: former}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Get("/api/v1/jobs/search", func(c *fiber.Ctx) error {

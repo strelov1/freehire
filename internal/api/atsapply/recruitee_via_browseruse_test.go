@@ -13,7 +13,4 @@ func TestRecruiteeGoesThroughTheCloudAgent(t *testing.T) {
 	if !browserUseProviders["recruitee"] {
 		t.Error("recruitee is not routed to the cloud agent, so it would park instead of being submitted")
 	}
-	if !browserUseEligible("recruitee", Plan{}) {
-		t.Error("browserUseEligible(recruitee) = false, want true")
-	}
 }

@@ -56,10 +56,7 @@ func TestPaylocityFetch(t *testing.T) {
 	}
 
 	// fetchDetails fans out concurrently, so index is not stable — key by ExternalID.
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	tech, ok := byID["4026535"]
 	if !ok {
@@ -154,10 +151,7 @@ func TestPaylocityCountryFromJobLocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	for _, id := range []string{"4594212", "4417556"} {
 		j, ok := byID[id]
 		if !ok {
@@ -216,10 +210,7 @@ func TestPaylocityWorkMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	cases := []struct {
 		id         string

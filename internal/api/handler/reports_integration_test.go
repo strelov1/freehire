@@ -17,6 +17,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/jobremoval"
 	"github.com/strelov1/freehire/internal/engage/report"
@@ -33,14 +34,8 @@ func TestReportsEndToEnd(t *testing.T) {
 		`INSERT INTO users (email, role) VALUES ('mod@example.test', 'moderator') RETURNING id`).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u1@example.test') RETURNING id`).Scan(&user1ID); err != nil {
-		t.Fatalf("seed user1: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u2@example.test') RETURNING id`).Scan(&user2ID); err != nil {
-		t.Fatalf("seed user2: %v", err)
-	}
+	user1ID = testdb.User(t, pool, "u1@example.test")
+	user2ID = testdb.User(t, pool, "u2@example.test")
 
 	const slug1, slug2 = "go-dev-acme-aaaa1111", "fe-dev-beta-bbbb2222"
 	var job1ID, job2ID int64

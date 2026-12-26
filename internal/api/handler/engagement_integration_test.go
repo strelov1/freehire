@@ -17,6 +17,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -71,11 +72,7 @@ func TestEngagementStatsEndpoint(t *testing.T) {
 	}
 
 	// --- Seed a user + jobs + interactions -------------------------------------
-	var uid int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "u@example.test")
 	jobID := func(ext string) int64 {
 		var id int64
 		if err := pool.QueryRow(ctx,
@@ -109,11 +106,7 @@ func TestEngagementStatsEndpoint(t *testing.T) {
 	// A second user, holding no résumé and no CV, so the per-user counts below stay
 	// pinned to the first one. It exists only to own the revoked Gmail grant —
 	// gmail_connections is keyed by user_id, so both statuses need two users.
-	var uid2 int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('v@example.test') RETURNING id`).Scan(&uid2); err != nil {
-		t.Fatalf("seed second user: %v", err)
-	}
+	uid2 := testdb.User(t, pool, "v@example.test")
 
 	// A stored résumé (→ cvs_uploaded=1) and one saved search (→ saved_searches=1).
 	if _, err := pool.Exec(ctx,

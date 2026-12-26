@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/net/html"
 )
 
 // avatureDetailHTML mirrors an Avature JobDetail page: og:title carries the title, and the
@@ -32,16 +30,6 @@ const avatureDetailHTML = `<html><head>
     <div class='article__content__view__field__value'><h2>About</h2><p>Build the games that connect the world. We are looking for a Senior Product Manager to lead our roadmap, partner with engineering, and ship features players love every single day.</p><script>alert(1)</script></div>
   </div>
 </div></body></html>`
-
-func avatureSitemapIndex(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><sitemapindex>`)
-	for _, l := range locs {
-		b.WriteString(`<sitemap><loc>` + l + `</loc></sitemap>`)
-	}
-	b.WriteString(`</sitemapindex>`)
-	return b.String()
-}
 
 func avatureURLset(locs ...string) string {
 	var b strings.Builder
@@ -75,7 +63,7 @@ func TestAvatureFetchSelectsEnUSSitemapAndMaps(t *testing.T) {
 	job := "https://jobs.ea.com/en_US/careers/JobDetail/Senior-Product-Manager/214840"
 	util := "https://jobs.ea.com/en_US/careers/AgentCreate" // non-JobDetail utility page, must be skipped
 	fake := (&routedHTTP{}).
-		route("/careers/sitemap_index.xml", avatureSitemapIndex(
+		route("/careers/sitemap_index.xml", sitemapIndexXML(
 			"https://jobs.ea.com/en_US/careers/sitemap.xml",
 			"https://jobs.ea.com/es_ES/careers/sitemap.xml",
 		)).
@@ -167,7 +155,7 @@ func TestAvatureDescriptionIgnoresLongLocationDump(t *testing.T) {
 func TestAvatureDropsJobWithNoParseableID(t *testing.T) {
 	loc := "https://jobs.ea.com/en_US/careers/JobDetail/No-Numeric-Id"
 	fake := (&routedHTTP{}).
-		route("/careers/sitemap_index.xml", avatureSitemapIndex("https://jobs.ea.com/en_US/careers/sitemap.xml")).
+		route("/careers/sitemap_index.xml", sitemapIndexXML("https://jobs.ea.com/en_US/careers/sitemap.xml")).
 		route("/en_US/careers/sitemap.xml", avatureURLset(loc, "https://jobs.ea.com/en_US/careers/JobDetail/Quality-Designer/208332")).
 		route("/JobDetail/", avatureDetailHTML)
 	jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.ea.com"})
@@ -183,7 +171,7 @@ func TestAvatureMissingEnglishSitemapErrors(t *testing.T) {
 	// The index must advertise an English locale sitemap; without it the board can't be crawled,
 	// and robots.txt (routed here to advertise nothing beyond /careers/) offers no alternative.
 	fake := (&routedHTTP{}).
-		route("/careers/sitemap_index.xml", avatureSitemapIndex("https://jobs.ea.com/es_ES/careers/sitemap.xml")).
+		route("/careers/sitemap_index.xml", sitemapIndexXML("https://jobs.ea.com/es_ES/careers/sitemap.xml")).
 		route("/robots.txt", "Sitemap: https://jobs.ea.com/careers/sitemap_index.xml\n")
 	_, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.ea.com"})
 	if err == nil {
@@ -205,7 +193,7 @@ func TestAvatureFallsBackToRobotsTxtPortalWhenCareersIsEmpty(t *testing.T) {
 			"Sitemap: https://qatarairways.avature.net/hiringmanager/sitemap_index.xml", // different host: must be skipped
 			"Sitemap: https://careers.qatarairways.com/global/sitemap_index.xml",
 		}, "\n")).
-		route("/global/sitemap_index.xml", avatureSitemapIndex(
+		route("/global/sitemap_index.xml", sitemapIndexXML(
 			"https://careers.qatarairways.com/global/sitemap.xml",
 		)).
 		route("/global/sitemap.xml", avatureURLset(job)).
@@ -236,9 +224,9 @@ func TestAvatureNoLivePortalAnywhereErrors(t *testing.T) {
 			"Sitemap: https://careers.bain.com/jobs/sitemap_index.xml",
 			"Sitemap: https://careers.bain.com/recruits/sitemap_index.xml",
 		}, "\n")).
-		route("/jobs/sitemap_index.xml", avatureSitemapIndex("https://careers.bain.com/en_US/jobs/sitemap.xml")).
+		route("/jobs/sitemap_index.xml", sitemapIndexXML("https://careers.bain.com/en_US/jobs/sitemap.xml")).
 		route("/en_US/jobs/sitemap.xml", avatureURLset("https://careers.bain.com/en_US/jobs/AgentCreate")).
-		route("/recruits/sitemap_index.xml", avatureSitemapIndex("https://careers.bain.com/en_US/recruits/sitemap.xml")).
+		route("/recruits/sitemap_index.xml", sitemapIndexXML("https://careers.bain.com/en_US/recruits/sitemap.xml")).
 		route("/en_US/recruits/sitemap.xml", avatureURLset("https://careers.bain.com/en_US/recruits/SearchPositions"))
 
 	_, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "careers.bain.com"})
@@ -253,7 +241,7 @@ func TestAvatureSkipsRobotsTxtWhenCareersAlreadyWorks(t *testing.T) {
 	// registered for it, so the adapter would error if it tried.
 	job := "https://jobs.ea.com/en_US/careers/JobDetail/Senior-Product-Manager/214840"
 	fake := (&routedHTTP{}).
-		route("/careers/sitemap_index.xml", avatureSitemapIndex("https://jobs.ea.com/en_US/careers/sitemap.xml")).
+		route("/careers/sitemap_index.xml", sitemapIndexXML("https://jobs.ea.com/en_US/careers/sitemap.xml")).
 		route("/en_US/careers/sitemap.xml", avatureURLset(job)).
 		route("/JobDetail/Senior-Product-Manager/214840", avatureDetailHTML)
 
@@ -288,7 +276,7 @@ func TestAvatureReadsDutyStationAndJoinsASplitBody(t *testing.T) {
 </body></html>`
 	job := "https://careers.unops.org/careersmarketplace/JobDetail/Design-Engineer/5053"
 	fake := (&routedHTTP{}).
-		route("/careers/sitemap_index.xml", avatureSitemapIndex("https://careers.unops.org/en_US/careers/sitemap.xml")).
+		route("/careers/sitemap_index.xml", sitemapIndexXML("https://careers.unops.org/en_US/careers/sitemap.xml")).
 		route("/en_US/careers/sitemap.xml", avatureURLset(job)).
 		route("/JobDetail/Design-Engineer/5053", page)
 
@@ -322,10 +310,7 @@ func TestAvatureKeepsABodySectionOpeningWithABoldHeading(t *testing.T) {
 <div class="article__content__view__field"><div class="article__content__view__field__value"><p><strong>Responsibilities</strong>: design the platform.</p></div></div>
 <div class="article__content__view__field"><div class="article__content__view__field__value"><p>We do not accept unsolicited resumes.</p></div></div>
 </body></html>`
-	root, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, page)
 	d := avatureDescription(root)
 	if !strings.Contains(d, "design the platform") || !strings.Contains(d, "unsolicited resumes") {
 		t.Errorf("description lost a body section: %q", d)

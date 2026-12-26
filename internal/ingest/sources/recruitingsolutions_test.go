@@ -77,10 +77,7 @@ func TestRecruitingSolutionsFetchDedupsLocalesAndMaps(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2 (locales deduped, inactive dropped): %+v", len(jobs), jobs)
 	}
 
-	by := map[string]Job{}
-	for _, j := range jobs {
-		by[j.ExternalID] = j
-	}
+	by := jobsByID(jobs)
 
 	j100, ok := by["100"]
 	if !ok {

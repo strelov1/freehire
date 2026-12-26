@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,17 +11,9 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// recruitifyFixture reads an answer captured verbatim from api.recruitify.ai for the motife
+// testdata/recruitify holds answers captured verbatim from api.recruitify.ai for the motife
 // portal (2026-10-28): the listing's two pages and the empty third that ends it, and three
 // details — one in Kraków flagged remote, one remote naming no place, one in two cities.
-func recruitifyFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/recruitify/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 // fakeRecruitify answers by URL for one Origin; a request naming another portal is answered
 // 404, as the API answers a posting that is not the portal's.
@@ -48,12 +39,12 @@ func (f *fakeRecruitify) GetJSONWithHeaders(_ context.Context, url string, heade
 func recruitifyMotife(t *testing.T) *fakeRecruitify {
 	const api = "https://api.recruitify.ai/apply/project"
 	routes := map[string]string{
-		api + "?page=1": recruitifyFixture(t, "list_motife_p1.json"),
-		api + "?page=2": recruitifyFixture(t, "list_motife_p2.json"),
-		api + "?page=3": recruitifyFixture(t, "list_motife_p3.json"),
+		api + "?page=1": readFixture(t, "testdata/recruitify/list_motife_p1.json"),
+		api + "?page=2": readFixture(t, "testdata/recruitify/list_motife_p2.json"),
+		api + "?page=3": readFixture(t, "testdata/recruitify/list_motife_p3.json"),
 	}
 	for _, g := range []string{"1c4f6a44-9d6a-4ad8-9628-939d53e7d728", "16368099-8093-4447-a304-f8f1bd62fa84", "fbf62ae0-35cc-4a35-b122-f414a0e00f73"} {
-		routes[api+"/"+g] = recruitifyFixture(t, "detail_"+g+".json")
+		routes[api+"/"+g] = readFixture(t, "testdata/recruitify/detail_"+g+".json")
 	}
 	return &fakeRecruitify{origin: "https://motife.recruitify.ai", routes: routes, fail: map[string]error{}}
 }
@@ -88,10 +79,7 @@ func TestRecruitifyMapsDetails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	krakow := byID["1c4f6a44-9d6a-4ad8-9628-939d53e7d728"]
 	if krakow.SeenRefresh || krakow.Description == "" || krakow.Title != "Staff Software Engineer (Backend & AI)" {
@@ -161,10 +149,7 @@ func TestRecruitifyDetailGoneDropsAndFailureMarks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID["16368099-8093-4447-a304-f8f1bd62fa84"]; ok {
 		t.Error("a posting the API answers 404 for is gone and must be dropped")
 	}

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -20,38 +19,21 @@ const (
 	x5MassVacancy = "79ce08af-b7a5-4cf3-a306-aba78c082a85" // mass funnel, plain-line body
 )
 
-func x5Fixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/x5/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 // x5Fake routes the two list pages and every detail fixture except those named in skip.
 func x5Fake(t *testing.T, skip ...string) *routedHTTP {
 	t.Helper()
 	fake := (&routedHTTP{}).
-		route("page=1&", x5Fixture(t, "list_p1.json")).
-		route("page=2&", x5Fixture(t, "list_p2.json"))
+		route("page=1&", readFixture(t, "testdata/x5/list_p1.json")).
+		route("page=2&", readFixture(t, "testdata/x5/list_p2.json"))
 	for _, id := range []string{x5GoDevID, x5KemerovoID, x5NoCityID, x5RemoteID, x5MassVacancy} {
 		if !slices.Contains(skip, id) {
-			fake.route("/vacancies/"+id, x5Fixture(t, "detail_"+id+".json"))
+			fake.route("/vacancies/"+id, readFixture(t, "testdata/x5/detail_"+id+".json"))
 		}
 	}
 	return fake
 }
 
 func x5Entry() CompanyEntry { return CompanyEntry{Company: "X5 Group", Provider: "x5"} }
-
-func x5ByID(jobs []Job) map[string]Job {
-	byID := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
-	return byID
-}
 
 func TestX5FetchWalksEveryPage(t *testing.T) {
 	jobs, err := NewX5(x5Fake(t)).Fetch(context.Background(), x5Entry())
@@ -68,7 +50,7 @@ func TestX5MapsListAndDetailFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	j, ok := x5ByID(jobs)[x5GoDevID]
+	j, ok := jobsByID(jobs)[x5GoDevID]
 	if !ok {
 		t.Fatal("Go developer vacancy missing")
 	}
@@ -123,7 +105,7 @@ func TestX5MapsConditionsAndRequirementFacts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	j := x5ByID(jobs)[x5KemerovoID]
+	j := jobsByID(jobs)[x5KemerovoID]
 	if j.Company != "Чижик" {
 		t.Errorf("Company = %q, want Чижик", j.Company)
 	}
@@ -156,7 +138,7 @@ func TestX5LocationFallsBackToOfficeAddress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if got, want := x5ByID(jobs)[x5NoCityID].Location, "г. Нижний Новгород, ул. Долгополова, д. 77"; got != want {
+	if got, want := jobsByID(jobs)[x5NoCityID].Location, "г. Нижний Новгород, ул. Долгополова, д. 77"; got != want {
 		t.Errorf("Location = %q, want the office's full address %q", got, want)
 	}
 }
@@ -166,7 +148,7 @@ func TestX5RemoteWorkFormat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	j := x5ByID(jobs)[x5RemoteID]
+	j := jobsByID(jobs)[x5RemoteID]
 	if !j.Remote || j.WorkMode != "remote" {
 		t.Errorf("Remote = %v WorkMode = %q, want true/remote", j.Remote, j.WorkMode)
 	}
@@ -177,7 +159,7 @@ func TestX5PlainLineBodyKeepsItsLines(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	d := x5ByID(jobs)[x5MassVacancy].Description
+	d := jobsByID(jobs)[x5MassVacancy].Description
 	if !strings.Contains(d, "Оформление по ТК РФ с возможностью профессионального и карьерного роста<br") {
 		t.Errorf("mass-vacancy lines collapsed into one run:\n%s", d)
 	}
@@ -191,7 +173,7 @@ func TestX5FetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := x5ByID(jobs)
+	byID := jobsByID(jobs)
 	seen, ok := byID[x5GoDevID]
 	if !ok {
 		t.Fatal("the seen posting was not re-listed")
@@ -212,7 +194,7 @@ func TestX5FetchDropsFailedDetail(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("len(jobs) = %d, want 4", len(jobs))
 	}
-	if _, ok := x5ByID(jobs)[x5RemoteID]; ok {
+	if _, ok := jobsByID(jobs)[x5RemoteID]; ok {
 		t.Error("the posting whose detail failed should be dropped")
 	}
 }

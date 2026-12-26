@@ -2,23 +2,14 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 )
 
-// bizneoFixture reads a page captured from grupo-euroformac.careers.ats.bizneo.cloud
+// testdata/bizneo holds pages captured from grupo-euroformac.careers.ats.bizneo.cloud
 // (2026-10-27: 19 postings over two listing pages, and an empty third) or, for the JobPosting
-// variant, from somos-grupo-mas. The S3 signatures of the image URLs are redacted and
-// two scripts are cut.
-func bizneoFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/bizneo/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// variant, from somos-grupo-mas. The S3 signatures of the image URLs are redacted and two
+// scripts are cut.
 
 const bizneoEuroformac = "grupo-euroformac.careers.ats.bizneo.cloud"
 
@@ -28,11 +19,11 @@ func bizneoEuroformacHTTP(t *testing.T) *routedHTTP {
 		"bolsa-de-trabajo-permanente-docentes-fp-formacion-profesional",
 		"bolsa-de-empleo-permanente-docentes-toda-espana-f4b00531-ba57-4b9f-bc37-ec1278a5010a",
 	} {
-		r.route(bizneoEuroformac+"/jobs/"+slug, bizneoFixture(t, "job_"+slug+".html"))
+		r.route(bizneoEuroformac+"/jobs/"+slug, readFixture(t, "testdata/bizneo/job_"+slug+".html"))
 	}
-	return r.route("/jobs?page=1", bizneoFixture(t, "list_p1.html")).
-		route("/jobs?page=2", bizneoFixture(t, "list_p2.html")).
-		route("/jobs?page=3", bizneoFixture(t, "list_p3.html"))
+	return r.route("/jobs?page=1", readFixture(t, "testdata/bizneo/list_p1.html")).
+		route("/jobs?page=2", readFixture(t, "testdata/bizneo/list_p2.html")).
+		route("/jobs?page=3", readFixture(t, "testdata/bizneo/list_p3.html"))
 }
 
 var bizneoEuroformacEntry = CompanyEntry{Company: "Grupo Euroformac", Provider: "bizneo", Board: bizneoEuroformac}
@@ -89,7 +80,7 @@ func TestBizneoMapsAPageWithoutJobPosting(t *testing.T) {
 func TestBizneoReadsTheJobPostingWhenPresent(t *testing.T) {
 	const host = "somos-grupo-mas.careers.ats.bizneo.cloud"
 	slug := "auxiliar-de-compras-561c3b68-504a-4a97-b220-020be92f6059"
-	fake := (&routedHTTP{}).route(host+"/jobs/"+slug, bizneoFixture(t, "job_mas_auxiliar-de-compras.html"))
+	fake := (&routedHTTP{}).route(host+"/jobs/"+slug, readFixture(t, "testdata/bizneo/job_mas_auxiliar-de-compras.html"))
 	j, ok := NewBizneo(fake).(bizneo).detail(context.Background(), CompanyEntry{Company: "Somos Grupo MAS", Board: host},
 		bizneoCard{slug: slug, url: "https://" + host + "/jobs/" + slug, title: "AUXILIAR DE COMPRAS", mode: "onsite"})
 	if !ok || j.Unreadable {

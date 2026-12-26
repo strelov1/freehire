@@ -82,10 +82,7 @@ func TestBairesDevCrawlsListingDedupsAndHydrates(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2 (284579 deduped, 176816)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	sd, ok := byID["284579"]
 	if !ok {
 		t.Fatal("missing job 284579")

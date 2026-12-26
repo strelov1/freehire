@@ -45,12 +45,6 @@ type Queries interface {
 	GetJobBySlug(ctx context.Context, slug string) (db.Job, error)
 }
 
-// Importer is the URL-resolution dependency — satisfied by *linkimport.Importer.
-type Importer interface {
-	Resolve(ctx context.Context, raw string, known linkimport.Board) (linksource.Resolved, bool, error)
-	Write(ctx context.Context, r linksource.Resolved) (linkimport.Result, bool, error)
-}
-
 // PrivateWriter creates a private job — satisfied by *privatejob.Writer.
 type PrivateWriter interface {
 	Create(ctx context.Context, userID int64, source string, in privatejob.Input) (job.Job, error)
@@ -59,13 +53,13 @@ type PrivateWriter interface {
 // Resolver ties the three input kinds together.
 type Resolver struct {
 	q        Queries
-	importer Importer
+	importer *linkimport.Importer
 	private  PrivateWriter
 }
 
 // New constructs a Resolver. private may be nil if the caller only ever resolves job
 // slugs (as some tests do); it must be non-nil once URL or text requests are possible.
-func New(q Queries, importer Importer, private PrivateWriter) *Resolver {
+func New(q Queries, importer *linkimport.Importer, private PrivateWriter) *Resolver {
 	return &Resolver{q: q, importer: importer, private: private}
 }
 
@@ -126,10 +120,9 @@ func (r *Resolver) resolveURL(ctx context.Context, userID int64, url string) (st
 			return "", fmt.Errorf("jdresolve: write resolved job: %w", err)
 		}
 		// *linkimport.Importer.Write never returns ok=false with a nil error — every
-		// failure path there carries an error. This guards the Importer interface's
-		// documented contract, not a reachable case against the concrete
-		// implementation; a future Importer must not use ok=false/err=nil to mean
-		// anything other than "nothing readable", or this would mislabel it.
+		// failure path there carries an error. This guards Write's signature, not a
+		// reachable case: ok=false/err=nil must not come to mean anything other than
+		// "nothing readable", or this would mislabel it.
 		if !ok {
 			return "", ErrUnreadableURL
 		}

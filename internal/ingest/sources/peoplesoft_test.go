@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -28,24 +27,6 @@ func psPosting(id string) string {
 	return psComponent + "?Page=HRS_APP_JBPST_FL&Action=U&FOCUS=Applicant&SiteId=1&JobOpeningId=" + id + "&PostingSeq=1"
 }
 
-func psFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/peoplesoft/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func psParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(psFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
 // psFake serves GETs by URL and answers every POST with the next queued page.
 type psFake struct {
 	pages map[string]string
@@ -57,14 +38,7 @@ type psFake struct {
 }
 
 func (f *psFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 500, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 500)
 }
 
 func (f *psFake) PostFormWithHeaders(_ context.Context, u string, _ map[string]string, v url.Values) (*html.Node, error) {
@@ -93,7 +67,7 @@ func TestPeopleSoftBoardParsing(t *testing.T) {
 }
 
 func TestPeopleSoftPageReadsRowsCountAndForm(t *testing.T) {
-	page, err := parsePeopleSoftPage(psParse(t, "dc_search.html"))
+	page, err := parsePeopleSoftPage(parseFixture(t, "testdata/peoplesoft/dc_search.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +105,7 @@ func TestPeopleSoftCount(t *testing.T) {
 }
 
 func TestPeopleSoftPostingReadsSectionsInOrder(t *testing.T) {
-	job, ok := parsePeopleSoftPosting(psParse(t, "sandia_posting.html"), peoplesoftRow{ID: "698789", Location: "Albuquerque, NM", Opened: "10/14/2026"})
+	job, ok := parsePeopleSoftPosting(parseFixture(t, "testdata/peoplesoft/sandia_posting.html"), peoplesoftRow{ID: "698789", Location: "Albuquerque, NM", Opened: "10/14/2026"})
 	if !ok {
 		t.Fatal("posting not read")
 	}
@@ -148,10 +122,10 @@ func TestPeopleSoftPostingReadsSectionsInOrder(t *testing.T) {
 		t.Errorf("posted = %v", job.PostedAt)
 	}
 	// A different opening's page — or the search page an expired opening lands on — is not it.
-	if _, ok := parsePeopleSoftPosting(psParse(t, "sandia_posting.html"), peoplesoftRow{ID: "1"}); ok {
+	if _, ok := parsePeopleSoftPosting(parseFixture(t, "testdata/peoplesoft/sandia_posting.html"), peoplesoftRow{ID: "1"}); ok {
 		t.Error("a page for another opening was read")
 	}
-	if _, ok := parsePeopleSoftPosting(psParse(t, "dc_search.html"), peoplesoftRow{ID: "33704"}); ok {
+	if _, ok := parsePeopleSoftPosting(parseFixture(t, "testdata/peoplesoft/dc_search.html"), peoplesoftRow{ID: "33704"}); ok {
 		t.Error("the search page was read as a posting")
 	}
 }
@@ -159,10 +133,10 @@ func TestPeopleSoftPostingReadsSectionsInOrder(t *testing.T) {
 func TestPeopleSoftFetchPostsBackToTheStatedCount(t *testing.T) {
 	f := &psFake{
 		pages: map[string]string{
-			psSearch:           psFixture(t, "dc_search.html"),
-			psPosting("33704"): psFixture(t, "dc_posting.html"),
+			psSearch:           readFixture(t, "testdata/peoplesoft/dc_search.html"),
+			psPosting("33704"): readFixture(t, "testdata/peoplesoft/dc_posting.html"),
 		},
-		posts: []string{psFixture(t, "dc_postback.html")},
+		posts: []string{readFixture(t, "testdata/peoplesoft/dc_postback.html")},
 	}
 	seen := map[string]bool{"33680": true}
 	jobs, err := NewPeopleSoft(f).(peoplesoft).FetchNew(context.Background(), CompanyEntry{Provider: "peoplesoft", Board: psBoard, Company: "DC Government"}, func(id string) bool { return seen[id] })
@@ -191,8 +165,8 @@ func TestPeopleSoftFetchPostsBackToTheStatedCount(t *testing.T) {
 
 func TestPeopleSoftFetchFailsWhenAPostbackAddsNothing(t *testing.T) {
 	f := &psFake{
-		pages: map[string]string{psSearch: psFixture(t, "dc_search.html")},
-		posts: []string{psFixture(t, "dc_search.html")},
+		pages: map[string]string{psSearch: readFixture(t, "testdata/peoplesoft/dc_search.html")},
+		posts: []string{readFixture(t, "testdata/peoplesoft/dc_search.html")},
 	}
 	if _, err := NewPeopleSoft(f).Fetch(context.Background(), CompanyEntry{Board: psBoard, Company: "DC"}); err == nil {
 		t.Fatal("a walk short of the stated count succeeded")
@@ -201,8 +175,8 @@ func TestPeopleSoftFetchFailsWhenAPostbackAddsNothing(t *testing.T) {
 
 func TestPeopleSoftFetchFailsWhenNoNewPostingIsRead(t *testing.T) {
 	f := &psFake{
-		pages: map[string]string{psSearch: psFixture(t, "dc_search.html")},
-		posts: []string{psFixture(t, "dc_postback.html")},
+		pages: map[string]string{psSearch: readFixture(t, "testdata/peoplesoft/dc_search.html")},
+		posts: []string{readFixture(t, "testdata/peoplesoft/dc_postback.html")},
 	}
 	if _, err := NewPeopleSoft(f).Fetch(context.Background(), CompanyEntry{Board: psBoard, Company: "DC"}); err == nil {
 		t.Fatal("a crawl that read no posting page succeeded")
@@ -217,7 +191,7 @@ func TestPeopleSoftRepostedOpeningUsesSecondSequence(t *testing.T) {
 	first := psPosting("33966")
 	second := strings.TrimSuffix(first, "PostingSeq=1") + "PostingSeq=2"
 	detail := `<span id="HRS_SCH_WRK2_HRS_JOB_OPENING_ID">33966</span><span id="HRS_SCH_WRK2_POSTING_TITLE">Engineer</span><div id="HRS_SCH_PSTDSC_DESCRLONG$0"><p>Build systems</p></div>`
-	f := &psFake{pages: map[string]string{first: psFixture(t, "dc_search.html"), second: detail}}
+	f := &psFake{pages: map[string]string{first: readFixture(t, "testdata/peoplesoft/dc_search.html"), second: detail}}
 	jobs, err := (peoplesoft{http: f}).hydrate(context.Background(), b, CompanyEntry{Company: "DC"}, []peoplesoftRow{{ID: "33966", Title: "Engineer"}}, func(string) bool { return false })
 	if err != nil || len(jobs) != 1 || jobs[0].URL != second || !strings.Contains(jobs[0].Description, "Build systems") {
 		t.Fatalf("%+v %v", jobs, err)

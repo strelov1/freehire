@@ -15,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/candidate/cv"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
+	"github.com/strelov1/freehire/internal/platform/browser"
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
 
@@ -153,7 +154,7 @@ type CVReader interface {
 func NewClient(transport applyform.Transport, llmClient *llm.Client, llmKeys *llmkey.Resolver, typesafeAPIKey string, atoms AtomReader, letters LetterReader, cvs CVReader, renderer cv.Renderer, entitlement Entitlement) *Client {
 	return &Client{
 		fetchers:       applyform.Fetchers(transport),
-		allocatorOpts:  stealthAllocatorOptions(),
+		allocatorOpts:  browser.LaunchOptions(),
 		llmClient:      llmClient,
 		llmKeys:        llmKeys,
 		typesafeAPIKey: typesafeAPIKey,
@@ -194,7 +195,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 	layout, canDrive := layoutFor(claimed.Provider)
 
 	if canDrive {
-		browserCtx, cancelBrowser, err = c.newBrowser(ctx)
+		browserCtx, cancelBrowser, err = newBrowserSession(ctx, c.allocatorOpts)
 		if err != nil {
 			return autoapply.SidecarResult{}, fmt.Errorf("launch browser: %w", err)
 		}
@@ -241,7 +242,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 		// this fully-resolved plan, execute it through the cloud agent instead of parking, unless
 		// the spend guard refuses (then the usual park). The résumé is rendered by
 		// attachApprovedResume, and the executor uploads those bytes into its own workspace.
-		if c.browserUse != nil && browserUseEligible(claimed.Provider, plan) {
+		if c.browserUse != nil && browserUseProviders[claimed.Provider] {
 			cleanup, parked := c.attachApprovedResume(ctx, claimed, &plan)
 			if parked != nil {
 				return *parked, nil

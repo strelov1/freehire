@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 )
@@ -186,10 +185,7 @@ func TestAppliTrackFetchMapsPostings(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2 (the body-less posting and the one the board no longer "+
 			"carries are both skipped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	a, ok := byID["739"]
 	if !ok {
@@ -280,18 +276,10 @@ func TestAppliTrackFetchNewSkipsSeenDetail(t *testing.T) {
 	}
 }
 
-// applitrackFooter reads one of the page footers under testdata/applitrack, recorded from live
-// "All Vacancies" listings on 2026-10-30 and trimmed to the footer's own document.write call:
-// cch160 (Illinois), hallcounty (Georgia), saskatoon (Saskatchewan) and pbvusd, whose tenant
-// configured a state the platform renders as "Californicredential or".
-func applitrackFooter(t *testing.T, board string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/applitrack/footer_" + board + ".js")
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	return string(b)
-}
+// testdata/applitrack holds page footers recorded from live "All Vacancies" listings on
+// 2026-10-30 and trimmed to the footer's own document.write call: cch160 (Illinois), hallcounty
+// (Georgia), saskatoon (Saskatchewan) and pbvusd, whose tenant configured a state the platform
+// renders as "Californicredential or".
 
 func TestAppliTrackBoardState(t *testing.T) {
 	cases := []struct {
@@ -305,7 +293,7 @@ func TestAppliTrackBoardState(t *testing.T) {
 		{"pbvusd", "", ""},
 	}
 	for _, c := range cases {
-		root := parseHTML(t, applitrackMarkup(t, applitrackFooter(t, c.board)))
+		root := parseHTML(t, applitrackMarkup(t, readFixture(t, "testdata/applitrack/footer_"+c.board+".js")))
 		got := applitrackBoardState(root)
 		if got.name != c.state || got.country != c.country {
 			t.Errorf("%s: state = %+v, want (%q, %q)", c.board, got, c.state, c.country)
@@ -323,7 +311,7 @@ func TestAppliTrackFetchPlacesPostingsInTheBoardState(t *testing.T) {
 		route("AppliTrackJobId=812", applitrackDetail812).
 		route("AppliTrackJobId=900", applitrackDetail900).
 		route("AppliTrackJobId=950", applitrackDetail950).
-		route("all=1", applitrackListingBody+applitrackFooter(t, "cch160"))
+		route("all=1", applitrackListingBody+readFixture(t, "testdata/applitrack/footer_cch160.js"))
 	src := NewAppliTrack(fake)
 	unseen := func(string) bool { return false }
 	// Both entry points hydrate an unseen posting, and each passes the board's state on.

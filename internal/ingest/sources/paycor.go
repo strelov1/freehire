@@ -37,10 +37,9 @@ func (paycor) Provider() string { return "paycor" }
 
 const (
 	paycorCareerBase = "https://recruitingbypaycor.com/career"
-	// PaycorJobAction is the last path segment of a posting page. Enumeration matches on it
-	// rather than on the markup around the link, which varies by listing template. Exported for
-	// cmd/harvest-boards, whose prober counts postings by the same rule.
-	PaycorJobAction = "JobIntroduction.action"
+	// paycorJobAction is the last path segment of a posting page. Enumeration matches on it
+	// rather than on the markup around the link, which varies by listing template.
+	paycorJobAction = "JobIntroduction.action"
 )
 
 func (s paycor) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
@@ -105,7 +104,7 @@ func paycorListingURL(board string) string {
 // taken from the href: the stored URL is then the same string on every crawl, whatever the
 // listing appended to it.
 func paycorJobURL(board, id string) string {
-	return fmt.Sprintf("%s/%s?clientId=%s&id=%s", paycorCareerBase, PaycorJobAction, board, id)
+	return fmt.Sprintf("%s/%s?clientId=%s&id=%s", paycorCareerBase, paycorJobAction, board, id)
 }
 
 // paycorPostingIDs returns the ids of the postings a listing links, de-duplicated in
@@ -119,7 +118,7 @@ func paycorPostingIDs(root *html.Node, board string) []string {
 		if n.Type != html.ElementNode || n.Data != "a" {
 			return true
 		}
-		id := paycorPostingID(Attr(n, "href"), board)
+		id := PaycorPostingID(Attr(n, "href"), board)
 		if id == "" || seen[id] {
 			return true
 		}
@@ -130,14 +129,15 @@ func paycorPostingIDs(root *html.Node, board string) []string {
 	return ids
 }
 
-// paycorPostingID returns the posting id an href addresses on the given board, or "" when it
+// PaycorPostingID returns the posting id an href addresses on the given board, or "" when it
 // addresses no posting on it. Three hrefs do not: a link to another action, the board's own
 // "submit your resume" link (the same action with no id), and a posting under a DIFFERENT
 // clientId — a themed listing renders inside the employer's own website, so the page carries
-// whatever else that site links to.
-func paycorPostingID(href, board string) string {
+// whatever else that site links to. Exported for cmd/harvest-boards, whose prober must count
+// postings by the same rule.
+func PaycorPostingID(href, board string) string {
 	u, err := url.Parse(href)
-	if err != nil || path.Base(u.Path) != PaycorJobAction {
+	if err != nil || path.Base(u.Path) != paycorJobAction {
 		return ""
 	}
 	q := u.Query()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -171,7 +172,7 @@ func TestJobFacets_PassesFiltersAndRequestsFacets(t *testing.T) {
 	// The handler must request a distribution for the facetable attributes,
 	// including the boolean and numeric-stat ones.
 	for _, want := range []string{"regions", "enrichment.category", "enrichment.seniority", "enrichment.visa_sponsorship", "enrichment.salary_min"} {
-		if !contains(fake.got.Facets, want) {
+		if !slices.Contains(fake.got.Facets, want) {
 			t.Errorf("Facets requested = %v, missing %q", fake.got.Facets, want)
 		}
 	}
@@ -192,7 +193,7 @@ func TestJobFacets_RetiredRoleFilterIsIgnored(t *testing.T) {
 	if groups, ok := fake.got.Filter.([][]string); ok && filterHas(groups, `roles = "senior_backend"`) {
 		t.Errorf("role still filters: %#v", fake.got.Filter)
 	}
-	if contains(fake.got.Facets, "roles") {
+	if slices.Contains(fake.got.Facets, "roles") {
 		t.Errorf("Facets requested = %v, want no roles distribution", fake.got.Facets)
 	}
 	facets := body["data"].(map[string]any)["facets"].(map[string]any)
@@ -272,15 +273,6 @@ func TestJobFacets_ShapesResponse(t *testing.T) {
 	}
 }
 
-func contains(ss []string, want string) bool {
-	for _, s := range ss {
-		if s == want {
-			return true
-		}
-	}
-	return false
-}
-
 // Narrowing must map public params to index attributes and count nothing else —
 // that saving is the whole point of the param (see facetAttributes).
 func TestJobFacets_FacetsParamNarrowsTheRequest(t *testing.T) {
@@ -297,7 +289,7 @@ func TestJobFacets_FacetsParamNarrowsTheRequest(t *testing.T) {
 		t.Fatalf("Facets = %v, want exactly %v", fake.got.Facets, want)
 	}
 	for _, w := range want {
-		if !contains(fake.got.Facets, w) {
+		if !slices.Contains(fake.got.Facets, w) {
 			t.Errorf("Facets = %v, missing %q", fake.got.Facets, w)
 		}
 	}

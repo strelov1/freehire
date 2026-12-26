@@ -2,12 +2,12 @@ package handler
 
 import (
 	"context"
-	"net/url"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/ingest/contribution"
 )
 
 // Intake outcomes. They differ only in what the system already knew about the link.
@@ -36,7 +36,7 @@ const (
 // of the board outcome: "new company" must not be read off the status alone.
 func (h *contributionHandlers) ResolveJob(ctx context.Context, req *apigen.ResolveJobRequest) (apigen.ResolveJobRes, error) {
 	pageURL := strings.TrimSpace(req.URL.Value)
-	if !isHTTPURL(pageURL) {
+	if !contribution.IsHTTPURL(pageURL) {
 		return nil, fiber.NewError(fiber.StatusUnprocessableEntity, "not a job page URL")
 	}
 
@@ -63,11 +63,4 @@ func (h *contributionHandlers) ResolveJob(ctx context.Context, req *apigen.Resol
 		return &apigen.ResolveJobOK{Data: page}, nil
 	}
 	return &apigen.ResolveJobCreated{Data: page}, nil
-}
-
-// isHTTPURL reports whether raw is an absolute http(s) URL — the only thing worth
-// fetching, and the same gate the contribution flow applies to a pasted link.
-func isHTTPURL(raw string) bool {
-	u, err := url.Parse(raw)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }

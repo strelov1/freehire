@@ -11,17 +11,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// btListingHTML builds a Betterteam root listing page linking each given job href.
-func btListingHTML(jobHrefs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<html><body><ul class="jobs">`)
-	for _, h := range jobHrefs {
-		b.WriteString(`<li><a href="` + h + `">A job</a></li>`)
-	}
-	b.WriteString(`</ul></body></html>`)
-	return b.String()
-}
-
 func btNativeListingHTML(slugs ...string) string {
 	nodes := []any{map[string]int{"_1": 2}, "loaderData", map[string]int{"_3": 4}, "routes/CareersPage", map[string]int{"_5": 6}, "jobs", nil, "slug"}
 	refs := make([]int, 0, len(slugs))
@@ -99,7 +88,7 @@ func TestBetterteamRejectsKnownListingCeiling(t *testing.T) {
 	for i := range hrefs {
 		hrefs[i] = fmt.Sprintf("/remote-expert-%%28md-do%%29-%d", i)
 	}
-	fake := (&routedHTTP{}).route("b.betterteam.com/", btListingHTML(hrefs...))
+	fake := (&routedHTTP{}).route("b.betterteam.com/", ttListingHTML(hrefs...))
 	if _, err := NewBetterteam(fake).Fetch(context.Background(), CompanyEntry{Board: "b"}); err == nil {
 		t.Fatal("the known 300-job ceiling was accepted as complete")
 	}
@@ -114,7 +103,7 @@ func TestBetterteamRejectsKnownListingCeiling(t *testing.T) {
 func TestBTJobLinksResolvesRelativeHrefs(t *testing.T) {
 	// The live listing emits relative "/<slug>-<id>" hrefs; each must resolve to an
 	// absolute, fetchable URL against the root, and a repeated job de-dups to one.
-	h := btListingHTML("/bartender-21", "/bartender-21", "/culinary-manager-39") +
+	h := ttListingHTML("/bartender-21", "/bartender-21", "/culinary-manager-39") +
 		`<a href="/about-us">About</a>`
 	base := mustURL(t, "https://110grill.betterteam.com/")
 	got := jobLinks(base, parseHTML(t, h), func(href string) bool { return btJobID(href) != "" })
@@ -135,7 +124,7 @@ func TestBetterteamFetchListingThenDetailAndMaps(t *testing.T) {
 		"2026-06-09T15:07:41.914471Z", "North Conway", "US")
 	fake := (&routedHTTP{}).
 		route("/bartender-21", detail). // detail route first: the listing root has no slug-id
-		route("110grill.betterteam.com/", btListingHTML("/bartender-21"))
+		route("110grill.betterteam.com/", ttListingHTML("/bartender-21"))
 
 	jobs, err := NewBetterteam(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "110 Grill", Provider: "betterteam", Board: "110grill",
@@ -178,7 +167,7 @@ func TestBetterteamDropsDetailWithoutJobPosting(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/line-cook-113", d).
 		route("/line-cook-114", `<html><body>no ld+json here</body></html>`).
-		route("110grill.betterteam.com/", btListingHTML("/line-cook-113", "/line-cook-114"))
+		route("110grill.betterteam.com/", ttListingHTML("/line-cook-113", "/line-cook-114"))
 
 	jobs, err := NewBetterteam(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "110 Grill", Board: "110grill",

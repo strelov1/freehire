@@ -25,7 +25,7 @@ func (f *fakeFormerEmployers) Slugs(_ context.Context, userID int64) ([]string, 
 }
 
 // formerEmployersApp mounts /jobs/search with the lookup. userID 0 is an anonymous caller.
-func formerEmployersApp(s searcher, userID int64, lookup formerEmployerLookup) *fiber.App {
+func formerEmployersApp(s searcher, userID int64, lookup slugLookup) *fiber.App {
 	h := &searchHandlers{search: s, formerEmployers: lookup}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Get("/api/v1/jobs/search", func(c *fiber.Ctx) error {

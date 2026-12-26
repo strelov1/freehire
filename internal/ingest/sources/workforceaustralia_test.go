@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"strconv"
 	"syscall"
 	"testing"
@@ -66,10 +65,7 @@ func wfaPage(total, first, n int) []byte {
 }
 
 func TestWorkforceAustraliaReadsLiveRows(t *testing.T) {
-	body, err := os.ReadFile("testdata/workforceaustralia/page.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	body := []byte(readFixture(t, "testdata/workforceaustralia/page.json"))
 	f := &wfaFake{pages: map[int][]byte{1: body}}
 	jobs, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{Provider: "workforceaustralia"})
 	if err != nil {

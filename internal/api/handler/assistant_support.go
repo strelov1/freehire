@@ -8,7 +8,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/ai/plan"
@@ -96,20 +95,10 @@ func (h *assistantHandlers) CreateSupportSession(ctx context.Context) (apigen.Cr
 	return &apigen.CreateSupportSessionCreated{Data: view}, nil
 }
 
-// supportSessionView is sessionView for the contract's support operations.
+// supportSessionView is assistantSessionView for the contract's support operations.
 func supportSessionView(s assistant.Session) (apigen.SupportSession, error) {
-	v := sessionView(s)
-	out := apigen.SupportSession{ID: v.ID, Preset: v.Preset, Label: v.Label}
-	optNil(v.CVID, out.CvID.SetTo)
-	optNil(v.JobID, out.JobID.SetTo)
-	if v.SearchContext != nil {
-		raw, err := json.Marshal(v.SearchContext)
-		if err != nil {
-			return apigen.SupportSession{}, err
-		}
-		out.SearchContext = raw
-	}
-	return out, nil
+	v, err := assistantSessionView(s)
+	return apigen.SupportSession(v), err
 }
 
 // ownedSupportSession is ownedSession's mirror: only a support session answers here, so a

@@ -10,6 +10,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // autoApplyReviewInfoForJob reads the caller's live auto-apply attempt for job, if any, and
@@ -27,7 +28,7 @@ func autoApplyReviewInfoForJob(ctx context.Context, queries *db.Queries, userID,
 	attempt := autoapply.ResolvedAttempt{
 		QueueID:        row.ID,
 		HasTailoredCV:  row.TailoredCvID != nil,
-		ReviewDecision: pgStr(row.ReviewDecision),
+		ReviewDecision: pgconv.TextString(row.ReviewDecision),
 		Blocked:        row.BlockedAt.Valid,
 		// Either budget exhausting counts as failed: a dead-lettered submission (failed_at)
 		// or a preview pass that never resolved (preview_failed_at); otherwise the entry

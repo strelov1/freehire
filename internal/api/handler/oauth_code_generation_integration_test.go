@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/auth/oauth2server"
@@ -195,7 +196,7 @@ func approveTestAuthorizationAtCurrentGeneration(t *testing.T, queries *db.Queri
 func TestOAuthToken_RaceRevocationBetweenConsumeAndGrant(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-race@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-race@example.test")
 	seedOAuthTestClient(t, queries, "client-race", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}
@@ -295,7 +296,7 @@ func (i *issuingDBTX) SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResu
 func TestOAuthAuthorizeSubmit_RaceRevocationBeforeCodeInsert(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-issrace@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-issrace@example.test")
 	seedOAuthTestClient(t, queries, "client-issrace", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	claimGen, err := queries.GetUserTokenVersion(context.Background(), userID)
@@ -349,7 +350,7 @@ func TestOAuthAuthorizeSubmit_RaceRevocationBeforeCodeInsert(t *testing.T) {
 func TestOAuthToken_AcceptsCodeApprovedAfterRevocation(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-latch-2@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-latch-2@example.test")
 	seedOAuthTestClient(t, queries, "client-latch-2", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}
@@ -390,7 +391,7 @@ func TestOAuthToken_AcceptsCodeApprovedAfterRevocation(t *testing.T) {
 func TestOAuthToken_RefusesCodeApprovedBeforeRevocation(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-latch@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-latch@example.test")
 	seedOAuthTestClient(t, queries, "client-latch", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}

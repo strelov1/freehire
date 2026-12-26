@@ -53,10 +53,7 @@ func TestOracleFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["30607"]
 	if !ok {
@@ -272,10 +269,7 @@ func TestOracleFetchNewSkipsDetailForStoredRequisitions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["old"].SeenRefresh || byID["old"].URL == "" {
 		t.Errorf("old = %+v, want a SeenRefresh carrying its URL", byID["old"])
 	}
@@ -331,10 +325,7 @@ func TestOracleFailedDetailIsUnreadableNotDropped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 2 || !byID["timeout"].Unreadable || byID["ok"].Unreadable {
 		t.Fatalf("jobs = %+v, want an Unreadable marker for the timed-out requisition and the readable one", jobs)
 	}

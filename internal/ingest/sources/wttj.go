@@ -443,7 +443,7 @@ func (h wttjHit) toJob() Job {
 		years := int(y)
 		job.ExperienceYearsMin = &years
 	}
-	if period := wttjSalaryPeriod(h.SalaryPeriod); period != "" && h.SalaryCurrency != "" {
+	if period := jobboardlySalaryPeriod(h.SalaryPeriod); period != "" && h.SalaryCurrency != "" {
 		min, max := roundSalaryPart(h.SalaryMinimum), roundSalaryPart(h.SalaryMaximum)
 		if min != nil || max != nil {
 			job.SalaryMin, job.SalaryMax = min, max
@@ -483,23 +483,6 @@ func wttjEmploymentType(t string) string {
 		return "internship"
 	case "freelance", "temporary":
 		return "contract"
-	default:
-		return ""
-	}
-}
-
-// wttjSalaryPeriod maps WTTJ's salary period onto vocab.SalaryPeriodValues; an unknown period
-// drops the whole salary rather than filing an amount under the wrong one.
-func wttjSalaryPeriod(p string) string {
-	switch p {
-	case "yearly":
-		return "year"
-	case "monthly":
-		return "month"
-	case "daily":
-		return "day"
-	case "hourly":
-		return "hour"
 	default:
 		return ""
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -34,8 +35,8 @@ func testMCPUnreadMail(t *testing.T, endpoint string) {
 	ctx := context.Background()
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	owner := seedOAuthUser(t, pool, "mcp-mail-owner@example.test")
-	other := seedOAuthUser(t, pool, "mcp-mail-other@example.test")
+	owner := testdb.VerifiedUser(t, pool, "mcp-mail-owner@example.test")
+	other := testdb.VerifiedUser(t, pool, "mcp-mail-other@example.test")
 	seedOAuthTestClient(t, queries, "client-mcp-mail", []string{"http://127.0.0.1:9999/callback"})
 
 	version, err := queries.GetUserTokenVersion(ctx, owner)
@@ -181,7 +182,7 @@ func TestGmailSyncState(t *testing.T) {
 		{name: "no row"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			uid := seedOAuthUser(t, pool, "sync-"+strings.ReplaceAll(tc.name, " ", "-")+"@example.test")
+			uid := testdb.VerifiedUser(t, pool, "sync-"+strings.ReplaceAll(tc.name, " ", "-")+"@example.test")
 			if tc.row {
 				if _, err := pool.Exec(ctx,
 					`INSERT INTO gmail_connections (user_id, email, refresh_token_enc, status, last_synced_at)

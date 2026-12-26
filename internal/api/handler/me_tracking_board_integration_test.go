@@ -15,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // TestTrackedBoardPagesOrphanedApplicationsWithoutDuplication covers the fix for
@@ -27,11 +28,7 @@ func TestTrackedBoardPagesOrphanedApplicationsWithoutDuplication(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('orphan-paging@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "orphan-paging@example.test")
 
 	const orphanCount = 3
 	base := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
@@ -133,11 +130,7 @@ func TestTrackedBoardPagesTheMergedListAsOneWindow(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('merged-window@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "merged-window@example.test")
 	const (
 		postingBacked = 3
 		orphaned      = 2

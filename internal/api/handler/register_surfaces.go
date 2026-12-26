@@ -86,7 +86,7 @@ func newMentorshipSurfaces(cfg Config, queries *db.Queries, mailClient *emailnot
 	// A connected mentor's calendar.events grant, reusing the candidate calendar sync's
 	// GmailConnector/GmailCipher pair. Nil when either is unset, so bookings get the
 	// static-link fallback.
-	mentorshipRepo := mentorship.NewQueriesRepository(queries, cfg.Pool)
+	mentorshipRepo := mentorship.NewQueriesRepository(queries)
 	var mentorshipCalendar mentorship.CalendarLinker
 	if cfg.GmailConnector != nil && cfg.GmailCipher != nil {
 		mentorshipCalendar = mentorship.NewGoogleCalendarLinker(mentorshipRepo, cfg.GmailConnector, cfg.GmailCipher)

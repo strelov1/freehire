@@ -18,19 +18,15 @@ import (
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestGmailInboxEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var uid, other int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('gm@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('other@example.test') RETURNING id`).Scan(&other); err != nil {
-		t.Fatalf("seed other: %v", err)
-	}
+	uid := testdb.User(t, pool, "gm@example.test")
+	other := testdb.User(t, pool, "other@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO gmail_connections (user_id, email, refresh_token_enc) VALUES ($1, 'gm@gmail.com', 'enc')`, uid); err != nil {
 		t.Fatalf("seed connection: %v", err)

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -37,11 +36,8 @@ func (f *pythonorgFake) GetHTML(_ context.Context, url string) (*html.Node, erro
 	if !ok {
 		return nil, &StatusError{Method: "GET", Code: 404, URL: url}
 	}
-	b, err := os.ReadFile("testdata/pythonorg/" + name)
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	return html.Parse(strings.NewReader(string(b)))
+	b := readFixture(f.t, "testdata/pythonorg/"+name)
+	return html.Parse(strings.NewReader(b))
 }
 
 func newPythonOrgFake(t *testing.T) *pythonorgFake {
@@ -52,14 +48,6 @@ func newPythonOrgFake(t *testing.T) *pythonorgFake {
 		"https://www.python.org/jobs/8176/":   "posting_8176.html",
 		"https://www.python.org/jobs/8109/":   "posting_8109.html",
 	}}
-}
-
-func pythonorgByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestPythonOrgCardsReadIdentityFromTheListing(t *testing.T) {
@@ -96,7 +84,7 @@ func TestPythonOrgFetchWalksToThe404AndHydrates(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %d, want 3", len(jobs))
 	}
-	j := pythonorgByID(jobs)["8177"]
+	j := jobsByID(jobs)["8177"]
 	if j.Title != "Software Engineer - Full Stack" || j.Company != "3Gimbals" ||
 		j.Location != "Remote, United States" || !j.IsTechHint {
 		t.Errorf("identity: %+v", j)

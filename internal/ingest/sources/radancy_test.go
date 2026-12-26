@@ -24,17 +24,6 @@ const radancyDetailHTML = `<html><head></head><body>
 </script>
 </body></html>`
 
-// radancySitemapXML builds a Radancy sitemap urlset from the given locs.
-func radancySitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="utf-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 func TestRadancyJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://careers.astrazeneca.com/job/lafayette/regional-account-manager/43991/96556869600": "96556869600",
@@ -52,7 +41,7 @@ func TestRadancyJobID(t *testing.T) {
 func TestRadancyFetchSitemapThenDetailAndMaps(t *testing.T) {
 	loc := "https://careers.astrazeneca.com/job/lafayette/regional-account-manager/43991/96556869600"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", radancySitemapXML(loc)).
+		route("/sitemap.xml", urlsetXML(loc)).
 		route("/job/lafayette/regional-account-manager/43991/96556869600", radancyDetailHTML)
 
 	jobs, err := NewRadancy(fake).Fetch(context.Background(), CompanyEntry{
@@ -99,7 +88,7 @@ func TestRadancyDropsNumericRegion(t *testing.T) {
 </script></body></html>`
 	loc := "https://careers.ing.com/en/job/bucharest/role/3121/39724266176"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", radancySitemapXML(loc)).
+		route("/sitemap.xml", urlsetXML(loc)).
 		route("/en/job/bucharest/role/3121/39724266176", detail)
 
 	jobs, err := NewRadancy(fake).Fetch(context.Background(), CompanyEntry{Board: "careers.ing.com"})
@@ -119,7 +108,7 @@ func TestRadancyCompanyFallsBackToEntry(t *testing.T) {
 </script></body></html>`
 	loc := "https://careers.acme.com/job/austin/role/1/9"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", radancySitemapXML(loc)).
+		route("/sitemap.xml", urlsetXML(loc)).
 		route("/job/austin/role/1/9", detail)
 
 	jobs, err := NewRadancy(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme Corp", Board: "careers.acme.com"})
@@ -134,7 +123,7 @@ func TestRadancyCompanyFallsBackToEntry(t *testing.T) {
 func TestRadancyFiltersNonJobSitemapEntries(t *testing.T) {
 	job := "https://careers.ing.com/en/job/bucharest/role/3121/39724266176"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", radancySitemapXML(
+		route("/sitemap.xml", urlsetXML(
 			"https://careers.ing.com",
 			"https://careers.ing.com/en/category/it-engineering-jobs/2618/32177152/1",
 			job,
@@ -151,7 +140,7 @@ func TestRadancyFiltersNonJobSitemapEntries(t *testing.T) {
 }
 
 func TestRadancyEmptySitemapYieldsNoJobsNoError(t *testing.T) {
-	fake := (&routedHTTP{}).route("/sitemap.xml", radancySitemapXML())
+	fake := (&routedHTTP{}).route("/sitemap.xml", urlsetXML())
 	jobs, err := NewRadancy(fake).Fetch(context.Background(), CompanyEntry{Board: "careers.acme.com"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)

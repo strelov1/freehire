@@ -16,6 +16,7 @@ import (
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -96,11 +97,7 @@ func TestAttachGhostToTrackedCards(t *testing.T) {
 	// the plain "a search error degrades rather than failing" test above does not cover
 	// (there, only one non-reality criterion was seeded, so it correctly stayed nil).
 	t.Run("evidence-only criteria still converge when Search fails", func(t *testing.T) {
-		var reporterID int64
-		if err := pool.QueryRow(context.Background(),
-			`INSERT INTO users (email) VALUES ('ghost-reporter@example.test') RETURNING id`).Scan(&reporterID); err != nil {
-			t.Fatalf("seed reporter: %v", err)
-		}
+		reporterID := testdb.User(t, pool, "ghost-reporter@example.test")
 		reportedJobID := seedGhostJob(t, pool, "ghost-reported", &now)
 		if _, err := pool.Exec(context.Background(),
 			`INSERT INTO ghost_reports (user_id, job_id, applied_on) VALUES ($1, $2, $3)`,

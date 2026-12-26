@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/application/inbox"
@@ -18,14 +17,6 @@ import (
 // The assistant's listing tool caps itself lower (assistantInboxBodyMax): its results
 // are replayed into the model's context on every later turn.
 const harnessPageMax = 50
-
-// pgStr unwraps a nullable text column to a plain string ("" when NULL).
-func pgStr(t pgtype.Text) string {
-	if t.Valid {
-		return t.String
-	}
-	return ""
-}
 
 // emailPathID reads the ":id" of an email route. One that is not a number names no email, so
 // it is the same 404 as an id that is not the caller's, not the 400 of the other id routes.

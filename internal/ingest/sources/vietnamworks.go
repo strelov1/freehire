@@ -335,7 +335,7 @@ func (r vietnamworksRow) job(description string) Job {
 		Location:            distinctJoin(append(cities, "Vietnam"), ", ", func(s string) string { return s }),
 		Description:         description,
 		PostedAt:            NotFuture(parseRFC3339(r.ApprovedOn)),
-		ApplicationDeadline: vietnamworksDeadline(r.ExpiredOn),
+		ApplicationDeadline: glintsDeadline(r.ExpiredOn),
 		Countries:           countryFromCode("VN"),
 		IsTechHint:          r.Group.ID == vietnamworksITGroup,
 	}
@@ -353,18 +353,4 @@ func (r vietnamworksRow) job(description string) Job {
 		job.SalaryCurrency, job.SalaryPeriod = r.SalaryCurr, "month"
 	}
 	return job
-}
-
-// vietnamworksDeadline reads the posting's expiry as the calendar day the site states it in
-// (Vietnam time, 23:59:59), as a UTC day. It is not passed through NotFuture, which is for a
-// posted_at and would drop every deadline more than two days away.
-func vietnamworksDeadline(s string) *time.Time {
-	if len(s) < len("2006-01-02") {
-		return nil
-	}
-	t, err := time.Parse("2006-01-02", s[:len("2006-01-02")])
-	if err != nil {
-		return nil
-	}
-	return &t
 }

@@ -191,7 +191,7 @@ func (s *Service) InspectResolved(ctx context.Context, it Intake) (Intake, error
 func (s *Service) RecordIntake(ctx context.Context, in SubmitInput, it Intake) (SubmitResult, error) {
 	surface := NormalizeSurface(in.Surface)
 	if !it.Recognized {
-		if !isHTTPURL(in.URL) {
+		if !IsHTTPURL(in.URL) {
 			return SubmitResult{}, ErrUnsupportedATS
 		}
 		logUnrecognized(in.SubmittedBy, in.URL)
@@ -245,9 +245,10 @@ func (s *Service) ListMine(ctx context.Context, userID int64) ([]Contribution, e
 	return s.repo.ListByUser(ctx, userID)
 }
 
-// isHTTPURL reports whether rawURL parses as an http(s) URL with a host. It is the review-queue
-// gate: a valid link is recorded for triage, non-URL garbage is rejected (422).
-func isHTTPURL(rawURL string) bool {
+// IsHTTPURL reports whether rawURL parses as an http(s) URL with a host — the only thing worth
+// fetching. It is the review-queue gate: a valid link is recorded for triage, non-URL garbage is
+// rejected (422).
+func IsHTTPURL(rawURL string) bool {
 	u, err := url.Parse(rawURL)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
@@ -256,7 +257,7 @@ func isHTTPURL(rawURL string) bool {
 // review feed for missed ATS. Grep prod for "contribution: unrecognized". Non-URL garbage is
 // skipped so the feed stays signal.
 func logUnrecognized(submittedBy int64, rawURL string) {
-	if !isHTTPURL(rawURL) {
+	if !IsHTTPURL(rawURL) {
 		return
 	}
 	log.Printf("contribution: unrecognized link (user=%d): %s", submittedBy, rawURL)

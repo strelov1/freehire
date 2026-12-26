@@ -106,9 +106,6 @@ type Config struct {
 	// TypesafeAPIKey backs the Jev provider for the autofill agent's Choose call
 	// (autofillagent.JevPlanner). Empty disables it: Choose answers through LLM alone.
 	TypesafeAPIKey string
-	// AssistantMaxSteps bounds the tool-calling rounds of one turn; zero uses the
-	// assistant package's default.
-	AssistantMaxSteps int
 	// AssistantMaxPrompt bounds the rune length of one user message. Zero falls
 	// back to the handler default (8000).
 	AssistantMaxPrompt int

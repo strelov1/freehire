@@ -220,10 +220,10 @@ func optionRank(label string) (int, bool) {
 	}
 	// A multiword level is read whole before any single word, so "Upper Intermediate" is B2
 	// and not the B1 that "intermediate" alone would make it.
-	for _, level := range englishLevelRanks {
+	for rank, level := range englishLevelRanks {
 		for _, phrase := range level {
 			if strings.Contains(phrase, " ") && containsAnyWholePhrase(folded, []string{phrase}) {
-				return rankOf(level), true
+				return rank, true
 			}
 		}
 	}
@@ -233,16 +233,6 @@ func optionRank(label string) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-// rankOf returns the rank of one of englishLevelRanks' rows.
-func rankOf(level []string) int {
-	for rank, row := range englishLevelRanks {
-		if slices.Equal(row, level) {
-			return rank
-		}
-	}
-	return 0
 }
 
 // resolveStandard answers, from a structured fact, the standard questions keyed by their

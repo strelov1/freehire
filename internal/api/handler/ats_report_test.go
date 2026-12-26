@@ -102,22 +102,6 @@ func postATS(t *testing.T, app *fiber.App, target, token string) (int, map[strin
 	return resp.StatusCode, out
 }
 
-func getATS(t *testing.T, app *fiber.App, target, token string) (int, map[string]any) {
-	t.Helper()
-	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodGet, target, nil)
-	if token != "" {
-		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
-	}
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	defer resp.Body.Close()
-	var out map[string]any
-	_ = json.NewDecoder(resp.Body).Decode(&out)
-	return resp.StatusCode, out
-}
-
 func storeWithCV(t *testing.T, text string) *resume.Store {
 	t.Helper()
 	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
@@ -133,7 +117,7 @@ func storeWithCV(t *testing.T, text string) *resume.Store {
 
 func TestGetATS_FacetsUnconfigured503(t *testing.T) {
 	app, token := atsApp(t, ownedProfile(), nil, storeWithCV(t, "x"))
-	if status, _ := getATS(t, app, "/api/v1/me/profile/ats-report", token); status != fiber.StatusServiceUnavailable {
+	if status, _ := getVerdict(t, app, "/api/v1/me/profile/ats-report", token); status != fiber.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", status)
 	}
 }
@@ -142,7 +126,7 @@ func TestGetATS_NoProfileOrCV(t *testing.T) {
 	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
 	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
 	app, token := atsApp(t, repo, atsFacets(), store)
-	status, body := getATS(t, app, "/api/v1/me/profile/ats-report", token)
+	status, body := getVerdict(t, app, "/api/v1/me/profile/ats-report", token)
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}
@@ -155,7 +139,7 @@ func TestGetATS_ScoresStoredCVWithoutProfile(t *testing.T) {
 	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
 	facets := atsFacets()
 	app, token := atsApp(t, repo, facets, storeWithCV(t, "Senior Backend Engineer\nGolang and Kafka"))
-	status, body := getATS(t, app, "/api/v1/me/profile/ats-report?category=backend", token)
+	status, body := getVerdict(t, app, "/api/v1/me/profile/ats-report?category=backend", token)
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}
@@ -176,7 +160,7 @@ func TestGetATS_NoCVStored(t *testing.T) {
 	// Storage enabled but nothing stored → 200 with has_cv=false.
 	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
 	app, token := atsApp(t, ownedProfile(), atsFacets(), store)
-	status, body := getATS(t, app, "/api/v1/me/profile/ats-report", token)
+	status, body := getVerdict(t, app, "/api/v1/me/profile/ats-report", token)
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}
@@ -200,7 +184,7 @@ Senior Backend Engineer (2021 - 2026)
 Skills
 Golang, Kafka, Kubernetes, PostgreSQL`
 	app, token := atsApp(t, ownedProfile(), atsFacets(), storeWithCV(t, cv))
-	status, body := getATS(t, app, "/api/v1/me/profile/ats-report", token)
+	status, body := getVerdict(t, app, "/api/v1/me/profile/ats-report", token)
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}

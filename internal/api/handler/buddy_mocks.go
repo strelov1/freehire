@@ -69,88 +69,6 @@ func toBuddyMockSettingsBody(s buddy.MockSettings) buddyMockSettingsBody {
 	return buddyMockSettingsBody{Timezone: s.Timezone, MeetingURL: s.MeetingURL, Topics: s.Topics, Paused: s.Paused}
 }
 
-type buddyMockReviewResponse struct {
-	Rating  int    `json:"rating"`
-	Comment string `json:"comment"`
-}
-
-// buddyMockResponse is one mock as its participant sees it. It names the other side by
-// handle only (null once they left or a block stands between them), and carries no
-// account id and no address.
-type buddyMockResponse struct {
-	ID          string                   `json:"id"`
-	Role        string                   `json:"role"`
-	Counterpart *string                  `json:"counterpart"`
-	StartsAt    time.Time                `json:"starts_at"`
-	EndsAt      time.Time                `json:"ends_at"`
-	Topic       string                   `json:"topic"`
-	Status      string                   `json:"status"`
-	MeetingURL  *string                  `json:"meeting_url"`
-	CanCancel   bool                     `json:"can_cancel"`
-	CanReview   bool                     `json:"can_review"`
-	MyReview    *buddyMockReviewResponse `json:"my_review"`
-	TheirReview *buddyMockReviewResponse `json:"their_review"`
-}
-
-func toBuddyMockResponse(e buddy.MockEntry) buddyMockResponse {
-	out := buddyMockResponse{
-		ID: e.ID.String(), Role: e.Role, StartsAt: e.StartsAt.UTC(), EndsAt: e.EndsAt.UTC(),
-		Topic: e.Topic, Status: e.Status, CanCancel: e.CanCancel, CanReview: e.CanReview,
-	}
-	if e.Counterpart != "" {
-		out.Counterpart = &e.Counterpart
-	}
-	if e.MeetingURL != "" {
-		out.MeetingURL = &e.MeetingURL
-	}
-	if e.MyReview != nil {
-		out.MyReview = &buddyMockReviewResponse{Rating: e.MyReview.Rating, Comment: e.MyReview.Comment}
-	}
-	if e.TheirReview != nil {
-		out.TheirReview = &buddyMockReviewResponse{Rating: e.TheirReview.Rating, Comment: e.TheirReview.Comment}
-	}
-	return out
-}
-
-func toBuddyMockResponses(entries []buddy.MockEntry) []buddyMockResponse {
-	out := make([]buddyMockResponse, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, toBuddyMockResponse(e))
-	}
-	return out
-}
-
-// buddyMockHostResponse is one mock host as the hosts listing shows them: the usual buddy card summary, topics offered,
-// soonest open slot in the viewer's zone, and the review aggregate. No meeting link, no account id.
-type buddyMockHostResponse struct {
-	Handle      string                   `json:"handle"`
-	CardSummary buddyCardSummaryResponse `json:"card_summary"`
-	Topics      []string                 `json:"topics"`
-	NextSlot    buddyMockNextSlot        `json:"next_slot"`
-	RatingAvg   float64                  `json:"rating_avg"`
-	RatingCount int                      `json:"rating_count"`
-	Completed   int                      `json:"completed"`
-}
-
-type buddyMockNextSlot struct {
-	StartsAt   time.Time `json:"starts_at"`
-	LocalStart string    `json:"local_start"`
-	UTCOffset  string    `json:"utc_offset"`
-}
-
-func toBuddyMockHostResponses(res buddy.MockHosts) []buddyMockHostResponse {
-	out := make([]buddyMockHostResponse, 0, len(res.Hosts))
-	for _, host := range res.Hosts {
-		slot := slotResponses([]slots.Interval{host.NextSlot})[0]
-		out = append(out, buddyMockHostResponse{
-			Handle: host.Handle, CardSummary: toBuddyCardSummary(host.Card), Topics: host.Topics,
-			NextSlot:  buddyMockNextSlot{StartsAt: slot.StartsAt, LocalStart: slot.LocalStart, UTCOffset: slot.UTCOffset},
-			RatingAvg: host.Summary.RatingAvg, RatingCount: host.Summary.RatingCount, Completed: host.Summary.Completed,
-		})
-	}
-	return out
-}
-
 type buddyBookMockBody struct {
 	StartsAt time.Time `json:"starts_at"`
 	Topic    string    `json:"topic"`
@@ -302,6 +220,9 @@ func buddyMockReviewOut(r *buddy.MockReview) apigen.NilBuddyMockReview {
 	return apigen.NewNilBuddyMockReview(apigen.BuddyMockReview{Rating: int64(r.Rating), Comment: r.Comment})
 }
 
+// buddyMockOut is one mock as its participant sees it. It names the other side by handle only
+// (null once they left or a block stands between them), and carries no account id and no
+// address.
 func buddyMockOut(e buddy.MockEntry) apigen.BuddyMock {
 	return apigen.BuddyMock{
 		ID: e.ID.String(), Role: apigen.BuddyMockRole(e.Role), StartsAt: e.StartsAt.UTC(), EndsAt: e.EndsAt.UTC(),
@@ -315,6 +236,22 @@ func buddyMocksOut(entries []buddy.MockEntry) []apigen.BuddyMock {
 	out := make([]apigen.BuddyMock, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, buddyMockOut(e))
+	}
+	return out
+}
+
+// buddyMockHostsOut is the mock hosts as the hosts listing shows them: the usual buddy card
+// summary, topics offered, soonest open slot in the viewer's zone, and the review aggregate. No
+// meeting link, no account id.
+func buddyMockHostsOut(res buddy.MockHosts) []apigen.BuddyMockHost {
+	out := make([]apigen.BuddyMockHost, 0, len(res.Hosts))
+	for _, host := range res.Hosts {
+		slot := slotResponses([]slots.Interval{host.NextSlot})[0]
+		out = append(out, apigen.BuddyMockHost{
+			Handle: host.Handle, CardSummary: buddyCardSummaryOut(host.Card), Topics: buddyMockTopics(host.Topics),
+			NextSlot:  apigen.BuddyMockNextSlot{StartsAt: slot.StartsAt, LocalStart: slot.LocalStart, UtcOffset: slot.UTCOffset},
+			RatingAvg: host.Summary.RatingAvg, RatingCount: int64(host.Summary.RatingCount), Completed: int64(host.Summary.Completed),
+		})
 	}
 	return out
 }
@@ -371,15 +308,7 @@ func (h *buddyHandlers) BuddyMockHosts(ctx context.Context, params apigen.BuddyM
 	if err != nil {
 		return nil, mockError(err)
 	}
-	out := make([]apigen.BuddyMockHost, 0, len(res.Hosts))
-	for _, host := range res.Hosts {
-		slot := slotResponses([]slots.Interval{host.NextSlot})[0]
-		out = append(out, apigen.BuddyMockHost{
-			Handle: host.Handle, CardSummary: buddyCardSummaryOut(host.Card), Topics: buddyMockTopics(host.Topics),
-			NextSlot:  apigen.BuddyMockNextSlot{StartsAt: slot.StartsAt, LocalStart: slot.LocalStart, UtcOffset: slot.UTCOffset},
-			RatingAvg: host.Summary.RatingAvg, RatingCount: int64(host.Summary.RatingCount), Completed: int64(host.Summary.Completed),
-		})
-	}
+	out := buddyMockHostsOut(res)
 	return &apigen.BuddyMockHostsPage{Data: out, Meta: apigen.BuddyMockHostsMeta{Timezone: res.Zone, Count: int64(len(out))}}, nil
 }
 

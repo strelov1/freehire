@@ -15,12 +15,13 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/observability"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestMCPAuthDiagnosticsResolveKeyWithoutLoggingToken(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "mcp-diagnostics@example.test")
+	userID := testdb.VerifiedUser(t, pool, "mcp-diagnostics@example.test")
 	if err := queries.SetUserEmailVerified(t.Context(), userID); err != nil {
 		t.Fatal(err)
 	}

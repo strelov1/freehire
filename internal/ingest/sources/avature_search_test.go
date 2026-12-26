@@ -41,7 +41,7 @@ const (
 // utility routes, and the postings are on the search page.
 func avatureKoch() *routedHTTP {
 	return (&routedHTTP{}).
-		route("/careers/sitemap_index.xml", avatureSitemapIndex(avatureKochPortal+"sitemap.xml", "https://koch.avature.net/es_ES/careers/sitemap.xml")).
+		route("/careers/sitemap_index.xml", sitemapIndexXML(avatureKochPortal+"sitemap.xml", "https://koch.avature.net/es_ES/careers/sitemap.xml")).
 		route("/en_US/careers/sitemap.xml", avatureURLset(avatureKochPortal+"RelatedJobs", avatureKochPortal+"WidgetRelatedJobs"))
 }
 
@@ -85,7 +85,7 @@ func TestAvatureTruncatedSearchWalkFailsTheBoard(t *testing.T) {
 	board := func() *routedHTTP {
 		return avatureKoch().
 			route("/robots.txt", "Sitemap: https://koch.avature.net/CollegeRecruiting/sitemap_index.xml").
-			route("/CollegeRecruiting/sitemap_index.xml", avatureSitemapIndex(campus+"sitemap.xml")).
+			route("/CollegeRecruiting/sitemap_index.xml", sitemapIndexXML(campus+"sitemap.xml")).
 			route("/en_US/CollegeRecruiting/sitemap.xml", avatureURLset(campus+"JobDetail/Intern/190032")).
 			route("/JobDetail/", avatureDetailHTML)
 	}
@@ -150,7 +150,7 @@ func TestAvatureReadsTheSearchPageBehindAnUnreadableSitemap(t *testing.T) {
 	const host = "https://radpartners.avature.net/"
 	board := func() *routedHTTP {
 		return (&routedHTTP{}).
-			route("/careers/sitemap_index.xml", avatureSitemapIndex(host+"careers/sitemap.xml")).
+			route("/careers/sitemap_index.xml", sitemapIndexXML(host+"careers/sitemap.xml")).
 			route("/careers/sitemap.xml", "").
 			route("/JobDetail/", avatureDetailHTML)
 	}
@@ -244,7 +244,7 @@ func TestAvatureReadsTheMarketplacePortalAndSkipsTheInternalOne(t *testing.T) {
 	gone := &StatusError{Code: 404}
 	for name, careers := range map[string]*routedHTTP{
 		"no index":                   (&routedHTTP{}).routeErr("/careers/sitemap_index.xml", gone),
-		"an index without a sitemap": (&routedHTTP{}).route("/careers/sitemap_index.xml", avatureSitemapIndex(host+"careers/sitemap.xml")).routeErr("/careers/sitemap.xml", gone).routeErr("/careers/SearchJobs", gone),
+		"an index without a sitemap": (&routedHTTP{}).route("/careers/sitemap_index.xml", sitemapIndexXML(host+"careers/sitemap.xml")).routeErr("/careers/sitemap.xml", gone).routeErr("/careers/SearchJobs", gone),
 	} {
 		fake := careers.
 			route("/robots.txt", strings.Join([]string{
@@ -252,9 +252,9 @@ func TestAvatureReadsTheMarketplacePortalAndSkipsTheInternalOne(t *testing.T) {
 				"Sitemap: " + host + "internalcareers/sitemap_index.xml",
 				"Sitemap: " + host + "careersmarketplace/sitemap_index.xml",
 			}, "\n")).
-			route("/internalcareers/sitemap_index.xml", avatureSitemapIndex(host+"internalcareers/sitemap.xml")).
+			route("/internalcareers/sitemap_index.xml", sitemapIndexXML(host+"internalcareers/sitemap.xml")).
 			route("/internalcareers/sitemap.xml", avatureURLset(host+"internalcareers/JobDetail/Staff-Only/1")).
-			route("/careersmarketplace/sitemap_index.xml", avatureSitemapIndex(host+"en_US/careersmarketplace/sitemap.xml")).
+			route("/careersmarketplace/sitemap_index.xml", sitemapIndexXML(host+"en_US/careersmarketplace/sitemap.xml")).
 			route("/en_US/careersmarketplace/sitemap.xml", avatureURLset(host+"en_US/careersmarketplace/Home")).
 			route("/en_US/careersmarketplace/SearchJobs", avatureSearchHTML("", host+"en_US/careersmarketplace/JobDetail/Site-Supervisor/3962")).
 			route("/JobDetail/", avatureDetailHTML)
@@ -276,7 +276,7 @@ func TestAvatureListingOfClosedPostingsFailsTheBoard(t *testing.T) {
 		fake := (&routedHTTP{}).
 			routeErr("/careers/sitemap_index.xml", &StatusError{Code: 404}).
 			route("/robots.txt", "Sitemap: "+host+"careersau/sitemap_index.xml\nSitemap: "+host+"careersnz/sitemap_index.xml").
-			route("/careersau/sitemap_index.xml", avatureSitemapIndex(host+"careersau/sitemap.xml")).
+			route("/careersau/sitemap_index.xml", sitemapIndexXML(host+"careersau/sitemap.xml")).
 			route("/careersau/sitemap.xml", avatureURLset(host+"careersau/Home")).
 			route("jobOffset=4", avatureSearchHTML("", host+"careersau/JobDetail/Dentist/5")).
 			route("/careersau/SearchJobs", avatureSearchHTML(host+"careersau/SearchJobs/?jobOffset=4", host+"careersau/JobDetail/Carer/1",

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/ingest/contribution"
@@ -28,13 +29,8 @@ func TestMyContributionsList(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var mine, theirs int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('contrib@example.test') RETURNING id`).Scan(&mine); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('other@example.test') RETURNING id`).Scan(&theirs); err != nil {
-		t.Fatalf("seed other user: %v", err)
-	}
+	mine := testdb.User(t, pool, "contrib@example.test")
+	theirs := testdb.User(t, pool, "other@example.test")
 
 	queries := db.New(pool)
 	repo := contribution.NewQueriesRepository(queries)

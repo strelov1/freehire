@@ -68,10 +68,7 @@ func TestOzonFetchPaginatesFiltersAndMapsDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one external per page, internal filtered out)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["111"]
 	if !ok {

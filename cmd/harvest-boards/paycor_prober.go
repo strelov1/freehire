@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"path"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -89,7 +87,7 @@ func (paycorProber) readListing(ctx context.Context, c httpClient, clientID stri
 				if a.Key != "href" {
 					continue
 				}
-				id := paycorPostingID(a.Val, clientID)
+				id := sources.PaycorPostingID(a.Val, clientID)
 				if id == "" {
 					continue
 				}
@@ -121,20 +119,4 @@ func paycorListingTitle(n *html.Node) string {
 		}
 	})
 	return strings.TrimSpace(title.String())
-}
-
-// paycorPostingID returns the posting id an href addresses on the given board, or "" when it
-// addresses no posting on it. It restates the adapter's own paycorPostingID, whose comment
-// argues which hrefs are excluded and why; the two must agree, or the harvest validates a
-// board the crawl then reads differently.
-func paycorPostingID(href, clientID string) string {
-	u, err := url.Parse(href)
-	if err != nil || path.Base(u.Path) != sources.PaycorJobAction {
-		return ""
-	}
-	q := u.Query()
-	if !strings.EqualFold(q.Get("clientId"), clientID) {
-		return ""
-	}
-	return q.Get("id")
 }

@@ -63,7 +63,7 @@ func (h *assistantHandlers) coverLetterDraftTool(jobID int64) assistant.Tool {
 				releaseLetterCharge(h.plans, userID, charge)
 				return nil, errors.New(letterFailureMessage(err))
 			}
-			letter, err := drafter.draft(ctx, caller, userID, jobID, toolBand(in.Band), prepared)
+			letter, err := drafter.draft(ctx, caller, userID, jobID, bandOf(in.Band), prepared)
 			if err != nil || letter == nil {
 				// Every failing path gives the charge back, so it is given back once here.
 				releaseLetterCharge(h.plans, userID, charge)
@@ -82,16 +82,6 @@ func (h *assistantHandlers) letterDrafter() letterDrafter {
 		jobs: h.jobs, fit: h.fit, bank: h.letter.bank,
 		resume: h.resumeStore(), chain: h.letter.chain, letters: h.letter.letters,
 	}
-}
-
-// toolBand reads the model's requested length. An unrecognised value takes the standard band rather
-// than refusing: the bands are a product decision, and a round of budget spent correcting a typo
-// teaches the model nothing.
-func toolBand(s string) coverletter.Band {
-	if s == string(coverletter.BandShort) {
-		return coverletter.BandShort
-	}
-	return coverletter.BandStandard
 }
 
 // The chat path charges FeatureCoverLetter on top of the turn's FeatureAssistant, deliberately: the

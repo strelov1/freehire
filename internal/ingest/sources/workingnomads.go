@@ -47,13 +47,7 @@ func (s workingnomads) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error)
 	if err := s.http.GetJSON(ctx, workingNomadsListURL, &postings); err != nil {
 		return nil, fmt.Errorf("workingnomads: list: %w", err)
 	}
-	jobs := make([]Job, 0, len(postings))
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, workingNomadsPosting.toJob), nil
 }
 
 // toJob maps an inline posting to a Job, returning ok=false for an unusable posting (no id

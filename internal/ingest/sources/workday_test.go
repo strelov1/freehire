@@ -61,10 +61,7 @@ func TestWorkdayFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["/job/Berlin/Backend_JR-1"]
 	if !ok {
@@ -143,10 +140,7 @@ func TestWorkdayFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 		t.Errorf("http calls = %d, want 2 (one listing page + one detail for the unseen posting)", fake.calls)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	refresh, ok := byID["/job/Berlin/Backend_JR-1"]
 	if !ok {

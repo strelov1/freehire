@@ -26,11 +26,8 @@ import (
 // takes seconds there, so the whole listing is walked (the sweep relies on it) but only NEW postings
 // are hydrated, up to maxNewPerRun per country per run.
 
-// baytHTTP is the transport bayt needs: HTML listing and detail pages.
-type baytHTTP interface{ HTMLGetter }
-
 type bayt struct {
-	http baytHTTP
+	http HTMLGetter
 	// maxNewPerRun bounds how many new postings one run hydrates per country; non-positive takes
 	// baytMaxNewPerRun. The rest are deferred — not yielded, so not stored — to a later run.
 	maxNewPerRun int
@@ -38,7 +35,7 @@ type bayt struct {
 
 // NewBayt builds the Bayt adapter over the given HTTP client (the shared Chrome-fingerprint
 // fingerprintHTTP in production).
-func NewBayt(c baytHTTP) Source { return bayt{http: c, maxNewPerRun: baytMaxNewPerRun} }
+func NewBayt(c HTMLGetter) Source { return bayt{http: c, maxNewPerRun: baytMaxNewPerRun} }
 
 func (bayt) Provider() string { return "bayt" }
 

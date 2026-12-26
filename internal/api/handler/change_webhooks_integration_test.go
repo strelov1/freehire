@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -40,12 +41,9 @@ func TestChangeWebhooks(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	seed := func(email, planCol string) string {
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatal(err)
-		}
+		id := testdb.VerifiedUser(t, pool, email)
 		if planCol != "" {
-			mustExec(t, pool, `UPDATE users SET `+planCol+` = now() + interval '30 days' WHERE id = $1`, id)
+			testdb.Exec(t, pool, `UPDATE users SET `+planCol+` = now() + interval '30 days' WHERE id = $1`, id)
 		}
 		c, _ := auth.NewIssuer("test-secret", time.Hour).Issue(id, testTokenVersion)
 		return c

@@ -59,10 +59,10 @@ type searchHandlers struct {
 	// formerEmployers resolves a signed-in caller's experience bank to the companies the
 	// "Hiring again" filter narrows to. Nil leaves former_employers unread, so it is
 	// reported in meta.ignored_params like any other param nothing reads.
-	formerEmployers formerEmployerLookup
+	formerEmployers slugLookup
 	// watchlist reads a signed-in caller's company watchlist, which `watchlist=true`
 	// narrows to. Nil leaves the param unread, and reported in meta.ignored_params.
-	watchlist watchlistLookup
+	watchlist slugLookup
 	// newHiring reads the companies that just started hiring, which `new_hiring=true`
 	// narrows to. Nil leaves the param unread, and reported in meta.ignored_params.
 	newHiring newHiringLookup
@@ -83,8 +83,8 @@ type searchHandlers struct {
 }
 
 // profileReader loads a caller's profile. *userprofile.Service satisfies it; tests
-// inject a fake. Only the skills are read here — the match sort has no opinion on
-// location preferences or specializations.
+// inject a fake. The match sort reads only the skills — it has no opinion on location
+// preferences or specializations — and the mentor-profile prefill only the specializations.
 type profileReader interface {
 	Get(ctx context.Context, userID int64) (userprofile.Profile, error)
 }
@@ -216,7 +216,7 @@ func (h *searchHandlers) SearchJobs(ctx context.Context, _ apigen.SearchJobsPara
 	meta := apigen.JobSearchMeta{
 		Total: res.Total, Limit: int64(limit), Offset: int64(offset),
 		IgnoredParams: contractIgnoredParams(ignored),
-		IgnoredValues: contractIgnoredValues(ignoredJobValues(vals)),
+		IgnoredValues: contractIgnoredValues(search.IgnoredValues(vals)),
 	}
 	if res.TotalIsLowerBound {
 		meta.TotalIsLowerBound = apigen.NewOptBool(true)
@@ -286,7 +286,7 @@ func (o jobSearchOutcome) own(base []string) []string {
 // (availability check, pagination-window guard, index query), so they cannot drift. The
 // guards return a fiber *Error the caller can return directly; `dropped` carries q_fields
 // naming a field outside the searchable vocabulary plus any filter params dropped by the
-// degrade below, for the caller to merge into its ignoredParams(vals, own) report.
+// degrade below, for the caller to merge into its search.UnknownParams(vals, own) report.
 //
 // exclude names job ids to keep out of the result (hide_seen); nil excludes nothing.
 // personal is the applied-company exclusion fragment; empty leaves the result unchanged.
@@ -456,14 +456,6 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 	}, nil
 }
 
-// buildSearchFilter turns the request's facet query params into a Meilisearch
-// filter by delegating to the shared, pure search.FilterFromValues — the same
-// translation the notification matcher applies to a saved search's stored query,
-// so the two cannot drift. Returns nil when no facet is set.
-func buildSearchFilter(vals url.Values) any {
-	return search.FilterFromValues(vals)
-}
-
 // attachGhost attaches the ghost signal to a page of search hits. Costs two extra reads per page: the outcome evidence (sparse) and the absence stamps.
 //
 // The stamps come from Postgres because cmd/reindex pushes only documents whose content_hash moved and no adapter writes ats_absent_at. The reality class IS on the document (search.FromJob promotes it), so it is read from the hit.
@@ -508,7 +500,7 @@ func (h *searchHandlers) attachGhost(ctx context.Context, hits []search.JobDocum
 	}
 }
 
-// withFilterGroup ANDs one more fragment onto buildSearchFilter's result — either a
+// withFilterGroup ANDs one more fragment onto search.FilterFromValues's result — either a
 // [][]string of facet groups or nil. An empty fragment leaves the filter untouched.
 func withFilterGroup(base any, frag string) any {
 	if frag == "" {
