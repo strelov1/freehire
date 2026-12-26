@@ -475,8 +475,9 @@ func TestExpiredRereadGivesEverySlotOneDayAWeek(t *testing.T) {
 		if got.Slices != 7 {
 			t.Fatalf("slices = %d, want 7", got.Slices)
 		}
-		if midnight := now.Truncate(24 * time.Hour); got.Cutoff.After(midnight) {
-			t.Errorf("cutoff %s is after %s: a page read that morning would be read again", got.Cutoff, midnight)
+		// A page read earlier that day is not read again; one read the day before is.
+		if midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC); !got.Cutoff.Equal(midnight) {
+			t.Errorf("cutoff on %s = %s, want %s", now, got.Cutoff, midnight)
 		}
 		days[got.Slot]++
 	}
