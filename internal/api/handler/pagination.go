@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -77,12 +78,16 @@ func contractPageWindowed(ctx context.Context, fallback, ceiling int) (limit, of
 
 // queryIntOr is Fiber's QueryInt over a parsed query: the first value, or fallback when it
 // is absent or not an integer.
+//
+// It is parsed at 32 bits, not by Atoi, so a value past int4 comes back already clamped to
+// MaxInt32 (ParseInt's ErrRange result) instead of as a 64-bit number that a later int32
+// conversion would wrap negative. That is the same value pageOffset clamps to.
 func queryIntOr(query url.Values, key string, fallback int) int {
-	n, err := strconv.Atoi(query.Get(key))
-	if err != nil {
+	n, err := strconv.ParseInt(query.Get(key), 10, 32)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
 		return fallback
 	}
-	return n
+	return int(n)
 }
 
 // pageParamsWindowed reads a documented list's page params, the limit by pageLimit, and

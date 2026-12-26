@@ -52,9 +52,11 @@ func LoadEnrich() (Enrich, error) {
 }
 
 func envInt(key string, fallback int) int {
-	// An unparseable value falls back.
-	if n, err := strconv.Atoi(env(key, "")); err == nil {
-		return n
+	// An unparseable value falls back. Parsed at 32 bits: the knobs are batch sizes, seconds
+	// and attempt counts that the workers bind as Postgres int4, so a value past int4 is a typo
+	// and falls back too, rather than wrapping into an unrelated number at the int32 conversion.
+	if n, err := strconv.ParseInt(env(key, ""), 10, 32); err == nil {
+		return int(n)
 	}
 	return fallback
 }

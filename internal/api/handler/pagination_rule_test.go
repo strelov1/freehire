@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"math"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,5 +65,20 @@ func TestOffsetIsParsedOnlyByTheSharedHelper(t *testing.T) {
 	if population < 5 {
 		t.Fatalf("only %d paginating files found — the scan is not seeing the package, so a "+
 			"violation would pass unnoticed", population)
+	}
+}
+
+// TestQueryIntOrClampsPastInt32InsteadOfWrapping covers the contract routes' offset read. It is
+// parsed at 32 bits, so a value past int4 comes back as MaxInt32 (the value pageOffset clamps
+// to) rather than as a 64-bit number that a later int32 conversion wraps negative.
+func TestQueryIntOrClampsPastInt32InsteadOfWrapping(t *testing.T) {
+	for raw, want := range map[string]int{"": 9, "xyz": 9, "7": 7, "3000000000": math.MaxInt32, "-3000000000": math.MinInt32} {
+		q := url.Values{"offset": {raw}}
+		if got := queryIntOr(q, "offset", 9); got != want {
+			t.Errorf("offset=%q = %d, want %d", raw, got, want)
+		}
+	}
+	if got := queryIntOr(url.Values{}, "offset", 9); got != 9 {
+		t.Errorf("absent = %d, want the fallback 9", got)
 	}
 }
