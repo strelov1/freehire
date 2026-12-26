@@ -27,14 +27,8 @@ import (
 // The listing is the whole catalogue or an error, so gulftalent is swept by source
 // (fullCatalog): a posting gone from the sitemap closes whatever company it belonged to.
 
-// gulftalentHTTP is the transport gulftalent needs: XML sitemaps plus HTML detail pages.
-type gulftalentHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type gulftalent struct {
-	http gulftalentHTTP
+	http sitemapBoardHTTP
 	// newestPerRun bounds how many of the newest new postings (the sitemap's head) one run
 	// hydrates; backlogPerRun how many more it takes from the rest, through a window that moves
 	// every day (see hydrationQueue). Everything else is deferred — not yielded, so not stored.
@@ -53,7 +47,7 @@ const (
 
 // NewGulfTalent builds the GulfTalent adapter over the given HTTP client (the shared
 // Chrome-fingerprint fingerprintHTTP in production).
-func NewGulfTalent(c gulftalentHTTP) Source {
+func NewGulfTalent(c sitemapBoardHTTP) Source {
 	return gulftalent{http: c, newestPerRun: gulftalentNewestPerRun, backlogPerRun: gulftalentBacklogPerRun}
 }
 
