@@ -22,7 +22,8 @@ const keysOf = (p: Place): string[] => (p.city ? [cityKey(p.city)] : (COUNTRY_KE
 
 /** The places `text` may mean, countries first, then cities with those in the `home` country
  *  on top, and the one it names in full, if it does: "Lisbon", "Lisbon, Portugal" and
- *  "Portugal" name a place, "Lisb" only suggests one. */
+ *  "Portugal" name a place, "Lisb" only suggests one. So does a local name: the server finds
+ *  Lisbon by "Lisboa" and by "Lisbo" alike and does not say which it was. */
 export async function searchPlaces(text: string, home = ''): Promise<{ places: Place[]; named?: Place }> {
   // "City, Country" with anything between, such as LinkedIn's "Austin, Texas, United States".
   const [name = '', ...rest] = text.split(',').map((part) => part.trim());
@@ -39,11 +40,5 @@ export async function searchPlaces(text: string, home = ''): Promise<{ places: P
 
   // "Austin, TX": which Austin is a guess, so it stays a suggestion.
   if (suffix && !within) return { places };
-  const exact = places.find((p) => keysOf(p).includes(key));
-  // A local name: the server matches "Lisboa" and answers "Lisbon". Its lone answer to a word
-  // that is no place can be odd ("none" finds Richmond), so the country has to agree. The
-  // start of the answer itself ("Lisbo") is a name still being typed.
-  const [lone] = places.length === 1 ? cities : [];
-  const local = lone?.country === (within ?? home) && !cityKey(lone.city).startsWith(key) ? lone : undefined;
-  return { places, named: exact ?? local };
+  return { places, named: places.find((p) => keysOf(p).includes(key)) };
 }

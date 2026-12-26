@@ -41,10 +41,11 @@
   let remoteCountries = $state.raw<string[]>(value?.remote?.countries ?? []);
   // Where the user IS. Seeded from what they stated, falling back to what their CV was read
   // to say — so someone who has uploaded a CV confirms a fact rather than retyping it. The
-  // derivation only ever fills an UNSTATED field: a saved base always wins, and an ambiguous
-  // derivation (more than one country) offers nothing rather than guessing.
+  // derivation only ever fills an UNSTATED base: a saved one always wins, a country alone
+  // included, and an ambiguous derivation (more than one country) offers nothing rather than
+  // guessing.
   // svelte-ignore state_referenced_locally
-  const derived0 = derivedLocation;
+  const derived0 = value?.base?.country ? null : derivedLocation;
   const derivedCountry = (derived0?.countries.length === 1 ? derived0.countries[0] : '') ?? '';
   const derivedCity = (derived0?.cities.length === 1 ? derived0.cities[0] : '') ?? '';
   // svelte-ignore state_referenced_locally

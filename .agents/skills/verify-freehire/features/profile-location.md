@@ -25,7 +25,8 @@ Preconditions: baseline, with `VERIFY_LLM=stub` on `stack.sh up` or `verify.sh`.
   `Save and go to my feed`. The stub reads only the words in `llm-stub.py`.
 - **Card.** Inside `#account-location`: formats and reach are buttons with `aria-pressed`, the
   base is the first `combobox`, its suggestions are options inside `[role=listbox]`.
-- **Proof.** `VERIFY_LLM=stub .agents/skills/verify-freehire/verify.sh .agents/skills/verify-freehire/journeys/profile-location.spec.ts`.
+- **Proof.** On the running stack:
+  `.agents/skills/verify-freehire/run-journey.sh .agents/skills/verify-freehire/journeys/profile-location.spec.ts`.
   The saved block is `location_preferences` of `GET /api/v1/me/profile`.
 
 ## Gotchas

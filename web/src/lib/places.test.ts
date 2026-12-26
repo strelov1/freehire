@@ -55,21 +55,13 @@ describe('searchPlaces', () => {
     expect(await named('Sao Paulo')).toBe('São Paulo, Brazil');
   });
 
-  it('takes the lone match for a local name when the country agrees', async () => {
+  it('only suggests the one match for a local or an unfinished name', async () => {
     answer('Lisbon/pt');
-    expect(await named('Lisboa', 'pt')).toBe('Lisbon, Portugal');
-    expect(await named('Lisboa, Portugal')).toBe('Lisbon, Portugal');
-    answer('Richmond/us');
-    expect(await named('none', 'pt')).toBeUndefined();
-    expect(await named('none')).toBeUndefined();
-  });
-
-  it('does not decide on a name still being typed, even with one match', async () => {
-    answer('Lisbon/pt');
-    expect(await named('Lisbo', 'pt')).toBeUndefined();
+    expect(await labels('Lisboa', 'pt')).toEqual(['Lisbon, Portugal']);
+    expect(await named('Lisboa', 'pt')).toBeUndefined();
     expect(await named('Lisbo, Portugal')).toBeUndefined();
-    answer();
-    expect(await named('Kazakh', 'kz')).toBeUndefined();
+    answer('Richmond/us'); // by its other name, "None Such"
+    expect(await named('none', 'us')).toBeUndefined();
   });
 
   it('puts the known country first, so a shared name means the place there', async () => {

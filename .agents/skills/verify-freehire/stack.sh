@@ -150,6 +150,10 @@ start_llm() {
   [ "${VERIFY_LLM:-}" = stub ] || return 0
   nohup python3 -I "$(dirname "$SELF")/llm-stub.py" "$LLM_PORT" </dev/null >"$STATE/llm.log" 2>&1 &
   echo $! >"$STATE/llm.pid"
+  # Another process may hold the port: then ours has died, and the API would talk to that one.
+  if ! wait_for "http://127.0.0.1:$LLM_PORT" 10 llm-stub || ! alive llm; then
+    log "the model stand-in did not start on :$LLM_PORT"; cat "$STATE/llm.log" >&2; exit 1
+  fi
   export LLM_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LLM_API_KEY=stub LLM_MODEL=stub
 }
 
@@ -212,6 +216,7 @@ doctor() {
   else
     printf 'skip  search postings: seeding disabled (total=%s)\n' "${n:-none}"
   fi
+  [ ! -f "$STATE/llm.pid" ] || check "model stand-in is ours and alive" 'alive llm'
   check "web process is ours and alive" 'alive web'
   check "web /jobs answers 200" '[ "$(curl -s -o /dev/null -w %{http_code} http://localhost:$WEB_PORT/jobs)" = 200 ]'
   return $ok

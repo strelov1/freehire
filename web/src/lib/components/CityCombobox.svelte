@@ -5,6 +5,7 @@
   // simply shows), and a chosen place is reported through `onPick`. Shared by the profile's
   // "where you're based" field, which keeps the place, and the employer vacancy form, which
   // keeps the text.
+  import { onDestroy } from 'svelte';
   import { ComboboxNav } from '#lib/comboboxNav.svelte.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
@@ -52,6 +53,8 @@
     loading = false;
     named = undefined;
   }
+  // The host may be showing another form by the time the search answers.
+  onDestroy(dropSearch);
 
   function handleInput() {
     dropSearch();

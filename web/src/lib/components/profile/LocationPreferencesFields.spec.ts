@@ -117,7 +117,7 @@ describe('LocationPreferencesFields', () => {
 /** The card over a saved block: what it last handed to `onChange`, and its base field. */
 function card(value: LocationPreferences | null, derivedLocation: DerivedLocation | null = null) {
   const onChange = vi.fn<(next: LocationPreferences | null) => void>();
-  render(LocationPreferencesFields, { props: { value, derivedLocation, onChange } });
+  const { unmount } = render(LocationPreferencesFields, { props: { value, derivedLocation, onChange } });
   const base = screen.getByRole<HTMLInputElement>('combobox', { name: 'Где вы базируетесь' });
   return {
     onChange,
@@ -125,6 +125,7 @@ function card(value: LocationPreferences | null, derivedLocation: DerivedLocatio
     saved: () => onChange.mock.lastCall?.[0],
     format: (name: string) => screen.getByRole('button', { name }),
     type: (text: string) => fireEvent.input(base, { target: { value: text } }),
+    unmount,
   };
 }
 
@@ -226,6 +227,26 @@ describe('the where-based field', () => {
     await fireEvent.blur(base);
     expect(saved()?.base).toEqual({ country: undefined, city: undefined });
     expect(saved()?.remote.countries).toEqual(['pt']);
+  });
+
+  it('keeps a country chosen alone when the CV names a city', async () => {
+    const { base, format, saved } = card(portugal, { countries: ['de'], regions: [], cities: ['Berlin'] });
+    expect(base.value).toBe('Portugal');
+    await fireEvent.click(format('Remote'));
+    expect(saved()?.base).toEqual({ country: 'pt', city: undefined });
+  });
+
+  it('saves nothing once the form is gone, though its search answers later', async () => {
+    let answer!: (rows: { value: string; country: string }[]) => void;
+    searchCities.mockReset().mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { base, onChange, type, unmount } = card(portugal);
+    await type('Porto');
+    await fireEvent.blur(base);
+    await waitFor(() => expect(searchCities).toHaveBeenCalled());
+    unmount();
+    answer([{ value: 'Porto', country: 'pt' }]);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('does not save a CV-derived place just because the field was visited', async () => {

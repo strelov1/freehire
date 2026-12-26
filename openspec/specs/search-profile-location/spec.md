@@ -70,7 +70,7 @@ the saved value is whatever the user submits.
 
 - **WHEN** a signed-in user who has already saved a base country opens the profile editor
   and their CV derives a different country
-- **THEN** the control shows their saved country, not the derived one
+- **THEN** the control shows their saved country, not the derived one, and no derived city
 
 ### Requirement: The profile asks where the user would take work whatever they accept
 
@@ -78,7 +78,9 @@ The profile edit UI SHALL present the reach control when remote work is accepted
 no work mode is picked, since no work mode means any. What it shows SHALL be what the
 profile alert and "Apply my profile" search by. Dropping the last work mode SHALL NOT widen
 the search: a user whose reach was never asked, because they accepted physical work only,
-starts with the reach at their base country.
+starts with the reach at their base country. Saved preferences with physical work only do not
+tell a reach that was never asked from an empty one, so an editor opened on them treats it as
+never asked.
 
 #### Scenario: A country stated at sign-up survives a change of mind
 
@@ -95,6 +97,7 @@ starts with the reach at their base country.
 #### Scenario: Anywhere stays anywhere
 
 - **WHEN** a user with no work mode and an empty reach accepts a work mode and drops it again
+  without leaving the editor
 - **THEN** the reach is still empty
 
 #### Scenario: The onboarding answer "Anywhere" keeps where the user lives
