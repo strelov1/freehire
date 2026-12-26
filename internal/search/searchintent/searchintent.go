@@ -179,7 +179,13 @@ func resolveSkill(raw string) (string, bool) {
 
 // resolveCountry takes only the country, never the region location also derives: asking
 // for Portugal is not asking for the EU.
+//
+// A code stands for its country. The codes of the previous answer come back here when a
+// person refines it, and Parse reads them as part of an address: "ca" as California.
 func resolveCountry(raw string) (string, bool) {
+	if code := location.CountryCode(raw); code != "" {
+		return code, true
+	}
 	countries := location.Parse(raw).Countries
 	if len(countries) != 1 {
 		return "", false

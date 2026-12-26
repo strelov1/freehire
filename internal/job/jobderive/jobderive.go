@@ -331,8 +331,8 @@ func deriveIsTech(category, title string, sourceHint bool) *bool {
 // regionsForCountries derives the region codes for a set of already-resolved country
 // codes via the same country→region grouping Parse itself consults (location.CountryToRegion),
 // so a structured country signal with no separate region statement still lands under its
-// region facet. A country outside the curated ~133-country set silently contributes no
-// region — the same never-guess contract the location dictionary follows.
+// region facet. A country outside the curated set silently contributes no region — the
+// same never-guess contract the location dictionary follows.
 func regionsForCountries(countries []string) []string {
 	countryToRegion := location.CountryToRegion()
 	set := make(map[string]struct{}, len(countries))
