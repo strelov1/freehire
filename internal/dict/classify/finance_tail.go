@@ -136,6 +136,10 @@ var financeTailTable = []aliasEntry{
 	// The lawyer, behind the tax desk ("Tax & Legal") and the trades that serve lawyers.
 	{"claims", "financial_services"},
 	{"legal recovery", "finance"},
+	{"legal debt recovery", "finance"},
+	{"legal collection", "finance"},
+	{"legal collections", "finance"},
+	{"legal collector", "finance"},
 	{"legal billing", "finance"},
 	{"legal recruiting", "recruiting"},
 	{"legal entity", categoryNone},
@@ -295,16 +299,16 @@ var financeTailTable = []aliasEntry{
 }
 
 // A bank's auditor audits, though a bare "auditor" spans every industry's audit and resolves to
-// nothing. The insurer's own audits, of a premium or of claims, stay with the field.
+// nothing. The auditor of an insurer's claims stays with the field.
 var (
-	auditWork    = regexp.MustCompile(`\b(?:audit|auditors?|auditeurs?|auditrices?|audytor\p{L}*)\b`)
-	insurerAudit = regexp.MustCompile(`\b(?:premium|claims?)\b`)
+	auditWork  = regexp.MustCompile(`\b(?:audit|auditors?|auditeurs?|auditrices?|audytor\p{L}*)\b`)
+	claimsWork = regexp.MustCompile(`\bclaims?\b`)
 )
 
 // auditInField returns finance for an audit the words of the bank or the insurer placed, and c
 // for everything else.
 func auditInField(c, lower string) string {
-	if c == "financial_services" && auditWork.MatchString(lower) && !insurerAudit.MatchString(lower) {
+	if c == "financial_services" && auditWork.MatchString(lower) && !claimsWork.MatchString(lower) {
 		return "finance"
 	}
 	return c

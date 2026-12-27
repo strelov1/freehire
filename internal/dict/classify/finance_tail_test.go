@@ -63,6 +63,9 @@ func TestParse_FinancialServices(t *testing.T) {
 		{"VP Finance - Banca Digital", "finance"},
 		{"Analista Contábil - Banca", "finance"},
 		{"Internal Auditor - Banking", "finance"},
+		{"Premiums Auditor - Insurance", "finance"},
+		{"Legal Debt Recovery Officer", "finance"},
+		{"Legal Collections Specialist", "finance"},
 	}
 	for _, c := range cases {
 		if got := Parse(c.title).Category; got != c.want {
@@ -105,6 +108,7 @@ func TestParse_FinanceTailYields(t *testing.T) {
 		{"Legal Entity Management Associate - Banking", ""},
 		{"Insurance Defense Associate", "legal"},
 		{"Payments Counsel", "legal"},
+		{"Staff Counsel Legal Collections", "legal"},
 		{"Insurance Producer - Lubbock, TX", "sales"},
 		{"Insurance Verification Specialist", "healthcare"},
 		{"Media Trader", "marketing"},
@@ -140,6 +144,7 @@ func TestCategories_FinanceTail(t *testing.T) {
 		{"Product Manager with ten years in payments and lending", []string{"product"}},
 		{"Payments Engineer", nil},
 		{"Internal Auditor - Banking", []string{"finance"}},
+		{"Legal Debt Recovery Officer", []string{"finance"}},
 		{"Accountant\nHead of Retail Banking", []string{"finance", "financial_services"}},
 		{"Lập trình viên Payments", []string{"software_engineering"}},
 	}
