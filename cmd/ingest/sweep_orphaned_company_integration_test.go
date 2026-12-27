@@ -7,7 +7,8 @@
 // whole or fail, so the sweep may close outside the company scope: jobgether by source
 // (fullCatalog), profession within each category board (fullBoardListing). Jobylon leaked the
 // same way when 629 employers left its sitemap on 2026-12-16, and closes by source since; so do
-// karriere.at, which had 928 such postings open on 2026-12-27, and Naukrigulf, which had 2,955.
+// karriere.at, which had 928 such postings open on 2026-12-27, Naukrigulf, which had 2,955, and
+// Jobs.cz, which had 2,017.
 // Run with: go test -tags=integration ./cmd/ingest/
 // Requires Docker (testcontainers spins up a throwaway Postgres with the migrations).
 package main
@@ -91,6 +92,7 @@ func TestSweepClosesThePostingOfACompanyThatLeftTheListing(t *testing.T) {
 		{"jobylon", externalid.Namespace("", "304092"), ""},
 		{"karriereat", externalid.Namespace("", "10031495"), ""},
 		{"naukrigulf", externalid.Namespace("", "221126000090"), ""},
+		{"jobscz", externalid.Namespace("", "2001499427"), ""},
 		{"profession", externalid.Namespace("itdev", "2990001"), "itdev"},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {

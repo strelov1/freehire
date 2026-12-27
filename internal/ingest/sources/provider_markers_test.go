@@ -314,7 +314,7 @@ jobroom boardless aggregator fullCatalog
 jobsacuk boardless aggregator hydrating
 jobsch boardless aggregator hydrating coverageGated
 jobscore
-jobscz boardless aggregator hydrating
+jobscz boardless aggregator fullCatalog hydrating
 jobsge boardless aggregator fullCatalog hydrating
 jobspage fullBoardListing
 jobspresso boardless aggregator
