@@ -151,6 +151,8 @@ func TestParse_VietnameseSeniority(t *testing.T) {
 		// A director's assistant and a manager state no grade; "cao cấp" alone is "premium".
 		{"Trợ Lý Tổng Giám Đốc", ""},
 		{"Thư Ký Giám Đốc", ""},
+		{"Trưởng Nhóm Trợ Lý", "lead"},
+		{"Trợ Lý Trưởng Nhóm", ""},
 		{"Trưởng Phòng Kế Toán", ""},
 		{"Nhân Viên Bán Hàng Mỹ Phẩm Cao Cấp", ""},
 	}

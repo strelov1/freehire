@@ -171,6 +171,8 @@ var vietnameseCues = []aliasEntry{
 var vietnameseSeniorityTable = []aliasEntry{
 	{"thuc tap sinh", "intern"},
 	{"thuc tap", "intern"},
+	{"truong nhom tro ly", "lead"}, // the lead of the assistants, not somebody's assistant
+	{"truong nhom thu ky", "lead"},
 	{"tro ly", ""},
 	{"thu ky", ""},
 	{"tong giam doc", "c_level"},

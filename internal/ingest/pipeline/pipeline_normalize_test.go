@@ -124,6 +124,7 @@ func TestNormalizeJobReadsExecutivesFromTheTitle(t *testing.T) {
 		{"Sales Executive", "c_level", ""},
 		{"Chief Accountant", "c_level", "lead"},
 		{"Backend Engineer", "senior", "senior"},
+		{"Assistant&nbsp;to&nbsp;CEO", "senior", "senior"},
 	} {
 		dj, err := normalizeJob(sources.CompanyEntry{Provider: "smartrecruiters", Board: "acme"},
 			sources.Job{ExternalID: "1", Company: "Acme", Title: c.title, Seniority: c.stated}, nil, false)

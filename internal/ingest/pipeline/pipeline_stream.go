@@ -156,11 +156,12 @@ func jobIdentity(e sources.CompanyEntry, j sources.Job) (source, externalID stri
 	return e.Provider, externalid.Namespace(e.Board, j.ExternalID)
 }
 
-// statedSeniority is the level the platform states, or "" where only the title can tell.
+// statedSeniority is the level the platform states, or "" where only the posting's text can tell.
 // Platforms file executives each in its own way ("executive" for any manager, "director" for a
-// lead), so a head, a director, a VP or a chief officer is read from the title alone.
+// lead), so a head, a director, a VP or a chief officer is read from the title, and from the
+// description where it states who is hired.
 func statedSeniority(j sources.Job) string {
-	title := classify.Parse(normalize.CleanTitle(j.Title)).Seniority
+	title := classify.Parse(normalize.CleanTitle(normalize.DecodeText(j.Title))).Seniority
 	if classify.IsExecutive(title) || classify.IsExecutive(j.Seniority) {
 		return ""
 	}

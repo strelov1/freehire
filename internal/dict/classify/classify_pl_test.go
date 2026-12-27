@@ -91,6 +91,8 @@ func TestPolishHeadsAndFields(t *testing.T) {
 		{"Lider / Liderka zespołu monitoringu IT", "", "lead"},
 		{"Lider Linii", "", "lead"},
 		{"Prezes Zarządu", "", "c_level"},
+		{"Członek Zarządu", "", "c_level"},
+		{"Asystentka Członka Zarządu", "", ""},
 		{"Dyrektor Finansowy", "finance", "c_level"},
 		{"Dyrektor Zarządzający", "", "c_level"},
 		{"Dyrektor Regionalny Ogród", "", "director"},

@@ -348,9 +348,8 @@ func getroWorkMode(m string) string {
 }
 
 // getroSeniority maps Getro's LinkedIn-style seniority grade into freehire's vocabulary
-// (vocab.SeniorityValues). It maps to a
-// candidate then checks vocabulary membership, so an unmapped or mis-mapped grade drops to "" and
-// lets the title dictionary decide rather than being guessed.
+// (vocab.SeniorityValues). It maps to a candidate, then checks vocabulary membership, so an
+// unmapped or mis-mapped grade drops to "" and lets the title dictionary decide rather than guess.
 func getroSeniority(level string) string {
 	var l string
 	switch strings.ToLower(strings.TrimSpace(level)) {

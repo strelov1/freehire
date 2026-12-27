@@ -16,6 +16,8 @@ import "github.com/strelov1/freehire/internal/platform/regexp"
 var polishSeniorityTable = []aliasEntry{
 	{"prezes*", "c_level"},
 	{"wiceprezes*", "c_level"},
+	{"czlonek zarzadu", "c_level"}, // the management board's member; an aide's title has the genitive
+	{"czlonkini zarzadu", "c_level"},
 	{"dyrektor* generaln*", "c_level"},
 	{"dyrektor* zarzadzajac*", "c_level"},
 	{"dyrektor* wykonawcz*", "c_level"},
