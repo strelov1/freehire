@@ -67,8 +67,9 @@ var privatePredicateExemptions = map[string]string{
 	// unfiltered sibling this narrows (ListJobsByIDAfter) is outside the rule's shape
 	// only because it carries no closed_at predicate; adding one is what brought these two
 	// into the population, and it changed which rows are scanned, not who can see them.
-	"ListLiveJobsByIDAfter": "cmd/backfill-derive's scan narrowed to rows that can still surface; it re-derives each row's own columns and writes them back to that row",
-	"ListLiveJobIDsAfter":   "the id-only projection of the same scan, used when a corrupted TOAST value faults the wide batch",
+	"ListLiveJobsByIDAfter":     "cmd/backfill-derive's scan narrowed to rows that can still surface; it re-derives each row's own columns and writes them back to that row",
+	"ListLiveJobIDsAfter":       "the id-only projection of the same scan, used when a corrupted TOAST value faults the wide batch",
+	"ListLiveJobTitlesInBlocks": "the title-only projection of the same scan, read by heap block to pick the rows a title rule moved",
 	"ResidualTitleGroups": "cmd/mine-titles's operator report: 2-3 word groups mined from live " +
 		"unclassified titles, read by a person and copied into the non-tech dictionary. The " +
 		"predicate is owed here and is a follow-up, not an exemption on the merits — a pasted " +
