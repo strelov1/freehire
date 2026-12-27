@@ -78,6 +78,8 @@ func TestParse_BCSHeadsAndFields(t *testing.T) {
 		{"Diplomirani inžinjer mašinstva", "industrial_engineering"},
 		{"Inženjer kvaliteta (m/ž)", "industrial_engineering"},
 		{"Kreditni službenik/službenik za klijente", "financial_services"},
+		{"Bančni svetovalec", "financial_services"},
+		{"Bančni revizor", "finance"},
 		{"Carinski referent (m/ž)", "logistics"},
 		{"Organizator međunarodnog transporta (m/ž)", "logistics"},
 		{"Savjetnik za kupce (m/ž)", "support"},

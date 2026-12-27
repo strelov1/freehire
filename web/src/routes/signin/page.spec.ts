@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/svelte';
-import { expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/signin?returnTo=/my/tracking') } }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p, base: '', assets: '' }));
@@ -23,4 +23,21 @@ it('leaves the provider links to the browser', async () => {
     expect(link.getAttribute('href')).toBe(`/api/v1/auth/oauth/${provider}/start?returnTo=%2Fmy%2Ftracking`);
     expect(link.hasAttribute('data-sveltekit-reload')).toBe(true);
   }
+});
+
+describe('where the browser blocks cookies', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('says that signing in needs them', async () => {
+    vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
+    render(SigninPage);
+    expect((await screen.findByRole('alert')).textContent).toContain('Your browser blocks cookies');
+  });
+
+  it('says nothing to everyone else, and leaves no cookie behind', async () => {
+    render(SigninPage);
+    await screen.findByRole('link', { name: 'Continue with Google' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.cookie).toBe('');
+  });
 });

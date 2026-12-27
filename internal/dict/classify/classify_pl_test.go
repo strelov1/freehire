@@ -49,6 +49,10 @@ func TestPolishHeadsAndFields(t *testing.T) {
 		{"Doradczyni/Doradca klienta korporacyjnego", "sales", ""},
 		{"Doradczyni/Doradca klientów ds. leasingu", "financial_services", ""},
 		{"Referent ds. ubezpieczeń", "financial_services", ""},
+		{"Menedżer ds. bankowości prywatnej", "financial_services", ""},
+		{"Audytor wewnętrzny bankowości", "finance", ""},
+		{"Technical Leader Java | Branża Ubezpieczeniowa", "", ""},
+		{"Pracownik produkcyjny - ubezpieczenie", "manufacturing", ""}, // the benefit it advertises
 		{"St. specjalistka / St. specjalista ds. budowania relacji z klientem zamożnym", "financial_services", "senior"},
 		{"Specjalista/Specjalistka ds. Kredytów Hipotecznych", "financial_services", ""},
 		{"Opiekun / Opiekunka Klubowicza – Well Fitness", "support", ""},

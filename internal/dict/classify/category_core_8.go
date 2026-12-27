@@ -230,6 +230,7 @@ var coreCategoryTable8 = []aliasEntry{
 	{"personal banker", "financial_services"},
 	{"relationship banker", "financial_services"},
 	{"associate banker", "financial_services"},
+	{"patient financial advisor", "healthcare"},
 	{"financial advisor", "financial_services"},
 	{"insurance agent", "sales"},
 

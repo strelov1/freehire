@@ -491,9 +491,7 @@ var spanishCategoryTable = []aliasEntry{
 	// Band 3: the fields that give a generic head its category.
 	{"ventas", "sales"},
 	{"venta", "sales"},
-	{"banca", "financial_services"},
-	{"siniestros", "financial_services"}, // an insurer's claims
-	{"inversiones", "financial_services"},
+	{"banca comercial", "financial_services"}, // a bare "banca" is Portuguese too: finance_tail.go
 	{"financiero", "finance"},
 	{"financiera", "finance"},
 	{"operaciones", "operations"}, // the main table's "operations manager"

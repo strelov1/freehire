@@ -373,7 +373,6 @@ var polishCategoryTable = []aliasEntry{
 	{"windykac*", "finance"},
 	{"naleznosc*", "finance"},
 	{"kredyt*", "financial_services"},
-	{"ubezpieczen*", "financial_services"},
 	{"marketing*", "marketing"},
 	{"mediow* spolecznosciow*", "marketing"},
 	{"branz* produkcyjn*", categoryNone}, // the client's sector, not the work

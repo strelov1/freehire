@@ -182,6 +182,20 @@ func TestParse_CategoryPassTwo(t *testing.T) {
 		{"Vermögensberater (m/w/d)", "financial_services", ""},
 		{"Anlageberater (m/w/d)", "financial_services", ""},
 		{"Kreditsachbearbeiter (m/w/d)", "financial_services", ""},
+		{"Mortgage Processor", "financial_services", ""},
+		{"Mortgage Broker Support Specialist", "financial_services", "the broker's back office, not a help desk"},
+		{"Analyste crédit (F/H)", "financial_services", ""},
+		{"Conseiller clients en assurance H/F", "financial_services", ""},
+		// The role decides, not the field it serves.
+		{"Finance Director - Mortgage", "finance", ""},
+		{"Finance Director - Underwriting", "finance", ""},
+		{"Underwriting Audit Manager", "finance", ""},
+		{"Underwriting Counsel", "legal", ""},
+		{"Director of Product, Mortgage", "product", ""},
+		{"Analyst Audit & Assurance F/H", "finance", ""},
+		{"Gestionnaire crédit clients H/F", "finance", "what the customers owe the company, not a loan"},
+		{"Chargé de rapprochement bancaire H/F", "finance", "the company's own bank statements"},
+		{"Patient Financial Advisor", "healthcare", "the hospital's billing desk"},
 		{"Practice Manager", "healthcare", ""},
 		{"IT Manager", "devops", ""},
 		{"Engineering Manager", "software_engineering", ""},
@@ -256,6 +270,9 @@ func TestCategories_ClaimedSpanIsNotReadAgain(t *testing.T) {
 		// The shorter alias still counts where it occurs outside every claimed span.
 		{"Front End Cashier and Frontend Developer", []string{"retail", "frontend"}},
 		{"Security Officer, Information Security", []string{"security", "public_safety"}},
+		// The field an accountant serves is not a second trade of theirs.
+		{"Mortgage Accountant", []string{"finance"}},
+		{"Księgowa ds. bankowości", []string{"finance"}},
 	}
 	for _, c := range cases {
 		if got := Categories(c.text); !slices.Equal(got, c.want) {

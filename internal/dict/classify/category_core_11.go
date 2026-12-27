@@ -38,6 +38,7 @@ var coreCategoryTable11 = []aliasEntry{
 	// The functional managers: a manager title whose craft is a business function the
 	// table already files. Each was the residue of the retired fall-through in volume,
 	// and each names its function as surely as "Finance Manager" always did.
+	{"finance director", "finance"},
 	{"portfolio manager", "financial_services"},
 	{"risk manager", "financial_services"},
 	{"credit manager", "financial_services"},
@@ -45,6 +46,8 @@ var coreCategoryTable11 = []aliasEntry{
 	{"audit manager", "finance"},
 	{"internal audit", "finance"},
 	{"investor relations", "finance"},
+	{"underwriting audit", "finance"},
+	{"underwriting counsel", "legal"},
 	{"underwriting", "financial_services"},
 	{"f&i manager", "financial_services"},
 	{"finance and insurance manager", "financial_services"},
@@ -209,10 +212,10 @@ var coreCategoryTable11 = []aliasEntry{
 	{"financial services professional", "financial_services"},
 	{"financial adviser", "financial_services"},
 	{"loan originator", "financial_services"},
-	{"mortgage", "financial_services"},
+	{"mortgage broker support", "financial_services"}, // the broker's back office, not a help desk
+	{"mortgage support", "financial_services"},
 	{"billing specialist", "finance"},
-	{"premium auditor", "financial_services"},
-	{"finance director", "finance"},
+	{"premium auditor", "finance"},
 	// Travel booking is the hospitality trade, home-based or not.
 	{"travel agent", "hospitality"},
 	{"travel advisor", "hospitality"},

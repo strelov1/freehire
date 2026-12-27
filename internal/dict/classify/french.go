@@ -13,6 +13,10 @@ import (
 // sector: "Tech Lead Java - Transport, secteur public", "Data Engineer - Assurance".
 var frenchWorkplaceTable = []aliasEntry{
 	{"hotel de ville", categoryNone}, // the town hall
+	// What the customers owe the company, not a loan, and the company's own bank statements.
+	{"credit client", "finance"},
+	{"credit clients", "finance"},
+	{"rapprochement bancaire", "finance"},
 	{"credit", "financial_services"},
 	{"bancaire", "financial_services"},
 	{"banque", "financial_services"},
