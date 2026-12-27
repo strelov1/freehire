@@ -103,6 +103,11 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 	if !win.closedSince.IsZero() {
 		reader = worker.NewLiveScanReader(store, win.closedSince)
 	}
+	if win.titlesOnly {
+		if reader, err = newTitleReader(ctx, store, reader, win, int(concurrency)); err != nil {
+			return backfillRun{}, err
+		}
+	}
 	// Where the reader's own cursor was when it gave up; written by the reader goroutine alone
 	// and read after readerWG.Wait(). Zero means it reached the end. It is a CEILING on the
 	// resume point; what the run actually finished is what pending knows.
