@@ -4,7 +4,7 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: claude-code/claude-opus-5-6
-  at: 2026-12-25T19:25:14Z
+  at: 2026-12-27T00:07:54Z
 sources:
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
@@ -16,6 +16,7 @@ sources:
   - resource: ../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md
   - resource: ../../tools/gen-contracts/vocab.go
   - resource: ../../internal/dict/classify/learning.go
+  - resource: ../../internal/dict/classify/executive.go
   - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
   - resource: ../../internal/platform/db/queries/jobs_linkedin_identity.sql
@@ -74,6 +75,10 @@ use a PostgreSQL snapshot of publication counts by specialty.
 The [title dictionaries](../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md)
 resolve role categories and seniority during ingestion. The [web contract generator](../../tools/gen-contracts/vocab.go)
 builds role picker search terms from the shared alias tables.
+
+C-suite, VP, director and head are four levels. A title that names somebody else's
+executive, such as an assistant to a CEO, states none of them; the
+[rules](../../internal/dict/classify/AGENT-REFERENCE.md#executive-levels) list the rest.
 
 The Specialization picker groups L&D programs, instructional design, digital
 learning, and learning strategy under Learning & Development. Selecting the

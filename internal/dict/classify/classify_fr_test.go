@@ -79,7 +79,7 @@ func TestFrenchHeadsAndFields(t *testing.T) {
 		{"Electricien Cfo / Cfa H/f (H/F)", "skilled_trades", ""},
 		{"Électricien CFO H/F", "skilled_trades", ""},
 		{"Chargé d'Études CFO", "skilled_trades", ""},
-		{"CFO", "finance", ""},
+		{"CFO", "finance", "c_level"},
 
 		// A workplace is the client's sector on a technical title.
 		{"Tech Lead JAVA/J2EE - Transport, secteur public F/H", "", "lead"},
@@ -104,7 +104,7 @@ func TestFrenchHeadsAndFields(t *testing.T) {
 		// hold no grade of their own.
 		{"Assistante du Directeur Général H/F", "", ""},
 		{"Responsable alternance et relations écoles H/F", "", ""},
-		// "Chef de projet" is a desk, not a grade, and "directeur" alone is no board.
+		// "Chef de projet" is a desk, not a grade, and a shop's "directeur" is its manager.
 		{"Chef de projet H/F", "project_management", ""},
 		{"Directeur de magasin H/F", "retail", ""},
 	}

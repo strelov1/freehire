@@ -5,10 +5,8 @@ import "github.com/strelov1/freehire/internal/platform/regexp"
 // polishSeniorityTable lists the Polish grade aliases, stems on the folded title as in
 // polishCategoryTable, in precedence order.
 //
-// The executive is the board's president and the general, executive and financial
-// director, as in French and Spanish; a plain "dyrektor" and the "dyrektor
-// zarządzający" of a bank's division state none, as "Director" and "Managing Director"
-// state none in the main table. The trainee grades outrank the lead, as in German:
+// The executive is the board's president and the general, managing, executive and financial
+// director, as in French and Spanish; directorWord reads a plain "dyrektor". The trainee grades outrank the lead, as in German:
 // "Stażysta w zespole" is an intern. The team's own lead is the "kierownik zespołu" and
 // the "lider"; a "kierownik" alone is a manager, which is no grade. "Specjalista" is
 // the ladder's middle rung by name only and states no grade either; "Regular" is the
@@ -19,6 +17,7 @@ var polishSeniorityTable = []aliasEntry{
 	{"prezes*", "c_level"},
 	{"wiceprezes*", "c_level"},
 	{"dyrektor* generaln*", "c_level"},
+	{"dyrektor* zarzadzajac*", "c_level"},
 	{"dyrektor* wykonawcz*", "c_level"},
 	{"dyrektor* finansow*", "c_level"},
 	{"stazyst*", "intern"},

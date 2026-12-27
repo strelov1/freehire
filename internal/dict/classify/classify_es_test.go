@@ -168,8 +168,8 @@ func TestSpanishGrades(t *testing.T) {
 		{"Director/a general", "c_level"},
 		{"Directora ejecutiva", "c_level"},
 		{"DIRECTOR FINANCIERO Y CONTROL DE GESTIÓN", "c_level"},
-		// A plain director, manager or supervisor states no grade.
-		{"Director comercial", ""},
+		{"Director comercial", "director"},
+		// A manager or a supervisor states no grade.
 		{"Responsable de mantenimiento", ""},
 		{"Gerente de tienda", ""},
 		{"Supervisor de producción", ""},

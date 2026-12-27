@@ -435,8 +435,6 @@ var germanSeniorityTable = []aliasEntry{
 	{"-begleitung", categoryNone}, // a Kindergartenbegleitung accompanies, it does not lead
 	{"geschäftsführer", "c_level"},
 	{"geschäftsführerin", "c_level"},
-	{"-chefarzt", "c_level"},
-	{"-chefärztin", "c_level"},
 	{"vorstand", "c_level"},
 	// The trainee grades outrank the lead heads: a "Praktikant Bauleitung" is an
 	// intern in site management, not its lead.
@@ -454,6 +452,18 @@ var germanSeniorityTable = []aliasEntry{
 	{"duales studium", "intern"},
 	{"dualer student", "intern"},
 	{"duale studentin", "intern"},
+	// The Chefarzt heads a clinic's department. "Leiter Logistik" and "Leitung Finanzen" are
+	// the English "Head of": the bare word stands before the function. A compound names the
+	// lead of a team, a site or a shift.
+	{"-chefarzt", "head"},
+	{"-chefärztin", "head"},
+	{"team-leiter", "lead"},
+	{"team-leitung", "lead"},
+	{"projekt-leiter", "lead"},
+	{"projekt-leitung", "lead"},
+	{"leiter", "head"},
+	{"leiterin", "head"},
+	{"leitung", "head"},
 	{"leitender", "lead"},
 	{"leitende", "lead"},
 	{"-leiter", "lead"},

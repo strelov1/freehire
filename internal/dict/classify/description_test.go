@@ -9,8 +9,10 @@ func TestSeniorityFromDescription(t *testing.T) {
 		want string
 	}{
 		// Positives — intent-anchored grade statements.
-		{"head of via intent anchor", "We are looking for a Head of Engineering to lead the team.", "c_level"},
-		{"vp of", "You will be our VP of Engineering.", "c_level"},
+		{"head of via intent anchor", "We are looking for a Head of Engineering to lead the team.", "head"},
+		{"vp of", "You will be our VP of Engineering.", "vp"},
+		{"hiring a director", "We are hiring a Director to run the EMEA practice.", "director"},
+		{"c-level role", "This is a C-level role reporting to the board.", "c_level"},
 		{"principal engineer", "This is a principal engineer position.", "principal"},
 		{"staff engineer", "Join us as a staff engineer.", "staff"},
 		{"lead role", "This is a lead role on the platform team.", "lead"},
@@ -49,6 +51,8 @@ func TestSeniorityFromDescription(t *testing.T) {
 		{"our staff", "We care deeply about our staff and culture.", ""},
 		{"principal component analysis", "Experience with principal component analysis.", ""},
 		{"report to head of", "You will report to the Head of Product.", ""},
+		{"report to vp of", "You will report to our VP of Sales.", ""},
+		{"the chief officer's team", "You will advise the Chief Technology Officer.", ""},
 		{"years of experience", "We require 5+ years of experience in Go.", ""},
 		{"senior level of commitment", "We expect a senior level of commitment.", ""},
 		{"no grade phrase", "Build resilient payment systems with us.", ""},

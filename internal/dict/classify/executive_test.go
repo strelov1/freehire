@@ -1,0 +1,91 @@
+package classify
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// TestExecutiveGrades pins the C-suite, VP, director and head apart from each other, from the people who work for them and from the words that only look like them.
+func TestExecutiveGrades(t *testing.T) {
+	for want, titles := range map[string][]string{
+		"c_level": {
+			"CEO", "Group CFO - IT Product Company", "Co-Founder / CPO (remote)", "Deputy Chief Technology Officer",
+			"Chief Risk & Compliance Officer", "Chief Diversity, Equity & Inclusion Officer", "Chief Nurse Executive",
+			"Managing Director, Head of Trade Finance", "Senior Managing Director, Reinsurance", "Market President",
+			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
+			"Director/a General", "Directora Financiera", "Генеральный директор", "Финансовый директор", "Directeur général",
+			"Dyrektor Zarządzający",
+		},
+		"vp": {
+			"VP, Operations", "Vice President - Engineering", "Senior Vice-President, Regulatory Affairs", "V.P. of Sales",
+			"SVP, Treasury Management", "EVP - Commercial Contracts", "RVP, Enterprise Sales", "VP & Chief of Staff",
+			"Assistant General Counsel - Vice President",
+		},
+		"director": {
+			"Director of Engineering", "Senior Director, Product", "Associate Director, Tax", "Executive Director - Credit Risk",
+			"Director, Head of Equity Derivatives", "Director, Communications (Office of the CEO)", "Medical Director",
+			"Staff Care Program Director", "Director comercial", "Directora de Operaciones", "Директор по маркетингу",
+			"Directeur des ressources humaines", "Directrice Marketing", "Vertriebsdirektor (m/w/d)", "Diretora de Operações",
+			"Dyrektor Regionalny", "Direktor prodaje", "Regional Director - CEO's Office",
+		},
+		"head": {
+			"Head of Engineering", "Global Head of Digital Assets", "Practice Head", "Sales Head (B2B)", "Head - Internal Audit",
+			"Head, Supply Chain", "Head HR", "Practice Head Data & Analytics", "Head of IT (reports to the CFO)",
+			"Руководитель отдела продаж", "Leiter Rechnungswesen (m/w/d)", "Leitung Finanzen & Controlling", "Hoofd Inkoop",
+		},
+		"lead": {
+			"Chief Engineer", "Survey Crew Chief", "Chief Accountant", "Editor-in-Chief", "Tech Lead (Path to CTO)",
+			"Strategy & Operations Lead - Office of the CEO", "Руководитель группы разработки", "Teamleiter Vertrieb (m/w/d)",
+		},
+		"senior":    {"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO"},
+		"principal": {"Principal Applied Scientist - CTO Office"},
+		"intern":    {"Chief of Staff Intern", "Internship: Assistant to the Managing Director"},
+		"": {
+			// Whoever works for an executive, and the rung below one.
+			"Executive Assistant to the CEO", "EA to VP/Director", "CEO Assistant", "Secretary to the Managing Director",
+			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
+			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
+			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
+			"Assistante du Directeur Général", "Asystentka Dyrektora Finansowego",
+			// The office, the advice sold to it and its staff.
+			"Operations Analyst - CEO's Office", "CTO Advisory Manager", "Analyst, Trade Operations, Group COO",
+			"Consultant CFO Transformation", "Field CTO",
+			// Another meaning of the word.
+			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
+			"Director of Photography", "Technicien CFO / CFA", "CPO Sales Manager", "Company Secretary",
+			// Whoever runs one shop, site, project or choir.
+			"Store Director", "Directeur de magasin H/F", "Director de tienda", "Diretor de obra", "Директор магазина",
+			"Руководитель проектов", "Музыкальный руководитель", "General Manager",
+		},
+	} {
+		for _, title := range titles {
+			if got := Parse(title).Seniority; got != want {
+				t.Errorf("Parse(%q).Seniority = %q, want %q", title, got, want)
+			}
+		}
+	}
+}
+
+// TestExecutiveGradeOfACV pins the reading of a text longer than a title: a line hides only its own executives.
+func TestExecutiveGradeOfACV(t *testing.T) {
+	cv := "Regional leader in retail banking\nReporting to the CEO and the CFO\nDirector of Operations, 2019-2025\nBranch Manager, 2012-2019"
+	if got := Parse(cv).Seniority; got != "director" {
+		t.Errorf("Parse(CV).Seniority = %q, want director", got)
+	}
+}
+
+// TestExecutiveAliases holds every executive row of the table to the two rules a new row would break silently: the gate lets it through, and an assistant to it does not take its grade.
+func TestExecutiveAliases(t *testing.T) {
+	for _, e := range seniorityTable {
+		if !slices.Contains(executiveGrades, e.canonical) && e.alias != "chief" {
+			continue
+		}
+		if !mentionsExecutive(e.alias) {
+			t.Errorf("executiveStems do not open %q", e.alias)
+		}
+		if title := "Personal Assistant to the " + strings.ToUpper(e.alias); Parse(title).Seniority != "" {
+			t.Errorf("Parse(%q).Seniority = %q, want none", title, Parse(title).Seniority)
+		}
+	}
+}

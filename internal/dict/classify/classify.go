@@ -117,12 +117,16 @@ func matchSeniority(lower string) string {
 		lower = strings.ReplaceAll(lower, phrase, " ")
 	}
 	for _, desk := range earlyCareersDeskPatterns {
-		lower = desk.ReplaceAllString(lower, " ")
+		lower = desk.ReplaceAllString(lower, " $1 ")
 	}
 	if ssrRendering.MatchString(lower) && (!openingSSR.MatchString(lower) || ssrTechniques.MatchString(lower)) {
 		lower = ssrWord.ReplaceAllString(lower, " ")
 	}
 	lower = semiSenior.ReplaceAllString(lower, "ssr")
+	executive := mentionsExecutive(lower)
+	if executive {
+		lower = foldExecutive(lower)
+	}
 	if s := matchOrdered(lower, seniorityTable); s != "" {
 		return s
 	}
@@ -166,7 +170,13 @@ func matchSeniority(lower string) string {
 	if s := matchTurkishSeniority(lower); s != "" {
 		return s
 	}
-	return matchVietnameseSeniority(lower)
+	if s := matchVietnameseSeniority(lower); s != "" {
+		return s
+	}
+	if executive && directorWord.MatchString(lower) {
+		return "director"
+	}
+	return ""
 }
 
 // semiSenior is Latin America's spelled-out middle grade — "Semi Senior",

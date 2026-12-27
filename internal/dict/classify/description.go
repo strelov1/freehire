@@ -7,16 +7,25 @@ import (
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
 )
 
-// descriptionSeniorityPhrases maps a seniority grade to intent-anchored phrases that signal it in a job description, checked highest grade first (mirroring seniorityOrder). Tuned for PRECISION in long prose: a bare "senior"/"lead"/"head of"/"staff" matches incidental text ("senior management", "lead the team", "our staff"), so every phrase anchors an unambiguous grade statement. Word boundaries keep "as a lead" off "as a leading provider". The detector emits nothing on a weak signal and never infers a grade from a years figure.
+// descriptionSeniorityPhrases maps a seniority grade to intent-anchored phrases that signal it in a job description, checked highest grade first (mirroring seniorityOrder). Tuned for PRECISION in long prose: a bare "senior"/"lead"/"head of"/"staff" matches incidental text ("senior management", "lead the team", "our staff"), so every phrase anchors an unambiguous grade statement. An executive title in prose is usually the boss ("reporting to the VP of Sales"), so those phrases name the hire. Word boundaries keep "as a lead" off "as a leading provider". The detector emits nothing on a weak signal and never infers a grade from a years figure.
 var descriptionSeniorityPhrases = []struct {
 	grade   string
 	phrases []string
 }{
-	{"c_level", []string{
+	{"c_level", []string{"c-level position", "c-level role"}},
+	{"vp", []string{
+		"looking for a vp", "seeking a vp", "hiring a vp", "as our vp of", "be our vp of",
+		"looking for a vice president", "seeking a vice president", "hiring a vice president",
+		"as a vice president", "as our vice president", "as the vice president of",
+	}},
+	{"director", []string{
+		"looking for a director", "seeking a director", "hiring a director",
+		"looking for an associate director", "seeking an associate director",
+		"as our director of", "be our director of", "as the director of",
+	}},
+	{"head", []string{
 		"looking for a head of", "seeking a head of", "hiring a head of",
-		"as head of", "as a head of", "vp of", "vice president of",
-		"chief technology officer", "chief product officer", "chief executive officer",
-		"c-level position", "c-level role",
+		"as our head of", "be our head of",
 	}},
 	{"principal", []string{
 		"principal engineer", "principal developer", "principal architect",
