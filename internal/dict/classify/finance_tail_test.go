@@ -17,6 +17,7 @@ func TestParse_FinancialServices(t *testing.T) {
 		{"Head of Structured Finance", "financial_services"},
 		{"Trade Finance Officer - Document Checking", "financial_services"},
 		{"Мобильный банкир", "financial_services"},
+		{"Ejecutivo Banca Pyme", "financial_services"},
 
 		// Payments and cards.
 		{"Head of ATMs & Payments", "financial_services"},
@@ -26,6 +27,8 @@ func TestParse_FinancialServices(t *testing.T) {
 		// Insurance.
 		{"Senior Pricing Actuary", "financial_services"},
 		{"Reinsurance Analyst", "financial_services"},
+		{"Medical Stop Loss Claims Auditor", "financial_services"},
+		{"Legal Claims Professional", "financial_services"},
 		{"Ausbildung Kaufmann für Versicherungen und Finanzanlagen (m/w/d)", "financial_services"},
 
 		// Investment, markets, risk and financial crime.
@@ -53,6 +56,13 @@ func TestParse_FinancialServices(t *testing.T) {
 		{"Financial Planning & Analysis Manager", "finance"},
 		{"Supplier Payments Senior Clerk", "finance"},
 		{"Billing & Payments Specialist", "finance"},
+		{"Tax & Legal Services - Corporate Tax", "finance"},
+
+		// Also where the title names the bank, the lender or the insurer.
+		{"Finance Business Partner - Reinsurance", "finance"},
+		{"VP Finance - Banca Digital", "finance"},
+		{"Analista Contábil - Banca", "finance"},
+		{"Internal Auditor - Banking", "finance"},
 	}
 	for _, c := range cases {
 		if got := Parse(c.title).Category; got != c.want {
@@ -87,6 +97,12 @@ func TestParse_FinanceTailYields(t *testing.T) {
 		{"Datenanalyst Versicherungen", ""},
 		{"Datenbankberater (m/w/d)", ""},
 
+		{"Ingeniero de Seguridad (Hibrido Quito)(Exp en Banca)", ""},
+
+		{"Head of Legal", "legal"},
+		{"Legal Consultant - Insurance", "legal"},
+		{"Advogado - Banca", "legal"},
+		{"Legal Entity Management Associate - Banking", ""},
 		{"Insurance Defense Associate", "legal"},
 		{"Payments Counsel", "legal"},
 		{"Insurance Producer - Lubbock, TX", "sales"},
@@ -123,6 +139,7 @@ func TestCategories_FinanceTail(t *testing.T) {
 		{"Head of Digital Banking", []string{"financial_services"}},
 		{"Product Manager with ten years in payments and lending", []string{"product"}},
 		{"Payments Engineer", nil},
+		{"Internal Auditor - Banking", []string{"finance"}},
 		{"Accountant\nHead of Retail Banking", []string{"finance", "financial_services"}},
 		{"Lập trình viên Payments", []string{"software_engineering"}},
 	}

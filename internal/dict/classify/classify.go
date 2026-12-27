@@ -60,7 +60,7 @@ func matchCategory(lower string) string {
 		c = matchVietnameseCategory(lower)
 	}
 	if c == "" {
-		c = matchOrdered(lower, financeTailTable)
+		c = matchFinanceTail(lower)
 	}
 	if c == categoryNone {
 		return ""
@@ -95,7 +95,7 @@ func matchLanguageCategory(lower string) string {
 	if c == "" {
 		c = matchTurkishCategory(lower)
 	}
-	return c
+	return auditInField(c, lower)
 }
 
 // backEndShiftPatterns are the "back end" that names a SHIFT, not server-side software: a plant or hospital on a compressed week splits it into a front end and a back end, and titles carry the half beside the day or night ("Registered Nurse - Back End Days", "Machine Operator - Back End Relief").
@@ -214,7 +214,7 @@ func Categories(text string) []string {
 		}
 		c := matchLanguageCategory(line)
 		if c == "" && matchVietnameseCategory(line) == "" {
-			c = matchOrdered(line, financeTailTable)
+			c = matchFinanceTail(line)
 		}
 		if c != "" && c != categoryNone && !slices.Contains(out, c) {
 			out = append(out, c)
