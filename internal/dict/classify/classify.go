@@ -120,15 +120,32 @@ func matchSeniority(lower string) string {
 		lower = strings.ReplaceAll(lower, phrase, " ")
 	}
 	for _, desk := range earlyCareersDeskPatterns {
-		lower = desk.ReplaceAllString(lower, " ")
+		lower = desk.ReplaceAllString(lower, " $1 ")
 	}
 	if ssrRendering.MatchString(lower) && (!openingSSR.MatchString(lower) || ssrTechniques.MatchString(lower)) {
 		lower = ssrWord.ReplaceAllString(lower, " ")
 	}
 	lower = semiSenior.ReplaceAllString(lower, "ssr")
-	if s := matchOrdered(lower, seniorityTable); s != "" {
-		return s
+	executive := mentionsExecutive(lower)
+	if executive {
+		lower = foldExecutive(lower)
 	}
+	grade := matchOrdered(lower, seniorityTable)
+	if grade != "" && (grade == "c_level" || !slices.Contains(executiveGrades, grade)) {
+		return grade
+	}
+	// The other tables still read below a VP, a director or a head: a CV that lists a "Director of Operations" can say "Directeur général" on its next line.
+	if local := matchLanguageSeniority(lower); grade == "" || local == "c_level" {
+		grade = local
+	}
+	if grade == "" && executive && directorWord.MatchString(lower) {
+		return "director"
+	}
+	return grade
+}
+
+// matchLanguageSeniority reads the grade words the main table does not carry: the Japanese, Chinese and Korean ones, then the Indian rungs and entry-hire words (india.go), then German, Dutch, Danish, Spanish, Portuguese, French, Polish, Croatian/Serbian, Turkish and Vietnamese, in that order.
+func matchLanguageSeniority(lower string) string {
 	if s := matchOrdered(lower, japaneseSeniorityTable); s != "" {
 		return s
 	}
@@ -138,7 +155,6 @@ func matchSeniority(lower string) string {
 	if s := matchKoreanSeniority(lower); s != "" {
 		return s
 	}
-	// Nothing in the main table: try the Indian rungs and entry-hire words (india.go), then the German, Dutch, Danish, Spanish, Portuguese, French, Polish and Croatian/Serbian grade words in that order.
 	if s := matchOrdered(lower, indianSeniorityTable); s != "" {
 		return s
 	}

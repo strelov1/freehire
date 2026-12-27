@@ -24,9 +24,8 @@ func matchBCSSeniority(lower string) string {
 // "viša" is the senior grade, ASCII "visa" an English word, and "vođa" is the BCS
 // leader where the Slovenian "vodja" is any manager.
 //
-// Only the general, executive and financial directors and the management board are the
-// executive, as in the other tables; a "Direktor prodaje" states no grade, as "Sales
-// Director" states none. The trainee grades outrank the lead. "Voditelj" alone is the
+// The general, executive and financial directors and the management board are the C-suite,
+// as in the other tables; directorWord reads the "Direktor prodaje". The trainee grades outrank the lead. "Voditelj" alone is the
 // manager and states none; the team's and the shift's own lead does.
 var bcsSeniorityTable = []aliasEntry{
 	{"generaln* direktor*", "c_level"},

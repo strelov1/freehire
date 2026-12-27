@@ -125,7 +125,7 @@ var slovenianCategoryTable = []aliasEntry{
 // slovenianSeniorityTable lists the Slovenian grades. Višji is senior only in the forms that
 // grade a person: "višje" and "višjo" are also "higher" ("z višjo izobrazbo"). Vodja alone
 // is any manager and states no grade, as "manager" does; only the shift, team and group
-// leads are lead. A plain "direktor" states none either.
+// leads are lead. A plain "direktor" is read by directorWord.
 var slovenianSeniorityTable = []aliasEntry{
 	{"financn* direktor*", "c_level"},
 	{"studentsk* del*", "intern"},

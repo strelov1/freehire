@@ -4,7 +4,7 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: claude-code/claude-opus-5-6
-  at: 2026-12-26T22:29:59Z
+  at: 2026-12-27T02:08:20Z
 sources:
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
@@ -16,6 +16,7 @@ sources:
   - resource: ../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md
   - resource: ../../tools/gen-contracts/vocab.go
   - resource: ../../internal/dict/classify/learning.go
+  - resource: ../../internal/dict/classify/executive.go
   - resource: ../../internal/dict/classify/finance_tail.go
   - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
@@ -80,6 +81,10 @@ Work with money has two categories. `finance` is a company's own books, and
 `financial_services` is the work of banks, insurers, payment and investment firms.
 The [money-word table](../../internal/dict/classify/finance_tail.go) runs after every
 other table, so it files only a title that nothing else placed.
+
+C-suite, VP, director and head are four levels. A title that names somebody else's
+executive, such as an assistant to a CEO, states none of them; the
+[rules](../../internal/dict/classify/AGENT-REFERENCE.md#executive-levels) list the rest.
 
 The Specialization picker groups L&D programs, instructional design, digital
 learning, and learning strategy under Learning & Development. Selecting the

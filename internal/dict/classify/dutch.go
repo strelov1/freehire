@@ -397,10 +397,7 @@ var dutchSeniorityTable = []aliasEntry{
 	{"stage i", categoryNone}, // a broker's licensing tier: "Financial Solutions Advisor Stage I"
 	{"stage ii", categoryNone},
 	{"data stage", categoryNone}, // IBM InfoSphere DataStage
-	// The board and the statutory director. A plain "directeur" is left alone, as the
-	// main table leaves the English "director": a Vestigingsdirecteur runs a branch.
-	{"adjunct-directeur", "lead"},
-	{"adjunct directeur", "lead"},
+	// The board and the statutory director. A plain "directeur" is read by directorWord.
 	{"algemeen directeur", "c_level"},
 	{"algemeen directrice", "c_level"},
 	{"directeur-bestuurder", "c_level"},
@@ -431,8 +428,9 @@ var dutchSeniorityTable = []aliasEntry{
 	{"leerling", "intern"}, // "Leerling Kok", "(Leerling) Allround timmerman"
 	{"medior", "middle"},
 	{"leidinggevende", "lead"},
-	{"hoofd", "lead"},
-	{"-hoofd", "lead"}, // Teamhoofd, Afdelingshoofd
+	{"hoofd", "head"}, // "Hoofd Financiën" is the Head of Finance
+	{"-afdelingshoofd", "head"},
+	{"-hoofd", "lead"}, // Teamhoofd
 	{"-leider", "lead"},
 	{"-leidster", "lead"},
 	{"-teamlead", "lead"},

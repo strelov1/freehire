@@ -92,9 +92,10 @@ func TestPolishHeadsAndFields(t *testing.T) {
 		{"Lider Linii", "", "lead"},
 		{"Prezes Zarządu", "", "c_level"},
 		{"Dyrektor Finansowy", "finance", "c_level"},
-		// A plain director, a deputy and an assistant state no grade; "ML" is machine
-		// learning, not "Mł."; a programme desk runs the internships.
-		{"Dyrektor Regionalny Ogród", "", ""},
+		{"Dyrektor Zarządzający", "", "c_level"},
+		{"Dyrektor Regionalny Ogród", "", "director"},
+		// A deputy and an assistant state no grade; "ML" is machine learning, not "Mł.";
+		// a programme desk runs the internships.
 		{"Zastępca Dyrektora Generalnego", "", ""},
 		{"Asystent kierownika zespołu", "", ""},
 		{"Koordynator ds. staży i praktyk", "", ""},

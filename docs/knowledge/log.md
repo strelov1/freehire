@@ -1,5 +1,11 @@
 # Knowledge update history
 
+## 2026-12-26
+
+- C-suite, VP, director and head are four levels, and a title that names somebody else's
+  executive states none. Evidence is the title rules, their tests and a comparison of the old
+  and the new reading on 85,146 open titles.
+
 ## 2026-12-25
 
 - Matches opens at the newest indexed job instead of below the oldest queued one. Evidence is

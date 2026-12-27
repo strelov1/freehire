@@ -41,13 +41,13 @@ func TestParseUKEarlyCareers(t *testing.T) {
 		{"Graduate Admissions Coordinator", ""},
 		{"Assistant Manager, Graduate School", ""},
 		{"FWS Student Assistant - Office of Graduate Studies", ""},
-		{"Director, McDougal Graduate Student Center and Student Life", ""},
+		{"Director, McDougal Graduate Student Center and Student Life", "director"},
 		{"Graduate Recruitment Manager", ""},
 		{"Assoc Professor-Graduate Program Coordinator-FWWSON", ""},
 		// The staff who RUN graduate programmes and placements: the word sits next to the
-		// desk it names, and that desk states no grade.
-		{"Director of Graduate Programs", ""},
-		{"Graduate Director", ""},
+		// desk it names, so it states no grade; the director's own word does.
+		{"Director of Graduate Programs", "director"},
+		{"Graduate Director", "director"},
 		{"Graduate Program Manager", ""},
 		{"Manager, Graduate Programs", ""},
 		{"Graduate Recruiting Manager", ""},
