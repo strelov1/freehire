@@ -99,8 +99,11 @@ var headOfFunction = regexp.MustCompile(`\bhead (hr|human resources|business dev
 // russianTeamLead renames the lead of a group or a team, whose Russian title opens with the word for the head of everything larger.
 var russianTeamLead = strings.NewReplacer("руководитель группы", "тимлид", "руководитель команды", "тимлид")
 
-// executiveGrades are the grades cutServed hides.
+// executiveGrades are the four executive levels, the grades cutServed hides.
 var executiveGrades = []string{"c_level", "vp", "director", "head"}
+
+// IsExecutive reports whether a grade is one of the four executive levels.
+func IsExecutive(grade string) bool { return slices.Contains(executiveGrades, grade) }
 
 // aide is a job that serves an executive, who is named after it.
 var aide = regexp.MustCompile(strings.Join([]string{

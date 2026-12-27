@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/dict/classify"
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/job"
@@ -155,6 +156,17 @@ func jobIdentity(e sources.CompanyEntry, j sources.Job) (source, externalID stri
 	return e.Provider, externalid.Namespace(e.Board, j.ExternalID)
 }
 
+// statedSeniority is the level the platform states, or "" where only the title can tell.
+// Platforms file executives each in its own way ("executive" for any manager, "director" for a
+// lead), so a head, a director, a VP or a chief officer is read from the title alone.
+func statedSeniority(j sources.Job) string {
+	title := classify.Parse(normalize.CleanTitle(j.Title)).Seniority
+	if classify.IsExecutive(title) || classify.IsExecutive(j.Seniority) {
+		return ""
+	}
+	return j.Seniority
+}
+
 // normalizeJob turns a raw posting into the Job aggregate through the factory: the
 // platform becomes the source and the external id is namespaced by board (so two
 // companies on one platform cannot collide), and job.New derives the slugs and the
@@ -196,7 +208,7 @@ func normalizeJob(e sources.CompanyEntry, j sources.Job, canon companyCanonical,
 			WorkMode:           j.WorkMode,
 			Countries:          j.Countries,
 			FallbackCountries:  j.FallbackCountries,
-			Seniority:          j.Seniority,
+			Seniority:          statedSeniority(j),
 			Category:           j.Category,
 			EmploymentType:     j.EmploymentType,
 			Engagement:         j.Engagement,

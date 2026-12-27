@@ -94,7 +94,7 @@ func TestFourDayWeekSeniorityMapping(t *testing.T) {
 		"mid":       "middle",
 		"senior":    "senior",
 		"lead":      "lead",
-		"executive": "c_level",
+		"executive": "",
 		"":          "",
 		"nonsense":  "",
 	}

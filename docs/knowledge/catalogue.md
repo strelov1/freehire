@@ -4,7 +4,7 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: claude-code/claude-opus-5-6
-  at: 2026-12-27T00:07:54Z
+  at: 2026-12-27T01:04:02Z
 sources:
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
@@ -17,6 +17,7 @@ sources:
   - resource: ../../tools/gen-contracts/vocab.go
   - resource: ../../internal/dict/classify/learning.go
   - resource: ../../internal/dict/classify/executive.go
+  - resource: ../../internal/ingest/pipeline/pipeline_stream.go
   - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
   - resource: ../../internal/platform/db/queries/jobs_linkedin_identity.sql
@@ -79,6 +80,8 @@ builds role picker search terms from the shared alias tables.
 C-suite, VP, director and head are four levels. A title that names somebody else's
 executive, such as an assistant to a CEO, states none of them; the
 [rules](../../internal/dict/classify/AGENT-REFERENCE.md#executive-levels) list the rest.
+A crawled posting takes these four levels from its own text: platforms file a sales executive
+or a cook under "executive", so the crawl [drops the level they state](../../internal/ingest/pipeline/pipeline_stream.go).
 
 The Specialization picker groups L&D programs, instructional design, digital
 learning, and learning strategy under Learning & Development. Selecting the

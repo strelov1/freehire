@@ -111,15 +111,15 @@ func pracujWorkMode(modes []string) string {
 	return ""
 }
 
-// pracujSeniorityByLevel maps the site's position-level ids. Assistant, coordinator, manager,
-// director and manual worker name a role, not a seniority, and map to nothing.
+// pracujSeniorityByLevel maps the site's position-level ids. Assistant, coordinator, manager and
+// manual worker name a role, not a seniority, and map to nothing. Neither do the director and the
+// board, which are read from the title alone (kit.Job.Seniority).
 var pracujSeniorityByLevel = map[int]string{
 	1:  "intern", // praktykant / stażysta
 	17: "junior", // młodszy specjalista (junior)
 	4:  "middle", // specjalista (mid / regular)
 	18: "senior", // starszy specjalista (senior)
 	19: "senior", // ekspert
-	21: "c_level",
 }
 
 // pracujSeniority is the seniority every stated level agrees on, or "" when they disagree ("mid /

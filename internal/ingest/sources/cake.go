@@ -383,16 +383,14 @@ func snakeEmploymentType(t string) string {
 }
 
 // cakeSeniority maps only the levels that name one of ours. "associate" and
-// "mid_senior_level" each span two of ours, and "director" names a role rather than a level,
-// so those are left to the title dictionary.
+// "mid_senior_level" each span two of ours, and "director" and "executive" are read from the
+// title alone (kit.Job.Seniority), so those are left to the title dictionary.
 func cakeSeniority(s string) string {
 	switch s {
 	case "internship_level":
 		return "intern"
 	case "entry_level":
 		return "junior"
-	case "executive":
-		return "c_level"
 	default:
 		return ""
 	}

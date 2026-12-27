@@ -32,8 +32,8 @@ func (smartRecruiters) Provider() string { return "smartrecruiters" }
 func (smartRecruiters) FullBoardListing() {}
 
 // smartRecruitersSeniorityMap maps the SmartRecruiters experienceLevel enum onto freehire's
-// seniority vocabulary. Values not in the map (notably "not_applicable", plus any unknown/empty
-// id) yield "" so the Job carries no structured seniority and the pipeline's title dictionary
+// seniority vocabulary. Values not in the map ("not_applicable", "executive", which employers tick
+// for a sales executive or a cook as often as for a chief officer, plus any unknown/empty id) yield "" so the Job carries no structured seniority and the pipeline's title dictionary
 // decides: structured signal only, never a guess (the sources.Job.Seniority contract).
 var smartRecruitersSeniorityMap = map[string]string{
 	"internship":       "intern",
@@ -41,7 +41,6 @@ var smartRecruitersSeniorityMap = map[string]string{
 	"associate":        "middle",
 	"mid_senior_level": "senior",
 	"director":         "lead",
-	"executive":        "c_level",
 }
 
 // smartRecruitersSeniority maps an experienceLevel id to a freehire seniority, or ""

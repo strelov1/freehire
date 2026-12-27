@@ -407,7 +407,7 @@ func arcCountries(codes []string) (countries, fallback []string) {
 }
 
 // arcSeniority maps experience_levels to the seniority vocabulary. Role names that carry no
-// level of their own (manager, director, architect, vp) state none, and a row ticking two
+// level of their own (manager, director, architect, vp, cto) state none, and a row ticking two
 // different levels states none either.
 func arcSeniority(levels []string) string {
 	out := ""
@@ -428,8 +428,6 @@ func arcSeniority(levels []string) string {
 			s = "staff"
 		case "principal":
 			s = "principal"
-		case "cto":
-			s = "c_level"
 		default:
 			return ""
 		}
