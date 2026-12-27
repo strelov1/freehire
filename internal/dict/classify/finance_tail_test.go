@@ -115,6 +115,11 @@ func TestParse_FinanceTailYields(t *testing.T) {
 		{"IT Audit Consultant", "security"},
 
 		{"Bank Healthcare Assistant", ""},
+		{"Main Banker (Full Time)", ""},
+		{"Credit Clerk Cage - Full Time", ""},
+		{"Armed Bank Officer - NM", "public_safety"},
+		{"Armed Security Bank Officer", "public_safety"},
+		{"Blood Bank Manager", "healthcare"},
 		{"Asset Management Technician", ""},
 		{"Warranty Claims Administrator", ""},
 		{"Financial Aid Advisor", ""},

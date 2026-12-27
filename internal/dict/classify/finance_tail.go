@@ -14,6 +14,16 @@ import "github.com/strelov1/freehire/internal/platform/regexp"
 // "branch", "broker", "trust", "risk", "compliance", "collections", "portfolio", "custody",
 // "settlement", "merchant", "trading", "payment" and "card".
 var financeTailTable = []aliasEntry{
+	// The "bank" that is no bank: a casino's cage, a guard's post, a hospital's blood bank.
+	{"main banker", categoryNone},
+	{"cage", categoryNone},
+	{"armed bank", "public_safety"},
+	{"unarmed bank", "public_safety"},
+	{"armed security", "public_safety"},
+	{"blood bank", "healthcare"},
+	{"blood banker", "healthcare"},
+	{"blood banking", categoryNone},
+
 	// A profession of the field itself, whatever sector it serves ("Investment Banking Analyst,
 	// Technology"), so ahead of the software words below.
 	{"investment banking", "financial_services"},
