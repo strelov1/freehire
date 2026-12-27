@@ -101,7 +101,7 @@ A prefixed form swallows the function after it, so the "product X" pairs are pin
 
 ## Finance and financial services
 
-`finance` is every company's own books: accounting, tax, audit, treasury, payroll, planning. `financial_services` is the work of a bank, an insurer, or a payment, lending or investment firm. They were one category until 2026-12, and the rows of the older tables still file a bank's own jobs (the teller, the loan officer, the underwriter) as `finance`. They move once everyone who follows `finance` follows both.
+`finance` is every company's own books: accounting, tax, audit, treasury, payroll, planning. `financial_services` is the work of a bank, an insurer, or a payment, lending or investment firm: the teller, the loan officer, the underwriter, the claims adjuster, the fund analyst, the KYC analyst. They were one category until 2026-12; whoever had chosen `finance` was given both (migration 0359).
 
 - **The role decides, not the employer.** An accountant at a bank is `finance`; a bank's engineers, product managers and salespeople keep their craft.
 - **`financeTailTable` (`finance_tail.go`) is read last of all**, behind the per-language chain, so it files only titles nothing else placed. Its words are weak alone ("payments", "claims", "credit"): the phrases in which one means something else come first, and software built for the field ("Payments Engineer", "SAP Finance Lead") resolves nothing. `Categories` reads it per line under the same rule.

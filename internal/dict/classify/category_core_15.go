@@ -35,7 +35,7 @@ var coreCategoryTable15 = []aliasEntry{
 
 	// Retail.
 	// A bank's cashier is the teller, filed with finance as "teller" is.
-	{"касир відділення", "finance"},
+	{"касир відділення", "financial_services"},
 	{"sprzedawca", "retail"},
 	{"sprzedawczyni", "retail"},
 	{"kasjer", "retail"},
@@ -370,7 +370,7 @@ var coreCategoryTable15 = []aliasEntry{
 	{"bérszámfejtő", "finance"},
 	{"бухгалтерії", "finance"},
 	{"счетоводител", "finance"},
-	{"кредитиране", "finance"},
+	{"кредитиране", "financial_services"},
 	{"kadr", "hr"},
 	{"personalnych", "hr"},
 	{"działu hr", "hr"},

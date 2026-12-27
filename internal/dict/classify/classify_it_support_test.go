@@ -41,7 +41,7 @@ func TestParse_ITSupportSplit(t *testing.T) {
 		{"HR Help Desk Executive (Mandarin Speaker)", "hr", ""},
 
 		{"Associate Dentist – Full Support, NO Weekends!", "healthcare", "the bare support names a benefit here"},
-		{"Mortgage Loan Officer - Purchase-Focused, Full Support", "finance", ""},
+		{"Mortgage Loan Officer - Purchase-Focused, Full Support", "financial_services", ""},
 		{"Child Autism Support Professional (Entry Level)", "healthcare", "ABA line staff, the RBT"},
 		{"Administrative Support Specialist", "administration", ""},
 	}
