@@ -318,7 +318,7 @@ var germanCategoryTable = []aliasEntry{
 	{"verkauf", "retail"},
 
 	// Finance, ahead of the office clerk.
-	{"-kreditsachbearbeiter", "financial_services"},
+	{"-kreditsachbearbeiter", "finance"},
 	{"-buchhalter", "finance"},
 	{"buchhaltung", "finance"},
 	{"-steuerberater", "finance"},
@@ -326,12 +326,12 @@ var germanCategoryTable = []aliasEntry{
 	{"-steuerfachangestellter", "finance"},
 	{"-steuerfachwirt", "finance"},
 	{"-wirtschaftsprüfer", "finance"},
-	{"-finanzberater", "financial_services"},
-	{"-finanzierungsberater", "financial_services"},
-	{"-vermögensberater", "financial_services"},
-	{"-anlageberater", "financial_services"},
-	{"-bankkaufmann", "financial_services"},
-	{"-bankkauffrau", "financial_services"},
+	{"-finanzberater", "finance"},
+	{"-finanzierungsberater", "finance"},
+	{"-vermögensberater", "finance"},
+	{"-anlageberater", "finance"},
+	{"-bankkaufmann", "finance"},
+	{"-bankkauffrau", "finance"},
 	{"-datenbankberater", categoryNone}, // a database consultant
 	{"-bankberater", "financial_services"},
 	{"-bankfachwirt", "financial_services"},
