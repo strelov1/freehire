@@ -69,10 +69,13 @@ describe('jobs page search validation', () => {
 
 describe('jobs page session forwarding', () => {
   async function cookieSentFor(search: string, headers: HeadersInit) {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [], meta: { total: 0 } }));
+    let cookie: string | null = null;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      cookie = new Headers(input instanceof Request ? input.headers : init?.headers).get('cookie');
+      return Response.json({ data: [], meta: { total: 0 } });
+    };
     await load(event('', fetchImpl, { search, headers }));
-    const [input, init] = fetchImpl.mock.calls[0]!;
-    return new Headers(input instanceof Request ? input.headers : init?.headers).get('cookie');
+    return cookie;
   }
 
   it.each(['sort=match', 'sort=match&min_skill_match=70', 'hide_seen=true'])(
