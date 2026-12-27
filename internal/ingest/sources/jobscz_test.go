@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 // jobsczFixtures holds pages fetched from www.jobs.cz on 2026-11-22, trimmed to a few postings:
@@ -66,19 +65,29 @@ func (f *jobsczFake) asked(sub string) int {
 }
 
 const (
-	jobsczEmptyListing = `<html><body><p>Nic jsme nenašli</p></body></html>`
+	// What a search with no posting, with a single one, and with an unknown filter shows (2026-12-27).
+	jobsczEmptyListing = `<div>Nenašli jsme <strong><span class="text--warning">žádné nabídky</span></strong> práce odpovídající zadání</div>`
+	jobsczOneListing   = `<p>Našli jsme pouze <strong>jednu</strong> nabídku</p><article data-jobad-id="2001535953"></article>`
+	jobsczSearchForm   = `<html><body><form action="/prace/"></form></body></html>`
 	// The ids of the three cards in testdata/jobscz/listing.html.
 	jobsczPartnerID = "2000215518"
 	jobsczOwnID     = "2001522931"
 	jobsczBareID    = "2001535953"
 )
 
+// jobsczListing is the fixture's listing page, its three cards, stating total as the count.
+func jobsczListing(t *testing.T, total string) string {
+	t.Helper()
+	return strings.Replace(jobsczFixture(t, "listing.html"), "14\u00a0971", total, 1)
+}
+
 // jobsczWorld is a site whose only populated field is the first IT one, listing the fixture page
 // as a field of three postings.
 func jobsczWorld(t *testing.T) *jobsczFake {
 	t.Helper()
 	pages := map[string]string{
-		jobsczQuery("", jobsczITFields[0], 1): strings.Replace(jobsczFixture(t, "listing.html"), "14\u00a0971", "3", 1),
+		jobsczQuery("", jobsczITFields[0], 1): jobsczListing(t, "3"),
+		jobsczQuery("", "", 2):                jobsczListing(t, "3"),
 		jobsczPostingURL(jobsczOwnID):         jobsczFixture(t, "detail_own.html"),
 	}
 	for _, f := range jobsczFields {
@@ -91,11 +100,13 @@ func jobsczWorld(t *testing.T) *jobsczFake {
 
 func TestJobsCzListingCards(t *testing.T) {
 	page := jobsczFixture(t, "listing.html")
-	if n, ok := jobsczTotal(page); !ok || n != 14971 {
-		t.Fatalf("total = %d, %v; want 14971, true", n, ok)
+	for listing, want := range map[string]int{page: 14971, jobsczOneListing: 1, jobsczEmptyListing: 0} {
+		if n, ok := jobsczTotal(listing); !ok || n != want {
+			t.Errorf("total = %d, %v; want %d, true", n, ok, want)
+		}
 	}
-	if _, ok := jobsczTotal(jobsczEmptyListing); ok {
-		t.Error("an empty search states a count")
+	if n, ok := jobsczTotal(jobsczSearchForm); ok {
+		t.Errorf("the search form states %d postings", n)
 	}
 	cards := jobsczCards(page)
 	if len(cards) != 3 {
@@ -183,8 +194,11 @@ func TestJobsCzFetchNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	byID := jobsByID(jobs)
-	if len(byID) != 2 {
-		t.Fatalf("jobs = %d (%v), want the new posting and the seen one", len(byID), byID)
+	if len(byID) != 3 {
+		t.Fatalf("jobs = %d (%v), want the new posting, the seen one and the partner's marker", len(byID), byID)
+	}
+	if j := byID[jobsczPartnerID]; !j.Deferred || j.URL != jobsczPostingURL(jobsczPartnerID) {
+		t.Errorf("the partner's posting is not passed on by identity: %+v", j)
 	}
 	if j := byID[jobsczOwnID]; j.Description == "" || j.SeenRefresh {
 		t.Errorf("the new posting was not hydrated: %+v", j)
@@ -230,7 +244,36 @@ func TestJobsCzRedirectKeepsRequestsOnTheMeasuredHost(t *testing.T) {
 	}
 }
 
-func TestJobsCzFetchDropsAPartnerPageFoundOnProbe(t *testing.T) {
+func TestJobsCzStoredPostingStaysWhenItsCardTurnsPartner(t *testing.T) {
+	f := jobsczWorld(t)
+	jobs, err := jobscz{http: f}.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Deferred refreshes an open row and never reopens a closed one, which SeenRefresh would.
+	if j := jobsByID(jobs)[jobsczPartnerID]; !j.Deferred || j.SeenRefresh {
+		t.Errorf("the stored posting is not refreshed by identity alone: %+v", j)
+	}
+}
+
+func TestJobsCzPostingsPastTheBudgetKeepTheirIdentity(t *testing.T) {
+	f := jobsczWorld(t)
+	f.errs = nil
+	f.pages[jobsczPostingURL(jobsczBareID)] = jobsczFixture(t, "detail_own.html")
+	jobs, err := jobscz{http: f, detailBudget: 1}.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := jobsByID(jobs)
+	if j := byID[jobsczBareID]; j.Deferred || j.Description == "" {
+		t.Errorf("the newest posting was not read first: %+v", j)
+	}
+	if j := byID[jobsczOwnID]; !j.Deferred {
+		t.Errorf("the posting past the budget lost its identity: %+v", j)
+	}
+}
+
+func TestJobsCzPartnerPageFoundOnProbeKeepsItsIdentity(t *testing.T) {
 	f := jobsczWorld(t)
 	jobs, err := jobscz{http: f}.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
 	if err != nil {
@@ -240,50 +283,129 @@ func TestJobsCzFetchDropsAPartnerPageFoundOnProbe(t *testing.T) {
 	if f.asked("/rpd/"+jobsczBareID) != 1 {
 		t.Errorf("probes of the partner page = %d, want 1", f.asked("/rpd/"+jobsczBareID))
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != jobsczOwnID {
-		t.Errorf("jobs = %+v, want only the readable posting", jobs)
+	if j := jobsByID(jobs)[jobsczBareID]; !j.Deferred || j.URL != jobsczPostingURL(jobsczBareID) {
+		t.Errorf("the partner's posting is not passed on by identity: %+v", j)
 	}
 }
 
-func TestJobsCzOversizedFieldIsSplitByRegion(t *testing.T) {
+// jobsczSplitWorld is a site whose first IT field holds 1,430 postings, more than one query reaches:
+// 100 in each region, five of them shared with the next one.
+func jobsczSplitWorld(t *testing.T) *jobsczFake {
+	t.Helper()
+	f := jobsczWorld(t)
 	field := jobsczITFields[0]
-	big := strings.Replace(jobsczFixture(t, "listing.html"), "14 971", "2 000", 1)
-	pages := map[string]string{jobsczQuery("", field, 1): big}
-	for _, region := range jobsczRegions {
-		// A region holding a single page of the fixture.
-		pages[jobsczQuery(region, field, 1)] = strings.Replace(big, "2 000", "3", 1)
-	}
-	for _, f := range jobsczFields {
-		if q := jobsczQuery("", f, 1); pages[q] == "" {
-			pages[q] = jobsczEmptyListing
+	f.pages[jobsczQuery("", field, 1)] = jobsczGenerated(1430, 0, 0)
+	f.pages[jobsczQuery("", "", 2)] = jobsczGenerated(1430, 0, 0)
+	for i, region := range jobsczRegions {
+		for n := 1; n <= 4; n++ {
+			from := (n - 1) * jobsczPageSize
+			f.pages[jobsczQuery(region, field, n)] = jobsczGenerated(100, i*95+from, i*95+min(from+jobsczPageSize, 100))
 		}
 	}
-	f := &jobsczFake{pages: pages}
+	return f
+}
+
+// jobsczGenerated is a listing page that states total and carries the cards numbered from..to.
+func jobsczGenerated(total, from, to int) string {
+	page := fmt.Sprintf("Našli jsme <strong>%d</strong> nabídek", total)
+	for i := from; i < to; i++ {
+		page += fmt.Sprintf(`<article data-jobad-id="%d"></article>`, 2001000000+i)
+	}
+	return page
+}
+
+func TestJobsCzOversizedFieldIsSplitByRegion(t *testing.T) {
+	f := jobsczSplitWorld(t)
 	items, err := jobscz{http: f}.list(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 3 {
-		t.Errorf("items = %d, want the three cards once across %d regions", len(items), len(jobsczRegions))
+	if len(items) != 1430 {
+		t.Errorf("items = %d, want the 1,430 postings once across %d regions", len(items), len(jobsczRegions))
 	}
 	for _, region := range jobsczRegions {
-		if f.asked("/prace/"+region+"/") != 1 {
-			t.Errorf("region %s asked %d times, want 1", region, f.asked("/prace/"+region+"/"))
+		if f.asked("/prace/"+region+"/") != 4 {
+			t.Errorf("region %s asked %d times, want its 4 pages", region, f.asked("/prace/"+region+"/"))
 		}
 	}
 	// The unsplit field is not walked past its first page.
-	if f.asked("field[0]="+field+"&page=2") != 0 {
+	if f.asked("/prace/?field[0]="+jobsczITFields[0]+"&page=2") != 0 {
 		t.Error("the oversized field was walked whole")
 	}
 }
 
+func TestJobsCzReadsASliceOfOnePosting(t *testing.T) {
+	f := jobsczWorld(t)
+	f.pages[jobsczQuery("", jobsczITFields[0], 1)] = jobsczOneListing
+	f.pages[jobsczQuery("", "", 2)] = jobsczOneListing
+	items, err := jobscz{http: f}.list(context.Background())
+	if err != nil || len(items) != 1 || items[0].ID != jobsczBareID {
+		t.Errorf("items = %+v, %v; want the single posting", items, err)
+	}
+}
+
 func TestJobsCzEmptyListingFails(t *testing.T) {
-	f := &jobsczFake{pages: map[string]string{}}
+	f := &jobsczFake{pages: map[string]string{jobsczQuery("", "", 2): jobsczEmptyListing}}
 	for _, fld := range jobsczFields {
 		f.pages[jobsczQuery("", fld, 1)] = jobsczEmptyListing
 	}
 	if _, err := (jobscz{http: f}).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Error("a listing that read nothing succeeded")
+	}
+}
+
+func TestJobsCzEmptyLastPageEndsTheSlice(t *testing.T) {
+	f := jobsczWorld(t)
+	field := jobsczITFields[0]
+	f.pages[jobsczQuery("", field, 1)] = jobsczGenerated(62, 0, 30)
+	f.pages[jobsczQuery("", field, 2)] = jobsczGenerated(62, 30, 60)
+	f.pages[jobsczQuery("", field, 3)] = jobsczGenerated(62, 0, 0)
+	f.pages[jobsczQuery("", "", 2)] = jobsczGenerated(62, 0, 0)
+	if items, err := (jobscz{http: f}).list(context.Background()); err != nil || len(items) != 60 {
+		t.Errorf("list = %d postings, %v; want the 60 the pages carry", len(items), err)
+	}
+}
+
+// A list that finished short would close the live postings it missed, so it has to fail.
+func TestJobsCzCutListingFails(t *testing.T) {
+	field := jobsczITFields[0]
+	for name, tc := range map[string]struct {
+		cut  func(*jobsczFake)
+		want string
+	}{
+		"a field names fewer postings than it states": {func(f *jobsczFake) {
+			f.pages[jobsczQuery("", field, 1)] = jobsczListing(t, "20")
+		}, "named 3 of the 20 postings it states"},
+		"a field answers with the search form": {func(f *jobsczFake) {
+			f.pages[jobsczQuery("", jobsczFields[0], 1)] = jobsczSearchForm
+		}, "states no number of postings"},
+		"a later page answers with the search form": {func(f *jobsczFake) {
+			f.pages[jobsczQuery(jobsczRegions[0], field, 4)] = jobsczSearchForm
+		}, "page 4 states no number of postings"},
+		"a page before the last has no card": {func(f *jobsczFake) {
+			f.pages[jobsczQuery(jobsczRegions[0], field, 3)] = jobsczGenerated(100, 0, 0)
+		}, "page 3 of 4 has no card"},
+		"the regions miss a part of their field": {func(f *jobsczFake) {
+			f.pages[jobsczQuery("", field, 1)] = jobsczGenerated(1600, 0, 0)
+		}, "named 1430 of the 1600 postings it states"},
+		"a region is larger than the search reaches": {func(f *jobsczFake) {
+			f.pages[jobsczQuery(jobsczRegions[0], field, 1)] = jobsczGenerated(1351, 0, 0)
+		}, "more than the search reaches"},
+		"the fields miss a part of the catalogue": {func(f *jobsczFake) {
+			f.pages[jobsczQuery("", "", 2)] = jobsczGenerated(1600, 0, 0)
+		}, "the fields named 1430 of the 1600 postings"},
+		"the size of the catalogue is not stated": {func(f *jobsczFake) {
+			f.pages[jobsczQuery("", "", 2)] = jobsczSearchForm
+		}, "states no number of postings"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := jobsczSplitWorld(t)
+			tc.cut(f)
+			items, err := jobscz{http: f}.list(context.Background())
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("list = %d postings, %v; want an error with %q", len(items), err, tc.want)
+			}
+		})
 	}
 }
 
@@ -299,15 +421,12 @@ func TestJobsCzPartialDetailOutagePreservesIdentity(t *testing.T) {
 	f := jobsczWorld(t)
 	f.errs[jobsczPostingURL(jobsczBareID)] = errors.New("unavailable")
 	jobs, err := (jobscz{http: f}).Fetch(context.Background(), CompanyEntry{})
-	if err != nil || len(jobs) != 2 {
-		t.Fatalf("got %d jobs and %v, want a posting and an unreadable marker", len(jobs), err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, job := range jobs {
-		if job.ExternalID == jobsczBareID && job.Unreadable && job.URL == jobsczPostingURL(jobsczBareID) {
-			return
-		}
+	if j := jobsByID(jobs)[jobsczBareID]; !j.Deferred || j.URL != jobsczPostingURL(jobsczBareID) {
+		t.Errorf("the unread posting lost its identity: %+v", jobs)
 	}
-	t.Fatalf("listing identity missing from %+v", jobs)
 }
 
 func TestJobsCzCrawlThatReadNothingFails(t *testing.T) {
@@ -324,32 +443,11 @@ func TestJobsCzConfirmedAbsencesCountAsAnswers(t *testing.T) {
 	f := jobsczWorld(t)
 	delete(f.pages, jobsczPostingURL(jobsczOwnID))
 	jobs, err := (jobscz{http: f}).Fetch(context.Background(), CompanyEntry{})
-	if err != nil || len(jobs) != 0 {
-		t.Fatalf("got %d jobs and %v for a gone posting and a partner redirect", len(jobs), err)
+	if err != nil {
+		t.Fatalf("a gone posting and a partner redirect failed the crawl: %v", err)
 	}
-}
-
-func TestJobsCzChooseFreshRotates(t *testing.T) {
-	var fresh []jobsczItem
-	for i := range 10 {
-		fresh = append(fresh, jobsczItem{ID: fmt.Sprintf("20015000%02d", i)})
-	}
-	day := func(d int) jobscz {
-		return jobscz{now: func() time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }}
-	}
-	chosen, deferred := day(1).chooseFresh(append([]jobsczItem{}, fresh...), 4)
-	if len(chosen) != 4 || deferred != 6 {
-		t.Fatalf("chosen %d deferred %d, want 4 and 6", len(chosen), deferred)
-	}
-	if chosen[0].ID != "2001500009" || chosen[1].ID != "2001500008" {
-		t.Errorf("the newest are not first: %v", chosen)
-	}
-	other, _ := day(2).chooseFresh(append([]jobsczItem{}, fresh...), 4)
-	if chosen[2].ID == other[2].ID && chosen[3].ID == other[3].ID {
-		t.Error("the rotating window did not move with the day")
-	}
-	if all, d := day(1).chooseFresh(fresh, 20); len(all) != 10 || d != 0 {
-		t.Errorf("under budget: chosen %d deferred %d", len(all), d)
+	if _, ok := jobsByID(jobs)[jobsczOwnID]; ok {
+		t.Errorf("the gone posting was passed on: %+v", jobs)
 	}
 }
 
