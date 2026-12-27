@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,16 @@ func TestJobscoreDropsJobWithNoID(t *testing.T) {
 func TestJobscoreEmptyBoardErrors(t *testing.T) {
 	if _, err := NewJobscore(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("expected error for empty board")
+	}
+}
+
+func TestJobscoreMissingFeedIsBoardGone(t *testing.T) {
+	for code, gone := range map[int]bool{404: true, 503: false} {
+		fake := (&routedHTTP{}).routeErr("/jobs/nosuch/feed.json", &StatusError{Method: "GET", Code: code})
+		_, err := NewJobscore(fake).Fetch(context.Background(), CompanyEntry{Board: "nosuch"})
+		if err == nil || errors.Is(err, ErrBoardGone) != gone {
+			t.Errorf("status %d: err = %v, want ErrBoardGone %v", code, err, gone)
+		}
 	}
 }
 
