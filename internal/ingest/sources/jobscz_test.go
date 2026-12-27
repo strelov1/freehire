@@ -381,6 +381,9 @@ func TestJobsCzCutListingFails(t *testing.T) {
 		"a later page answers with the search form": {func(f *jobsczFake) {
 			f.pages[jobsczQuery(jobsczRegions[0], field, 4)] = jobsczSearchForm
 		}, "page 4 states no number of postings"},
+		"a page before the last has no card": {func(f *jobsczFake) {
+			f.pages[jobsczQuery(jobsczRegions[0], field, 3)] = jobsczGenerated(100, 0, 0)
+		}, "page 3 of 4 has no card"},
 		"the regions miss a part of their field": {func(f *jobsczFake) {
 			f.pages[jobsczQuery("", field, 1)] = jobsczGenerated(1600, 0, 0)
 		}, "named 1430 of the 1600 postings it states"},
