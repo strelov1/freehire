@@ -42,6 +42,18 @@ func (q *Queries) CountCatalogueScale(ctx context.Context) (CountCatalogueScaleR
 	return i, err
 }
 
+const countJobBlocks = `-- name: CountJobBlocks :one
+SELECT (pg_relation_size('jobs') / current_setting('block_size')::bigint)::bigint AS blocks
+`
+
+// The size of the jobs heap in blocks: where a scan by block range ends.
+func (q *Queries) CountJobBlocks(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countJobBlocks)
+	var blocks int64
+	err := row.Scan(&blocks)
+	return blocks, err
+}
+
 const estimateOpenJobs = `-- name: EstimateOpenJobs :one
 SELECT estimate_open_jobs()::bigint
 `
@@ -1279,6 +1291,111 @@ func (q *Queries) ListJobsByIDAfter(ctx context.Context, arg ListJobsByIDAfterPa
 	return items, nil
 }
 
+const listJobsByIDs = `-- name: ListJobsByIDs :many
+SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url, hours_per_week_min, hours_per_week_max
+FROM jobs_read
+WHERE id = ANY($1::bigint[])
+ORDER BY id
+`
+
+// Whole rows for the ids that pass picked, in its keyset order.
+func (q *Queries) ListJobsByIDs(ctx context.Context, ids []int64) ([]Job, error) {
+	rows, err := q.db.Query(ctx, listJobsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.ExternalID,
+			&i.URL,
+			&i.Title,
+			&i.Company,
+			&i.Location,
+			&i.Remote,
+			&i.Description,
+			&i.PostedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CompanySlug,
+			&i.Enrichment,
+			&i.EnrichedAt,
+			&i.EnrichmentVersion,
+			&i.PublicSlug,
+			&i.ClosedAt,
+			&i.Countries,
+			&i.Regions,
+			&i.WorkMode,
+			&i.Skills,
+			&i.Seniority,
+			&i.Category,
+			&i.CreatedBy,
+			&i.UpdatedBy,
+			&i.PostingLanguage,
+			&i.EmploymentType,
+			&i.EducationLevel,
+			&i.ExperienceYearsMin,
+			&i.Collections,
+			&i.ContentHash,
+			&i.EnglishLevel,
+			&i.Cities,
+			&i.ViewCount,
+			&i.AppliedCount,
+			&i.RoleFingerprint,
+			&i.SemanticEmbeddedModel,
+			&i.SemanticEmbeddedHash,
+			&i.DuplicateOf,
+			&i.IsTech,
+			&i.SalaryMinManual,
+			&i.SalaryMaxManual,
+			&i.SalaryCurrencyManual,
+			&i.SalaryPeriodManual,
+			&i.UpvoteCount,
+			&i.DownvoteCount,
+			&i.AtsAbsentAt,
+			&i.ClosedReason,
+			&i.IsPrivate,
+			&i.SalaryMinSource,
+			&i.SalaryMaxSource,
+			&i.SalaryCurrencySource,
+			&i.SalaryPeriodSource,
+			&i.CompanySlugFolded,
+			&i.DuplicateOfAggregator,
+			&i.DuplicateOfRole,
+			&i.DuplicateOfFuzzy,
+			&i.RequiresClearance,
+			&i.RequirementsDerived,
+			&i.AiInterviewReports,
+			&i.Metros,
+			&i.SemanticEmbeddedInputHash,
+			&i.ViaRecruiter,
+			&i.ClearanceLevels,
+			&i.Equity,
+			&i.Perks,
+			&i.ApplicationDeadline,
+			&i.Engagement,
+			&i.LastSeenAt,
+			&i.HydratedAt,
+			&i.LivenessStrikes,
+			&i.Team,
+			&i.ApplicationUrl,
+			&i.HoursPerWeekMin,
+			&i.HoursPerWeekMax,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobsBySlugCode = `-- name: ListJobsBySlugCode :many
 SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url, hours_per_week_min, hours_per_week_max
 FROM jobs_read
@@ -1533,6 +1650,56 @@ func (q *Queries) ListLiveJobIDsAfter(ctx context.Context, arg ListLiveJobIDsAft
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveJobTitlesInBlocks = `-- name: ListLiveJobTitlesInBlocks :many
+SELECT id, title, seniority, category
+FROM jobs
+WHERE ctid >= ('(' || $1::bigint || ',0)')::tid
+  AND ctid < ('(' || $2::bigint || ',0)')::tid
+  AND (closed_at IS NULL OR closed_at >= $3)
+`
+
+type ListLiveJobTitlesInBlocksParams struct {
+	FromBlock   int64              `json:"from_block"`
+	ToBlock     int64              `json:"to_block"`
+	ClosedSince pgtype.Timestamptz `json:"closed_since"`
+}
+
+type ListLiveJobTitlesInBlocksRow struct {
+	ID        int64  `json:"id"`
+	Title     string `json:"title"`
+	Seniority string `json:"seniority"`
+	Category  string `json:"category"`
+}
+
+// The rows of ListLiveJobsByIDAfter without their bodies, for a pass that only a title rule
+// moved (cmd/backfill-derive with BACKFILL_DERIVE_TITLES_ONLY). By heap block range, because in
+// id order every row costs a random read, the closed ones too: on prod 2026-12-27 (40.6M rows in
+// 56 GB) 5,000 blocks took 80 ms, and 5,000 titles by id between 1.4 and 12.6 s.
+func (q *Queries) ListLiveJobTitlesInBlocks(ctx context.Context, arg ListLiveJobTitlesInBlocksParams) ([]ListLiveJobTitlesInBlocksRow, error) {
+	rows, err := q.db.Query(ctx, listLiveJobTitlesInBlocks, arg.FromBlock, arg.ToBlock, arg.ClosedSince)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveJobTitlesInBlocksRow{}
+	for rows.Next() {
+		var i ListLiveJobTitlesInBlocksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Seniority,
+			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
