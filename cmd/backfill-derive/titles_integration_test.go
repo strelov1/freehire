@@ -18,10 +18,13 @@ func TestTitlesOnly_CoversTheHeapOnPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
 	q := db.New(pool)
-	// Every tenth row has a title the rules file; every seventh closed before the window.
+	// Every tenth row has a title the rules file. Some rows closed yesterday, inside the window,
+	// and some a month ago, outside it.
 	if _, err := pool.Exec(ctx, `INSERT INTO jobs (source, external_id, url, title, public_slug, company, company_slug, description, closed_at, closed_reason)
 		SELECT 'greenhouse', 'acme:' || g, 'https://example.test/' || g, CASE WHEN g % 10 = 0 THEN 'Accountant' ELSE 'Zzyzx ' || g END,
-			'slug-' || g, 'Acme', 'acme', 'Body ' || g, CASE WHEN g % 7 = 0 THEN now() - interval '30 days' END, CASE WHEN g % 7 = 0 THEN 'unseen' ELSE '' END
+			'slug-' || g, 'Acme', 'acme', 'Body ' || g,
+			CASE WHEN g % 7 = 0 THEN now() - interval '30 days' WHEN g % 11 = 0 THEN now() - interval '1 day' END,
+			CASE WHEN g % 7 = 0 OR g % 11 = 0 THEN 'unseen' ELSE '' END
 		FROM generate_series(1, 2000) g`); err != nil {
 		t.Fatal(err)
 	}
@@ -54,12 +57,12 @@ func TestTitlesOnly_CoversTheHeapOnPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var filed, stale int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE category = 'finance'), count(*) FILTER (WHERE category = '' AND title = 'Accountant' AND closed_at IS NULL)
-		FROM jobs`).Scan(&filed, &stale); err != nil {
+	var filed, live int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE category = 'finance'), count(*) FILTER (WHERE closed_at IS NULL OR closed_at >= $1)
+		FROM jobs WHERE title = 'Accountant'`, cutoff).Scan(&filed, &live); err != nil {
 		t.Fatal(err)
 	}
-	if filed == 0 || stale != 0 || filed != pass.Scanned || pass.Updated != pass.Scanned {
-		t.Errorf("pass %+v filed %d accountants and left %d; want every open one filed and nothing else read", pass, filed, stale)
+	if filed != live || pass.Scanned != live || pass.Updated != live {
+		t.Errorf("pass %+v filed %d accountants; want the %d live ones and nothing else read", pass, filed, live)
 	}
 }

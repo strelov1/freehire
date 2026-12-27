@@ -37,6 +37,9 @@ func (f *fakeStore) ListJobsByIDs(_ context.Context, ids []int64) ([]db.Job, err
 	var out []db.Job
 	for _, j := range f.jobs {
 		if slices.Contains(ids, j.ID) {
+			if f.corrupt[j.ID] {
+				return nil, corruptedRow()
+			}
 			out = append(out, j)
 		}
 	}
@@ -77,6 +80,17 @@ func TestTitlesOnly_RederivesOnlyRowsWhoseTitleMoves(t *testing.T) {
 	}
 	if got := visitedIDs(resumed); !slices.Equal(got, []int64{4, 5}) {
 		t.Errorf("a pass resumed from 4 wrote %v, want [4 5]", got)
+	}
+}
+
+func TestTitlesOnly_SkipsACorruptedRow(t *testing.T) {
+	store := &fakeStore{jobs: []db.Job{derivableJob(1), derivableJob(2), derivableJob(3)}, corrupt: map[int64]bool{2: true}}
+	run, err := backfillWindow(t.Context(), store, 1, scanWindow{titlesOnly: true}, 0, nil)
+	if err != nil || run.ResumeID != 0 {
+		t.Fatalf("run %+v, %v; want a finished pass", run, err)
+	}
+	if got := visitedIDs(store); !slices.Equal(got, []int64{1, 3}) {
+		t.Errorf("wrote %v, want the readable rows 1 and 3", got)
 	}
 }
 
