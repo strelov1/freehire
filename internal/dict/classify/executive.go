@@ -80,6 +80,10 @@ var executiveBlind = []*regexp.Regexp{
 	regexp.MustCompile(`\bfield ` + cSuite + `\b`),
 	// The desk that works for the office, or the advice sold to it.
 	regexp.MustCompile(`\b` + cSuite + `(?:['’]?s)?[\s-]+(?:advisory|agents?|access|agenda|area|audit|consult\p{L}*|department|domain|ebene|function|group|insights|level|office|org|organi[sz]ation|practice|program|programme|services|solutions|staff|suite|support|task\s?force|team|track|unit)\b|\bbereichs? ` + cSuite + `\b`),
+	// The department named after its chief: "Chief Data Office - Associate", "Chief Investment Office (CIO)".
+	regexp.MustCompile(`\bchief (?:[\p{L}&]+ ){1,3}office\b(?:\s*\(` + cSuite + `\))?`),
+	// A French school's guidance centre.
+	regexp.MustCompile(`\bpsychologue\b.*\bcio\b`),
 	// A ship's or an army's rank.
 	regexp.MustCompile(`\bchief (?:petty |warrant )?officer\b`),
 }
@@ -114,7 +118,7 @@ var aide = regexp.MustCompile(strings.Join([]string{
 	// The assistant and the secretary of the other languages.
 	`(?:^|[^\p{L}])(?:secret[aá]r(?:y|ies|i[oa])|secr[ée]taire|sekret\p{L}*|assistent(?:in|e)?|assistenz|assistante|asistente|ayudante|auxiliar|adjunt[oa](?:/a)? (?:al?|del?|d[oa])|adjoint\S* (?:au|à|du|de)|asistan\p{L}*|asystent\p{L}*|помощник\p{L}*|помічник\p{L}*|\p{L}*-?ассистент\p{L}*|асистент\p{L}*|секретар\p{L}*)(?:$|[^\p{L}])`,
 	// A title that opens with the internship.
-	`^[^\p{L}]*(?:internship|externship|praktik\p{L}*|werkstudent\p{L}*|working student|alternan\p{L}*|stage\s*[-–:]|stage (?:en|de)\b)`,
+	`^[^\p{L}]*(?:interns?\b|internship|externship|praktik\p{L}*|werkstudent\p{L}*|working student|alternan\p{L}*|stage\s*[-–:]|stage (?:en|de)\b)`,
 }, "|"))
 
 // servedUpToSeparator is an executive named within one part of the title: the rank below ("Assistant Program Director") and the office somebody works in ("Office of the CEO"). A rank set apart is the job's own: "Assistant General Counsel - Vice President".

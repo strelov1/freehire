@@ -47,6 +47,7 @@
   // there. `list` is read lazily (a closure, not a captured array) so it always sees the
   // current profile, not the value at the time the handler was built.
   function makeToggle(
+    param: 'skills' | 'source' | 'company_slug',
     status: SaveStatus,
     list: () => string[],
     avoid: (v: string) => Promise<unknown>,
@@ -62,24 +63,27 @@
           await (removing ? unavoid(value) : avoid(value));
           if (notify) onProfileChanged?.();
         },
-        { failed: format(s.updateFailed, { value }) },
+        { failed: format(s.updateFailed, { value: dynamicLabel(param, value) }) },
       );
     };
   }
 
   const toggleExcludedSkill = makeToggle(
+    'skills',
     skillsStatus,
     () => excludedSkills,
     (v) => profileStore.avoidSkill(v),
     (v) => profileStore.unavoidSkill(v),
   );
   const toggleExcludedSource = makeToggle(
+    'source',
     sourcesStatus,
     () => excludedSources,
     (v) => profileStore.avoidSource(v),
     (v) => profileStore.unavoidSource(v),
   );
   const toggleExcludedCompany = makeToggle(
+    'company_slug',
     companiesStatus,
     () => excludedCompanies,
     (v) => profileStore.avoidCompany(v),
@@ -135,7 +139,7 @@
       exclude={excludedSkills}
       placeholder={s.skillsPlaceholder}
       onToggle={toggleExcludedSkill}
-      fallbackLabel={(v) => v}
+      fallbackLabel={(v) => dynamicLabel('skills', v)}
       clearOnSelect
       ready={skillDistReady}
       techIcons

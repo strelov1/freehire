@@ -12,6 +12,7 @@ func TestSeniorityFromDescription(t *testing.T) {
 		{"head of via intent anchor", "We are looking for a Head of Engineering to lead the team.", "head"},
 		{"vp of", "You will be our VP of Engineering.", "vp"},
 		{"hiring a director", "We are hiring a Director to run the EMEA practice.", "director"},
+		{"director of", "We are looking for a Director of Engineering.", "director"},
 		{"chief officer", "We are looking for a Chief Technology Officer.", "c_level"},
 		{"the hire outranks nobody", "Seeking a Director of Sales to work with our CTO.", "director"},
 		{"c-level role", "This is a C-level role reporting to the board.", "c_level"},
