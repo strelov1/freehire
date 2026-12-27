@@ -1,15 +1,29 @@
 package classify
 
+import "github.com/strelov1/freehire/internal/platform/regexp"
+
 // financeTailTable reads the words of money in a title nothing else placed: the company's own books
 // (finance) and the work of banks, insurers, payment, lending and investment firms
 // (financial_services). Each word is weak on its own, so the table runs last of all, behind the
-// per-language chain, and lists first the phrases in which a word means something else.
+// per-language chain, and lists first the phrases in which a word means something else. A word that
+// names the employer's field in any language belongs here, not in the tables above: the role
+// decides an "Advogado - Banca".
 //
 // Left out because most of their titles are elsewhere: bare "bank" (a UK hospital's temporary
 // staff), "asset management" (buildings and plants), "fintech" (the employer, not the role),
 // "branch", "broker", "trust", "risk", "compliance", "collections", "portfolio", "custody",
 // "settlement", "merchant", "trading", "payment" and "card".
 var financeTailTable = []aliasEntry{
+	// The "bank" that is no bank: a casino's cage, a guard's post, a hospital's blood bank.
+	{"main banker", categoryNone},
+	{"cage", categoryNone},
+	{"armed bank", "public_safety"},
+	{"unarmed bank", "public_safety"},
+	{"armed security", "public_safety"},
+	{"blood bank", "healthcare"},
+	{"blood banker", "healthcare"},
+	{"blood banking", categoryNone},
+
 	// A profession of the field itself, whatever sector it serves ("Investment Banking Analyst,
 	// Technology"), so ahead of the software words below.
 	{"investment banking", "financial_services"},
@@ -40,6 +54,16 @@ var financeTailTable = []aliasEntry{
 	{"erp", categoryNone},
 	{"oracle", categoryNone},
 	{"workday", categoryNone},
+	// The bank as a consultancy's client: "Ingeniero de Seguridad (Exp en Banca)".
+	{"ingeniero", categoryNone},
+	{"arquitecto", categoryNone},
+	{"líder técnico", categoryNone},
+	{"lider tecnico", categoryNone},
+	{"java", categoryNone},
+	{"cobol", categoryNone},
+	{"mainframe", categoryNone},
+	{"sector banca", categoryNone},
+	{"exp en banca", categoryNone},
 
 	// Law, sales and medical offices beside the field.
 	{"counsel", "legal"},
@@ -86,6 +110,11 @@ var financeTailTable = []aliasEntry{
 	// The company's own books.
 	{"it audit", "security"},
 	{"night audit", "hospitality"},
+	{"finance business partner", "finance"},
+	{"director of finance", "finance"},
+	{"vp finance", "finance"},
+	{"vp of finance", "finance"},
+	{"vice president of finance", "finance"},
 	{"tax", "finance"},
 	{"taxation", "finance"},
 	{"audit", "finance"},
@@ -113,6 +142,18 @@ var financeTailTable = []aliasEntry{
 	{"financial controls", "finance"},
 	{"financial consolidation", "finance"},
 	{"financial systems", "finance"},
+
+	// The lawyer, behind the tax desk ("Tax & Legal") and the trades that serve lawyers.
+	{"claims", "financial_services"},
+	{"legal recovery", "finance"},
+	{"legal debt recovery", "finance"},
+	{"legal collection", "finance"},
+	{"legal collections", "finance"},
+	{"legal collector", "finance"},
+	{"legal billing", "finance"},
+	{"legal recruiting", "recruiting"},
+	{"legal entity", categoryNone},
+	{"legal", "legal"},
 
 	// Banking and lending.
 	{"banking", "financial_services"},
@@ -156,6 +197,7 @@ var financeTailTable = []aliasEntry{
 	{"банка", "financial_services"},
 	{"кредитный", "financial_services"},
 	{"bankéř", "financial_services"},
+	{"banca", "financial_services"},
 
 	// Payments and cards.
 	{"payments", "financial_services"},
@@ -182,7 +224,6 @@ var financeTailTable = []aliasEntry{
 	{"reinsurance", "financial_services"},
 	{"bancassurance", "financial_services"},
 	{"takaful", "financial_services"},
-	{"claims", "financial_services"},
 	{"actuary", "financial_services"},
 	{"actuarial", "financial_services"},
 	{"pensions", "financial_services"},
@@ -265,4 +306,25 @@ var financeTailTable = []aliasEntry{
 	{"sanctions", "financial_services"},
 
 	{"finance", "finance"},
+}
+
+// A bank's auditor audits, though a bare "auditor" spans every industry's audit and resolves to
+// nothing. The auditor of an insurer's claims stays with the field.
+var (
+	auditWork  = regexp.MustCompile(`\b(?:audit|auditors?|auditeurs?|auditrices?|audytor\p{L}*)\b`)
+	claimsWork = regexp.MustCompile(`\bclaims?\b`)
+)
+
+// auditInField returns finance for an audit the words of the bank or the insurer placed, and c
+// for everything else.
+func auditInField(c, lower string) string {
+	if c == "financial_services" && auditWork.MatchString(lower) && !claimsWork.MatchString(lower) {
+		return "finance"
+	}
+	return c
+}
+
+// matchFinanceTail reads a folded title no other table placed.
+func matchFinanceTail(lower string) string {
+	return auditInField(matchOrdered(lower, financeTailTable), lower)
 }
