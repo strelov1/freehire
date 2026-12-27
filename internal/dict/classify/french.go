@@ -182,11 +182,13 @@ var frenchKitchenField = map[string]bool{
 // "CFA", courants faibles — which the main table reads as the chief financial officer:
 // "Technicien de maintenance CFO/CFA", "Conducteur de travaux CFO". It is rewritten only
 // on a French title that also names electrical or building work (frenchElectricalWork),
-// so "Directeur financier (CFO)" stays the executive. Its boundaries are spelled out
-// because RE2's \b is ASCII-only and would never sit before an "é".
+// so "Directeur financier (CFO)" stays the executive. A weaker word counts only ahead of
+// it: "Chef de projet CFO" wires a building, "CFO - Projets de transformation" runs the
+// finances. Its boundaries are spelled out because RE2's \b is ASCII-only and would
+// never sit before an "é".
 var (
 	frenchCFO            = regexp.MustCompile(`\bcfo\b`)
-	frenchElectricalWork = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|projets?|infrastructures?|activit[ée]s?|techniques?|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*)(?:$|[^\p{L}\p{N}_])`) //nolint:misspell // French, not English
+	frenchElectricalWork = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*|(?:projets?|activit[ée]s?|techniques?)\P{L}(?:.*\P{L})?cfo)(?:$|[^\p{L}\p{N}_])`) //nolint:misspell // French, not English
 )
 
 // foldFrenchCFO writes a French electrician's "CFO" out as the power wiring it is (frenchCFO).

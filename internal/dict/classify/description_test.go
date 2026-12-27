@@ -55,6 +55,8 @@ func TestSeniorityFromDescription(t *testing.T) {
 		{"principal component analysis", "Experience with principal component analysis.", ""},
 		{"report to head of", "You will report to the Head of Product.", ""},
 		{"report to vp of", "You will report to our VP of Sales.", ""},
+		{"the boss behind the comma", "We are looking for a Director of Sales, supporting our CEO.", "director"},
+		{"a function behind the comma", "We are looking for a Vice President, Accounting to run our books.", "vp"},
 		{"the chief officer's team", "You will advise the Chief Technology Officer.", ""},
 		{"previous experience", "Previous experience as a Vice President is required.", ""},
 		{"a craft", "We are looking for a Director of Photography. The CEO will meet you.", ""},

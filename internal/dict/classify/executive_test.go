@@ -16,7 +16,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Managing Director, Head of Trade Finance", "Senior Managing Director, Reinsurance", "Market President",
 			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
 			"Director/a General", "Directora Financiera", "Генеральный директор", "Финансовый директор", "Directeur général",
-			"Dyrektor Zarządzający",
+			"Dyrektor Zarządzający", "CFO - Projets de transformation H/F",
 		},
 		"vp": {
 			"VP, Operations", "Vice President - Engineering", "Senior Vice-President, Regulatory Affairs", "V.P. of Sales",
@@ -59,15 +59,15 @@ func TestExecutiveGrades(t *testing.T) {
 			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
 			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
 			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
-			"Assistante du Directeur Général", "Asystentka Dyrektora Finansowego",
+			"Assistante du Directeur Général", "Assistante du Directeur/Directrice", "Asystentka Dyrektora Finansowego",
 			// The office, the advice sold to it and its staff.
 			"Operations Analyst - CEO's Office", "CTO Advisory Manager", "Analyst, Trade Operations, Group COO",
-			"Consultant CFO Transformation", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
+			"Consultant CFO Transformation", "Analyst / Associate - Office of the COO", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
 			"Chief Data & Analytics Office - Associate", "Treasury and Chief Investment Office (TCIO) Controller, Analyst",
 			// Another meaning of the word.
 			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
 			"Director of Photography", "Technicien CFO / CFA", "Chef.fe de Projet CFO Infrastructures H/F",
-			"Responsable d'Activité CFO H/F", "Psychologue 2nd degré Y0012 CIO PAMIERS100%", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
+			"Responsable d'Activité CFO H/F", "Responsable Technique CFO H/F", "Psychologue 2nd degré Y0012 CIO PAMIERS100%", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
 			// Whoever runs one shop, site, project or choir.
 			"Store Director", "Directeur de magasin H/F", "Director de tienda", "Diretor de obra", "Директор магазина",
 			"Руководитель проектов", "Музыкальный руководитель", "General Manager",
@@ -81,9 +81,10 @@ func TestExecutiveGrades(t *testing.T) {
 	}
 }
 
-// TestExecutiveGradeOfACV pins the reading of a text longer than a title: a line hides only its own executives, and the highest grade wins.
+// TestExecutiveGradeOfACV pins the reading of a text longer than a title: a line hides only its own executives, and the highest grade wins, whatever language states it.
 func TestExecutiveGradeOfACV(t *testing.T) {
 	for want, cv := range map[string]string{
+		"c_level":  "Director of Operations, 2015-2019\nDirecteur général, 2019-2025",
 		"director": "Regional leader in retail banking\nReporting to the CEO and the CFO\nDirector of Operations, 2019-2025\nBranch Manager, 2012-2019",
 		"head":     "Руководитель группы разработки, 2015-2019\nРуководитель отдела разработки, 2019-2025",
 	} {

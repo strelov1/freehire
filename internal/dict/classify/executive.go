@@ -155,15 +155,20 @@ func cutServed(lower string) string {
 
 // cutGrades cuts every title word that states one of the grades. "Chief" goes with them: beside an aide it is the executive's.
 func cutGrades(text string, grades []string) string {
+	masked := []byte(text)
 	for _, e := range seniorityTable {
 		if !slices.Contains(grades, e.canonical) && e.alias != "chief" {
 			continue
 		}
 		for _, span := range occurrences(text, e.alias) {
-			text = text[:span[0]] + strings.Repeat(" ", span[1]-span[0]) + text[span[1]:]
+			for i := span[0]; i < span[1]; i++ {
+				masked[i] = ' '
+			}
 		}
 	}
-	if slices.Contains(grades, "director") {
+	text = string(masked)
+	// A match takes the character after the word along, so "Directeur/Directrice" needs two passes.
+	for slices.Contains(grades, "director") && directorWord.MatchString(text) {
 		text = directorWord.ReplaceAllString(text, " ")
 	}
 	return text
