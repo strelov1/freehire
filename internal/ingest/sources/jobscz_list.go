@@ -107,22 +107,22 @@ func (s jobscz) walkField(ctx context.Context, field string, add func([]jobsczIt
 	return nil
 }
 
-// walkPages reads a slice's pages from the first, which is already in hand, to the last page the
-// stated total names, or to an earlier one with no card.
+// walkPages reads a slice's pages from the first, which is already in hand, to the last one its total
+// names. The site has no empty page in between: past the last it redirects back to it.
 func (s jobscz) walkPages(ctx context.Context, region, field, first string, total int, add func([]jobsczItem)) error {
 	read := map[string]bool{}
 	page := first
 	for n := 1; n <= (total+jobsczPageSize-1)/jobsczPageSize; n++ {
 		if n > 1 {
 			var err error
-			page, err = s.get(ctx, jobsczQuery(region, field, n))
+			page, _, err = s.open(ctx, region, field, n)
 			if err != nil {
-				return fmt.Errorf("jobscz: region %q field %q page %d: %w", region, field, n, err)
+				return err
 			}
 		}
 		cards := jobsczCards(page)
 		if len(cards) == 0 {
-			break
+			return fmt.Errorf("jobscz: region %q field %q page %d has no card", region, field, n)
 		}
 		for _, c := range cards {
 			read[c.ID] = true
