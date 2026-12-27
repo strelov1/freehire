@@ -88,7 +88,7 @@ var executiveBlind = []*regexp.Regexp{
 var chiefOfficer = regexp.MustCompile(`\bchief(?:\s+|-)(?:[\p{L}&][\p{L}&.,'’/]*(?:\s+|-)){1,6}(?:officers?|executive)\b`)
 
 // productChief is "CPO" as a title of its own ("CPO", "Co-Founder / CPO (remote)", "Co-Founder & CPO"). Beside other words it is certified pre-owned cars, co-packaged optics or a prosthetist's licence.
-var productChief = regexp.MustCompile(`(?:^|/\s*|\bfounding\s+|\bfounder\s*(?:[&,–—-]|and\b)\s*)cpo\s*(?:$|[(|,/–—-]|(?:&|and)\s+co-?\s?founder\b)`)
+var productChief = regexp.MustCompile(`^cpo\s*/|(?:^|/\s*|\bfounding\s+|\bfounder\s*(?:[&,–—-]|and\b)\s*)cpo\s*(?:$|[(|,–—-]|(?:&|and)\s+co-?\s?founder\b)`)
 
 // standaloneHead is a head whose unit stands apart: "Practice Head", "Head - Payroll", "Head, Supply Chain", "Sales Head (B2B)". Before another word it is the senior hand of a trade ("Head Chef", "Head Coach", "Head Nurse").
 var standaloneHead = regexp.MustCompile(`\bhead(\s*(?:$|[,:|(–—]|-\s)|\s+-)`)
@@ -122,7 +122,7 @@ var servesChief = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b(?:\s*[^\s/].*)?
 
 var chiefOfStaff = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b`)
 
-// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set beside theirs is its own: "CTO / Principal Consultant".
+// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set before theirs is its own: "CTO / Principal Consultant".
 var officeStaff = regexp.MustCompile(`\b(?:analyst|associate|specialist|consultant)\p{L}*`)
 
 // executivesOwn is what belongs to an executive: "Director's Office", "CEO Assistant".
@@ -142,13 +142,11 @@ func cutServed(lower string) string {
 		}
 		return cutGrades(m, executiveGrades)
 	})
-	titles := strings.Split(lower, " / ")
-	for i, title := range titles {
-		if officeStaff.MatchString(title) {
-			titles[i] = cSuiteWord.ReplaceAllString(title, " ")
-		}
+	if at := officeStaff.FindStringIndex(lower); at != nil {
+		own := strings.LastIndex(lower[:at[0]], " / ") + 1
+		lower = lower[:own] + cSuiteWord.ReplaceAllString(lower[own:], " ")
 	}
-	return executivesOwn.ReplaceAllString(strings.Join(titles, " / "), " ")
+	return executivesOwn.ReplaceAllString(lower, " ")
 }
 
 // cutGrades cuts every title word that states one of the grades. "Chief" goes with them: beside an aide it is the executive's.

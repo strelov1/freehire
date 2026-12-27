@@ -41,7 +41,10 @@ func TestExecutiveGrades(t *testing.T) {
 			"Strategy & Operations Lead - Office of the CEO", "Руководитель группы разработки", "Teamleiter Vertrieb (m/w/d)",
 			"Team-Leiterin Logistik", "Schicht-Leiter (m/w/d)",
 		},
-		"senior":    {"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO"},
+		"senior": {
+			"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO",
+			"Senior Associate, Regulatory Reporting (Form PF / CPO-PQR)",
+		},
 		"principal": {"Principal Applied Scientist - CTO Office"},
 		"intern":    {"Chief of Staff Intern", "Internship: Assistant to the Managing Director"},
 		"": {
@@ -54,7 +57,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Assistante du Directeur Général", "Asystentka Dyrektora Finansowego",
 			// The office, the advice sold to it and its staff.
 			"Operations Analyst - CEO's Office", "CTO Advisory Manager", "Analyst, Trade Operations, Group COO",
-			"Consultant CFO Transformation", "Field CTO",
+			"Consultant CFO Transformation", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
 			// Another meaning of the word.
 			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
 			"Director of Photography", "Technicien CFO / CFA", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
