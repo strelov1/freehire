@@ -4,7 +4,7 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: claude-code/claude-opus-5-6
-  at: 2026-12-25T19:25:14Z
+  at: 2026-12-26T22:29:59Z
 sources:
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
@@ -16,6 +16,7 @@ sources:
   - resource: ../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md
   - resource: ../../tools/gen-contracts/vocab.go
   - resource: ../../internal/dict/classify/learning.go
+  - resource: ../../internal/dict/classify/finance_tail.go
   - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
   - resource: ../../internal/platform/db/queries/jobs_linkedin_identity.sql
@@ -74,6 +75,11 @@ use a PostgreSQL snapshot of publication counts by specialty.
 The [title dictionaries](../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md)
 resolve role categories and seniority during ingestion. The [web contract generator](../../tools/gen-contracts/vocab.go)
 builds role picker search terms from the shared alias tables.
+
+Work with money has two categories. `finance` is a company's own books, and
+`financial_services` is the work of banks, insurers, payment and investment firms.
+The [money-word table](../../internal/dict/classify/finance_tail.go) runs after every
+other table, so it files only a title that nothing else placed.
 
 The Specialization picker groups L&D programs, instructional design, digital
 learning, and learning strategy under Learning & Development. Selecting the

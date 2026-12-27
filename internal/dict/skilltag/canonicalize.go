@@ -119,7 +119,8 @@ func canonicalizeToken(tok string, o options) (string, bool) {
 	if c, ok := wordAliases[norm]; ok {
 		return c, true
 	}
-	if c, ok := phraseExact[collapseSeparators(norm)]; ok {
+	phrase := collapseSeparators(norm)
+	if c, ok := phraseExact[phrase]; ok && (!o.spellingsOnly || !financeTerms[phrase]) {
 		return c, true
 	}
 	if _, ok := canonicalSet[norm]; ok {

@@ -106,6 +106,7 @@ const CATEGORY_GROUP: Record<Category, CategoryGroup> = {
   digital_learning: 'Learning & Development',
   learning_strategy: 'Learning & Development',
   finance: 'Business & Legal',
+  financial_services: 'Business & Legal',
   legal: 'Business & Legal',
   operations: 'Business & Legal',
   customer_success: 'Business & Legal',
