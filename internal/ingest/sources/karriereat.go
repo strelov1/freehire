@@ -106,7 +106,9 @@ func (s karriereat) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew lists the sitemap, refreshes the postings already stored, and reads a bounded slice of
-// the rest. Unreadable details retain their listing identity when at least one attempted detail answers.
+// the rest. What it leaves unread (past the budget, out of time, or a page that failed) keeps its
+// listing identity as a Deferred marker: the seen-set withholds stored postings too under
+// INGEST_REFETCH_ALL or a body refresh, and the close by source must spare the ones still listed.
 func (s karriereat) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	postings, err := s.list(ctx)
 	if err != nil {
@@ -114,7 +116,7 @@ func (s karriereat) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exte
 	}
 	return hydrateNew(ctx, hydration{Provider: "karriereat", Noun: "posting", Plural: "postings", Unit: "posting pages",
 		MaxNewPerRun: s.fresh + s.backlog, Backlog: s.backlog, Now: s.now(),
-		Workers: karriereatDetailWorkers, Deadline: s.deadlineMargin, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		Workers: karriereatDetailWorkers, Deadline: s.deadlineMargin, DeferIdentities: true}, postings, seen, DetailGate{}, nil,
 		func(p karriereatPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
 		func(p karriereatPosting) any { return p.id },
 		s.detail)
@@ -175,7 +177,8 @@ func (s karriereat) detail(ctx context.Context, p karriereatPosting) (Job, bool,
 	}
 	var ld karriereatLD
 	if !ldJobPosting(root, &ld) {
-		// Not a gone answer: the site answers a removed posting with a 404.
+		// Not a gone answer: a removed posting redirects to a search page, but a page whose layout
+		// changed reads the same. The sitemap drops what is gone.
 		return Job{}, false, errNoPosting
 	}
 	if strings.EqualFold(strings.TrimSpace(ld.HiringOrganization.Name), karriereatHiddenEmployer) {
