@@ -1,17 +1,15 @@
 package sources
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -32,13 +30,11 @@ import (
 // Roughly half the postings are a "partner" page: the employer runs its own career site on the
 // site's platform (kaufland.jobs.cz), /rpd/<id>/ redirects there, and that page paints its body
 // in the browser from an API robots.txt disallows. Such a posting has no body this adapter may
-// read, so it is not yielded. See providers/jobscz.md.
+// read, so it is not stored. See providers/jobscz.md.
 type jobscz struct {
 	http HeaderTextGetter // the pages, with the bucket cookie attached
-	// detailBudget bounds one run's detail reads; non-positive takes jobsczDetailBudget.
+	// detailBudget bounds one run's detail reads; zero takes jobsczDetailBudget.
 	detailBudget int
-	// now stamps the run, which picks the rotating share of the detail budget.
-	now func() time.Time
 }
 
 const (
@@ -98,7 +94,7 @@ var jobsczRegions = []string{
 
 // NewJobsCz builds the Jobs.cz adapter over g.
 func NewJobsCz(g HeaderTextGetter) Source {
-	return jobscz{http: g, now: time.Now}
+	return jobscz{http: g}
 }
 
 // pacedJobsCz holds the listing and the page reads of a run to one limiter.
@@ -153,16 +149,73 @@ func (jobscz) Boardless() {}
 // cross-source duplicate suppression set.
 func (jobscz) Aggregator() {}
 
+// FullCatalog: list reads the whole catalogue or fails, so what a finished crawl did not see may be
+// closed whoever the employer. Closed by employer alone, a company that took down its last posting
+// was in no later run, and the posting stayed open for good (2,017 on 2026-12-27).
+func (jobscz) FullCatalog() {}
+
 func (s jobscz) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	return s.FetchNew(ctx, e, func(string) bool { return false })
 }
 
+// FetchNew lists the catalogue, refreshes the postings already stored and reads the page of up to
+// the budget of the rest: half of it goes to the newest, the other half to a window that moves
+// through the remainder, because a partner page is never stored and comes back unseen every run.
+// What is left unread keeps its identity as a Deferred marker: an open posting stays open, and a
+// closed one is not reopened with a text nobody read.
 func (s jobscz) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	items, err := s.list(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrate(ctx, items, seen)
+	var own []jobsczItem
+	var partner []Job
+	for _, it := range items {
+		if it.Partner {
+			partner = append(partner, deferredDetail(it.ID, jobsczPostingURL(it.ID), it.Company))
+			continue
+		}
+		own = append(own, it)
+	}
+	budget := cmp.Or(s.detailBudget, jobsczDetailBudget)
+	// Ids are fixed-width and rise with time, so their text order is the order of publication.
+	newestFirst := func(items []jobsczItem) {
+		slices.SortFunc(items, func(a, b jobsczItem) int { return strings.Compare(b.ID, a.ID) })
+	}
+	jobs, err := hydrateNew(ctx, hydration{Provider: "jobscz", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: budget, Backlog: budget / 2, Workers: jobsczDetailWorkers, DeferIdentities: true},
+		own, seen, DetailGate{}, newestFirst,
+		func(it jobsczItem) Job {
+			return Job{ExternalID: it.ID, URL: jobsczPostingURL(it.ID), Title: it.Title, Company: it.Company}
+		},
+		func(it jobsczItem) any { return it.ID },
+		s.detail)
+	if err != nil {
+		return nil, err
+	}
+	return append(jobs, partner...), nil
+}
+
+// detail reads one posting page. ok=false with a nil error is a posting the site no longer has. One
+// that moved to a partner's site keeps its identity: a row stored before the move stays open for as
+// long as the listing names it. An error leaves the posting for a later run.
+func (s jobscz) detail(ctx context.Context, it jobsczItem) (Job, bool, error) {
+	page, err := s.get(ctx, jobsczPostingURL(it.ID))
+	if errors.Is(err, errJobsCzPartner) {
+		return deferredDetail(it.ID, jobsczPostingURL(it.ID), it.Company), true, nil
+	}
+	if isGone(err) {
+		return Job{}, false, nil
+	}
+	if err != nil {
+		return Job{}, false, err
+	}
+	if d, ok := jobsczParseDetail(page); ok {
+		if job, ok := d.toJob(it); ok {
+			return job, true, nil
+		}
+	}
+	return Job{}, false, errNoPosting
 }
 
 // get asks for a page, asking again when the edge answers a failure.
@@ -231,12 +284,16 @@ var (
 	jobsczTagRe      = regexp.MustCompile(`(?s)Tag--neutral[^>]*>\s*(.*?)\s*</span>`)
 )
 
-// jobsczTotal reads "Našli jsme 14 971 nabídek" off a listing page; ok is false when the page
-// states no count (an empty search or a page that is not a listing).
+// jobsczTotal reads how many postings a listing page states: "Našli jsme 14 971 nabídek", or in
+// words for a single one and for none. ok is false for a page that states nothing: the search form
+// an unknown filter gets, or a changed markup.
 func jobsczTotal(page string) (int, bool) {
 	m := jobsczTotalRe.FindStringSubmatch(page)
 	if m == nil {
-		return 0, false
+		if strings.Contains(page, "Našli jsme pouze <strong>jednu</strong>") {
+			return 1, true
+		}
+		return 0, strings.Contains(page, "Nenašli jsme <strong>")
 	}
 	digits := strings.Map(func(r rune) rune {
 		if r >= '0' && r <= '9' {
@@ -285,90 +342,6 @@ func jobsczText(s string) string {
 }
 
 var jobsczTagStripRe = regexp.MustCompile(`<[^>]*>`)
-
-// hydrate buys the posting page only for a posting the catalogue lacks, up to the budget. A
-// partner card is skipped before any request, and a page that turns out to be a partner's is
-// dropped. A page that could not be read defers the posting to a later run rather than storing
-// it body-less.
-func (s jobscz) hydrate(ctx context.Context, items []jobsczItem, seen func(string) bool) ([]Job, error) {
-	budget := s.detailBudget
-	if budget <= 0 {
-		budget = jobsczDetailBudget
-	}
-	var picked []jobsczItem
-	var fresh []jobsczItem
-	for _, it := range items {
-		if it.Partner {
-			continue
-		}
-		if seen(it.ID) {
-			picked = append(picked, it)
-		} else {
-			fresh = append(fresh, it)
-		}
-	}
-	chosen, deferred := s.chooseFresh(fresh, budget)
-	if deferred > 0 {
-		log.Printf("jobscz: hydration budget %d reached; %d unseen postings deferred to a later run", budget, deferred)
-	}
-	picked = append(picked, chosen...)
-
-	var answered atomic.Int64
-	jobs := fetchDetails(picked, jobsczDetailWorkers, func(it jobsczItem) (Job, bool) {
-		postingURL := jobsczPostingURL(it.ID)
-		if seen(it.ID) {
-			return Job{ExternalID: it.ID, URL: postingURL, Title: it.Title, Company: it.Company, SeenRefresh: true}, true
-		}
-		page, err := s.get(ctx, postingURL)
-		if err != nil {
-			if !detailUnreadable(err) || errors.Is(err, errJobsCzPartner) {
-				answered.Add(1)
-				return Job{}, false
-			}
-			log.Printf("jobscz: detail %s failed; deferring: %v", it.ID, err)
-			return unreadableDetail(it.ID, postingURL, it.Company), true
-		}
-		if detail, ok := jobsczParseDetail(page); ok {
-			if job, ok := detail.toJob(it); ok {
-				answered.Add(1)
-				return job, true
-			}
-		}
-		log.Printf("jobscz: detail %s carries no usable posting; deferring", it.ID)
-		return unreadableDetail(it.ID, postingURL, it.Company), true
-	})
-	if len(chosen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobscz: requested %d posting pages and none answered", len(chosen))
-	}
-	return jobs, nil
-}
-
-// chooseFresh takes the budget's worth of unseen postings: half newest first (ids rise with
-// time), the rest a window that moves with the day through the remainder. The window is the
-// point: partner pages are never stored, so they come back unseen every run, and a budget spent
-// strictly newest first would stall behind the ones already probed.
-func (s jobscz) chooseFresh(fresh []jobsczItem, budget int) (chosen []jobsczItem, deferred int) {
-	if len(fresh) <= budget {
-		return fresh, 0
-	}
-	slices.SortStableFunc(fresh, func(a, b jobsczItem) int {
-		// Ids are fixed-width, so the string order is the numeric one.
-		return strings.Compare(b.ID, a.ID)
-	})
-	head := budget / 2
-	chosen = append(chosen, fresh[:head]...)
-	rest := fresh[head:]
-	window := budget - head
-	now := s.now
-	if now == nil {
-		now = time.Now
-	}
-	start := (now().UTC().YearDay() * window) % len(rest)
-	for i := range window {
-		chosen = append(chosen, rest[(start+i)%len(rest)])
-	}
-	return chosen, len(fresh) - budget
-}
 
 func jobsczPostingURL(id string) string {
 	return jobsczBase + "/rpd/" + url.PathEscape(id) + "/"

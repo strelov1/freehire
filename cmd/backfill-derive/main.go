@@ -16,6 +16,11 @@
 // keyset and feeds a channel, N workers derive and write. Rows are order-independent. Set a low
 // CPUWeight on the unit so a big backfill never starves the live API.
 //
+// BACKFILL_DERIVE_TITLES_ONLY=1 re-derives only the rows whose title now gives another level or
+// category than they store, so a change to classify's TITLE rules takes hours, not days: ruling
+// a row out reads its title, not its description. It is blind to every other change (skills,
+// description rules, geography, is_tech words): those need the full pass.
+//
 // Preserved when already set: work_mode (jobderive keeps an existing, possibly adapter-structured
 // value over the parsed-location hint) and employment_type (jobderive.RetainEmploymentType),
 // except a stored part_time whose only textual evidence is a pay-policy sentence ("salaries for
@@ -80,6 +85,8 @@ type deriveStore interface {
 	// The same three, narrowed to rows that can still reach the catalogue; used when
 	// BACKFILL_DERIVE_CLOSED_WITHIN_DAYS bounds the pass.
 	worker.LiveScanQueries
+	// What finds the rows of a BACKFILL_DERIVE_TITLES_ONLY pass.
+	titleStore
 	UpdateJobDerived(ctx context.Context, arg db.UpdateJobDerivedParams) error
 	ListCompanySlugAliases(ctx context.Context) ([]db.ListCompanySlugAliasesRow, error)
 }
@@ -97,7 +104,7 @@ func run() int {
 	defer cleanup()
 
 	// Default 1. BACKFILL_CONCURRENCY=6 has degraded prod; hold it at 2-3.
-	concurrency, err := worker.EnvInt64("BACKFILL_CONCURRENCY", 1)
+	concurrency, err := worker.EnvInt32("BACKFILL_CONCURRENCY", 1)
 	if err != nil {
 		log.Printf("backfill-derive: %v", err)
 		return 1
@@ -136,11 +143,18 @@ func run() int {
 		closedSince = time.Now().UTC().AddDate(0, 0, -int(closedWithinDays))
 	}
 
+	// Any positive number turns it on; EnvInt64 refuses the rest, so a typo cannot start a full pass.
+	titlesOnly, err := worker.EnvInt64("BACKFILL_DERIVE_TITLES_ONLY", 0)
+	if err != nil {
+		log.Printf("backfill-derive: %v", err)
+		return 1
+	}
+
 	queries := db.New(pool)
-	log.Printf("backfill-derive starting: concurrency=%d from_id=%d max=%d closed_within_days=%d",
-		concurrency, fromID, maxRows, closedWithinDays)
-	pass, orphaned, err := derivePass(ctx, queries, concurrency, scanWindow{
-		fromID: fromID, maxRows: maxRows, closedSince: closedSince,
+	log.Printf("backfill-derive starting: concurrency=%d from_id=%d max=%d closed_within_days=%d titles_only=%t",
+		concurrency, fromID, maxRows, closedWithinDays, titlesOnly > 0)
+	pass, orphaned, err := derivePass(ctx, queries, int64(concurrency), scanWindow{
+		fromID: fromID, maxRows: maxRows, closedSince: closedSince, titlesOnly: titlesOnly > 0,
 	})
 
 	// ONE report, reached by every path: deciding what to say at each `return` is how the
@@ -267,7 +281,7 @@ func runOutcome(pass backfillRun, orphaned int64, err error) (string, int) {
 	switch {
 	case pass.ResumeID > 0:
 		return fmt.Sprintf("backfill-derive stopped early: scanned=%d updated=%d slugs_moved=%d companies_orphaned=%d — "+
-			"the table is NOT fully derived, continue with BACKFILL_DERIVE_FROM_ID=%d",
+			"the table is NOT fully derived, continue with BACKFILL_DERIVE_FROM_ID=%d and the other settings unchanged",
 			pass.Scanned, pass.Updated, pass.SlugsMoved, orphaned, pass.ResumeID), exit
 	case err != nil:
 		// No resume point and a failure: the run never got far enough to have one (a registry
@@ -292,6 +306,8 @@ type scanWindow struct {
 	// posting reopens without its facets being rewritten (ingest's Toucher), so the cutoff is
 	// the operator's statement of how far back a posting might still come from.
 	closedSince time.Time
+	// titlesOnly narrows the scan to the rows titleReader finds.
+	titlesOnly bool
 }
 
 // pendingRows are the rows handed to the worker pool that have not finished.
