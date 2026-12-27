@@ -71,6 +71,11 @@ func (karriereat) Boardless() {}
 // cross-source duplicate suppression set.
 func (karriereat) Aggregator() {}
 
+// fullCatalog: the one sitemap names every open posting, and a sitemap that fails or names nothing
+// fails the run, so a stored posting it no longer names is gone. Without this the company-scoped
+// sweep never reaches the last postings of an employer that left the sitemap.
+func (karriereat) FullCatalog() {}
+
 // karriereatPostingPath matches a posting URL, /jobs/<id>.
 var karriereatPostingPath = regexp.MustCompile(`^/jobs/(\d+)$`)
 
