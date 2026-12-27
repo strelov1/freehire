@@ -332,7 +332,7 @@ justjoin boardless aggregator fullCatalog hydrating
 justremote boardless aggregator hydrating coverageGated
 kalibrr aggregator fullBoardListing
 kariyernet boardless aggregator hydrating
-karriereat boardless aggregator hydrating
+karriereat boardless aggregator fullCatalog hydrating
 kaspersky boardless hydrating
 kaspi boardless
 keka fullBoardListing

@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -167,11 +168,33 @@ func TestKarriereAtKeepsUnreadableIdentityOnPartialFailure(t *testing.T) {
 		t.Fatalf("got %d jobs and %v, want a refresh, a readable posting and an unreadable marker", len(jobs), err)
 	}
 	for _, j := range jobs {
-		if j.ExternalID == "10039924" && j.URL == "https://www.karriere.at/jobs/10039924" && j.Unreadable && !j.SeenRefresh {
+		if j.ExternalID == "10039924" && j.URL == "https://www.karriere.at/jobs/10039924" && j.Deferred && !j.SeenRefresh {
 			return
 		}
 	}
 	t.Fatalf("missing unreadable posting identity: %+v", jobs)
+}
+
+// The sitemap still names a posting the run has no budget for, and the seen-set withholds stored
+// postings too under INGEST_REFETCH_ALL or a body refresh. A posting dropped in silence here would
+// keep its old last_seen_at, and the close by source would take it while it is live.
+func TestKarriereAtKeepsPostingsPastTheBudget(t *testing.T) {
+	f := &karriereatFake{}
+	s := newTestKarriereAt(f)
+	s.fresh, s.backlog = 1, 1 // of the four postings the sitemap names
+	jobs, err := s.Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := 0
+	for _, j := range jobs {
+		if j.Deferred && !slices.Contains(f.pages, j.URL) {
+			kept++
+		}
+	}
+	if len(f.pages) != 2 || kept != 2 {
+		t.Errorf("read %d postings and kept %d unread ones by identity, want 2 and 2: %+v", len(f.pages), kept, jobs)
+	}
 }
 
 func TestKarriereAtJobDropsPostingWithoutEmployerOrBody(t *testing.T) {
