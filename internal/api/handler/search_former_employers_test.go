@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 
@@ -37,14 +38,29 @@ func formerEmployersApp(s searcher, userID int64, lookup slugLookup) *fiber.App 
 	return app
 }
 
+// doGetCacheControl is doGet that also returns the Cache-Control header of the answer.
+func doGetCacheControl(t *testing.T, app *fiber.App, target string) (int, map[string]any, string) {
+	t.Helper()
+	resp, err := app.Test(httptest.NewRequestWithContext(context.Background(), fiber.MethodGet, target, nil))
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	cacheControl := resp.Header.Get(fiber.HeaderCacheControl)
+	var body map[string]any
+	return decodeJSON(t, resp, &body), body, cacheControl
+}
+
 func TestFormerEmployers_SignedInNarrowsToTheResolvedCompanies(t *testing.T) {
 	fake := &fakeSearcher{res: search.SearchResult{Total: 12}}
 	lookup := &fakeFormerEmployers{slugs: []string{"accenture", "globant"}}
 	app := formerEmployersApp(fake, 7, lookup)
 
-	status, body := doGet(t, app, "/api/v1/jobs/search?former_employers=true&seniority=senior")
+	status, body, cacheControl := doGetCacheControl(t, app, "/api/v1/jobs/search?former_employers=true&seniority=senior")
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
+	}
+	if cacheControl != "private, no-store" {
+		t.Errorf("Cache-Control = %q, want private — the answer is one person's former employers", cacheControl)
 	}
 	if lookup.userID != 7 {
 		t.Errorf("looked up user %d, want the caller (7)", lookup.userID)
@@ -85,9 +101,12 @@ func TestFormerEmployers_AnonymousIsReportedAsIgnored(t *testing.T) {
 	lookup := &fakeFormerEmployers{slugs: []string{"accenture"}}
 	app := formerEmployersApp(fake, 0, lookup)
 
-	status, body := doGet(t, app, "/api/v1/jobs/search?former_employers=true")
+	status, body, cacheControl := doGetCacheControl(t, app, "/api/v1/jobs/search?former_employers=true")
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200 — a shared link must not break for a signed-out visitor", status)
+	}
+	if cacheControl != "" {
+		t.Errorf("Cache-Control = %q, want none — the filter was not read, so the answer is not personal", cacheControl)
 	}
 	if lookup.called {
 		t.Error("an anonymous request looked up an experience bank")
