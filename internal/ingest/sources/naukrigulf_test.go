@@ -55,7 +55,7 @@ func (f *naukrigulfFake) GetJSONWithHeaders(_ context.Context, u string, headers
 			return f.listErr
 		}
 		if !strings.HasSuffix(u, "Offset=0") {
-			return json.Unmarshal([]byte(`{"Jobs":[]}`), v)
+			return json.Unmarshal([]byte(`{"TotalJobsCount":"3","Jobs":[]}`), v)
 		}
 		return json.Unmarshal(naukrigulfFixture("list.json"), v)
 	case strings.Contains(u, "/spapi/jobs/"):
@@ -170,9 +170,11 @@ func TestNaukrigulfBoundsTheDetailsOneRunReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The listing is newest first, so the one posting read is the Finance Manager.
-	if len(jobs) != 1 || jobs[0].ExternalID != naukrigulfFinanceID {
-		t.Errorf("jobs = %+v, want only the newest posting", jobs)
+	// The listing is newest first, so the one posting read is the Finance Manager. The other keeps
+	// its identity: an Unreadable marker or none would withhold the close or age its stored row.
+	byID := jobsByID(jobs)
+	if len(jobs) != 2 || byID[naukrigulfFinanceID].Description == "" || !byID[naukrigulfProcurementID].Deferred {
+		t.Errorf("jobs = %+v, want the newest posting read and the other deferred", jobs)
 	}
 }
 
@@ -200,6 +202,45 @@ func TestNaukrigulfAnUnreadableListingFailsTheCrawl(t *testing.T) {
 	f := &naukrigulfFake{listErr: &StatusError{Method: "GET", Code: 403, URL: "x"}}
 	if _, err := newTestNaukrigulf(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a listing that cannot be read must fail the crawl")
+	}
+}
+
+// The sweep closes whatever a finished crawl did not see, so a list the walk could not read to its
+// end must fail the crawl instead of passing for a smaller catalogue.
+func TestNaukrigulfFailsOnAListingItCannotFinish(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		listed  int // how many postings the pages name before the first empty one
+		total   int // how many the API states
+		wantErr bool
+	}{
+		{"the stated total", 490, 490, false},
+		{"a few postings gone during the walk", 490, 515, false},
+		{"an empty page short of the total", 490, 516, true},
+		{"no total", 490, 0, true},
+		{"past the last offset the API serves", naukrigulfMaxOffset * 2, naukrigulfMaxOffset, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestNaukrigulf(&naukrigulfFake{})
+			s.http = headerJSONFunc(func(_ context.Context, u string, _ map[string]string, v any) error {
+				var limit, offset int
+				if _, err := fmt.Sscanf(u, naukrigulfSearchURL, &limit, &offset); err != nil {
+					return err
+				}
+				var rows []string
+				for id := offset; id < min(offset+limit, tc.listed); id++ {
+					rows = append(rows, fmt.Sprintf(`{"Job":{"JobId":"%d","Designation":"HVAC Technician","Company":{"Name":"Acme"}}}`, id))
+				}
+				return json.Unmarshal(fmt.Appendf(nil, `{"TotalJobsCount":"%d","Jobs":[%s]}`, tc.total, strings.Join(rows, ",")), v)
+			})
+			jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want an error: %v", err, tc.wantErr)
+			}
+			if !tc.wantErr && len(jobs) != tc.listed {
+				t.Errorf("got %d postings, want the %d listed", len(jobs), tc.listed)
+			}
+		})
 	}
 }
 

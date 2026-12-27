@@ -367,7 +367,7 @@ mtslink boardless
 mycareersfuture boardless aggregator
 mynavi aggregator hydrating coverageGated
 naukri aggregator sliceBoardListing hydrating coverageGated sweepGrace=336h0m0s
-naukrigulf boardless aggregator hydrating sweepGrace=72h0m0s
+naukrigulf boardless aggregator fullCatalog hydrating sweepGrace=72h0m0s
 neogov fullBoardListing
 netempregos boardless aggregator hydrating coverageGated sweepGrace=720h0m0s
 njoyn boardValidator fullBoardListing hydrating
