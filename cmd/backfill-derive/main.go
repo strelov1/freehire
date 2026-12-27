@@ -104,7 +104,7 @@ func run() int {
 	defer cleanup()
 
 	// Default 1. BACKFILL_CONCURRENCY=6 has degraded prod; hold it at 2-3.
-	concurrency, err := worker.EnvInt64("BACKFILL_CONCURRENCY", 1)
+	concurrency, err := worker.EnvInt32("BACKFILL_CONCURRENCY", 1)
 	if err != nil {
 		log.Printf("backfill-derive: %v", err)
 		return 1
@@ -153,7 +153,7 @@ func run() int {
 	queries := db.New(pool)
 	log.Printf("backfill-derive starting: concurrency=%d from_id=%d max=%d closed_within_days=%d titles_only=%t",
 		concurrency, fromID, maxRows, closedWithinDays, titlesOnly > 0)
-	pass, orphaned, err := derivePass(ctx, queries, concurrency, scanWindow{
+	pass, orphaned, err := derivePass(ctx, queries, int64(concurrency), scanWindow{
 		fromID: fromID, maxRows: maxRows, closedSince: closedSince, titlesOnly: titlesOnly > 0,
 	})
 
