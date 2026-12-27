@@ -21,7 +21,7 @@ func TestExecutiveGrades(t *testing.T) {
 		"vp": {
 			"VP, Operations", "Vice President - Engineering", "Senior Vice-President, Regulatory Affairs", "V.P. of Sales",
 			"SVP, Treasury Management", "EVP - Commercial Contracts", "RVP, Enterprise Sales", "VP & Chief of Staff",
-			"Assistant General Counsel - Vice President",
+			"Assistant General Counsel - Vice President", "Chief Operating Office (COO) and Change Management - Vice President",
 		},
 		"director": {
 			"Director of Engineering", "Senior Director, Product", "Associate Director, Tax", "Executive Director - Credit Risk",
@@ -29,6 +29,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Staff Care Program Director", "Director comercial", "Directora de Operaciones", "Директор по маркетингу",
 			"Directeur des ressources humaines", "Directrice Marketing", "Vertriebsdirektor (m/w/d)", "Diretora de Operações",
 			"Dyrektor Regionalny", "Direktor prodaje", "Regional Director - CEO's Office",
+			"Internal Audit Director", "Directeur technique H/F",
 		},
 		"head": {
 			"Head of Engineering", "Global Head of Digital Assets", "Practice Head", "Sales Head (B2B)", "Head - Internal Audit",
@@ -46,11 +47,15 @@ func TestExecutiveGrades(t *testing.T) {
 			"Senior Associate, Regulatory Reporting (Form PF / CPO-PQR)",
 		},
 		"principal": {"Principal Applied Scientist - CTO Office"},
-		"intern":    {"Chief of Staff Intern", "Internship: Assistant to the Managing Director"},
+		"intern": {
+			"Chief of Staff Intern", "Internship: Assistant to the Managing Director",
+			"Intern - Chief Investment Officer - Front Office",
+		},
 		"": {
 			// Whoever works for an executive, and the rung below one.
 			"Executive Assistant to the CEO", "EA to VP/Director", "CEO Assistant", "Secretary to the Managing Director",
-			"Personal Assistant to Head HR", "Executive Assistant to the Practice Head", "Assistant Head - Payroll",
+			"Personal Assistant to Head HR", "Executive Assistant to the Practice Head", "Practice Head Assistant",
+			"Assistant Head - Payroll",
 			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
 			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
 			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
@@ -58,9 +63,11 @@ func TestExecutiveGrades(t *testing.T) {
 			// The office, the advice sold to it and its staff.
 			"Operations Analyst - CEO's Office", "CTO Advisory Manager", "Analyst, Trade Operations, Group COO",
 			"Consultant CFO Transformation", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
+			"Chief Data & Analytics Office - Associate", "Treasury and Chief Investment Office (TCIO) Controller, Analyst",
 			// Another meaning of the word.
 			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
-			"Director of Photography", "Technicien CFO / CFA", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
+			"Director of Photography", "Technicien CFO / CFA", "Chef.fe de Projet CFO Infrastructures H/F",
+			"Responsable d'Activité CFO H/F", "Psychologue 2nd degré Y0012 CIO PAMIERS100%", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
 			// Whoever runs one shop, site, project or choir.
 			"Store Director", "Directeur de magasin H/F", "Director de tienda", "Diretor de obra", "Директор магазина",
 			"Руководитель проектов", "Музыкальный руководитель", "General Manager",

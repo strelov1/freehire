@@ -186,7 +186,7 @@ var frenchKitchenField = map[string]bool{
 // because RE2's \b is ASCII-only and would never sit before an "é".
 var (
 	frenchCFO            = regexp.MustCompile(`\bcfo\b`)
-	frenchElectricalWork = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*)(?:$|[^\p{L}\p{N}_])`)
+	frenchElectricalWork = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|projets?|infrastructures?|activit[ée]s?|techniques?|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*)(?:$|[^\p{L}\p{N}_])`) //nolint:misspell // French, not English
 )
 
 // foldFrenchCFO writes a French electrician's "CFO" out as the power wiring it is (frenchCFO).
