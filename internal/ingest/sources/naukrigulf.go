@@ -47,13 +47,18 @@ const (
 	// lesser than 50", and the web app itself asks for 30.
 	naukrigulfPageSize = 49
 	// naukrigulfMaxOffset is the API's own ceiling ("Offset must be lesser than 45000"). The
-	// catalogue held 41,499 postings, so the walk normally ends on an empty page first; past the
-	// ceiling the tail is simply not listed, and a catalogue that grows beyond it needs the
-	// listing sliced by country.
+	// catalogue held 41,499 postings on 2026-11-22 and 36,909 on 2026-12-27, so the walk ends on
+	// an empty page first. One that reaches the ceiling fails: the tail past it would read as
+	// taken down. A catalogue that grows beyond it needs the listing sliced by country.
 	naukrigulfMaxOffset = 45000
+	// naukrigulfTotalSlackPercent is how far short of the stated total a finished walk may end. A
+	// walk read 0.5% less than the total on 2026-12-27, and the site hides and returns about 1,000
+	// postings (3%) every day, which can fall into the middle of one. A larger gap is a listing
+	// that stopped serving; a smaller one the grace window absorbs.
+	naukrigulfTotalSlackPercent = 5
 
 	// naukrigulfConfidential is the employer name the site files an anonymous posting under for
-	// every such posting at once, a quarter of the catalogue. It is no employer, so filing the
+	// every such posting at once, 2,017 of 36,635 on 2026-12-27. It is no employer, so filing the
 	// postings under it would build one bogus company out of all of them.
 	naukrigulfConfidential = "confidential company"
 
@@ -98,6 +103,11 @@ func (naukrigulf) Boardless() {}
 // cross-source duplicate suppression set.
 func (naukrigulf) Aggregator() {}
 
+// FullCatalog: list reads the whole catalogue or fails, so what a finished crawl did not see may be
+// closed whoever the employer. Closed by employer alone, a company that took down its last posting
+// was in no later run, and the posting stayed open for good (2,955 on 2026-12-27).
+func (naukrigulf) FullCatalog() {}
+
 func (naukrigulf) SweepGrace() time.Duration { return naukrigulfSweepGrace }
 
 // The public web app identifies its API requests with these headers. The version also enables pagination.
@@ -124,7 +134,8 @@ type naukrigulfRow struct {
 }
 
 type naukrigulfListing struct {
-	Jobs []struct {
+	TotalJobsCount flexjson.Int `json:"TotalJobsCount"`
+	Jobs           []struct {
 		Job naukrigulfRow `json:"Job"`
 	} `json:"Jobs"`
 }
@@ -135,38 +146,56 @@ func (s naukrigulf) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew walks the whole listing, refreshes the postings already stored by identity and reads
-// the body of up to maxNewPerRun of the rest, newest first. A posting whose detail cannot be
-// read is not yielded; a later run tries again.
+// the body of up to maxNewPerRun of the rest, newest first. A posting left unread, or listed without
+// a title or an employer, keeps its identity as a Deferred marker: a stored one stays open, and the
+// close of the postings that left the listing is not withheld. A later run tries again.
 func (s naukrigulf) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	rows, err := s.list(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var listed []Job
+	var listed, unnamed []Job
 	for _, r := range rows {
-		if base, ok := naukrigulfBaseJob(r); ok {
+		base := naukrigulfBaseJob(r)
+		switch {
+		case strings.EqualFold(base.Company, naukrigulfConfidential):
+			// Its employer hides its name, so there is nobody to file it under.
+		case base.Title == "" || base.Company == "":
+			unnamed = append(unnamed, deferredDetail(base.ExternalID, base.URL, base.Company))
+		default:
 			listed = append(listed, base)
 		}
 	}
-	return hydrateNew(ctx, hydration{Provider: "naukrigulf", Noun: "posting", Plural: "postings", Unit: "posting details",
-		MaxNewPerRun: s.maxNewPerRun, Workers: naukrigulfDetailWorkers, MarkUnreadable: true}, listed, seen, DetailGate{}, nil,
+	jobs, err := hydrateNew(ctx, hydration{Provider: "naukrigulf", Noun: "posting", Plural: "postings", Unit: "posting details",
+		MaxNewPerRun: s.maxNewPerRun, Workers: naukrigulfDetailWorkers, DeferIdentities: true}, listed, seen, DetailGate{}, nil,
 		func(base Job) Job { return base },
 		func(base Job) any { return base.ExternalID },
 		s.withDetail)
+	if err != nil {
+		return nil, err
+	}
+	return append(jobs, unnamed...), nil
 }
 
 // list walks the search by Offset to the first empty page and returns every distinct posting,
-// newest first. Any page failing fails the crawl: a short list would leave the postings it
-// missed un-refreshed and read as a shrunken catalogue.
+// newest first. Any page failing fails the crawl, and so do the API's offset ceiling and a list
+// short of the total the API states: it would leave the postings it missed un-refreshed and read
+// as a shrunken catalogue.
 func (s naukrigulf) list(ctx context.Context) ([]naukrigulfRow, error) {
 	var out []naukrigulfRow
+	var total int
 	ids := make(map[string]bool)
-	for offset := 0; offset < naukrigulfMaxOffset; offset += naukrigulfPageSize {
+	for offset := 0; ; offset += naukrigulfPageSize {
+		if offset >= naukrigulfMaxOffset {
+			return nil, fmt.Errorf("naukrigulf: the listing runs past offset %d, the last the API serves", naukrigulfMaxOffset)
+		}
 		var page naukrigulfListing
 		u := fmt.Sprintf(naukrigulfSearchURL, naukrigulfPageSize, offset)
 		if err := s.get(ctx, u, &page); err != nil {
 			return nil, fmt.Errorf("naukrigulf: listing offset %d: %w", offset, err)
 		}
+		// The largest total stated, so that one wrong empty page cannot pass for the end.
+		total = max(total, int(page.TotalJobsCount))
 		if len(page.Jobs) == 0 {
 			break
 		}
@@ -180,8 +209,8 @@ func (s naukrigulf) list(ctx context.Context) ([]naukrigulfRow, error) {
 			out = append(out, j.Job)
 		}
 	}
-	if len(out) == 0 {
-		return nil, errors.New("naukrigulf: the listing holds no posting")
+	if total == 0 || (total-len(out))*100 > total*naukrigulfTotalSlackPercent {
+		return nil, fmt.Errorf("naukrigulf: the listing named %d of the %d postings it states", len(out), total)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].LatestPostedDate > out[j].LatestPostedDate })
 	return out, nil
@@ -207,19 +236,13 @@ func naukrigulfRetryable(err error) bool {
 	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
-// naukrigulfBaseJob maps a listed posting to a body-less Job. ok is false for one with no id,
-// title or employer, and for an anonymous one, which has no employer to be filed under.
-func naukrigulfBaseJob(r naukrigulfRow) (Job, bool) {
-	title := collapseSpace(r.Designation)
-	company := collapseSpace(r.Company.Name)
-	if r.JobID == "" || title == "" || company == "" || strings.EqualFold(company, naukrigulfConfidential) {
-		return Job{}, false
-	}
+// naukrigulfBaseJob maps a listed posting to a body-less Job.
+func naukrigulfBaseJob(r naukrigulfRow) Job {
 	j := Job{
 		ExternalID: r.JobID,
 		URL:        strings.TrimSpace(r.JdURL),
-		Title:      title,
-		Company:    company,
+		Title:      collapseSpace(r.Designation),
+		Company:    collapseSpace(r.Company.Name),
 		Location:   collapseSpace(r.Location),
 	}
 	if r.LatestPostedDate > 0 {
@@ -229,7 +252,7 @@ func naukrigulfBaseJob(r naukrigulfRow) (Job, bool) {
 		years := int(r.Experience.Min)
 		j.ExperienceYearsMin = &years
 	}
-	return j, true
+	return j
 }
 
 func timePtr(t time.Time) *time.Time { return &t }
