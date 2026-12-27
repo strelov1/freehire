@@ -9,7 +9,7 @@
   // they used to render as a second block in this component, but that coupled "what I have"
   // and "what I avoid" into one control that only Skills needed to reach.
   import { loadSkillDistribution, searchSkillOptions } from '#lib/skillDictionary.js';
-  import type { FacetOption } from '#lib/facets.js';
+  import { type FacetOption, skillLabel } from '#lib/facets.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import type { SaveStatus } from '#lib/saveStatus.svelte.js';
@@ -64,7 +64,7 @@
     include={skills}
     placeholder={s.searchPlaceholder}
     onToggle={onToggleSkill}
-    fallbackLabel={(v) => v}
+    fallbackLabel={skillLabel}
     clearOnSelect
     ready={skillDistReady}
     techIcons
