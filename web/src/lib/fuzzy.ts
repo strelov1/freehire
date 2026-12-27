@@ -100,9 +100,12 @@ function closestSpan(text: string, token: string): [number, number] | null {
   return best ? [best.i, best.i + best.n] : null;
 }
 
+// A word, with the dots inside or before it (".net", "node.js") but not one that ends a title.
+const WORD = /\.?[\p{L}\p{M}\p{N}+#]+(?:\.[\p{L}\p{M}\p{N}+#]+)*/gu;
+
 // asWords puts a text's words between single spaces, whatever separates them ("UI/UX",
 // "front-end"), so ' word ' finds a whole word and ' wor' the start of one.
-const asWords = (text: string) => ` ${(text.toLowerCase().match(/[\p{L}\p{M}\p{N}+#.]+/gu) ?? []).join(' ')} `;
+const asWords = (text: string) => ` ${(text.toLowerCase().match(WORD) ?? []).join(' ')} `;
 
 /** A check for names the query spells without a typo: one with a word that starts with the
  *  query ("bank" names "Private banking"), or one that stands whole inside a longer query
