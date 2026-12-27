@@ -457,10 +457,6 @@ var germanSeniorityTable = []aliasEntry{
 	// lead of a team, a site or a shift.
 	{"-chefarzt", "head"},
 	{"-chefärztin", "head"},
-	{"team-leiter", "lead"},
-	{"team-leitung", "lead"},
-	{"projekt-leiter", "lead"},
-	{"projekt-leitung", "lead"},
 	{"leiter", "head"},
 	{"leiterin", "head"},
 	{"leitung", "head"},
@@ -500,11 +496,15 @@ var genderMarker = regexp.MustCompile(`\(\s*[mwdfxv](?:\s*[/|,·]\s*[mwdfxv])+\s
 // lead grade. It is cut before the German grade match.
 var assistantOfLead = regexp.MustCompile(`\bassisten(?:z|t|tin|t:in|t\*in|t/in)?\s+(?:(?:der|des|dem|zur|im)\s+)?\p{L}*(?:leitung|leiters?|leiterin)\b`)
 
+// hyphenatedLead is a compound written with a hyphen: the "Schicht-Leiter" is the Schichtleiter. After an abbreviation of two letters ("IT-Leiter", "HR-Leitung") the word stands alone and names the head of that function.
+var hyphenatedLead = regexp.MustCompile(`(\p{L}{3})-(leiter|leitung)`)
+
 // foldGermanSeniority prepares a lowercased title for the German grade match: the
-// gender notice is cut, then every phrase that carries a grade word without stating
-// a grade.
+// gender notice is cut, a hyphenated lead is joined, then every phrase that carries
+// a grade word without stating a grade is cut.
 func foldGermanSeniority(lower string) string {
 	lower = strings.Join(strings.Fields(genderMarker.ReplaceAllString(lower, " ")), " ")
+	lower = hyphenatedLead.ReplaceAllString(lower, "$1$2")
 	for _, phrase := range germanFillerPhrases {
 		lower = strings.ReplaceAll(lower, phrase, " ")
 	}

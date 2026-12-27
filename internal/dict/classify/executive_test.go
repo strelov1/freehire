@@ -10,7 +10,8 @@ import (
 func TestExecutiveGrades(t *testing.T) {
 	for want, titles := range map[string][]string{
 		"c_level": {
-			"CEO", "Group CFO - IT Product Company", "Co-Founder / CPO (remote)", "Deputy Chief Technology Officer",
+			"CEO", "Group CFO - IT Product Company", "Co-Founder / CPO (remote)", "CPO / Co-Founder", "Co-Founder & CPO",
+			"Founding CPO", "CTO / Principal Consultant", "Deputy Chief Technology Officer",
 			"Chief Risk & Compliance Officer", "Chief Diversity, Equity & Inclusion Officer", "Chief Nurse Executive",
 			"Managing Director, Head of Trade Finance", "Senior Managing Director, Reinsurance", "Market President",
 			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
@@ -32,11 +33,13 @@ func TestExecutiveGrades(t *testing.T) {
 		"head": {
 			"Head of Engineering", "Global Head of Digital Assets", "Practice Head", "Sales Head (B2B)", "Head - Internal Audit",
 			"Head, Supply Chain", "Head HR", "Practice Head Data & Analytics", "Head of IT (reports to the CFO)",
-			"Руководитель отдела продаж", "Leiter Rechnungswesen (m/w/d)", "Leitung Finanzen & Controlling", "Hoofd Inkoop",
+			"Head of Used Cars & CPO", "Руководитель отдела продаж", "Leiter Rechnungswesen (m/w/d)",
+			"Leitung Finanzen & Controlling", "IT-Leiter (m/w/d)", "Hoofd Inkoop",
 		},
 		"lead": {
 			"Chief Engineer", "Survey Crew Chief", "Chief Accountant", "Editor-in-Chief", "Tech Lead (Path to CTO)",
 			"Strategy & Operations Lead - Office of the CEO", "Руководитель группы разработки", "Teamleiter Vertrieb (m/w/d)",
+			"Team-Leiterin Logistik", "Schicht-Leiter (m/w/d)",
 		},
 		"senior":    {"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO"},
 		"principal": {"Principal Applied Scientist - CTO Office"},
@@ -44,6 +47,7 @@ func TestExecutiveGrades(t *testing.T) {
 		"": {
 			// Whoever works for an executive, and the rung below one.
 			"Executive Assistant to the CEO", "EA to VP/Director", "CEO Assistant", "Secretary to the Managing Director",
+			"Personal Assistant to Head HR", "Executive Assistant to the Practice Head", "Assistant Head - Payroll",
 			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
 			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
 			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
@@ -53,7 +57,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Consultant CFO Transformation", "Field CTO",
 			// Another meaning of the word.
 			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
-			"Director of Photography", "Technicien CFO / CFA", "CPO Sales Manager", "Company Secretary",
+			"Director of Photography", "Technicien CFO / CFA", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
 			// Whoever runs one shop, site, project or choir.
 			"Store Director", "Directeur de magasin H/F", "Director de tienda", "Diretor de obra", "Директор магазина",
 			"Руководитель проектов", "Музыкальный руководитель", "General Manager",
@@ -67,11 +71,15 @@ func TestExecutiveGrades(t *testing.T) {
 	}
 }
 
-// TestExecutiveGradeOfACV pins the reading of a text longer than a title: a line hides only its own executives.
+// TestExecutiveGradeOfACV pins the reading of a text longer than a title: a line hides only its own executives, and the highest grade wins.
 func TestExecutiveGradeOfACV(t *testing.T) {
-	cv := "Regional leader in retail banking\nReporting to the CEO and the CFO\nDirector of Operations, 2019-2025\nBranch Manager, 2012-2019"
-	if got := Parse(cv).Seniority; got != "director" {
-		t.Errorf("Parse(CV).Seniority = %q, want director", got)
+	for want, cv := range map[string]string{
+		"director": "Regional leader in retail banking\nReporting to the CEO and the CFO\nDirector of Operations, 2019-2025\nBranch Manager, 2012-2019",
+		"head":     "Руководитель группы разработки, 2015-2019\nРуководитель отдела разработки, 2019-2025",
+	} {
+		if got := Parse(cv).Seniority; got != want {
+			t.Errorf("Parse(%q).Seniority = %q, want %q", cv, got, want)
+		}
 	}
 }
 

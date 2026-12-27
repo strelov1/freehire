@@ -91,9 +91,6 @@ var seniorityTable = []aliasEntry{
 	{"directora", "director"},
 	{"директор", "director"},
 	{"head of", "head"},
-	// The lead of a group or a team, ahead of the head of everything larger.
-	{"руководитель группы", "lead"},
-	{"руководитель команды", "lead"},
 	{"руководитель", "head"},
 	{"principal", "principal"},
 	{"staff", "staff"},

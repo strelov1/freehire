@@ -23,7 +23,7 @@ Some titles contain a grade word without stating a grade: "Member of Technical S
 
 A chief who is no officer is `lead` ("Chief Engineer"). Associate, Deputy, Senior and Executive Directors are `director`; Managing Director and President are `c_level`; General Manager states no level. The European tables list only their board: `directorWord` reads the plain director after all of them. Chinese, Japanese, Korean and Turkish tables have no executive rows.
 
-`mentionsExecutive` spares the other titles these patterns, so the word of a new row must contain one of `executiveStems` (`TestExecutiveAliases`). In a description an executive title usually names the boss, so only phrases about the hire count ("looking for a Head of").
+`mentionsExecutive` spares the other titles these patterns, so the word of a new row must contain one of `executiveStems` (`TestExecutiveAliases`). In a description an executive title usually names the boss, so only the one a posting hires counts ("looking for a Head of"), and the title rules read it (`executiveHire`).
 
 Measured 2026-12-26 on 85,146 open titles: 959 that stated no level are `director`; of 707 `c_level`, 235 became `vp`, 221 `head`, 57 `lead` and 21 `director`, 94 stayed, and 72 lost a level that was not theirs.
 
