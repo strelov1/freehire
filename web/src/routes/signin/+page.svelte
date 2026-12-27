@@ -29,7 +29,7 @@
   import AuthBrandPanel from '#lib/components/AuthBrandPanel.svelte';
   import EmailCodeSignIn from '#lib/components/EmailCodeSignIn.svelte';
   import BrandMark from '#lib/components/BrandMark.svelte';
-  import { Button, ProviderIcon, buttonVariants, cn } from '#lib/ui/index.js';
+  import { Alert, Button, ProviderIcon, buttonVariants, cn } from '#lib/ui/index.js';
 
   // Validated the same way every other returnTo in the app is (safeRedirect:
   // same-origin relative path only), since it arrives as a query param a visitor's
@@ -79,9 +79,27 @@
     void goto(`#${next}`, { replaceState: true, reset: false });
   }
 
-  // Canonicalizes the URL on arrival too: a visit with no hash (or a stray one)
-  // still ends up on the hash matching the screen it actually shows.
-  onMount(() => syncHash(mode));
+  // Without cookies nobody stays signed in: the server accepts the code, the browser drops the
+  // session, and the visitor is a guest again with no word of why. Asked by writing one, because
+  // `navigator.cookieEnabled` answers true in Chromium even where this site's are blocked.
+  let cookiesBlocked = $state(false);
+  function keepsCookies(): boolean {
+    try {
+      document.cookie = 'hire_cookie_check=1; Path=/; SameSite=Lax';
+      const kept = document.cookie.includes('hire_cookie_check=1');
+      document.cookie = 'hire_cookie_check=; Path=/; Max-Age=0';
+      return kept;
+    } catch {
+      return false;
+    }
+  }
+
+  onMount(() => {
+    // Canonicalizes the URL on arrival too: a visit with no hash (or a stray one)
+    // still ends up on the hash matching the screen it actually shows.
+    syncHash(mode);
+    cookiesBlocked = !keepsCookies();
+  });
 
   let email = $state('');
   let password = $state('');
@@ -256,6 +274,13 @@
         <h1 class="text-xl font-semibold tracking-tight">{titles[mode]}</h1>
         <p class="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       </div>
+
+      {#if cookiesBlocked}
+        <Alert variant="destructive">
+          Your browser blocks cookies, and signing in does not work without them. Allow cookies for this site, then
+          reload the page.
+        </Alert>
+      {/if}
 
       {#if providers.length > 0 && !isRecovery}
         <div class="flex flex-col gap-3">
