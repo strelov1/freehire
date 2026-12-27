@@ -184,8 +184,10 @@ start_web() {
     tail -20 "$STATE/web-install.log" >&2; exit 1
   fi
   cd web
-  VITE_API_URL="http://localhost:$API_PORT" nohup pnpm exec vite dev --port "$WEB_PORT" --strictPort \
-    </dev/null >"$STATE/web.log" 2>&1 &
+  # As in production, the server half of a page asks the API at an address of another host. Through
+  # the page's own host SvelteKit forwards the session by itself, which hides a load that forgot to.
+  API_INTERNAL_URL="http://127.0.0.1:$API_PORT" VITE_API_URL="http://localhost:$API_PORT" \
+    nohup pnpm exec vite dev --port "$WEB_PORT" --strictPort </dev/null >"$STATE/web.log" 2>&1 &
   echo $! >"$STATE/web.pid"
   cd "$ROOT"
   # Ready = the first SSR of /jobs answered (vite compiles on first request, ~10-30s).

@@ -55,7 +55,9 @@ What `up` does, in order:
 4. **API**: `go build ./cmd/server`, started on the api port with `JWT_SECRET`,
    `FRONTEND_ORIGIN` and `MEILI_*` set. Ready = `/health` says `"database":"up"`.
 5. **Web**: `pnpm install` in `design-system/` and `web/`, then `vite dev` on `api port + 1`,
-   proxying `/api` to the API. Ready = `GET /jobs` answers 200 (the first SSR compiles).
+   proxying `/api` to the API. Ready = `GET /jobs` answers 200 (the first SSR compiles). A page's
+   server half calls the API directly (`API_INTERNAL_URL`), as in production, so a `load` that
+   does not pass the session cookie on is served the anonymous answer here too.
 
 Ports: the api port is `$VERIFY_API_PORT`, else mise's per-worktree `$PORT`, else 18080.
 State (pids, logs, the server binary) is in `/tmp/verify-freehire-<api port>`.
