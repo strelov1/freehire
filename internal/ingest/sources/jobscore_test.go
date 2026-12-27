@@ -131,8 +131,9 @@ func TestJobscoreEmptyBoardErrors(t *testing.T) {
 	}
 }
 
+// 404 is a shortcode JobScore never served, 410 one it withdrew.
 func TestJobscoreMissingFeedIsBoardGone(t *testing.T) {
-	for code, gone := range map[int]bool{404: true, 503: false} {
+	for code, gone := range map[int]bool{404: true, 410: true, 503: false} {
 		fake := (&routedHTTP{}).routeErr("/jobs/nosuch/feed.json", &StatusError{Method: "GET", Code: code})
 		_, err := NewJobscore(fake).Fetch(context.Background(), CompanyEntry{Board: "nosuch"})
 		if err == nil || errors.Is(err, ErrBoardGone) != gone {

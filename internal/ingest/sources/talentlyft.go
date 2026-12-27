@@ -2,9 +2,7 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
@@ -30,9 +28,8 @@ func (s talentlyft) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	// Keep only posting URLs (the listing root and section pages carry no job code).
 	urls, err := sitemapJobLocs(ctx, s.http, sitemapURL, talentlyftJobID)
 	if err != nil {
-		var se *StatusError
-		if errors.As(err, &se) && se.Code == http.StatusNotFound {
-			return nil, fmt.Errorf("talentlyft: sitemap %s answered 404: %w", e.Board, ErrBoardGone)
+		if isGone(err) {
+			return nil, fmt.Errorf("talentlyft: sitemap %s: %w: %w", e.Board, ErrBoardGone, err)
 		}
 		return nil, fmt.Errorf("talentlyft: sitemap %s: %w", e.Board, err)
 	}

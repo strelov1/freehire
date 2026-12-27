@@ -2,9 +2,7 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 )
 
@@ -18,7 +16,8 @@ import (
 // JobScore asks integrations to poll a feed at most once per hour (it may disable access on more
 // frequent polling); the hourly ingest timer stays within that.
 //
-// A shortcode JobScore does not serve answers its feed with 404: ErrBoardGone.
+// A shortcode JobScore never served answers its feed with 404, and one it withdrew with 410:
+// ErrBoardGone.
 type jobscore struct {
 	http JSONGetter
 }
@@ -61,9 +60,8 @@ func (s jobscore) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 
 	var feed jobscoreFeed
 	if err := s.http.GetJSON(ctx, url, &feed); err != nil {
-		var se *StatusError
-		if errors.As(err, &se) && se.Code == http.StatusNotFound {
-			return nil, fmt.Errorf("jobscore: board %s: feed answered 404: %w", e.Board, ErrBoardGone)
+		if isGone(err) {
+			return nil, fmt.Errorf("jobscore: board %s: %w: %w", e.Board, ErrBoardGone, err)
 		}
 		return nil, fmt.Errorf("jobscore: board %s: %w", e.Board, err)
 	}
