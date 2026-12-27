@@ -142,11 +142,13 @@ func TestPhenomReadsThePlaceAndTheCountry(t *testing.T) {
 	for _, tc := range []struct {
 		name, fields, location string
 		countries              []string
+		remote                 bool
 	}{
-		{"place in location only", `"cityState":"","location":"Dubai, United Arab Emirates","country":"United Arab Emirates"`, "Dubai, United Arab Emirates", []string{"ae"}},
-		{"cityState wins", `"cityState":"Augusta, Georgia","location":"Augusta, Georgia, 30901","country":"United States of America"`, "Augusta, Georgia", []string{"us"}},
-		{"state for a country", `"cityState":"Valdosta, GA","location":"Valdosta, GA, Georgia","country":"Georgia"`, "Valdosta, GA", nil},
-		{"no place", `"cityState":null,"location":null,"country":null`, "", nil},
+		{"place in location only", `"cityState":"","location":"Dubai, United Arab Emirates","country":"United Arab Emirates"`, "Dubai, United Arab Emirates", []string{"ae"}, false},
+		{"remote in location only", `"cityState":"","location":"Remote, United States","country":"United States"`, "Remote, United States", []string{"us"}, true},
+		{"cityState wins", `"cityState":"Augusta, Georgia","location":"Augusta, Georgia, 30901","country":"United States of America"`, "Augusta, Georgia", []string{"us"}, false},
+		{"state for a country", `"cityState":"Valdosta, GA","location":"Valdosta, GA, Georgia","country":"Georgia"`, "Valdosta, GA", nil, false},
+		{"no place", `"cityState":null,"location":null,"country":null`, "", nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := &phenomFake{
@@ -157,8 +159,9 @@ func TestPhenomReadsThePlaceAndTheCountry(t *testing.T) {
 			if err != nil || len(jobs) != 1 {
 				t.Fatalf("Fetch = %d jobs, %v; want the one posting", len(jobs), err)
 			}
-			if jobs[0].Location != tc.location || !slices.Equal(jobs[0].Countries, tc.countries) {
-				t.Errorf("Location, Countries = %q, %v, want %q, %v", jobs[0].Location, jobs[0].Countries, tc.location, tc.countries)
+			j := jobs[0]
+			if j.Location != tc.location || !slices.Equal(j.Countries, tc.countries) || j.Remote != tc.remote {
+				t.Errorf("Location, Countries, Remote = %q, %v, %v, want %q, %v, %v", j.Location, j.Countries, j.Remote, tc.location, tc.countries, tc.remote)
 			}
 		})
 	}
