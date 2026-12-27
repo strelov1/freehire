@@ -1441,3 +1441,48 @@ coaching	Helping individuals or teams develop performance or skills through stru
 make-com	Make (formerly Integromat) is a no-code automation platform for building visual workflows that connect web applications and move data between them.
 gohighlevel	GoHighLevel is an all-in-one CRM and marketing platform for agencies, used to build funnels, automate follow-ups and manage client campaigns.
 workflow-automation	Workflow automation is the practice of connecting business applications so that repetitive multi-step processes run without manual work, often with no-code tools such as Zapier, Make or n8n.
+retail-banking	Banking for private customers: accounts, cards, savings and personal loans, sold through branches and apps.
+corporate-banking	Banking for companies, from small firms to large groups: accounts, loans, payments, collections and cash.
+private-banking	Personal service for wealthy bank clients, covering everyday banking, lending and investments through one adviser.
+investment-banking	Raising capital for companies and governments and advising them on mergers, acquisitions and listings.
+digital-banking	Delivering banking through websites and mobile apps, from opening an account to payments and loans.
+open-banking	Letting licensed third parties read bank accounts or start payments through APIs, with the customer's consent.
+core-banking	The central software in which a bank keeps accounts, posts transactions and calculates interest.
+islamic-finance	Banking and investment arranged to follow Sharia law, which forbids interest and ties returns to real assets or trade.
+trade-finance	Funding and guarantees behind international trade, such as letters of credit, collections and export loans.
+treasury-management	Keeping an organization funded: its cash, bank accounts, borrowing and exposure to interest and currency rates.
+payment-systems	The networks and platforms that move money between payers, shops and banks: gateways, wallets, instant and cross-border transfers, SWIFT.
+card-payments	The business behind debit and credit cards: issuing them, letting shops accept them, settling purchases and handling disputes.
+iso-20022	The international standard for the messages banks exchange about payments, securities and trade.
+risk-management	Finding what could go wrong, from market moves to failed processes, judging how likely and how costly it is, and deciding what to do about it.
+credit-risk	The chance that a borrower will not repay; managing it means analysing borrowers, setting limits and watching the portfolio.
+underwriting	Assessing an application for insurance or a loan and deciding whether to accept it, at what price and on what terms.
+mortgage-lending	Lending secured on property, mainly for buying or refinancing a home.
+fraud-prevention	Spotting and stopping dishonest transactions and applications with rules, models and investigations.
+regulatory-reporting	Preparing the returns a supervisor requires, on time and consistent with the firm's own records.
+ifrs	The international accounting standards used for company accounts in most countries outside the United States.
+gaap	The accounting principles that company accounts must follow, most often the United States version.
+sox	The Sarbanes-Oxley Act, a United States law that makes listed companies test and certify the controls behind their financial reports.
+wealth-management	Advising well-off clients on investments, tax, pensions and inheritance as one plan.
+investment-management	Running money for clients or funds: how to split it between assets, what to buy, when to sell and how much risk to take.
+portfolio-management	Running a set of investments, loans or projects as a whole: what to add, what to drop and how much risk to carry.
+investment-analysis	Studying companies, markets and securities to decide whether an investment is worth its price.
+fund-accounting	Bookkeeping for investment funds: valuing the holdings, calculating the price of a unit and reporting to investors.
+fixed-income	Bonds and other debt securities that pay interest: how they are priced, traded and held.
+derivatives	Contracts such as options, futures and swaps whose value follows another asset, used to hedge risk or to take it.
+foreign-exchange	Trading one currency for another and managing the risk that rates move.
+capital-markets	Where companies and governments raise money by issuing shares and bonds, and where investors trade them.
+corporate-finance	How a company funds itself and spends its capital, including deals, debt, project loans and returns to owners.
+mergers-and-acquisitions	Buying, selling and combining companies, from finding a target to closing the deal and integrating it.
+due-diligence	Checking a company, property or partner before a deal to confirm the facts and find hidden problems.
+valuation	Estimating what a company or an asset is worth from its cash flows, its peers or past deals.
+financial-analysis	Studying accounts, budgets and results to explain how an organization performs and what to do next.
+fp-and-a	Financial planning and analysis: budgets, forecasts and the explanation of results to management.
+p-and-l-management	Responsibility for the profit and loss of a business or unit: its revenue, its costs and what is left.
+internal-audit	An independent check inside an organization on whether its controls, records and risk management work.
+internal-controls	The rules and checks that keep an organization's records accurate and its money safe from error and fraud.
+claims-management	Handling insurance claims: checking the cover, assessing the loss and paying or refusing.
+reinsurance	Insurance for insurers: another company takes over part of the risk for part of the premium.
+actuarial-analysis	Using statistics to price insurance and pensions and to set the reserves for future claims.
+digital-transformation	Changing a company's processes, products and culture so that they rest on digital technology.
+lending	Giving loans to people and businesses, from the application and the checks to the payout and repayment.

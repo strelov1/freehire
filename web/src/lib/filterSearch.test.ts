@@ -26,6 +26,12 @@ describe('matchFilterSearch', () => {
     ['Network Support', 'it_support'],
     ['Cloud Computing', 'devops'],
     ['Cybersecurity SOC Analyst', 'security'],
+    ['Banking', 'financial_services'],
+    ['Payments', 'financial_services'],
+    ['Fintech', 'financial_services'],
+    ['Cards', 'financial_services'],
+    ['Wealth', 'financial_services'],
+    ['Insurance', 'financial_services'],
   ])('finds the specialization for %s in the job filters', (query, category) => {
     expect(matchFilterSearch(items, query).some((hit) => hit.param === 'category' && hit.value === category)).toBe(
       true,
