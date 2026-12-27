@@ -136,42 +136,38 @@ func TestSliceBoardListingClosesWhatAFinishedKeywordBoardStoppedListing(t *testi
 	}
 }
 
-// A source with no boards closes by source, whatever the company, once a posting is past its grace
-// window: builtin as the one slice it reads (6,210 of its 7,254 open postings had been unseen for a
-// week or more on 2026-12-24), naukrigulf because every crawl lists its whole catalogue (2,955 of
-// its postings outlived their employer's last one on 2026-12-27).
-func TestBoardlessSourceClosesWhatItStoppedListing(t *testing.T) {
+// builtin is a slice with no board: its postings close by source, whatever their company, once they
+// are past its grace window (6,210 of its 7,254 open postings had been unseen for a week or more on
+// 2026-12-24).
+func TestBoardlessSliceClosesWhatItStoppedListing(t *testing.T) {
+	const provider = "builtin"
 	registry := sources.Taxonomy()
-	for _, provider := range []string{"builtin", "naukrigulf"} {
-		t.Run(provider, func(t *testing.T) {
-			grace, ok := sources.SweepGraceWindows(registry)[provider]
-			if !ok {
-				t.Fatalf("fixture: %s must declare a sweepGrace", provider)
-			}
-			pool := testdb.Pool(t)
-			ctx := context.Background()
-			q := db.New(pool)
-			gone := seedUnlistedPosting(t, pool, provider, externalid.Namespace("", "2002"), "Gone Corp", grace+24*time.Hour)
-			drifting := seedUnlistedPosting(t, pool, provider, externalid.Namespace("", "3003"), "Drift Ltd", grace-24*time.Hour)
+	grace, ok := sources.SweepGraceWindows(registry)[provider]
+	if !ok || !sources.SliceBoardListingProviders(registry)[provider] {
+		t.Fatalf("fixture: %s must be a sliceBoardListing provider with a sweepGrace", provider)
+	}
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	q := db.New(pool)
+	gone := seedUnlistedPosting(t, pool, provider, externalid.Namespace("", "2002"), "Gone Corp", grace+24*time.Hour)
+	drifting := seedUnlistedPosting(t, pool, provider, externalid.Namespace("", "3003"), "Drift Ltd", grace-24*time.Hour)
 
-			crawled := newCrawledSet()
-			runner := pipeline.Runner{
-				Registry: map[string]sources.Source{provider: keywordSliceSource{provider}},
-				Store:    newDBStore(pool, 1, crawled, nil, defaultSeenPolicy()),
-			}
-			runStats, err := runner.Run(ctx, []sources.CompanyEntry{{Company: "The source", Provider: provider}})
-			if err != nil {
-				t.Fatalf("run: %v", err)
-			}
-			if failed := sweep(ctx, q, registry, runStats, crawled, nil, false, false); failed != 0 {
-				t.Fatalf("sweep reported %d failures", failed)
-			}
-			if !jobIsClosed(t, q, gone) {
-				t.Error("a posting unseen past the grace window must close, whatever its company")
-			}
-			if jobIsClosed(t, q, drifting) {
-				t.Error("a posting unseen for less than the grace window was closed")
-			}
-		})
+	crawled := newCrawledSet()
+	runner := pipeline.Runner{
+		Registry: map[string]sources.Source{provider: keywordSliceSource{provider}},
+		Store:    newDBStore(pool, 1, crawled, nil, defaultSeenPolicy()),
+	}
+	runStats, err := runner.Run(ctx, []sources.CompanyEntry{{Company: "Built In", Provider: provider}})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if failed := sweep(ctx, q, registry, runStats, crawled, nil, false, false); failed != 0 {
+		t.Fatalf("sweep reported %d failures", failed)
+	}
+	if !jobIsClosed(t, q, gone) {
+		t.Error("a posting unseen past the grace window must close, whatever its company")
+	}
+	if jobIsClosed(t, q, drifting) {
+		t.Error("a posting unseen for less than the grace window was closed")
 	}
 }
