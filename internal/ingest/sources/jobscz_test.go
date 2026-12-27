@@ -353,6 +353,18 @@ func TestJobsCzEmptyListingFails(t *testing.T) {
 	}
 }
 
+func TestJobsCzEmptyLastPageEndsTheSlice(t *testing.T) {
+	f := jobsczWorld(t)
+	field := jobsczITFields[0]
+	f.pages[jobsczQuery("", field, 1)] = jobsczGenerated(62, 0, 30)
+	f.pages[jobsczQuery("", field, 2)] = jobsczGenerated(62, 30, 60)
+	f.pages[jobsczQuery("", field, 3)] = jobsczGenerated(62, 0, 0)
+	f.pages[jobsczQuery("", "", 2)] = jobsczGenerated(62, 0, 0)
+	if items, err := (jobscz{http: f}).list(context.Background()); err != nil || len(items) != 60 {
+		t.Errorf("list = %d postings, %v; want the 60 the pages carry", len(items), err)
+	}
+}
+
 // A list that finished short would close the live postings it missed, so it has to fail.
 func TestJobsCzCutListingFails(t *testing.T) {
 	field := jobsczITFields[0]
@@ -363,9 +375,6 @@ func TestJobsCzCutListingFails(t *testing.T) {
 		"a field names fewer postings than it states": {func(f *jobsczFake) {
 			f.pages[jobsczQuery("", field, 1)] = jobsczListing(t, "20")
 		}, "named 3 of the 20 postings it states"},
-		"a field states postings and shows none": {func(f *jobsczFake) {
-			f.pages[jobsczQuery("", field, 1)] = jobsczGenerated(2, 0, 0)
-		}, "page 1 has no card"},
 		"a field answers with the search form": {func(f *jobsczFake) {
 			f.pages[jobsczQuery("", jobsczFields[0], 1)] = jobsczSearchForm
 		}, "states no number of postings"},
