@@ -38,6 +38,12 @@ describe('matchFilterSearch', () => {
     );
   });
 
+  it('reads a whole job title', () => {
+    const hits = matchFilterSearch(items, 'Senior Accountant');
+    expect(hits.some((h) => h.param === 'category' && h.value === 'finance')).toBe(true);
+    expect(hits.some((h) => h.param === 'seniority' && h.value === 'senior')).toBe(true);
+  });
+
   it('accepts the same typos as the facet picker', () => {
     expect(matchFilterSearch(items, 'sineor').some((h) => h.value === 'senior')).toBe(true);
     expect(matchFilterSearch(items, 'backedn').some((h) => h.value === 'backend')).toBe(true);
