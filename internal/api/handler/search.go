@@ -257,8 +257,8 @@ type jobSearchOutcome struct {
 	watchlist bool
 	// newHiring is the same for `new_hiring=true`.
 	newHiring bool
-	// private is set by runJobSearch when either of those was applied: the answer is
-	// one person's own.
+	// private is set by runJobSearch when either of those was applied, or when the
+	// answer was ranked by the caller's own skill vector: the answer is one person's own.
 	private bool
 	// ads names the paid hits placed in res.Hits; the zero value places none.
 	ads sponsoredAds
@@ -317,9 +317,11 @@ func (h *searchHandlers) runJobSearch(ctx context.Context, vals url.Values, user
 	if err != nil {
 		return jobSearchOutcome{}, err
 	}
-	out, err := h.executeJobSearch(ctx, vals, jobSearchInput{limit: limit, offset: offset, former: former, hasFormer: formerApplied, watch: watch, hasWatch: watchApplied, vector: h.matchVectorFor(ctx, userID, vals), exclude: exclude, personal: personal, match: match, sponsored: withSponsored, cacheFirstPage: withSponsored && userID == 0})
-	// Both are one person's own sets; no shared cache may keep the answer.
-	out.private = formerApplied || watchApplied
+	vector := h.matchVectorFor(ctx, userID, vals)
+	out, err := h.executeJobSearch(ctx, vals, jobSearchInput{limit: limit, offset: offset, former: former, hasFormer: formerApplied, watch: watch, hasWatch: watchApplied, vector: vector, exclude: exclude, personal: personal, match: match, sponsored: withSponsored, cacheFirstPage: withSponsored && userID == 0})
+	// Former employers and the watchlist are one person's own sets, and a skill vector is
+	// their own profile; no shared cache may keep an answer built from any of them.
+	out.private = formerApplied || watchApplied || vector != nil
 	return out, err
 }
 

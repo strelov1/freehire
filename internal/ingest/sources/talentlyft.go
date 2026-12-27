@@ -12,7 +12,8 @@ import (
 // "inetec"), forming the host "<board>.talentlyft.com". The tenant's sitemap.xml enumerates
 // every /jobs/<slug>-<code> posting, and each posting page server-renders a schema.org
 // JobPosting ld+json — the dataart/SuccessFactors shape (sitemap to enumerate, per-posting
-// detail fetch for the posting) over the shared ld+json helper.
+// detail fetch for the posting) over the shared ld+json helper. A subdomain TalentLyft does not
+// serve answers its sitemap with 404: ErrBoardGone.
 type talentlyft struct {
 	http sitemapBoardHTTP
 }
@@ -27,6 +28,9 @@ func (s talentlyft) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	// Keep only posting URLs (the listing root and section pages carry no job code).
 	urls, err := sitemapJobLocs(ctx, s.http, sitemapURL, talentlyftJobID)
 	if err != nil {
+		if isGone(err) {
+			return nil, fmt.Errorf("talentlyft: sitemap %s: %w: %w", e.Board, ErrBoardGone, err)
+		}
 		return nil, fmt.Errorf("talentlyft: sitemap %s: %w", e.Board, err)
 	}
 
