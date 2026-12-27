@@ -36,7 +36,8 @@
 --   * the searches are locked as they are read, so an edit of one of them that lands meanwhile is
 --     widened, not overwritten.
 --
--- Idempotent: a list that already holds a new value is skipped.
+-- Idempotent: a search or a profile that already holds a new value is skipped. Whoever has one chose
+-- it from the new list, so the rest of that choice is theirs too.
 
 WITH widened AS (
     SELECT id,
