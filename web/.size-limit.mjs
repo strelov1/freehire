@@ -33,7 +33,9 @@ const ROUTE_LIMITS = {
   // dictionary ships with the scoped feeds; 274.9 kB: the measured 273.89 kB plus ~1 kB of room.
   // 2026-12-26: 45 finance skills (SKILL_LABELS, the alias dictionary) add ~0.9 kB; 276.8 kB: the
   // measured 275.82 kB plus ~1 kB of room.
-  '/jobs': 276_800,
+  // 2026-12-26: the Financial Services category (its label, its search words, contracts.ts) adds
+  // ~0.8 kB; 277.6 kB: the measured 276.59 kB plus ~1 kB of room.
+  '/jobs': 277_600,
   // 2026-11-24: main raised this to 354.3 kB for its own growth; the provider-link change
   // then adds ~220 B through the confirmation transport this page already loads
   // (recentAuth.ts, the auth API client); the link flow itself lives in providerLink.ts,
@@ -47,11 +49,13 @@ const ROUTE_LIMITS = {
   // its requests; 361 kB: the measured 360.17 kB plus ~0.8 kB of room.
   // 2026-12-26: 45 finance skill labels take 650 B of that room; 361.8 kB: the measured 360.82 kB
   // plus ~1 kB of room.
-  '/jobs/[slug]': 361_800,
+  // 2026-12-26: Financial Services, as on /jobs; 362.6 kB: the measured 361.57 kB plus ~1 kB of room.
+  '/jobs/[slug]': 362_600,
   // 2026-12-19: same canonical-skill comparison as /jobs; 291.6 kB: the measured
   // 290.55 kB plus ~1 kB of room.
   // 2026-12-26: 45 finance skills, as on /jobs; 293.5 kB: the measured 292.52 kB plus ~1 kB of room.
-  '/companies/[slug]': 293_500,
+  // 2026-12-26: Financial Services, as on /jobs; 294.3 kB: the measured 293.27 kB plus ~1 kB of room.
+  '/companies/[slug]': 294_300,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
   // 2026-12-11: one input, the profile panel, the reading checklist and live matches (the skill
   // alias dictionary loads on demand); 200.1 kB: the measured 199.09 kB plus ~1 kB of room.
@@ -62,7 +66,8 @@ const ROUTE_LIMITS = {
   // ~1 kB of room.
   // 2026-12-26: the contact and screening stores read what is stored and send only what the person
   // changed; 204.2 kB: the measured 203.24 kB plus ~1 kB of room.
-  '/onboarding': 204_200,
+  // 2026-12-26: Financial Services, as on /jobs; 205.4 kB: the measured 204.36 kB plus ~1 kB of room.
+  '/onboarding': 205_400,
   // The expanded skill catalogue measures 316.49 kB on this route.
   // 2026-12-10: the events section adds its API methods to the shared client and its link to
   // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.
@@ -84,7 +89,8 @@ const ROUTE_LIMITS = {
   // 2026-12-23: tailwind-merge 3.7.3 adds class groups to the merge config; 185 kB: the measured
   // 184.16 kB plus ~1 kB of room.
   // 2026-12-26: 45 finance skill labels; 186.1 kB: the measured 185.09 kB plus ~1 kB of room.
-  '/docs/api': 186_100,
+  // 2026-12-26: Financial Services, as on /jobs; 186.9 kB: the measured 185.86 kB plus ~1 kB of room.
+  '/docs/api': 186_900,
 };
 
 function fail(message) {

@@ -198,3 +198,9 @@ Recorded the [publication-date rollup and comparison window](../agents/public-fi
 Linked the [sign-in telemetry flow](../error-telemetry.md#sign-in-exceptions-and-session-recovery)
 from operations ownership. The browser emits the incident and session outcome,
 and the production Vector receiver normalizes both.
+
+## Banking split from finance — 2026-12-26
+
+Added the category `financial_services` beside `finance` and recorded the
+[money-word table](catalogue.md#title-classification) that files the titles no other
+table placed.

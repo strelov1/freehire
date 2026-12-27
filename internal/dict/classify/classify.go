@@ -59,6 +59,9 @@ func matchCategory(lower string) string {
 	if c == "" {
 		c = matchVietnameseCategory(lower)
 	}
+	if c == "" {
+		c = matchOrdered(lower, financeTailTable)
+	}
 	if c == categoryNone {
 		return ""
 	}
@@ -193,7 +196,7 @@ var (
 //
 // The product-leadership tail is read under a stricter rule: one of its aliases counts only where it runs into no claimed span, overlapping it or meeting it across a space. Its prefixed forms name the craft right after them ("Head of Product Design" is design, "Head of Product Engineering" nothing), and that craft lies beside the prefix, not around it; a role set apart still counts ("Head of Product / Backend Engineer").
 //
-// The text is folded and, on every line the main table resolves nothing for, read through the per-language chain exactly as Parse reads a title, so the category Parse gives a title is among the ones Categories returns. Both steps run per line: the folds look at the whole string they get (the French "CFO" rewrite fires on any French maintenance word), and the language folds join whitespace, which would let an alias span a line break of a résumé.
+// The text is folded and, on every line the main table resolves nothing for, read through the per-language chain and the finance tail exactly as Parse reads a title, so the category Parse gives a title is among the ones Categories returns. Both steps run per line: the folds look at the whole string they get (the French "CFO" rewrite fires on any French maintenance word), and the language folds join whitespace, which would let an alias span a line break of a résumé.
 func Categories(text string) []string {
 	lines := strings.Split(strings.ToLower(text), "\n")
 	for i, line := range lines {
@@ -209,7 +212,11 @@ func Categories(text string) []string {
 		if matchOrdered(mainCategoryView(line), categoryTable) != "" {
 			continue
 		}
-		if c := matchLanguageCategory(line); c != "" && c != categoryNone && !slices.Contains(out, c) {
+		c := matchLanguageCategory(line)
+		if c == "" && matchVietnameseCategory(line) == "" {
+			c = matchOrdered(line, financeTailTable)
+		}
+		if c != "" && c != categoryNone && !slices.Contains(out, c) {
 			out = append(out, c)
 		}
 	}
@@ -317,7 +324,7 @@ func runsInto(text string) func(span [2]int, claimed [][2]int) bool {
 //
 // The blind aliases are omitted: their sentinel is not a category and would show up as a pickable value in the generated web contracts.
 func CategoryAliases() map[string][]string {
-	out := invertAliases(categoryTable)
+	out := invertAliases(slices.Concat(categoryTable, financeTailTable))
 	delete(out, categoryNone)
 	return out
 }

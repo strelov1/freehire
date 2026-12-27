@@ -177,7 +177,13 @@ var (
 		"marketing", "sales", "support",
 		// IT-company roles: 4 technical, 6 business.
 		"business_analysis", "solutions_engineering", "developer_relations", "technical_writing",
-		"recruiting", "hr", "finance", "legal", "operations", "customer_success",
+		"recruiting", "hr", "finance",
+		// "financial_services" is the work of a bank, an insurer, or a payment, lending or
+		// investment firm: the relationship manager, the underwriter, the head of cards.
+		// `finance` keeps every company's own books: accounting, tax, audit, treasury,
+		// payroll. They were one category until 2026-12; most of its 290,545 open postings
+		// were accounting, so a banker who followed it read accountants' jobs.
+		"financial_services", "legal", "operations", "customer_success",
 		"learning_development", "instructional_design", "digital_learning", "learning_strategy",
 		"other",
 	}
@@ -187,12 +193,12 @@ var (
 	// `is_tech IS TRUE`, so a confirmed non-tech role never consumes LLM budget. The
 	// gate is stricter than this list: it ALSO excludes `is_tech IS NULL` (category left
 	// unresolved), which enriched almost nothing useful. The back-office roles
-	// (recruiting/hr/finance/legal/operations/customer_success) and `engineering_design`
+	// (recruiting/hr/finance/financial_services/legal/operations/customer_success) and `engineering_design`
 	// (draughting: engineering, but not the IT work this catalogue serves) join this
 	// set: filterable facets, kept out of the LLM and embedding budget.
 	NonTechCategories = []string{
 		"marketing", "sales", "support",
-		"recruiting", "hr", "finance", "legal", "operations", "customer_success",
+		"recruiting", "hr", "finance", "financial_services", "legal", "operations", "customer_success",
 		"learning_development", "instructional_design", "digital_learning", "learning_strategy",
 		"engineering_design", "industrial_engineering", "occupational_safety",
 		"healthcare", "skilled_trades", "retail", "hospitality",
