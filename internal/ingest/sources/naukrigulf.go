@@ -146,25 +146,35 @@ func (s naukrigulf) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew walks the whole listing, refreshes the postings already stored by identity and reads
-// the body of up to maxNewPerRun of the rest, newest first. A posting left unread keeps its
-// identity as a Deferred marker, so one bad detail does not withhold the close of the postings that
-// left the listing; a later run tries again.
+// the body of up to maxNewPerRun of the rest, newest first. A posting left unread, or listed without
+// a title or an employer, keeps its identity as a Deferred marker: a stored one stays open, and the
+// close of the postings that left the listing is not withheld. A later run tries again.
 func (s naukrigulf) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	rows, err := s.list(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var listed []Job
+	var listed, unnamed []Job
 	for _, r := range rows {
-		if base, ok := naukrigulfBaseJob(r); ok {
+		base := naukrigulfBaseJob(r)
+		switch {
+		case strings.EqualFold(base.Company, naukrigulfConfidential):
+			// Its employer hides its name, so there is nobody to file it under.
+		case base.Title == "" || base.Company == "":
+			unnamed = append(unnamed, deferredDetail(base.ExternalID, base.URL, base.Company))
+		default:
 			listed = append(listed, base)
 		}
 	}
-	return hydrateNew(ctx, hydration{Provider: "naukrigulf", Noun: "posting", Plural: "postings", Unit: "posting details",
+	jobs, err := hydrateNew(ctx, hydration{Provider: "naukrigulf", Noun: "posting", Plural: "postings", Unit: "posting details",
 		MaxNewPerRun: s.maxNewPerRun, Workers: naukrigulfDetailWorkers, DeferIdentities: true}, listed, seen, DetailGate{}, nil,
 		func(base Job) Job { return base },
 		func(base Job) any { return base.ExternalID },
 		s.withDetail)
+	if err != nil {
+		return nil, err
+	}
+	return append(jobs, unnamed...), nil
 }
 
 // list walks the search by Offset to the first empty page and returns every distinct posting,
@@ -184,7 +194,8 @@ func (s naukrigulf) list(ctx context.Context) ([]naukrigulfRow, error) {
 		if err := s.get(ctx, u, &page); err != nil {
 			return nil, fmt.Errorf("naukrigulf: listing offset %d: %w", offset, err)
 		}
-		total = int(page.TotalJobsCount)
+		// The largest total stated, so that one wrong empty page cannot pass for the end.
+		total = max(total, int(page.TotalJobsCount))
 		if len(page.Jobs) == 0 {
 			break
 		}
@@ -225,19 +236,13 @@ func naukrigulfRetryable(err error) bool {
 	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
-// naukrigulfBaseJob maps a listed posting to a body-less Job. ok is false for one with no id,
-// title or employer, and for an anonymous one, which has no employer to be filed under.
-func naukrigulfBaseJob(r naukrigulfRow) (Job, bool) {
-	title := collapseSpace(r.Designation)
-	company := collapseSpace(r.Company.Name)
-	if r.JobID == "" || title == "" || company == "" || strings.EqualFold(company, naukrigulfConfidential) {
-		return Job{}, false
-	}
+// naukrigulfBaseJob maps a listed posting to a body-less Job.
+func naukrigulfBaseJob(r naukrigulfRow) Job {
 	j := Job{
 		ExternalID: r.JobID,
 		URL:        strings.TrimSpace(r.JdURL),
-		Title:      title,
-		Company:    company,
+		Title:      collapseSpace(r.Designation),
+		Company:    collapseSpace(r.Company.Name),
 		Location:   collapseSpace(r.Location),
 	}
 	if r.LatestPostedDate > 0 {
@@ -247,7 +252,7 @@ func naukrigulfBaseJob(r naukrigulfRow) (Job, bool) {
 		years := int(r.Experience.Min)
 		j.ExperienceYearsMin = &years
 	}
-	return j, true
+	return j
 }
 
 func timePtr(t time.Time) *time.Time { return &t }
