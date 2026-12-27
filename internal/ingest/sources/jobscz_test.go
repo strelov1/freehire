@@ -250,8 +250,9 @@ func TestJobsCzStoredPostingStaysWhenItsCardTurnsPartner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := jobsByID(jobs)[jobsczPartnerID]; !j.SeenRefresh {
-		t.Errorf("the stored posting is not refreshed: %+v", j)
+	// Deferred refreshes an open row and never reopens a closed one, which SeenRefresh would.
+	if j := jobsByID(jobs)[jobsczPartnerID]; !j.Deferred || j.SeenRefresh {
+		t.Errorf("the stored posting is not refreshed by identity alone: %+v", j)
 	}
 }
 

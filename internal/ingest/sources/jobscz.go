@@ -161,7 +161,8 @@ func (s jobscz) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // FetchNew lists the catalogue, refreshes the postings already stored and reads the page of up to
 // the budget of the rest: half of it goes to the newest, the other half to a window that moves
 // through the remainder, because a partner page is never stored and comes back unseen every run.
-// What is left unread keeps its identity as a Deferred marker, so a stored posting stays open.
+// What is left unread keeps its identity as a Deferred marker: an open posting stays open, and a
+// closed one is not reopened with a text nobody read.
 func (s jobscz) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	items, err := s.list(ctx)
 	if err != nil {
@@ -170,7 +171,7 @@ func (s jobscz) FetchNew(ctx context.Context, _ CompanyEntry, seen func(external
 	var own []jobsczItem
 	var partner []Job
 	for _, it := range items {
-		if it.Partner && !seen(it.ID) {
+		if it.Partner {
 			partner = append(partner, deferredDetail(it.ID, jobsczPostingURL(it.ID), it.Company))
 			continue
 		}
