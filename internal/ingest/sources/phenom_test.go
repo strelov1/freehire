@@ -136,6 +136,34 @@ func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 	}
 }
 
+// Boards outside the US often leave cityState empty and state the place in location, and the
+// country is a field of its own. Some boards write a US state there, which names no country.
+func TestPhenomReadsThePlaceAndTheCountry(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, location string
+		countries              []string
+	}{
+		{"place in location only", `"cityState":"","location":"Dubai, United Arab Emirates","country":"United Arab Emirates"`, "Dubai, United Arab Emirates", []string{"ae"}},
+		{"cityState wins", `"cityState":"Augusta, Georgia","location":"Augusta, Georgia, 30901","country":"United States of America"`, "Augusta, Georgia", []string{"us"}},
+		{"state for a country", `"cityState":"Valdosta, GA","location":"Valdosta, GA, Georgia","country":"Georgia"`, "Valdosta, GA", nil},
+		{"no place", `"cityState":null,"location":null,"country":null`, "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &phenomFake{
+				pages:   map[int]string{0: `{"refineSearch":{"totalHits":1,"data":{"jobs":[{"jobSeqNo":"S0","title":"Engineer",` + tc.fields + `}]}}}`},
+				details: map[string]string{"S0": phenomDetail("<p>body</p>")},
+			}
+			jobs, err := NewPhenom(fake).Fetch(context.Background(), phenomEntry)
+			if err != nil || len(jobs) != 1 {
+				t.Fatalf("Fetch = %d jobs, %v; want the one posting", len(jobs), err)
+			}
+			if jobs[0].Location != tc.location || !slices.Equal(jobs[0].Countries, tc.countries) {
+				t.Errorf("Location, Countries = %q, %v, want %q, %v", jobs[0].Location, jobs[0].Countries, tc.location, tc.countries)
+			}
+		})
+	}
+}
+
 // The listing serves nothing once from+size reaches 10,000, so a board stating more is read one
 // state at a time (selected_fields): each slice is under the window and is walked to its own
 // end. A posting listed in several states comes back once.
