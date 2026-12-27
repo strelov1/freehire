@@ -45,6 +45,7 @@ const duplicateSimilarity = 0.8
 
 var (
 	wordPattern    = regexp.MustCompile(`[\p{L}\p{N}][\p{L}\p{N}+#]*`)
+	namePattern    = regexp.MustCompile(`\b[A-Z]{1,2}&[A-Z]\b|` + wordPattern.String()) // "M&A" is one name, "AWS&Azure" two
 	numberPattern  = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 	sentenceBreak  = regexp.MustCompile(`[.!?;:•]+(?:\s+|$)|\n+|\s+[—–-]\s+`)
 	experiencePath = regexp.MustCompile(`^experience\[(\d+)\]`)
@@ -70,7 +71,7 @@ func factsOf(text string) facts {
 	for _, n := range numbersIn(text) {
 		f.numbers[n] = true
 	}
-	for _, s := range skilltag.Parse(text, skilltag.WithResumeAcronyms()) {
+	for _, s := range skilltag.Parse(text, skilltag.WithResumeAcronyms(), skilltag.WithSpellingsOnly()) {
 		f.skills[s] = true
 	}
 	return f
@@ -221,9 +222,11 @@ func (g grounds) allWords(s string) bool {
 	return true
 }
 
-// technology reports whether term is a spelling of a technology some source names.
+// technology reports whether term is a spelling of a technology some source names. One kind of a
+// craft is no spelling of another ("operational risk" of "market risk"), so both sides are read
+// with the spellings alone (WithSpellingsOnly) and only its own words prove a kind.
 func (g grounds) technology(term string) bool {
-	canon := skilltag.Canonicalize([]string{term}, skilltag.WithResumeAcronyms())
+	canon := skilltag.Canonicalize([]string{term}, skilltag.WithResumeAcronyms(), skilltag.WithSpellingsOnly())
 	return len(canon) == 1 && g.has(func(f facts) bool { return f.skills[canon[0]] })
 }
 
@@ -236,7 +239,7 @@ func namedWords(text string, prose bool) []string {
 	for _, leaf := range strings.Split(text, "\n") {
 		name := !prose && isName(leaf)
 		for _, sentence := range sentenceBreak.Split(leaf, -1) {
-			for i, w := range wordPattern.FindAllString(sentence, -1) {
+			for i, w := range namePattern.FindAllString(sentence, -1) {
 				if (i == 0 && !name) || w == "I" || !hasUpper(w) || isNumeric(w) {
 					continue
 				}

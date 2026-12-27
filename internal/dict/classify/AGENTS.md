@@ -57,6 +57,10 @@ Read [IT support is its own category](AGENT-REFERENCE.md#it-support-is-its-own-c
 
 Read [Product leadership closes the table](AGENT-REFERENCE.md#product-leadership-closes-the-table) before work involving this topic.
 
+## Finance and financial services
+
+Read [Finance and financial services](AGENT-REFERENCE.md#finance-and-financial-services) before work involving this topic.
+
 ## German compound heads
 
 Read [German compound heads](AGENT-REFERENCE.md#german-compound-heads) before work involving this topic.

@@ -22,8 +22,8 @@ import (
 var naukrigulfFixtures embed.FS
 
 // naukrigulfFake serves the live fixtures (fetched 2026-11-22 from the crawl host: the first
-// listing page trimmed to three postings, and each one's detail). Offset 0 is the listing; any
-// later offset answers an empty page, as the API does past the end.
+// listing page and its total trimmed to three postings, and each one's detail). Offset 0 is the
+// listing; any later offset answers an empty page, as the API does past the end.
 type naukrigulfFake struct {
 	listErr   error
 	detailErr error
@@ -55,7 +55,7 @@ func (f *naukrigulfFake) GetJSONWithHeaders(_ context.Context, u string, headers
 			return f.listErr
 		}
 		if !strings.HasSuffix(u, "Offset=0") {
-			return json.Unmarshal([]byte(`{"Jobs":[]}`), v)
+			return json.Unmarshal([]byte(`{"TotalJobsCount":"3","Jobs":[]}`), v)
 		}
 		return json.Unmarshal(naukrigulfFixture("list.json"), v)
 	case strings.Contains(u, "/spapi/jobs/"):
@@ -170,9 +170,11 @@ func TestNaukrigulfBoundsTheDetailsOneRunReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The listing is newest first, so the one posting read is the Finance Manager.
-	if len(jobs) != 1 || jobs[0].ExternalID != naukrigulfFinanceID {
-		t.Errorf("jobs = %+v, want only the newest posting", jobs)
+	// The listing is newest first, so the one posting read is the Finance Manager. The other keeps
+	// its identity: an Unreadable marker or none would withhold the close or age its stored row.
+	byID := jobsByID(jobs)
+	if len(jobs) != 2 || byID[naukrigulfFinanceID].Description == "" || !byID[naukrigulfProcurementID].Deferred {
+		t.Errorf("jobs = %+v, want the newest posting read and the other deferred", jobs)
 	}
 }
 
@@ -200,6 +202,76 @@ func TestNaukrigulfAnUnreadableListingFailsTheCrawl(t *testing.T) {
 	f := &naukrigulfFake{listErr: &StatusError{Method: "GET", Code: 403, URL: "x"}}
 	if _, err := newTestNaukrigulf(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a listing that cannot be read must fail the crawl")
+	}
+}
+
+// The sweep closes whatever a finished crawl did not see, so a list the walk could not read to its
+// end must fail the crawl instead of passing for a smaller catalogue.
+func TestNaukrigulfFailsOnAListingItCannotFinish(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		listed  int // how many postings the pages name before the first empty one
+		total   int // how many those pages state
+		atEnd   int // how many the empty page states
+		wantErr bool
+	}{
+		{"the stated total", 490, 490, 490, false},
+		{"a few postings gone during the walk", 490, 515, 490, false},
+		{"an empty page short of the total", 490, 516, 516, true},
+		{"an empty page that takes the total back", 490, 516, 490, true},
+		{"no total", 490, 0, 0, true},
+		{"past the last offset the API serves", naukrigulfMaxOffset * 2, naukrigulfMaxOffset, naukrigulfMaxOffset, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestNaukrigulf(&naukrigulfFake{})
+			s.http = headerJSONFunc(func(_ context.Context, u string, _ map[string]string, v any) error {
+				var limit, offset int
+				if _, err := fmt.Sscanf(u, naukrigulfSearchURL, &limit, &offset); err != nil {
+					return err
+				}
+				var rows []string
+				for id := offset; id < min(offset+limit, tc.listed); id++ {
+					rows = append(rows, fmt.Sprintf(`{"Job":{"JobId":"%d","Designation":"HVAC Technician","Company":{"Name":"Acme"}}}`, id))
+				}
+				total := tc.total
+				if len(rows) == 0 {
+					total = tc.atEnd
+				}
+				return json.Unmarshal(fmt.Appendf(nil, `{"TotalJobsCount":"%d","Jobs":[%s]}`, total, strings.Join(rows, ",")), v)
+			})
+			jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want an error: %v", err, tc.wantErr)
+			}
+			if !tc.wantErr && len(jobs) != tc.listed {
+				t.Errorf("got %d postings, want the %d listed", len(jobs), tc.listed)
+			}
+		})
+	}
+}
+
+// A row without a title or an employer cannot be stored, but the site still lists the posting, so
+// its identity must keep a stored one open. An anonymous row keeps nothing open.
+func TestNaukrigulfKeepsTheIdentityOfARowItCannotStore(t *testing.T) {
+	s := newTestNaukrigulf(&naukrigulfFake{})
+	s.http = headerJSONFunc(func(_ context.Context, u string, _ map[string]string, v any) error {
+		if !strings.HasSuffix(u, "Offset=0") {
+			return json.Unmarshal([]byte(`{"TotalJobsCount":"4","Jobs":[]}`), v)
+		}
+		return json.Unmarshal([]byte(`{"TotalJobsCount":"4","Jobs":[
+			{"Job":{"JobId":"1","Designation":"HVAC Technician","Company":{"Name":"Acme"}}},
+			{"Job":{"JobId":"2","Designation":" ","Company":{"Name":"Acme"}}},
+			{"Job":{"JobId":"3","Designation":"HVAC Technician","Company":{"Name":""}}},
+			{"Job":{"JobId":"4","Designation":"HVAC Technician","Company":{"Name":"Confidential Company"}}}
+		]}`), v)
+	})
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := jobsByID(jobs)
+	if len(jobs) != 3 || !byID["1"].SeenRefresh || !byID["2"].Deferred || !byID["3"].Deferred {
+		t.Errorf("jobs = %+v, want a refresh of 1 and the identities of 2 and 3", jobs)
 	}
 }
 
