@@ -27801,7 +27801,11 @@ func (s *ResolveJobReportOK) SetData(val JobReport) {
 
 // Ref: #/components/schemas/ResolveJobReportRequest
 type ResolveJobReportRequest struct {
-	CloseJob       OptBool   `json:"close_job"`
+	// Close the job. Its page stays and links to the source, and a crawl that lists it again reopens it.
+	CloseJob OptBool `json:"close_job"`
+	// Remove a scam for good: no page, no link to the source, and no crawl brings it back. Wins over
+	// `close_job`.
+	RemoveJob      OptBool   `json:"remove_job"`
 	Note           OptString `json:"note"`
 	NotifyReporter OptBool   `json:"notify_reporter"`
 }
@@ -27809,6 +27813,11 @@ type ResolveJobReportRequest struct {
 // GetCloseJob returns the value of CloseJob.
 func (s *ResolveJobReportRequest) GetCloseJob() OptBool {
 	return s.CloseJob
+}
+
+// GetRemoveJob returns the value of RemoveJob.
+func (s *ResolveJobReportRequest) GetRemoveJob() OptBool {
+	return s.RemoveJob
 }
 
 // GetNote returns the value of Note.
@@ -27824,6 +27833,11 @@ func (s *ResolveJobReportRequest) GetNotifyReporter() OptBool {
 // SetCloseJob sets the value of CloseJob.
 func (s *ResolveJobReportRequest) SetCloseJob(val OptBool) {
 	s.CloseJob = val
+}
+
+// SetRemoveJob sets the value of RemoveJob.
+func (s *ResolveJobReportRequest) SetRemoveJob(val OptBool) {
+	s.RemoveJob = val
 }
 
 // SetNote sets the value of Note.

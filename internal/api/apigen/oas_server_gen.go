@@ -1150,7 +1150,7 @@ type Handler interface {
 	GetProfile(ctx context.Context) (*GetProfileOK, error)
 	// GetResume implements getResume operation.
 	//
-	// Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries the
+	// Unconfigured storage or no résumé is a normal state, answered with `200`. `structured` carries the
 	// read-only structured résumé, or null when none is current.
 	//
 	// GET /me/resume
@@ -1567,7 +1567,8 @@ type Handler interface {
 	ListCompanyFeedback(ctx context.Context, params ListCompanyFeedbackParams) (*CompanyFeedbackPage, error)
 	// ListConversationMessages implements listConversationMessages operation.
 	//
-	// The messages after the given id, oldest first. Params that do not read fall back to their defaults.
+	// The messages after the given id, oldest first. An empty `limit` is the default; any other that is
+	// not a whole number of at least 1 is refused with 400. An `after` that does not read is 0.
 	//
 	// GET /me/conversations/{id}/messages
 	ListConversationMessages(ctx context.Context, params ListConversationMessagesParams) (*ListConversationMessagesOK, error)

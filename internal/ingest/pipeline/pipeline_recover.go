@@ -3,7 +3,8 @@ package pipeline
 import (
 	"context"
 	"log"
-	"sort"
+	"maps"
+	"slices"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
@@ -34,7 +35,8 @@ func (r Runner) recoverProviders(ctx context.Context, entries []sources.CompanyE
 		return handled
 	}
 	byProvider := entriesByProvider(entries)
-	for _, provider := range sortedProviders(byProvider) {
+	// Sorted, so recovery probes (and tests) are order-stable.
+	for _, provider := range slices.Sorted(maps.Keys(byProvider)) {
 		src, ok := r.Registry[provider]
 		if !ok {
 			continue
@@ -124,15 +126,4 @@ func entriesByProvider(entries []sources.CompanyEntry) map[string]map[entryKey]s
 		boards[entryKey{e.Board, e.Region}] = e
 	}
 	return byProvider
-}
-
-// sortedProviders returns the run's providers deterministically, so recovery probes (and
-// tests) are order-stable.
-func sortedProviders(byProvider map[string]map[entryKey]sources.CompanyEntry) []string {
-	providers := make([]string, 0, len(byProvider))
-	for p := range byProvider {
-		providers = append(providers, p)
-	}
-	sort.Strings(providers)
-	return providers
 }

@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/worker"
@@ -51,7 +52,7 @@ func run() int {
 	}
 	defer cleanup()
 
-	from := splitList(*requested)
+	from := config.SplitCSV(*requested)
 	if len(from) == 0 {
 		log.Printf("harvest-orphans: no aggregators requested")
 		return 2
@@ -117,17 +118,6 @@ func run() int {
 // absent and its postings would read as first-party coverage.
 func allAggregatorProviders() []string {
 	return sources.AggregatorProviders(sources.Taxonomy())
-}
-
-// splitList parses a comma-separated flag, dropping blanks so a trailing comma is harmless.
-func splitList(s string) []string {
-	var out []string
-	for _, p := range strings.Split(s, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // notIn returns the members of want absent from have; a misspelt source would otherwise select

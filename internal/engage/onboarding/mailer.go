@@ -13,7 +13,6 @@ import (
 	"context"
 	"fmt"
 	"html/template"
-	"strings"
 
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
@@ -41,27 +40,19 @@ const (
 	repoURL = "https://github.com/strelov1/freehire"
 	// storeURL is the extension's Chrome Web Store listing. A mistyped id is a live page for
 	// somebody else's extension, not a 404.
-	storeURL    = "https://chromewebstore.google.com/detail/freehire/ijfaechijopdlikalojadpojmpilplnj"
-	firefoxURL  = "https://addons.mozilla.org/firefox/addon/freehire/"
-	linkedInURL = "https://www.linkedin.com/in/istrelov/"
+	storeURL   = "https://chromewebstore.google.com/detail/freehire/ijfaechijopdlikalojadpojmpilplnj"
+	firefoxURL = "https://addons.mozilla.org/firefox/addon/freehire/"
 )
 
 // Mailer renders and sends the sequence.
 type Mailer struct {
 	*foundermail.Mailer
-	baseURL string
-	layout  *mailtpl.Layout
 }
 
 // NewMailer builds a Mailer. from is the verified sending address; replyTo is the human
 // inbox that answers. A blank replyTo is a configuration error the caller must catch.
 func NewMailer(sender emailnotify.Sender, from, replyTo, baseURL string, links *emailprefs.Links) *Mailer {
-	base := strings.TrimRight(baseURL, "/")
-	return &Mailer{
-		Mailer:  foundermail.New(sender, from, replyTo, links),
-		baseURL: base,
-		layout:  mailtpl.New(base),
-	}
+	return &Mailer{foundermail.New(sender, from, replyTo, baseURL, links)}
 }
 
 // Send delivers one step to one recipient.
@@ -74,14 +65,7 @@ func (m *Mailer) Send(ctx context.Context, step Step, userID int64, to string) e
 	if err != nil {
 		return err
 	}
-	return m.Mailer.Send(ctx, to, unsubscribe, emailnotify.Message{
-		Subject: mail.subject, HTML: mail.html, Text: mail.text,
-	})
-}
-
-// rendered is one mail's three parts.
-type rendered struct {
-	subject, html, text string
+	return m.Mailer.Send(ctx, to, unsubscribe, mail)
 }
 
 // content is what the body templates render from: every URL a letter points at.
@@ -96,7 +80,6 @@ type content struct {
 	StoreURL          string
 	FirefoxURL        string
 	ScreeningURL      string
-	GitHubIcon        string
 	ChromeIcon        string
 	DiscordIcon       string
 	LinkedInIcon      string
@@ -106,47 +89,46 @@ type content struct {
 	LinkedInURL       string
 }
 
-func (m *Mailer) render(step Step, unsubscribe string) (rendered, error) {
+func (m *Mailer) render(step Step, unsubscribe string) (emailnotify.Message, error) {
 	spec, ok := specs[step]
 	if !ok {
-		return rendered{}, fmt.Errorf("onboarding: unknown step %q", step)
+		return emailnotify.Message{}, fmt.Errorf("onboarding: unknown step %q", step)
 	}
 
 	var body bytes.Buffer
 	if err := spec.body.Execute(&body, m.content()); err != nil {
-		return rendered{}, fmt.Errorf("onboarding: rendering %s: %w", step, err)
+		return emailnotify.Message{}, fmt.Errorf("onboarding: rendering %s: %w", step, err)
 	}
 
-	html := m.layout.Render(mailtpl.Body{
+	html := m.Layout.Render(mailtpl.Body{
 		Preheader:      spec.preheader,
 		Heading:        spec.heading,
 		Content:        template.HTML(body.String()), //nolint:gosec // trusted templates over package constants; no user data reaches them
 		Footer:         "You’re getting this because you signed up for freehire.",
 		UnsubscribeURL: unsubscribe,
 	})
-	text := spec.text(m.baseURL) + emailprefs.TextFooter(unsubscribe)
-	return rendered{subject: spec.subject, html: html, text: text}, nil
+	text := spec.text(m.BaseURL) + emailprefs.TextFooter(unsubscribe)
+	return emailnotify.Message{Subject: spec.subject, HTML: html, Text: text}, nil
 }
 
 func (m *Mailer) content() content {
 	return content{
-		AlertsURL:         m.baseURL + "/my/notifications?utm_source=email&utm_medium=email",
-		AdvancedSearchURL: m.baseURL + "/features/advanced-search?utm_source=email&utm_medium=email",
-		ExtensionURL:      m.baseURL + "/features/extension?utm_source=email&utm_medium=email",
-		TailorURL:         m.baseURL + "/features/tailor?utm_source=email&utm_medium=email",
-		BuddiesURL:        m.baseURL + "/features/interview-buddies?utm_source=email&utm_medium=email",
-		BuddiesDemoURL:    m.baseURL + "/email-buddies-demo.gif",
-		PricingURL:        m.baseURL + "/pricing?utm_source=email&utm_medium=email",
+		AlertsURL:         m.BaseURL + "/my/notifications?utm_source=email&utm_medium=email",
+		AdvancedSearchURL: m.BaseURL + "/features/advanced-search?utm_source=email&utm_medium=email",
+		ExtensionURL:      m.BaseURL + "/features/extension?utm_source=email&utm_medium=email",
+		TailorURL:         m.BaseURL + "/features/tailor?utm_source=email&utm_medium=email",
+		BuddiesURL:        m.BaseURL + "/features/interview-buddies?utm_source=email&utm_medium=email",
+		BuddiesDemoURL:    m.BaseURL + "/email-buddies-demo.gif",
+		PricingURL:        m.BaseURL + "/pricing?utm_source=email&utm_medium=email",
 		StoreURL:          storeURL,
 		FirefoxURL:        firefoxURL,
-		ScreeningURL:      m.baseURL + "/my/profile/screening?utm_source=email&utm_medium=email",
-		GitHubIcon:        m.baseURL + "/email-icon-github.png",
-		ChromeIcon:        m.baseURL + "/email-icon-chrome.png",
-		DiscordIcon:       m.baseURL + "/email-icon-discord.png",
-		LinkedInIcon:      m.baseURL + "/email-icon-linkedin.png",
-		PortraitURL:       m.baseURL + "/ilya.jpg",
+		ScreeningURL:      m.BaseURL + "/my/profile/screening?utm_source=email&utm_medium=email",
+		ChromeIcon:        m.BaseURL + "/email-icon-chrome.png",
+		DiscordIcon:       m.BaseURL + "/email-icon-discord.png",
+		LinkedInIcon:      m.BaseURL + "/email-icon-linkedin.png",
+		PortraitURL:       m.BaseURL + "/ilya.jpg",
 		RepoURL:           repoURL,
 		DiscordURL:        mailtpl.DiscordURL,
-		LinkedInURL:       linkedInURL,
+		LinkedInURL:       mailtpl.LinkedInURL,
 	}
 }

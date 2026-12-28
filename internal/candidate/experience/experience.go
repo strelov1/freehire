@@ -146,7 +146,7 @@ func (a *Atom) Sanitize() {
 	a.Claim = llm.TrimTruncateRunes(a.Claim, maxClaimRunes)
 	a.Context = llm.TrimTruncateRunes(a.Context, maxContextRunes)
 	a.SourceRef = llm.TrimTruncateRunes(a.SourceRef, maxShortRunes)
-	a.Metrics = orEmpty(llm.Limit(llm.NonEmpty(mapStrings(a.Metrics, maxShortRunes)), maxMetrics))
+	a.Metrics = orEmpty(llm.Limit(llm.NonEmpty(llm.MapStrings(a.Metrics, maxShortRunes)), maxMetrics))
 	a.Skills = orEmpty(llm.Limit(skilltag.Canonicalize(a.Skills, skilltag.WithResumeAcronyms()), maxSkills))
 }
 
@@ -208,15 +208,6 @@ func ClaimKey(claim string) string {
 }
 
 // --- small helpers (mirror internal/candidate/cv) ---
-
-// mapStrings clips each string to max runes.
-func mapStrings(in []string, max int) []string {
-	out := make([]string, len(in))
-	for i, v := range in {
-		out[i] = llm.TrimTruncateRunes(v, max)
-	}
-	return out
-}
 
 // orEmpty turns a nil slice into an empty one. The array columns are NOT NULL, and pgx
 // sends a nil slice as SQL NULL — a column DEFAULT does not apply to an explicitly-passed

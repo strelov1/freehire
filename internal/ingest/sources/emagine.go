@@ -133,13 +133,7 @@ func (s emagine) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	for _, a := range ads {
-		if job, ok := a.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(ads, emagineAd.toJob), nil
 }
 
 // FetchNew is the hydrating crawl: it pages the same listing but fetches a posting's detail only

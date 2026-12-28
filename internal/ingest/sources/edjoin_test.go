@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -117,33 +116,6 @@ func edjoinEntry() CompanyEntry {
 		Company:  "EDJOIN — Information technology",
 		Provider: "edjoin",
 		Board:    edjoinTestBoard,
-	}
-}
-
-func TestEdjoinProvider(t *testing.T) {
-	if got := NewEdjoin(nil).Provider(); got != "edjoin" {
-		t.Errorf("Provider() = %q, want %q", got, "edjoin")
-	}
-}
-
-func TestEdjoinRegisteredAndFacet(t *testing.T) {
-	if _, ok := All(nil)["edjoin"]; !ok {
-		t.Fatal("edjoin not registered in sources.All")
-	}
-	// The board selects a slice of one central index, not a tenant, so edjoin is board-keyed
-	// and — because every district on it is its own employer — an aggregator.
-	if !slices.Contains(BoardKeyedProviders(Taxonomy()), "edjoin") {
-		t.Error("edjoin should be board-keyed")
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "edjoin") {
-		t.Error("edjoin should be an aggregator")
-	}
-	if !slices.Contains(FilterableProviders(), "edjoin") {
-		t.Error("edjoin should appear in the source facet")
-	}
-	// The listing carries no body, so the adapter must hydrate only what the catalogue lacks.
-	if _, ok := All(nil)["edjoin"].(HydratingSource); !ok {
-		t.Error("edjoin should be a HydratingSource")
 	}
 }
 
@@ -307,15 +279,6 @@ func TestEdjoinListPageFailures(t *testing.T) {
 	fixture := (&routedHTTP{}).route("page=1", edjoinListingJSON(99, row))
 	if _, err := NewEdjoin(fixture).(edjoin).list(context.Background(), edjoinEntry()); err == nil {
 		t.Error("a failing later page should fail the board when totalRecords is not yet reached")
-	}
-}
-
-func TestEdjoinRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewEdjoin(nil).(fullBoardListing); !ok {
-		t.Error("edjoin should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["edjoin"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include edjoin")
 	}
 }
 

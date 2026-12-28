@@ -42,28 +42,6 @@ func (f *teamexHTTP) PostJSON(_ context.Context, url string, _, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestTeamexProvider(t *testing.T) {
-	if got := NewTeamex(nil).Provider(); got != "teamex" {
-		t.Errorf("Provider() = %q, want %q", got, "teamex")
-	}
-}
-
-func TestTeamexRegisteredInAllBoardlessAggregator(t *testing.T) {
-	s, ok := All(nil)["teamex"]
-	if !ok {
-		t.Fatal(`All(nil)["teamex"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("teamex should be boardless (one global feed, no board id)")
-	}
-	if _, isAggregator := s.(aggregator); !isAggregator {
-		t.Error("teamex should be an aggregator (many employers behind one marketplace)")
-	}
-	if !slices.Contains(FilterableProviders(), "teamex") {
-		t.Error("FilterableProviders() should include the teamex aggregator")
-	}
-}
-
 func TestTeamexFetchMapsJob(t *testing.T) {
 	fake := &teamexHTTP{pages: map[int]string{1: `{"data":{"paging":{"totalCount":1},"data":[
 		{"sequenceId":1506,"title":"Senior Full-Stack Engineer","isActive":true,"isAnonymous":false,

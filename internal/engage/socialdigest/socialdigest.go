@@ -69,8 +69,8 @@ type Posting struct {
 
 // Digest is a finished list, ready to publish. Empty Items is a quiet day, not a failure.
 type Digest struct {
-	// Day is the day the digest describes, not the day it is sent: it is a completed day, and
-	// LatestViewDay excludes the rollup's stub of the day in progress.
+	// Day is the day the digest describes, not the day it is sent: a finished day, see
+	// Repository.LatestViewDay.
 	Day   time.Time
 	Items []Posting
 	// Theme is the top this list actually is (ThemeMostViewed on a thin day). Publishers read
@@ -101,11 +101,11 @@ type Publisher interface {
 // Repository is the storage socialdigest needs, an interface so the rules can be tested with a
 // fake; the queries are covered by integration tests.
 type Repository interface {
-	// LatestViewDay reports the freshest completed day the view rollup holds. The bool is false
+	// LatestViewDay reports the freshest finished day the view rollup holds. The bool is false
 	// when there is none: a broken pipeline, not an empty day.
 	//
-	// Completed, not merely freshest: cmd/rollup-views leaves a stub of the day in progress,
-	// and a digest built from it would report a quiet day. See the query's comment.
+	// Finished, not merely freshest: cmd/rollup-views leaves a stub of the day after it,
+	// and a digest built from that would report a quiet day. See the query's comment.
 	LatestViewDay(ctx context.Context) (time.Time, bool, error)
 
 	// TopPageViewed returns the day's eligible postings ranked by page views, most

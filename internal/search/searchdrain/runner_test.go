@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -33,11 +34,6 @@ type fakeStore struct {
 	completed       []int64   // all job ids Complete'd
 	failCalls       []failCall
 	attempts        map[int64]int // outbox id -> attempts so far
-
-	reapDeadline time.Time
-	reapCalls    []int // max_rows per Reap call
-	reaped       int64 // rows Reap reports removed
-	reapErr      error
 }
 
 type failCall struct {
@@ -87,7 +83,10 @@ func (s *fakeStore) Jobs(_ context.Context, ids []int64) ([]db.Job, error) {
 	return out, nil
 }
 
-func (s *fakeStore) Complete(_ context.Context, entries []Claimed) error {
+func (s *fakeStore) Complete(ctx context.Context, entries []Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ids []int64
@@ -108,14 +107,6 @@ func (s *fakeStore) Fail(_ context.Context, outboxID int64, msg string, maxAttem
 	s.failCalls = append(s.failCalls, failCall{outboxID, maxAttempts, msg})
 	s.attempts[outboxID]++
 	return s.attempts[outboxID] >= maxAttempts, nil
-}
-
-func (s *fakeStore) Reap(ctx context.Context, maxRows int) (int64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.reapDeadline, _ = ctx.Deadline()
-	s.reapCalls = append(s.reapCalls, maxRows)
-	return s.reaped, s.reapErr
 }
 
 // fakeIndexer records IndexBatch calls. batchFails makes any multi-job IndexBatch
@@ -148,7 +139,13 @@ type fakeIndexer struct {
 
 func newFakeIndexer() *fakeIndexer { return &fakeIndexer{indexErr: map[int64]error{}} }
 
-func (ix *fakeIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+// IndexBatch accepts every wave and fails it, if at all, when it is waited for: that is how the
+// engine reports a document it rejects.
+func (ix *fakeIndexer) IndexBatch(_ context.Context, jobs []db.Job) (Wait, error) {
+	return func(ctx context.Context) error { return ix.apply(ctx, jobs) }, nil
+}
+
+func (ix *fakeIndexer) apply(ctx context.Context, jobs []db.Job) error {
 	ix.mu.Lock()
 	ids := make([]int64, len(jobs))
 	for i, j := range jobs {
@@ -199,15 +196,6 @@ func seed(s *fakeStore, ids ...int64) {
 		s.jobs[id] = db.Job{ID: id}
 		s.pending = append(s.pending, Claimed{OutboxID: id * 10, JobID: id})
 	}
-}
-
-func has(ids []int64, id int64) bool {
-	for _, x := range ids {
-		if x == id {
-			return true
-		}
-	}
-	return false
 }
 
 func TestRunnerBatchesOneWaveIntoOneIndexCall(t *testing.T) {
@@ -288,7 +276,7 @@ func TestRunnerFallsBackToPerItemOnBatchFailure(t *testing.T) {
 	if stats.Indexed != 2 || stats.Failed != 1 {
 		t.Fatalf("stats = %+v, want indexed=2 failed=1 (only the poison job fails)", stats)
 	}
-	if !has(ix.indexed, 1) || !has(ix.indexed, 3) {
+	if !slices.Contains(ix.indexed, 1) || !slices.Contains(ix.indexed, 3) {
 		t.Errorf("indexed = %v, want jobs 1 and 3 to survive the poison job", ix.indexed)
 	}
 	if len(store.failCalls) != 1 || store.failCalls[0].outboxID != 20 {

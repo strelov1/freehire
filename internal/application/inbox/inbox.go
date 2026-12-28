@@ -21,6 +21,7 @@ import (
 	"github.com/strelov1/freehire/internal/application/mailclassify"
 	"github.com/strelov1/freehire/internal/application/maillink"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // Queries is the slice of the store this package reaches.
@@ -63,21 +64,10 @@ type Service struct {
 	ingest Ingester
 }
 
-// Option configures a Service at construction.
-type Option func(*Service)
-
-// WithIngester attaches the harness-push writer. Without it Ingest reports itself unavailable.
-func WithIngester(i Ingester) Option { return func(s *Service) { s.ingest = i } }
-
-// New builds the service. apps may be nil in a caller that never records an
-// application from mail; RecordApplication then reports itself unavailable rather
-// than panicking.
-func New(q Queries, apps Applications, opts ...Option) *Service {
-	s := &Service{q: q, apps: apps}
-	for _, opt := range opts {
-		opt(s)
-	}
-	return s
+// New builds the service. apps may be nil in a caller that never records an application from
+// mail, and ingest in one that never takes a harness push.
+func New(q Queries, apps Applications, ingest Ingester) *Service {
+	return &Service{q: q, apps: apps, ingest: ingest}
 }
 
 // The link states partition the mailbox: every live message is in exactly one, so their counts
@@ -102,9 +92,6 @@ var ErrNotFound = errors.New("not found")
 // ErrPendingSuggestion refuses to record an application over an unanswered matcher proposal,
 // which would leave the link's provenance ambiguous.
 var ErrPendingSuggestion = errors.New("the message carries a pending suggestion; confirm or reject it first")
-
-// ErrUnavailable is an operation whose collaborator was not wired up.
-var ErrUnavailable = errors.New("unavailable")
 
 // ErrSlugRequired names the one argument that cannot be defaulted: which
 // application the message belongs to.
@@ -245,13 +232,13 @@ func (s *Service) Search(ctx context.Context, userID int64, q Query) (Page, erro
 			ID: r.ID, Source: r.Source, ExternalID: r.ExternalID, Direction: r.Direction, ThreadID: r.ThreadID, ToAddrs: r.ToAddrs, CcAddrs: r.CcAddrs,
 			FromAddr: r.FromAddr, FromName: r.FromName, Subject: r.Subject,
 			Snippet: r.Snippet, ReceivedAt: r.ReceivedAt.Time, Read: r.Read,
-			StatusSignal:     pgStr(r.StatusSignal),
-			LinkSource:       pgStr(r.LinkSource),
+			StatusSignal:     pgconv.TextString(r.StatusSignal),
+			LinkSource:       pgconv.TextString(r.LinkSource),
 			LinkState:        linkState(r.JobID, r.SuggestedJobID),
-			LinkedSlug:       pgStr(r.LinkedSlug),
+			LinkedSlug:       pgconv.TextString(r.LinkedSlug),
 			LinkedCompany:    r.LinkedCompany,
-			SuggestedSlug:    pgStr(r.SuggestedSlug),
-			SuggestedCompany: pgStr(r.SuggestedCompany),
+			SuggestedSlug:    pgconv.TextString(r.SuggestedSlug),
+			SuggestedCompany: pgconv.TextString(r.SuggestedCompany),
 		}
 		if q.WithBody {
 			// The same body the classification worker reads, so the two judgments cannot drift.
@@ -275,13 +262,13 @@ func (s *Service) Get(ctx context.Context, userID, id int64) (Message, error) {
 		FromAddr: row.FromAddr, FromName: row.FromName, Subject: row.Subject,
 		BodyText: row.BodyText, BodyHTML: row.BodyHtml,
 		ReceivedAt: row.ReceivedAt.Time, Read: row.Read,
-		StatusSignal:     pgStr(row.StatusSignal),
-		LinkSource:       pgStr(row.LinkSource),
+		StatusSignal:     pgconv.TextString(row.StatusSignal),
+		LinkSource:       pgconv.TextString(row.LinkSource),
 		LinkState:        linkState(row.JobID, row.SuggestedJobID),
-		LinkedSlug:       pgStr(row.LinkedSlug),
+		LinkedSlug:       pgconv.TextString(row.LinkedSlug),
 		LinkedCompany:    row.LinkedCompany,
-		SuggestedSlug:    pgStr(row.SuggestedSlug),
-		SuggestedCompany: pgStr(row.SuggestedCompany),
+		SuggestedSlug:    pgconv.TextString(row.SuggestedSlug),
+		SuggestedCompany: pgconv.TextString(row.SuggestedCompany),
 	}, nil
 }
 
@@ -317,12 +304,4 @@ func linkState(job, suggested pgtype.Int8) string {
 	default:
 		return LinkStateUnlinked
 	}
-}
-
-// pgStr unwraps a nullable text column to a plain string ("" when NULL).
-func pgStr(t pgtype.Text) string {
-	if t.Valid {
-		return t.String
-	}
-	return ""
 }

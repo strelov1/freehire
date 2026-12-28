@@ -17,6 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // seedOAuthCode inserts one pending authorization code. A negative issuedVersion
@@ -50,7 +52,7 @@ func TestOAuthCodeGenerationLatch(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedAPIKeyUser(t, pool, "oauth-gen-alice@example.test")
+	alice := testdb.VerifiedUser(t, pool, "oauth-gen-alice@example.test")
 	if _, err := q.RegisterOAuthClient(ctx, RegisterOAuthClientParams{
 		ClientID:     "client-gen-1",
 		ClientName:   "Test MCP Client",

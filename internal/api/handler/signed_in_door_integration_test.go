@@ -15,6 +15,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // TestSignedInDoor_RealCredentials runs the door behind the real key gate against real
@@ -25,10 +26,7 @@ func TestSignedInDoor_RealCredentials(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('door@example.test', true) RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "door@example.test")
 	queries := db.New(pool)
 	h := &authHandlers{queries: queries}
 	never := pgtype.Timestamptz{}

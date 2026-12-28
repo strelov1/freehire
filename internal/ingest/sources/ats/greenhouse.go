@@ -401,10 +401,10 @@ func greenhouseMetadataEmploymentType(metadata []GreenhouseMetadataField) string
 }
 
 // greenhouseEmploymentType maps the "Employment Type" field's free-text value (e.g.
-// "Full-time", "Part-Time", "1099 Contractor") onto the freehire vocabulary via
-// keyword containment — the same style as leverEmploymentType, since the field is
-// employer-typed free text, not a fixed enum. "" for an unrecognized value, so the
-// description parser decides rather than a guess here.
+// "Full-time", "Part-Time", "1099 Contractor") and Lever's per-company commitment label
+// ("Regular Full-Time") onto the freehire vocabulary via keyword containment, in priority
+// order: both are employer-typed free text, not a fixed enum. "" for an unrecognized or
+// ambiguous value ("Variable Hour"), so the description parser decides rather than a guess here.
 func greenhouseEmploymentType(value string) string {
 	v := strings.ToLower(value)
 	switch {

@@ -28,18 +28,6 @@ func (remoteYeah) Match(u *url.URL) bool {
 		strings.TrimPrefix(u.Path, "/jobs/") != ""
 }
 
-// remoteYeahPosting selects the JobPosting ld+json fields RemoteYeah publishes.
-type remoteYeahPosting struct {
-	Title              string `json:"title"`
-	Description        string `json:"description"`
-	DatePosted         string `json:"datePosted"`
-	JobLocationType    string `json:"jobLocationType"`
-	HiringOrganization struct {
-		Name string `json:"name"`
-	} `json:"hiringOrganization"`
-	BaseSalary monetaryAmount `json:"baseSalary"`
-}
-
 // Resolve fetches the job page and parses its JobPosting ld+json. The slug from the link
 // path is the id; the page carries no native identifier.
 func (r remoteYeah) Resolve(ctx context.Context, raw string) (sources.Job, bool, error) {
@@ -62,7 +50,7 @@ func (r remoteYeah) Resolve(ctx context.Context, raw string) (sources.Job, bool,
 	if fu, err := url.Parse(final); err != nil || host(fu) != "remoteyeah.com" {
 		return sources.Job{}, false, fmt.Errorf("linksource: remoteyeah link resolved to unexpected host %q", final)
 	}
-	var p remoteYeahPosting
+	var p salariedPosting
 	if !sources.LDJobPosting(node, &p) {
 		return sources.Job{}, false, fmt.Errorf("linksource: remoteyeah job %s has no JobPosting ld+json", slug)
 	}

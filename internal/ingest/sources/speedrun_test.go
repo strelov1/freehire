@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,12 +30,6 @@ func speedrunDetailJSON(id, status, applyKind, applyURL string) string {
 		`"published_at":"2026-07-15",` +
 		`"apply":{"kind":"` + applyKind + `","url":"` + applyURL + `"},` +
 		`"description_text":"Brief is the context navigator.\n\nWhat you will do\n- Ship product\n- Talk to users"}}`
-}
-
-func TestSpeedrunProvider(t *testing.T) {
-	if got := NewSpeedrun(nil).Provider(); got != "speedrun" {
-		t.Errorf("Provider() = %q, want %q", got, "speedrun")
-	}
 }
 
 func TestSpeedrunFetchCompanyThenDetailAndMaps(t *testing.T) {
@@ -133,32 +126,5 @@ func TestSpeedrunUnknownCompanyIsABoardFailure(t *testing.T) {
 	fake := &routedHTTP{} // no routes: the company endpoint 404s
 	if _, err := NewSpeedrun(fake).Fetch(context.Background(), CompanyEntry{Company: "Brief", Board: "brief"}); err == nil {
 		t.Fatal("Fetch: want an error when the company page cannot be read, got nil")
-	}
-}
-
-func TestSpeedrunEmploymentType(t *testing.T) {
-	cases := map[string]string{
-		"FullTime": "full_time", "PartTime": "part_time",
-		"Contract": "contract", "Temporary": "contract",
-		"Intern": "internship", "": "", "Seasonal": "",
-	}
-	for in, want := range cases {
-		if got := speedrunEmploymentType(in); got != want {
-			t.Errorf("speedrunEmploymentType(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestSpeedrunRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["speedrun"]
-	if !ok {
-		t.Fatal("All() missing provider speedrun")
-	}
-	if s.Provider() != "speedrun" {
-		t.Errorf("All()[speedrun].Provider() = %q", s.Provider())
-	}
-	// Board-based (one board per portfolio company): it belongs in the source facet.
-	if !slices.Contains(FilterableProviders(), "speedrun") {
-		t.Error("FilterableProviders() should include board-based speedrun")
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/job/job"
@@ -120,6 +121,9 @@ func (in CreateInput) Validate() error {
 	if strings.TrimSpace(in.Company) == "" {
 		return fmt.Errorf("%w: company is required", ErrInvalid)
 	}
+	if err := CheckLocation(in.Location); err != nil {
+		return err
+	}
 	if minted {
 		return nil
 	}
@@ -151,6 +155,18 @@ func (p UpdatePatch) validate() error {
 	}
 	if p.Company != nil && strings.TrimSpace(*p.Company) == "" {
 		return fmt.Errorf("%w: company must not be empty", ErrInvalid)
+	}
+	return CheckLocation(stringOr(p.Location, ""))
+}
+
+// MaxLocation is the longest location, in characters, a person may give a posting: twice what the names
+// of all 27 EU countries take.
+const MaxLocation = 500
+
+// CheckLocation refuses a location over MaxLocation.
+func CheckLocation(location string) error {
+	if utf8.RuneCountInString(location) > MaxLocation {
+		return fmt.Errorf("%w: location takes at most %d characters", ErrInvalid, MaxLocation)
 	}
 	return nil
 }

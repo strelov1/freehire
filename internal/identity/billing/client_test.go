@@ -18,6 +18,7 @@ const subscriptionsBody = `{
       "id": "sub_1",
       "status": "active",
       "cancel_at": null,
+      "latest_invoice": { "id": "in_1", "status": "open", "billing_reason": "subscription_cycle" },
       "items": { "data": [ { "id": "si_1", "current_period_end": 1790812800, "price": { "id": "price_pro_monthly" } } ] }
     }
   ]
@@ -35,7 +36,8 @@ func testClient(t *testing.T, h http.HandlerFunc) *client {
 func TestClientSubscriberState(t *testing.T) {
 	var gotPath, gotQuery, gotAuth string
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotQuery, gotAuth = r.URL.Path, r.URL.RawQuery, r.Header.Get("Authorization")
+		gotPath, gotAuth = r.URL.Path, r.Header.Get("Authorization")
+		gotQuery, _ = url.QueryUnescape(r.URL.RawQuery)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(subscriptionsBody))
 	})
@@ -53,7 +55,10 @@ func TestClientSubscriberState(t *testing.T) {
 	}
 	// status=all on purpose: filtering server-side would split the entitling rule between a
 	// query parameter and entitlingStatuses.
-	for _, want := range []string{"customer=cus_9", "status=all", "expand"} {
+	for _, want := range []string{
+		"customer=cus_9", "status=all",
+		"expand[]=data.items.data.price", "expand[]=data.latest_invoice",
+	} {
 		if !strings.Contains(gotQuery, want) {
 			t.Errorf("query %q is missing %q", gotQuery, want)
 		}
@@ -83,6 +88,10 @@ func TestClientSubscriberState(t *testing.T) {
 	// match a configured price against.
 	if len(s.PriceIDs) != 1 || s.PriceIDs[0] != "price_pro_monthly" {
 		t.Errorf("prices not read: %v", s.PriceIDs)
+	}
+	// What cancelledUnpaid decides from.
+	if s.InvoiceID != "in_1" || s.InvoiceStatus != "open" || s.InvoiceReason != renewalInvoice {
+		t.Errorf("latest invoice not read: %q %q %q", s.InvoiceID, s.InvoiceStatus, s.InvoiceReason)
 	}
 }
 

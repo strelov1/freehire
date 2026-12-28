@@ -110,7 +110,6 @@ var dutchCategoryTable = []aliasEntry{
 	{"cam programmeur", "manufacturing"},
 	{"-cnc-programmeur", "manufacturing"},
 	{"-cam-programmeur", "manufacturing"},
-	{"-cadcam-programmeur", "manufacturing"},
 	{"-laserprogrammeur", "manufacturing"},
 	{"-ontwikkelaar", "software_engineering"},
 	{"-programmeur", "software_engineering"},
@@ -156,7 +155,6 @@ var dutchCategoryTable = []aliasEntry{
 	{"-oogarts", "healthcare"},
 	{"-sportarts", "healthcare"},
 	{"-verslavingsarts", "healthcare"},
-	{"-ziekenhuisarts", "healthcare"},
 	{"specialist ouderengeneeskunde", "healthcare"},
 	{"-psycholoog", "healthcare"},
 	{"-psychiater", "healthcare"},
@@ -429,8 +427,7 @@ var dutchSeniorityTable = []aliasEntry{
 	{"afstudeeropdracht", "intern"},
 	{"afstudeerder", "intern"},
 	{"-traineeship", "intern"},
-	{"bbl", "intern"}, // the work-and-learn apprenticeship
-	{"bbl'er", "intern"},
+	{"bbl", "intern"},      // the work-and-learn apprenticeship
 	{"leerling", "intern"}, // "Leerling Kok", "(Leerling) Allround timmerman"
 	{"medior", "middle"},
 	{"leidinggevende", "lead"},

@@ -78,12 +78,6 @@ func (s *intakeService) Resolve(ctx context.Context, userID int64, pageURL, surf
 		// A transient fetch or parse failure, not a verdict on the page.
 		log.Printf("intake: import %s: %v", pageURL, err)
 	}
-	return s.finishIntake(ctx, userID, pageURL, surface, intake, res, imported)
-}
-
-// finishIntake preserves the same attribution and outcomes for ordinary ATS links
-// and LinkedIn discoveries after their application destination has been checked.
-func (s *intakeService) finishIntake(ctx context.Context, userID int64, pageURL, surface string, intake contribution.Intake, res linkimport.Result, imported bool) (intakeOutcome, error) {
 	companySlug, novel, err := s.record(ctx, userID, pageURL, surface, intake)
 	if err != nil {
 		return intakeOutcome{}, err
@@ -91,6 +85,8 @@ func (s *intakeService) finishIntake(ctx context.Context, userID int64, pageURL,
 	return s.intakeResult(ctx, intake, res, imported, companySlug, novel), nil
 }
 
+// intakeResult names what became of an imported link, the same way for ordinary ATS links and
+// LinkedIn discoveries.
 func (s *intakeService) intakeResult(ctx context.Context, intake contribution.Intake, res linkimport.Result, imported bool, companySlug string, novel bool) intakeOutcome {
 	out := intakeOutcome{Board: intake.Board, CompanySlug: companySlug, NovelBoard: novel}
 	switch {

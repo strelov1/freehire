@@ -2,24 +2,9 @@ package cvsection
 
 import (
 	"reflect"
-	"sort"
+	"slices"
 	"testing"
 )
-
-func sorted(in []string) []string {
-	out := append([]string(nil), in...)
-	sort.Strings(out)
-	return out
-}
-
-func contains(in []string, want string) bool {
-	for _, s := range in {
-		if s == want {
-			return true
-		}
-	}
-	return false
-}
 
 func TestParse_DeclaredAndBackedByExperience(t *testing.T) {
 	cv := `John Doe
@@ -32,13 +17,13 @@ Operated Kubernetes clusters in production.
 `
 	declared, body, all := Parse(cv)
 
-	if got, want := sorted(declared), []string{"kubernetes", "postgresql"}; !reflect.DeepEqual(got, want) {
+	if got, want := slices.Sorted(slices.Values(declared)), []string{"kubernetes", "postgresql"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("declared = %v, want %v", got, want)
 	}
-	if !contains(body, "kubernetes") {
+	if !slices.Contains(body, "kubernetes") {
 		t.Errorf("body = %v, want it to contain kubernetes", body)
 	}
-	if got, want := sorted(all), []string{"kubernetes", "postgresql"}; !reflect.DeepEqual(got, want) {
+	if got, want := slices.Sorted(slices.Values(all)), []string{"kubernetes", "postgresql"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("all = %v, want %v", got, want)
 	}
 }
@@ -52,10 +37,10 @@ Used Kafka for the streaming pipeline.
 `
 	declared, body, _ := Parse(cv)
 
-	if contains(declared, "kafka") {
+	if slices.Contains(declared, "kafka") {
 		t.Errorf("declared = %v, want it NOT to contain kafka", declared)
 	}
-	if !contains(body, "kafka") {
+	if !slices.Contains(body, "kafka") {
 		t.Errorf("body = %v, want it to contain kafka", body)
 	}
 }
@@ -69,10 +54,10 @@ Built the platform with Kafka and PostgreSQL.
 	if len(declared) != 0 {
 		t.Errorf("declared = %v, want empty (no Skills heading)", declared)
 	}
-	if got, want := sorted(body), []string{"kafka", "postgresql"}; !reflect.DeepEqual(got, want) {
+	if got, want := slices.Sorted(slices.Values(body)), []string{"kafka", "postgresql"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %v, want %v", got, want)
 	}
-	if got, want := sorted(all), []string{"kafka", "postgresql"}; !reflect.DeepEqual(got, want) {
+	if got, want := slices.Sorted(slices.Values(all)), []string{"kafka", "postgresql"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("all = %v, want %v", got, want)
 	}
 }
@@ -102,10 +87,10 @@ Learned to react quickly to incidents in TypeScript services.
 `
 	declared, body, _ := Parse(cv)
 
-	if !contains(declared, "react") {
+	if !slices.Contains(declared, "react") {
 		t.Errorf("declared = %v, want it to contain react", declared)
 	}
-	if contains(body, "react") {
+	if slices.Contains(body, "react") {
 		t.Errorf("body = %v, want it NOT to contain react", body)
 	}
 }

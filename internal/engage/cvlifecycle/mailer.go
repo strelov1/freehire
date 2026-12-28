@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"html/template"
 	"net/url"
-	"strings"
 
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
@@ -17,19 +16,12 @@ import (
 // Mailer renders and sends the letters.
 type Mailer struct {
 	*foundermail.Mailer
-	baseURL string
-	layout  *mailtpl.Layout
 }
 
 // NewMailer builds a Mailer. replyTo is the human inbox that answers: the letters ask for
 // a reply, so the caller refuses to run without one.
 func NewMailer(sender emailnotify.Sender, from, replyTo, baseURL string, links *emailprefs.Links) *Mailer {
-	base := strings.TrimRight(baseURL, "/")
-	return &Mailer{
-		Mailer:  foundermail.New(sender, from, replyTo, links),
-		baseURL: base,
-		layout:  mailtpl.New(base),
-	}
+	return &Mailer{foundermail.New(sender, from, replyTo, baseURL, links)}
 }
 
 // Send implements Sender: it delivers one composed letter, tagged with the step's campaign
@@ -43,10 +35,8 @@ func (m *Mailer) Send(ctx context.Context, letter Letter, userID int64, to strin
 	if err != nil {
 		return err
 	}
-	return m.Mailer.Send(ctx, to, unsubscribe, emailnotify.Message{
-		Subject: mail.subject, HTML: mail.html, Text: mail.text,
-		Campaign: letter.Step.Campaign(),
-	})
+	mail.Campaign = letter.Step.Campaign()
+	return m.Mailer.Send(ctx, to, unsubscribe, mail)
 }
 
 func (s spec) footerText() template.HTML {
@@ -54,10 +44,6 @@ func (s spec) footerText() template.HTML {
 		return s.footer
 	}
 	return "You’re getting this because you uploaded a CV to freehire."
-}
-
-type rendered struct {
-	subject, html, text string
 }
 
 // data is what the body templates render from. Everything that came from an account
@@ -85,10 +71,10 @@ type data struct {
 func (m *Mailer) data(l Letter) (data, error) {
 	d := data{
 		Overall: l.Overall, Potential: l.Potential, Gaps: l.Gaps, Keywords: l.Keywords,
-		ReportURL:    m.baseURL + "/my/profile/cv-readiness?utm_source=email&utm_medium=email",
-		TailorURL:    m.baseURL + "/features/tailor?utm_source=email&utm_medium=email",
-		PortraitURL:  m.baseURL + "/ilya.jpg",
-		LinkedInIcon: m.baseURL + "/email-icon-linkedin.png",
+		ReportURL:    m.BaseURL + "/my/profile/cv-readiness?utm_source=email&utm_medium=email",
+		TailorURL:    m.BaseURL + "/features/tailor?utm_source=email&utm_medium=email",
+		PortraitURL:  m.BaseURL + "/ilya.jpg",
+		LinkedInIcon: m.BaseURL + "/email-icon-linkedin.png",
 		LinkedInURL:  mailtpl.LinkedInURL,
 	}
 	if l.Step == StepPaywall {
@@ -96,9 +82,9 @@ func (m *Mailer) data(l Letter) (data, error) {
 			return data{}, fmt.Errorf("cvlifecycle: step %d needs the paywall hit it answers", l.Step)
 		}
 		d.AttemptGeneric, d.Attempt = l.Paywall.described()
-		d.PricingURL = m.baseURL + "/pricing?utm_source=email&utm_medium=email"
+		d.PricingURL = m.BaseURL + "/pricing?utm_source=email&utm_medium=email"
 		if l.Paywall.JobSlug != "" {
-			d.JobURL = m.baseURL + "/jobs/" + url.PathEscape(l.Paywall.JobSlug) + "?utm_source=email&utm_medium=email"
+			d.JobURL = m.BaseURL + "/jobs/" + url.PathEscape(l.Paywall.JobSlug) + "?utm_source=email&utm_medium=email"
 			d.JobLabel = l.Paywall.posting()
 		}
 	}
@@ -110,25 +96,25 @@ func (m *Mailer) data(l Letter) (data, error) {
 		}
 		d.Percent = l.Offer.Percent
 		d.Code = l.Offer.Code
-		d.OfferURL = m.baseURL + "/pricing?utm_source=email&utm_medium=email&promo=" + url.QueryEscape(l.Offer.Code)
+		d.OfferURL = m.BaseURL + "/pricing?utm_source=email&utm_medium=email&promo=" + url.QueryEscape(l.Offer.Code)
 	}
 	return d, nil
 }
 
-func (m *Mailer) render(l Letter, unsubscribe string) (rendered, error) {
+func (m *Mailer) render(l Letter, unsubscribe string) (emailnotify.Message, error) {
 	spec, ok := specs[l.Step]
 	if !ok {
-		return rendered{}, fmt.Errorf("cvlifecycle: unknown step %d", l.Step)
+		return emailnotify.Message{}, fmt.Errorf("cvlifecycle: unknown step %d", l.Step)
 	}
 	d, err := m.data(l)
 	if err != nil {
-		return rendered{}, err
+		return emailnotify.Message{}, err
 	}
 	var body bytes.Buffer
 	if err := spec.body.Execute(&body, d); err != nil {
-		return rendered{}, fmt.Errorf("cvlifecycle: rendering step %d: %w", l.Step, err)
+		return emailnotify.Message{}, fmt.Errorf("cvlifecycle: rendering step %d: %w", l.Step, err)
 	}
-	html := m.layout.Render(mailtpl.Body{
+	html := m.Layout.Render(mailtpl.Body{
 		Preheader:      spec.preheader(d),
 		Heading:        spec.heading,
 		Content:        template.HTML(body.String()), //nolint:gosec // html/template output: every account-derived value was escaped as a field of data
@@ -136,5 +122,5 @@ func (m *Mailer) render(l Letter, unsubscribe string) (rendered, error) {
 		UnsubscribeURL: unsubscribe,
 	})
 	text := spec.text(d) + "\n— Ilya Strelov, building freehire\n" + mailtpl.LinkedInURL + "\n" + emailprefs.TextFooter(unsubscribe)
-	return rendered{subject: spec.subject(d), html: html, text: text}, nil
+	return emailnotify.Message{Subject: spec.subject(d), HTML: html, Text: text}, nil
 }

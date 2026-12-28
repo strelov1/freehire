@@ -95,12 +95,7 @@ func (c clinch) FetchNew(ctx context.Context, e CompanyEntry, seen func(string) 
 			Unreadable:  !known && strings.TrimSpace(description) == "",
 		})
 	}
-	for _, job := range jobs {
-		if !job.Unreadable {
-			return jobs, nil
-		}
-	}
-	if len(jobs) > 0 {
+	if len(jobs) > 0 && !slices.ContainsFunc(jobs, func(j Job) bool { return !j.Unreadable }) {
 		return nil, fmt.Errorf("clinch: %s: listed %d postings and read none of their details", e.Board, len(jobs))
 	}
 	return jobs, nil
@@ -183,9 +178,9 @@ func clinchSplitSlug(slug string) (title, locationText string) {
 
 	cut := clinchLocationStart(tokens)
 	if cut < 0 {
-		return titleCase(strings.Join(tokens, " ")), ""
+		return HumanizeBoard(strings.Join(tokens, " ")), ""
 	}
-	return titleCase(strings.Join(tokens[:cut], " ")), clinchFormatLocation(tokens[cut:])
+	return HumanizeBoard(strings.Join(tokens[:cut], " ")), clinchFormatLocation(tokens[cut:])
 }
 
 // clinchFormatLocation joins the location tail into a comma-separated, title-cased string,
@@ -196,7 +191,7 @@ func clinchFormatLocation(tokens []string) string {
 	var segs []string
 	for i := 0; i < len(tokens); {
 		n := clinchSegmentLen(tokens, i)
-		segs = append(segs, titleCase(strings.Join(tokens[i:i+n], " ")))
+		segs = append(segs, HumanizeBoard(strings.Join(tokens[i:i+n], " ")))
 		i += n
 	}
 	return strings.Join(segs, ", ")
@@ -280,15 +275,4 @@ func clinchPlaceStartsAt(tokens []string, i int) bool {
 		}
 	}
 	return false
-}
-
-// titleCase upper-cases the first letter of each space-separated word, leaving the rest as
-// is. The slug tokens are lowercase ASCII, so this is enough for a readable display title
-// without pulling in a Unicode caser.
-func titleCase(s string) string {
-	words := strings.Fields(s)
-	for i, w := range words {
-		words[i] = strings.ToUpper(w[:1]) + w[1:]
-	}
-	return strings.Join(words, " ")
 }

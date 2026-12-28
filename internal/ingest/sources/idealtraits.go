@@ -4,14 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
-	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -71,13 +68,7 @@ const idealtraitsMaxPages = 50
 var idealtraitsXHR = map[string]string{"X-Requested-With": "XMLHttpRequest"}
 
 func (s idealtraits) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	postings, err := s.list(ctx, e.Board)
-	if err != nil {
-		return nil, err
-	}
-	return fetchDetails(postings, defaultDetailWorkers, func(p idealtraitsPosting) (Job, bool) {
-		return s.detail(ctx, e, p)
-	}), nil
+	return s.FetchNew(ctx, e, func(string) bool { return false })
 }
 
 // FetchNew is the hydrating crawl: the listing proves a posting is live, so a page is fetched
@@ -206,9 +197,6 @@ var idealtraitsCardLink = regexp.MustCompile(`^https://app\.idealtraits\.com/car
 // carrying data-landingpage; the fragment also holds a commented-out copy of each card's opening
 // tag, which the parser keeps as a comment and the walk never sees.
 func idealtraitsCards(fragment string) ([]idealtraitsPosting, error) {
-	if strings.TrimSpace(fragment) == "" {
-		return nil, nil
-	}
 	root, err := html.Parse(strings.NewReader(fragment))
 	if err != nil {
 		return nil, err
@@ -282,9 +270,7 @@ func parseIdealTraitsPosting(root *html.Node, p idealtraitsPosting, company stri
 	if len(jp.JobLocation) > 0 {
 		addr := jp.JobLocation[0].Address
 		loc = addr.Location()
-		if c := location.NormalizeCountry(strings.TrimSpace(addr.AddressCountry)); c != "" {
-			countries = []string{c}
-		}
+		countries = countryFromCode(strings.TrimSpace(addr.AddressCountry))
 	}
 	workMode := ""
 	if n := firstByID(root, "remote-type"); n != nil {
@@ -340,18 +326,9 @@ func idealtraitsBenefitLists(body string) string {
 func idealtraitsSalary(job *Job, jp idealtraitsJobPosting) {
 	period := schemaSalaryPeriod(jp.BaseSalary.Value.UnitText)
 	currency := strings.ToUpper(strings.TrimSpace(jp.BaseSalary.Currency))
-	lo, hi := idealtraitsBound(jp.BaseSalary.Value.MinValue), idealtraitsBound(jp.BaseSalary.Value.MaxValue)
+	lo, hi := cutshortAmount(jp.BaseSalary.Value.MinValue), cutshortAmount(jp.BaseSalary.Value.MaxValue)
 	if period == "" || len(currency) != 3 || (lo == nil && hi == nil) {
 		return
 	}
 	job.SalaryMin, job.SalaryMax, job.SalaryCurrency, job.SalaryPeriod = lo, hi, currency, period
-}
-
-func idealtraitsBound(s string) *int {
-	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-	if err != nil || v <= 0 {
-		return nil
-	}
-	n := int(math.Round(v))
-	return &n
 }

@@ -19,18 +19,11 @@ import (
 // posting; flattening across every group yields the whole board. Each posting's own detail
 // page carries a standard schema.org ld+json JobPosting block for the description.
 type recruiterflow struct {
-	http recruiterflowHTTP
-}
-
-// recruiterflowHTTP is the transport recruiterflow needs: the raw-text listing page plus
-// the HTML detail page.
-type recruiterflowHTTP interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter
 }
 
 // NewRecruiterflow builds the RecruiterFlow adapter over the given text+HTML client.
-func NewRecruiterflow(c recruiterflowHTTP) Source { return recruiterflow{http: c} }
+func NewRecruiterflow(c HTMLTextGetter) Source { return recruiterflow{http: c} }
 
 func (recruiterflow) Provider() string { return "recruiterflow" }
 

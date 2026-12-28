@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -81,12 +80,8 @@ func inploiSearchFixture(t *testing.T, key, segment string) string {
 
 func inploiMutateFixture(t *testing.T, old string, replacement any) string {
 	t.Helper()
-	b, err := os.ReadFile("testdata/inploi/compass-search-stream.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	text := readFixture(t, "testdata/inploi/compass-search-stream.html")
 	const prefix = "window.__reactRouterContext.streamController.enqueue("
-	text := string(b)
 	at := strings.Index(text, prefix)
 	var payload string
 	if err := json.NewDecoder(strings.NewReader(text[at+len(prefix):])).Decode(&payload); err != nil {
@@ -99,10 +94,11 @@ func inploiMutateFixture(t *testing.T, old string, replacement any) string {
 	for i, cell := range table {
 		var value string
 		if json.Unmarshal(cell, &value) == nil && value == old {
-			table[i], err = json.Marshal(replacement)
+			changed, err := json.Marshal(replacement)
 			if err != nil {
 				t.Fatal(err)
 			}
+			table[i] = changed
 		}
 	}
 	encoded, err := json.Marshal(table)

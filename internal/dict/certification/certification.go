@@ -6,9 +6,9 @@
 package certification
 
 import (
+	"maps"
+	"slices"
 	"strings"
-
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // aliases maps a normalized (lowercase, separator-collapsed) certification name or
@@ -98,7 +98,7 @@ func Canonicalize(tokens []string) []string {
 			out[c] = struct{}{}
 		}
 	}
-	return stringset.Sorted(out)
+	return slices.Sorted(maps.Keys(out))
 }
 
 // normalize lowercases and collapses whitespace/hyphen/underscore runs to a single

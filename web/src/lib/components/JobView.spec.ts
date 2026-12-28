@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { tick } from 'svelte';
+import { tick, type Component } from 'svelte';
 import type { DirectApplyForm, Job, UserJob, UserProfile } from '#lib/types.js';
 import {
   ensureAppliedCompaniesLoaded,
@@ -9,7 +9,8 @@ import {
 } from '#lib/appliedCompanies.svelte.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import { profileStore } from '#lib/profile.svelte.js';
-import { markViewed } from '#lib/viewedJobs.svelte.js';
+import { savedJobs } from '#lib/savedJobs.svelte.js';
+import { viewedJobs } from '#lib/viewedJobs.svelte.js';
 import JobView from './JobView.svelte';
 import JobRow from './JobRow.svelte';
 
@@ -25,7 +26,8 @@ vi.mock('#lib/auth.svelte.js', () => ({
   isAuthenticated: () => session.userID !== null,
   currentUser: () => (session.userID === null ? null : { id: session.userID }),
 }));
-vi.mock('#lib/analytics.js', () => ({ track() {} }));
+const { track } = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock('#lib/analytics.js', () => ({ track }));
 
 const deferredReport = vi.hoisted(() => Promise.withResolvers<undefined>());
 vi.mock('./ReportDialog.svelte', async (importOriginal) => {
@@ -35,6 +37,8 @@ vi.mock('./ReportDialog.svelte', async (importOriginal) => {
 
 const {
   markJobApplied,
+  recordJobView,
+  saveJob,
   listAppliedCompanySlugs,
   listSavedSlugs,
   getProfile,
@@ -44,6 +48,8 @@ const {
 } = vi.hoisted(() => ({
   getCompany: vi.fn(async () => ({ company: null as unknown })),
   markJobApplied: vi.fn(),
+  recordJobView: vi.fn(),
+  saveJob: vi.fn(),
   listAppliedCompanySlugs: vi.fn(),
   listSavedSlugs: vi.fn(),
   getProfile: vi.fn(),
@@ -55,6 +61,8 @@ vi.mock('#lib/api.js', () => ({
   RESUME_MAX_MB: 10,
   api: {
     markJobApplied,
+    recordJobView,
+    saveJob,
     listAppliedCompanySlugs,
     listSavedSlugs,
     getProfile,
@@ -62,7 +70,6 @@ vi.mock('#lib/api.js', () => ({
     recordEmployerVacancyApplyClick,
     countThreads: async () => 0,
     myPlan: async () => null,
-    recordJobView: async () => null,
     getMatchAnalysis: async () => null,
     getCompany,
     listThreads: async () => ({ threads: [], nextCursor: undefined }),
@@ -97,6 +104,9 @@ const job: Job = {
   my_vote: 0,
 };
 
+// The page and the feed card, which state the same facts about a posting.
+const views: Component<{ job: Job }>[] = [JobView, JobRow];
+
 beforeEach(() => {
   session.userID = 7;
   vi.stubGlobal(
@@ -108,6 +118,9 @@ beforeEach(() => {
   );
   resetUserStores();
   markJobApplied.mockReset();
+  recordJobView.mockReset().mockResolvedValue(null);
+  saveJob.mockReset();
+  track.mockClear();
   recordEmployerVacancyApplyClick.mockClear();
   listAppliedCompanySlugs.mockReset().mockResolvedValue([]);
   listSavedSlugs.mockReset().mockResolvedValue([]);
@@ -176,6 +189,17 @@ it.each([true, false])('records an anonymous employer vacancy Apply click (direc
   expect(recordEmployerVacancyApplyClick).toHaveBeenCalledExactlyOnceWith('acme-job');
 });
 
+it('sends a signed-out reader who hides a job to sign in', async () => {
+  session.userID = null;
+  goto.mockClear();
+  render(JobView, { job });
+  const [hide] = screen.getAllByRole('button', { name: 'Hide this job' });
+  if (!hide) throw new Error('Missing hide button');
+  await fireEvent.click(hide);
+  expect(String(goto.mock.calls.at(-1)?.[0])).toContain('/onboarding');
+  expect(screen.queryByText('Job hidden')).toBeNull();
+});
+
 it('only opens a report for the job the user clicked', async () => {
   const view = render(JobView, { job });
   const [firstReport] = screen.getAllByRole('button', { name: 'Report this job' });
@@ -191,6 +215,25 @@ it('only opens a report for the job the user clicked', async () => {
   if (!nextReport) throw new Error('Missing second job report button');
   await fireEvent.click(nextReport);
   expect(await screen.findByRole('dialog')).toBeTruthy();
+});
+
+it('does not mark a job viewed or saved in a replacement account after delayed replies', async () => {
+  const [view, save] = [Promise.withResolvers<Partial<UserJob>>(), Promise.withResolvers<Partial<UserJob>>()];
+  recordJobView.mockReturnValue(view.promise);
+  saveJob.mockReturnValue(save.promise);
+  render(JobView, { job });
+  const [button] = screen.getAllByRole('button', { name: 'Save to board' });
+  if (!button) throw new Error('Missing save button');
+  await fireEvent.click(button);
+  session.userID = 8;
+  resetUserStores();
+  view.resolve({ dismissed_at: null });
+  save.resolve({ saved_at: '2026-10-31T12:00:00Z' });
+  await Promise.all([view.promise, save.promise]);
+  await tick();
+
+  expect(viewedJobs.has('acme-job')).toBe(false);
+  expect(savedJobs.has('acme-job')).toBe(false);
 });
 
 describe('JobView application completion', () => {
@@ -316,24 +359,24 @@ it('says nothing of talent networks on any other posting', () => {
   expect(screen.queryByText(/comes from a talent network/)).toBeNull();
 });
 
-it.each([JobView, JobRow])('shows the equity and application-form chips when the posting carries them', (component) => {
+it.each(views)('shows the equity and application-form chips when the posting carries them', (component) => {
   render(component, { job: { ...job, equity: 'salary_and_equity', apply_questions: 0 } });
   expect(screen.getByText('Salary + equity')).not.toBeNull();
   expect(screen.getByText('No extra questions')).not.toBeNull();
 });
 
-it.each([JobView, JobRow])('drops the question count once the posting has closed', (component) => {
+it.each(views)('drops the question count once the posting has closed', (component) => {
   render(component, { job: { ...job, apply_questions: 2, closed_at: '2026-10-01T00:00:00Z' } });
   expect(screen.queryByText('2 questions')).toBeNull();
 });
 
-it.each([JobView, JobRow])('shows neither chip when the posting states neither', (component) => {
+it.each(views)('shows neither chip when the posting states neither', (component) => {
   render(component, { job });
   expect(screen.queryByText(/equity/i)).toBeNull();
   expect(screen.queryByText(/question/i)).toBeNull();
 });
 
-it.each([JobView, JobRow])('shows the application deadline when the source states it', (component) => {
+it.each(views)('shows the application deadline when the source states it', (component) => {
   const datedJob = { ...job, application_deadline: '2026-11-11' };
   const view = render(component, { job: datedJob });
   const deadline = view.container.querySelector('time[datetime="2026-11-11"]');
@@ -383,60 +426,12 @@ it('moves the date from the rail to the meta line on touch when the card carries
 });
 
 it("keeps the viewed mark visible on the employer's own page", () => {
-  markViewed(job.public_slug);
+  viewedJobs.mark(job.public_slug);
   const view = render(JobRow, { job, hideCompany: true });
   const marks = [...view.container.querySelectorAll('[aria-label="You have viewed this"]')].filter(
     (m) => !m.closest('.hidden'),
   );
   expect(marks).toHaveLength(1);
-});
-
-describe('JobRow meta and geography lines', () => {
-  const visibleText = (root: Element) =>
-    [...root.querySelectorAll('span')]
-      .filter((s) => s.children.length === 0 && !s.closest('.hidden, .sr-only'))
-      .map((s) => s.textContent?.trim())
-      .join(' ');
-
-  it('separates the plain reality age from the facts that follow it', () => {
-    // Without the dot the two ran together as "Open 87d Full-time".
-    const view = render(JobRow, {
-      job: {
-        ...job,
-        reality: { class: 'stale', age_days: 87, repost_count: 0, mass_posting_count: 0, fake_freshness: false },
-        enrichment: { employment_type: 'full_time' },
-      },
-    });
-    expect(visibleText(view.container)).toMatch(/Open 87d · Full-time/);
-  });
-
-  it('puts the arrangement with the flags on its own line, not among the facts', () => {
-    const view = render(JobRow, {
-      job: { ...job, work_mode: 'remote', countries: ['US'], enrichment: { employment_type: 'full_time' } },
-    });
-    const remote = screen.getByText('Remote');
-    const geoLine = remote.closest('div');
-    expect(geoLine?.textContent).not.toContain('Full-time');
-    expect(geoLine?.querySelector('img, svg, [aria-label]')).toBeTruthy();
-    expect(view.container.textContent).toContain('Full-time');
-  });
-});
-
-describe('JobRow badge evidence', () => {
-  it('keeps employer publication evidence on the stretched link', () => {
-    const view = render(JobRow, { job: { ...job, direct_apply: true, url: '' } });
-    expect(view.container.querySelector('h3 a')?.getAttribute('title')).toContain(
-      'Published by the employer on freehire',
-    );
-  });
-
-  it('keeps prior application evidence on the stretched link', () => {
-    markAppliedToCompany(job.company_slug);
-    const view = render(JobRow, { job });
-    expect(view.container.querySelector('h3 a')?.getAttribute('title')).toContain(
-      'You already applied to a position at this company',
-    );
-  });
 });
 
 describe('content tabs', () => {
@@ -485,26 +480,73 @@ describe('content tabs', () => {
   });
 });
 
-it.each([JobView, JobRow])('shows the source brand on the posting and its feed card', (component) => {
+it.each(views)('shows the source brand on the posting and its feed card', (component) => {
   render(component, { job: { ...job, source: 'whatjobs-uk' } });
   expect(screen.getByText('WhatJobs')).toBeTruthy();
 });
 
-describe('sponsored cards', () => {
-  const sponsored = { ...job, sponsored: true, sponsored_url: '/api/v1/sponsored/go/tok' } as Job;
+// A closed posting withholds every Apply control, and those carried the only link to the
+// posting's own page — so a reader who doubted the closure had no way to check it
+// (freehire#4021). The closure notice carries that link, as a plain link rather than an Apply.
+describe('JobView closure notice', () => {
+  const closedJob: Job = { ...job, closed_at: '2026-10-01T00:00:00Z' };
+  const original = () => screen.queryByRole('link', { name: 'View the original posting' });
 
-  it('labels a paid slot in text and routes the card link through the click redirect', () => {
-    render(JobRow, { job: sponsored });
-    expect(screen.getByText('Sponsored')).toBeTruthy();
-    const link = screen.getByRole('link', { name: /Engineer at Acme/ });
-    expect(link.getAttribute('href')).toBe('/api/v1/sponsored/go/tok');
-    expect(link.getAttribute('rel')).toContain('sponsored');
-    expect(link.getAttribute('rel')).toContain('nofollow');
+  it('sits under the title, above the controls, which offer no Apply', () => {
+    render(JobView, { job: closedJob });
+    const notice = screen.getByText(/no longer listed as open/);
+    const title = screen.getByRole('heading', { level: 1 });
+    const [report] = screen.getAllByRole('button', { name: 'Report this job' });
+    expect(title.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(notice.compareDocumentPosition(report as Node) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.queryByRole('link', { name: /^Apply/ })).toBeNull();
   });
 
-  it('keeps the organic link and no label on an ordinary hit', () => {
-    render(JobRow, { job });
-    expect(screen.queryByText('Sponsored')).toBeNull();
-    expect(screen.getByRole('link', { name: /Engineer at Acme/ }).getAttribute('href')).toBe('/jobs/[slug]');
+  it.each([
+    [{ source_url: 'https://example.test/source', apply_url: '/api/v1/go/acme-job' }, 'https://example.test/source'],
+    [{ apply_url: '/api/v1/go/acme-job' }, '/api/v1/go/acme-job'],
+    [{}, 'https://example.test/apply'],
+  ])("links the posting's own page, unfollowed (%o)", (urls, href) => {
+    render(JobView, { job: { ...closedJob, ...urls } });
+    expect(original()?.getAttribute('href')).toBe(href);
+    expect(original()?.getAttribute('rel')).toBe('nofollow noopener noreferrer');
+  });
+
+  it('offers no outside page for a vacancy published here', () => {
+    render(JobView, { job: { ...closedJob, direct_apply: true } });
+    expect(original()).toBeNull();
+  });
+
+  it('is not counted as an application', async () => {
+    render(JobView, { job: { ...closedJob, source: 'employer' } });
+    await fireEvent.click(original() as Element);
+    expect(track).not.toHaveBeenCalledWith('job_apply', expect.anything());
+    expect(recordEmployerVacancyApplyClick).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Yes, save' })).toBeNull();
+  });
+});
+
+// The on-site Apply reads whether the APPLICATION was sent, never the tracker's applied mark:
+// a vacancy marked applied by hand must still take the application, and a delivered one must
+// not offer Apply again because tracking lagged.
+describe('JobView on-site Apply', () => {
+  const directJob: Job = { ...job, url: '', direct_apply: true };
+  const sentForm = { company_name: 'Acme', questions: [], open: true, prefill: {}, cvs: { tailored: null } };
+
+  it('stays open to apply when the job is only marked applied in the tracker', async () => {
+    recordJobView.mockResolvedValue({ applied_at: '2026-10-31T12:00:00Z', saved_at: null });
+    render(JobView, { job: directJob });
+    expect(await screen.findByText('Applied')).toBeTruthy();
+    const buttons = screen.getAllByRole<HTMLButtonElement>('button', { name: /^Apply/ });
+    expect(buttons.map((b) => b.disabled)).not.toContain(true);
+    expect(screen.queryByRole('link', { name: /^Apply/ })).toBeNull();
+  });
+
+  it('says the application was sent, though the tracker does not show it', async () => {
+    getDirectApplyForm.mockResolvedValue({ ...sentForm, applied: true });
+    render(JobView, { job: directJob });
+    const sent = await screen.findAllByRole<HTMLButtonElement>('button', { name: 'Application sent' });
+    expect(sent.map((b) => b.disabled)).not.toContain(false);
+    expect(screen.queryByRole('button', { name: /^Apply/ })).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ func (f fakeNewHiring) ListNewHiringCompanySlugs(context.Context) ([]string, err
 
 // newHiringApp mounts /jobs/search with the new-hiring lookup and a watchlist. userID 0 is
 // an anonymous caller; a nil lookup is left unwired.
-func newHiringApp(s searcher, userID int64, newHiring newHiringLookup, watch watchlistLookup) *fiber.App {
+func newHiringApp(s searcher, userID int64, newHiring newHiringLookup, watch slugLookup) *fiber.App {
 	h := &searchHandlers{search: s, watchlist: watch, newHiring: newHiring}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Get("/api/v1/jobs/search", func(c *fiber.Ctx) error {

@@ -5,12 +5,6 @@ import (
 	"testing"
 )
 
-func TestSparkProvider(t *testing.T) {
-	if got := NewSpark(nil).Provider(); got != "spark" {
-		t.Errorf("Provider() = %q, want %q", got, "spark")
-	}
-}
-
 // sparkListBody builds a one-page listing with the given items already serialized.
 func sparkListBody(items ...string) string {
 	body := `{"pageCount":1,"page":1,"pageSize":100,"items":[`

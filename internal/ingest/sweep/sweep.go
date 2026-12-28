@@ -160,8 +160,9 @@ func ShouldSweep(stats pipeline.Stats) bool {
 }
 
 // SweepBySource reports whether a provider's run may close its unseen jobs by source alone,
-// dropping the crawled-company scope. Only a fullCatalog source qualifies (it lists the whole
-// catalogue each run, so an unseen job is truly gone), and only when the run had zero board
+// dropping the crawled-company scope. Only a wholeSource one qualifies: a fullCatalog source (it
+// lists the whole catalogue each run, so an unseen job is truly gone) or a boardless slice on its
+// grace window (sources.sliceBoardListing). And only when the run had zero board
 // failures: a fullCatalog adapter errors a truncated crawl, so Failed>0 means the listing was
 // incomplete and a source-scoped close would mass-close the postings it never reached. Such a run
 // falls back to the safe company-scoped CloseUnseenJobs. Callers gate on ShouldSweep first.
@@ -181,8 +182,8 @@ func ShouldSweep(stats pipeline.Stats) bool {
 // And so does a covered posting whose refresh failed (Stats.RefreshFailed): the listing named
 // it, but its stored row keeps its old last_seen_at, and a covered row is never written again,
 // so a wrong close would never be undone by a later crawl.
-func SweepBySource(stats pipeline.Stats, fullCatalog bool) bool {
-	return fullCatalog && stats.Failed == 0 && stats.Unreadable == 0 && stats.SeenUnknown == 0 &&
+func SweepBySource(stats pipeline.Stats, wholeSource bool) bool {
+	return wholeSource && stats.Failed == 0 && stats.Unreadable == 0 && stats.SeenUnknown == 0 &&
 		stats.RefreshFailed == 0
 }
 

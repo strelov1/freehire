@@ -40,6 +40,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/ats"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
@@ -336,7 +337,7 @@ func (s journeyDrainStore) Claim(ctx context.Context, batch, lease int) ([]searc
 	rows, err := s.q.ClaimSearchOutboxBatch(ctx, db.ClaimSearchOutboxBatchParams{LeaseSeconds: int32(lease), BatchSize: int32(batch)}) //nolint:gosec // the test's own small RunOptions
 	out := make([]searchdrain.Claimed, len(rows))
 	for i, r := range rows {
-		out[i] = searchdrain.Claimed{OutboxID: r.ID, JobID: r.JobID}
+		out[i] = searchdrain.Claimed{OutboxID: r.ID, JobID: r.JobID, ClaimedAt: r.ClaimedAt.Time}
 	}
 	return out, err
 }
@@ -346,11 +347,15 @@ func (s journeyDrainStore) Jobs(ctx context.Context, ids []int64) ([]db.Job, err
 }
 
 func (s journeyDrainStore) Complete(ctx context.Context, entries []searchdrain.Claimed) error {
-	ids := make([]int64, len(entries))
-	for i, e := range entries {
-		ids[i] = e.OutboxID
+	var arg db.CompleteSearchOutboxParams
+	for _, e := range entries {
+		arg.Ids = append(arg.Ids, e.OutboxID)
+		arg.JobIds = append(arg.JobIds, e.JobID)
+		arg.ClaimedAt = append(arg.ClaimedAt, pgconv.Instant(e.ClaimedAt))
+		arg.JobsUpdatedAt = append(arg.JobsUpdatedAt, pgconv.Instant(e.JobUpdatedAt))
 	}
-	return s.q.DeleteSearchOutboxEntries(ctx, ids)
+	_, err := s.q.CompleteSearchOutbox(ctx, arg)
+	return err
 }
 
 func (s journeyDrainStore) Fail(ctx context.Context, id int64, msg string, maxAttempts int) (bool, error) {
@@ -358,23 +363,20 @@ func (s journeyDrainStore) Fail(ctx context.Context, id int64, msg string, maxAt
 	return row.FailedAt.Valid, err
 }
 
-func (s journeyDrainStore) Reap(ctx context.Context, maxRows int) (int64, error) {
-	return s.q.DeleteIneligibleSearchOutbox(ctx, int32(maxRows)) //nolint:gosec // the test's own small RunOptions
-}
-
 type journeyIndexer struct{ client *search.Client }
 
-func (ix journeyIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+func (ix journeyIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdrain.Wait, error) {
 	sourceType := sources.SourceTypes(sources.Taxonomy())
 	docs := make([]search.JobDocument, 0, len(jobs))
 	for _, j := range jobs {
 		doc, err := search.FromJob(j, sourceType(j.Source))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		docs = append(docs, doc)
 	}
-	return ix.client.IndexJobs(ctx, docs)
+	index := ix.client.Async()
+	return index.Wait, index.IndexJobs(ctx, docs)
 }
 
 // journeyMailer records the alert emails instead of sending them through SES.

@@ -46,8 +46,8 @@ func TestRefinementDescribesTheExclusionsToo(t *testing.T) {
 func TestEveryResolvableCountryHasAKnownRegion(t *testing.T) {
 	regions := location.CountryToRegion()
 	for code := range regions {
-		if _, ok := resolveCountry(code); !ok {
-			t.Errorf("%q has a region but does not resolve as a country", code)
+		if got, _ := resolveCountry(code); got != code {
+			t.Errorf("%q has a region but resolves as the country %q", code, got)
 		}
 	}
 	for _, name := range []string{"Portugal", "Germany", "Japan", "Brazil", "Iceland", "New Zealand"} {
@@ -103,6 +103,15 @@ func TestRefinementRegroundsWhatTheCallerSentBack(t *testing.T) {
 	}
 	if len([]rune(got)) > 20000 {
 		t.Errorf("prompt is %d runes — an echoed result must not be an unbounded one", len([]rune(got)))
+	}
+}
+
+// The codes of the previous answer come back through the same resolvers. Read as part of
+// an address, "ca" is California: refining a search in Canada described one in the USA.
+func TestRefinementKeepsTheCountry(t *testing.T) {
+	got := Result{Facets: map[string][]string{"countries": {"ca", "na"}}}.reground()
+	if !slices.Equal(got.Facets["countries"], []string{"ca", "na"}) {
+		t.Fatalf("countries = %v, want [ca na]", got.Facets["countries"])
 	}
 }
 

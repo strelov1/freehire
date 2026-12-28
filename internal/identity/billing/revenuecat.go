@@ -13,6 +13,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/safehttp"
 )
 
@@ -214,8 +215,8 @@ func (p *revenuecatProvider) store(ctx context.Context, userID int64, ent entitl
 // which is also the set reach() may ask about.
 func (p *revenuecatProvider) dueSoon(ctx context.Context, from, to time.Time, max int32) ([]int64, error) {
 	return p.q.ListSubscribersNearProExpiryRevenueCat(ctx, db.ListSubscribersNearProExpiryRevenueCatParams{
-		FromTime: stamp(from),
-		ToTime:   stamp(to),
+		FromTime: pgconv.Instant(from),
+		ToTime:   pgconv.Instant(to),
 		MaxRows:  max,
 	})
 }

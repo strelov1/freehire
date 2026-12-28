@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
 )
 
 // applicationRef is one row of the tracking listing, addressed the way the listing served it
@@ -30,22 +32,10 @@ func parseApplicationRef(raw string) (applicationRef, error) {
 	if raw == "" {
 		return applicationRef{}, fiber.NewError(fiber.StatusNotFound, "application not found")
 	}
-	if rest, ok := strings.CutPrefix(raw, applicationRefPrefix); ok && isDigits(rest) {
+	if rest, ok := strings.CutPrefix(raw, applicationRefPrefix); ok && normalize.AllDigits(rest) {
 		if id, err := strconv.ParseInt(rest, 10, 64); err == nil {
 			return applicationRef{AppID: id}, nil
 		}
 	}
 	return applicationRef{Slug: raw}, nil
-}
-
-func isDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
 }

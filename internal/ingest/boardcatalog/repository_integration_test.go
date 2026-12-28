@@ -13,8 +13,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
@@ -24,16 +22,6 @@ func newRepo(t *testing.T) *QueriesRepository {
 	t.Helper()
 	pool := testdb.Pool(t)
 	return NewQueriesRepository(db.New(pool))
-}
-
-func insertUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
 }
 
 func TestInsertRejectsDuplicateOfALiveBoard(t *testing.T) {
@@ -317,8 +305,8 @@ func TestListBySubmitterReturnsOnlyThatUsersBoards(t *testing.T) {
 	pool := testdb.Pool(t)
 	repo := NewQueriesRepository(db.New(pool))
 	ctx := context.Background()
-	alice := insertUser(t, pool, "alice@example.test")
-	bob := insertUser(t, pool, "bob@example.test")
+	alice := testdb.User(t, pool, "alice@example.test")
+	bob := testdb.User(t, pool, "bob@example.test")
 
 	if _, err := NewInserter(repo, sources.Taxonomy()).Insert(ctx, InsertInput{Provider: "recruitee", Board: "a", Company: "A", SubmittedBy: &alice}, StatusPending); err != nil {
 		t.Fatalf("insert for alice: %v", err)

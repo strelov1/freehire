@@ -26,6 +26,7 @@ fi
 API_PORT=${VERIFY_API_PORT:-${PORT:-18080}}
 WEB_PORT=$((API_PORT + 1))
 MEILI_PORT=$((API_PORT + 2))
+LLM_PORT=$((API_PORT + 3))
 STATE=${VERIFY_STATE:-/tmp/verify-freehire-$API_PORT}
 EVIDENCE=${VERIFY_EVIDENCE:-/tmp/verify-freehire-evidence-$API_PORT}
 ADMIN_URL=${TESTDB_ADMIN_URL:?TESTDB_ADMIN_URL is unset: run inside the repo with mise, or in the coder runner}
@@ -74,7 +75,8 @@ print_env() {
 }
 
 source_fingerprint() {
-  # Include untracked files and embedded assets; HEAD alone misses edits after a build.
+  # What the API, its database and the web packages are made from. HEAD is no measure of that: it
+  # stays when a file is edited, and moves with a commit of web code, which the dev server serves live.
   python3 - <<'PYTHON'
 import hashlib
 from pathlib import Path
@@ -82,7 +84,8 @@ import subprocess
 
 paths = subprocess.check_output([
     "git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
-    "cmd", "internal", "vendor", "go.mod", "go.sum", "go.work", "go.work.sum",
+    "cmd", "internal", "migrations", "vendor", "go.mod", "go.sum", "go.work", "go.work.sum",
+    "web/pnpm-lock.yaml", "design-system/pnpm-lock.yaml",
 ])
 fingerprint = hashlib.sha256()
 for name in sorted(set(paths.split(b"\0")) - {b""}):
@@ -144,6 +147,19 @@ seed() {
   grep -E 'ingest done|search-drain done' "$STATE/seed.log" >&2 || true
 }
 
+# VERIFY_LLM=stub answers onboarding's phrase reading from a fixed word list (llm-stub.py).
+start_llm() {
+  [ "${VERIFY_LLM:-}" = stub ] || return 0
+  nohup python3 -I "$(dirname "$SELF")/llm-stub.py" "$LLM_PORT" </dev/null >"$STATE/llm.log" 2>&1 &
+  echo $! >"$STATE/llm.pid"
+  # Another process may hold the port: then ours has died, and the API would talk to that one.
+  if ! wait_for "http://127.0.0.1:$LLM_PORT" 10 llm-stub || ! alive llm; then
+    log "the model stand-in did not start on :$LLM_PORT"; cat "$STATE/llm.log" >&2; exit 1
+  fi
+  # No admin URL, whatever the shell has: the API would create a user's key on a real gateway.
+  export LLM_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LLM_API_KEY=stub LLM_MODEL=stub LLM_ADMIN_URL=
+}
+
 start_api() {
   log "building and starting the API on :$API_PORT"
   local fingerprint
@@ -151,8 +167,11 @@ start_api() {
   go build -o "$STATE/hire-server" ./cmd/server
   [ "$fingerprint" = "$(source_fingerprint)" ] || { log "source changed during the API build; run up again"; exit 1; }
   printf '%s\n' "$fingerprint" >"$STATE/source-fingerprint"
+  # Without CV storage GET /me/resume leaves out what the summary and education cards show. No
+  # storage listens there, so a CV upload fails.
   PORT=$API_PORT FRONTEND_ORIGIN="http://localhost:$WEB_PORT" \
     JWT_SECRET=verify-insecure-secret-0123456789abcdef \
+    S3_ENDPOINT=http://127.0.0.1:1 S3_BUCKET=verify S3_ACCESS_KEY=verify S3_SECRET_KEY=verify \
     nohup "$STATE/hire-server" </dev/null >"$STATE/server.log" 2>&1 &
   echo $! >"$STATE/server.pid"
   wait_for "http://localhost:$API_PORT/health" 60 '"database":"up"' || { tail -20 "$STATE/server.log" >&2; exit 1; }
@@ -165,8 +184,10 @@ start_web() {
     tail -20 "$STATE/web-install.log" >&2; exit 1
   fi
   cd web
-  VITE_API_URL="http://localhost:$API_PORT" nohup pnpm exec vite dev --port "$WEB_PORT" --strictPort \
-    </dev/null >"$STATE/web.log" 2>&1 &
+  # As in production, the server half of a page asks the API at an address of another host. Through
+  # the page's own host SvelteKit forwards the session by itself, which hides a load that forgot to.
+  API_INTERNAL_URL="http://127.0.0.1:$API_PORT" VITE_API_URL="http://localhost:$API_PORT" \
+    nohup pnpm exec vite dev --port "$WEB_PORT" --strictPort </dev/null >"$STATE/web.log" 2>&1 &
   echo $! >"$STATE/web.pid"
   cd "$ROOT"
   # Ready = the first SSR of /jobs answered (vite compiles on first request, ~10-30s).
@@ -192,8 +213,7 @@ doctor() {
   check() { if eval "$2" >/dev/null 2>&1; then printf 'ok    %s\n' "$1"; else printf 'FAIL  %s\n' "$1"; ok=1; fi; }
   printf 'state %s  api :%s  web :%s  meili :%s  db %s\n' "$STATE" "$API_PORT" "$WEB_PORT" "$MEILI_PORT" "$DB_NAME"
   printf 'head  %s (server built from: %s)\n' "$(git rev-parse --short HEAD)" "$(cat "$STATE/built-from" 2>/dev/null || echo '?')"
-  check "built from the current HEAD" '[ "$(cat "$STATE/built-from" 2>/dev/null)" = "$(git rev-parse --short HEAD)" ]'
-  check "API build inputs match the current checkout" 'fingerprint=$(source_fingerprint) && [ -n "$fingerprint" ] && [ "$(cat "$STATE/source-fingerprint" 2>/dev/null)" = "$fingerprint" ]'
+  check "build inputs match the current checkout" 'fingerprint=$(source_fingerprint) && [ -n "$fingerprint" ] && [ "$(cat "$STATE/source-fingerprint" 2>/dev/null)" = "$fingerprint" ]'
   check "api process is ours and alive" 'alive server'
   check "api /health says database up" 'curl -fsS http://localhost:$API_PORT/health | grep -q "\"database\":\"up\""'
   check "meilisearch healthy" 'curl -fsS $MEILI_URL/health | grep -q available'
@@ -203,6 +223,7 @@ doctor() {
   else
     printf 'skip  search postings: seeding disabled (total=%s)\n' "${n:-none}"
   fi
+  [ ! -f "$STATE/llm.pid" ] || check "model stand-in is ours and alive" 'alive llm'
   check "web process is ours and alive" 'alive web'
   check "web /jobs answers 200" '[ "$(curl -s -o /dev/null -w %{http_code} http://localhost:$WEB_PORT/jobs)" = 200 ]'
   return $ok
@@ -210,7 +231,7 @@ doctor() {
 
 down() {
   local p
-  for p in web server meili; do
+  for p in web server llm meili; do
     if alive "$p"; then
       killtree "$(cat "$STATE/$p.pid")"
     fi
@@ -232,6 +253,7 @@ case "${1:-}" in
     start_db
     start_meili
     seed
+    start_llm
     start_api
     git rev-parse --short HEAD >"$STATE/built-from"
     start_web

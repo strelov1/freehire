@@ -6,6 +6,8 @@
 // a shared computer must not carry one account's "I'm not job-hunting right now" answer
 // into the next person's session.
 
+import { readFlag, writeFlag } from './storageFlag';
+
 function key(userId: number): string {
   return `hire.account-setup-alerts-dismissed:${userId}`;
 }
@@ -16,20 +18,12 @@ function key(userId: number): string {
  *  layout. */
 export function readAlertsDismissed(userId: number | undefined): boolean {
   if (userId === undefined) return false;
-  try {
-    return localStorage.getItem(key(userId)) === '1';
-  } catch {
-    return false;
-  }
+  return readFlag(key(userId));
 }
 
 /** Record that this account dismissed the step. Silently a no-op when there is no account
  *  id yet or storage is unavailable; the dismissal then lasts for this page only. */
 export function writeAlertsDismissed(userId: number | undefined): void {
   if (userId === undefined) return;
-  try {
-    localStorage.setItem(key(userId), '1');
-  } catch {
-    /* storage unavailable; the dismissal lasts for this page only */
-  }
+  writeFlag(key(userId));
 }

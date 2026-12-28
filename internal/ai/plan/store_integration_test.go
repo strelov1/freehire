@@ -30,16 +30,6 @@ func newStore(t *testing.T, cfg Config, now time.Time) (*Store, *pgxpool.Pool) {
 	return s, pool
 }
 
-func insertUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user %s: %v", email, err)
-	}
-	return id
-}
-
 // makePro puts an account on the pro plan. It writes pro_until_granted, not pro_until: since
 // migration 0135 the plan column is derived from three sources and assigning it fails.
 //
@@ -64,7 +54,7 @@ var subscribedUntil = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 // nothing to consume, so it could not show a counter moving.
 func insertSubscriber(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 	t.Helper()
-	id := insertUser(t, pool, email)
+	id := testdb.User(t, pool, email)
 	makePro(t, pool, id, subscribedUntil)
 	return id
 }
@@ -351,7 +341,7 @@ func TestProIsUnlimitedUntilTheFairUseGuard(t *testing.T) {
 	now := time.Date(2026, 9, 15, 10, 0, 0, 0, time.UTC)
 	s, pool := newStore(t, DefaultConfig().Enforcing(), now)
 	ctx := context.Background()
-	user := insertUser(t, pool, "pro-guard@example.test")
+	user := testdb.User(t, pool, "pro-guard@example.test")
 	makePro(t, pool, user, now.Add(30*24*time.Hour))
 
 	guard := s.cfg.Allowance(TierPro, FeatureFit).Limit
@@ -382,7 +372,7 @@ func TestALapsedSubscriptionFallsBackToFree(t *testing.T) {
 	now := time.Date(2026, 9, 15, 10, 0, 0, 0, time.UTC)
 	s, pool := newStore(t, enforcing(), now)
 	ctx := context.Background()
-	user := insertUser(t, pool, "pro-lapsed@example.test")
+	user := testdb.User(t, pool, "pro-lapsed@example.test")
 	makePro(t, pool, user, now.Add(-time.Hour))
 
 	tier, err := s.Tier(ctx, user)
@@ -438,7 +428,7 @@ func TestUsageOnProReportsUnlimited(t *testing.T) {
 	now := time.Date(2026, 9, 15, 10, 0, 0, 0, time.UTC)
 	s, pool := newStore(t, DefaultConfig().Enforcing(), now)
 	ctx := context.Background()
-	user := insertUser(t, pool, "usage-pro@example.test")
+	user := testdb.User(t, pool, "usage-pro@example.test")
 	makePro(t, pool, user, now.Add(24*time.Hour))
 
 	_, usage, _, err := s.Usage(ctx, user)
@@ -495,7 +485,7 @@ func TestConsumeRefusesAFreeAccount(t *testing.T) {
 	now := time.Date(2026, 9, 15, 10, 0, 0, 0, time.UTC)
 	s, pool := newStore(t, enforcing(), now)
 	ctx := context.Background()
-	user := insertUser(t, pool, "consume-free@example.test")
+	user := testdb.User(t, pool, "consume-free@example.test")
 
 	d, err := s.Consume(ctx, user, FeatureFit, "job-1")
 	if !errors.Is(err, ErrRefused) {
@@ -514,12 +504,12 @@ func TestRequirePaid(t *testing.T) {
 	s, pool := newStore(t, DefaultConfig(), now)
 	ctx := context.Background()
 
-	free := insertUser(t, pool, "require-free@example.test")
+	free := testdb.User(t, pool, "require-free@example.test")
 	if tier, err := s.RequirePaid(ctx, free); !errors.Is(err, ErrPaymentRequired) || tier != TierFree {
 		t.Errorf("free: RequirePaid = (%q, %v), want (free, ErrPaymentRequired)", tier, err)
 	}
 
-	lapsed := insertUser(t, pool, "require-lapsed@example.test")
+	lapsed := testdb.User(t, pool, "require-lapsed@example.test")
 	makePro(t, pool, lapsed, now.Add(-time.Second))
 	if _, err := s.RequirePaid(ctx, lapsed); !errors.Is(err, ErrPaymentRequired) {
 		t.Errorf("lapsed pro: RequirePaid error = %v, want ErrPaymentRequired — an expired entitlement is free", err)
@@ -530,7 +520,7 @@ func TestRequirePaid(t *testing.T) {
 		t.Errorf("pro: RequirePaid = (%q, %v), want (pro, nil)", tier, err)
 	}
 
-	ultra := insertUser(t, pool, "require-ultra@example.test")
+	ultra := testdb.User(t, pool, "require-ultra@example.test")
 	if _, err := pool.Exec(ctx, `UPDATE users SET ultra_until_granted = $2 WHERE id = $1`, ultra, subscribedUntil); err != nil {
 		t.Fatalf("make ultra: %v", err)
 	}
@@ -558,7 +548,7 @@ func TestASupportRefusalIsNotAPlanLimitHit(t *testing.T) {
 	cfg.SupportMessagesPerDay = 1
 	s, pool := newStore(t, cfg, now)
 	ctx := context.Background()
-	user := insertUser(t, pool, "support-refusal@example.test")
+	user := testdb.User(t, pool, "support-refusal@example.test")
 
 	if _, err := s.ConsumeSupport(ctx, user, "turn-1"); err != nil {
 		t.Fatalf("the first support message was refused: %v", err)

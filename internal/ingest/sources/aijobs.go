@@ -8,16 +8,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
-	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // aijobs adapts aijobs.net, an AI/ML job aggregator. Boardless (one global feed) and
 // multi-company, so it stays in the source facet and takes each posting's company from the feed.
 // The listing is a Django CSRF-protected POST endpoint, not a public JSON API, so the adapter
-// needs a cookie-jar-backed client (newCookieClient in the registry) rather than the shared one.
+// needs a cookie-jar-backed client (NewCookieClient in the registry) rather than the shared one.
 type aijobs struct {
 	http aijobsHTTP
 	// maxNewPerRun bounds how many unseen postings FetchNew hydrates per run. Always positive:
@@ -233,22 +234,8 @@ func aijobsCompanyName(root *html.Node) string {
 	if slug == "" {
 		return ""
 	}
-	return titleCaseSlug(slug)
-}
-
-// titleCaseSlug renders a hyphen-separated URL slug as a display name by upper-casing
-// each word's first rune (a Django slug is already lower-case, so nothing else changes).
-func titleCaseSlug(slug string) string {
-	words := strings.Split(slug, "-")
-	for i, w := range words {
-		if w == "" {
-			continue
-		}
-		r := []rune(w)
-		r[0] = unicode.ToUpper(r[0])
-		words[i] = string(r)
-	}
-	return strings.Join(words, " ")
+	// A Django slug is already lower-case, so this yields a display name.
+	return normalize.TitleCaseSlug(slug)
 }
 
 // aijobsIsRemote reports whether the detail page carries the "R" work-arrangement badge

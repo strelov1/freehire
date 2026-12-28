@@ -20,21 +20,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
-
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
 
 // A session list has to say WHO the session is with. Asserted through the repository
 // rather than through the query, because the query was right the whole time.
@@ -42,14 +31,14 @@ func TestListBookingsBySeekerCarriesTheMentorsIdentity(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 	queries := db.New(pool)
-	repo := NewQueriesRepository(queries, pool)
+	repo := NewQueriesRepository(queries)
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO companies (slug, name) VALUES ('repoco', 'Repo Co') ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
-	mentorUser := seedUser(t, pool, "mentor-repo@example.test")
-	seeker := seedUser(t, pool, "seeker-repo@example.test")
+	mentorUser := testdb.User(t, pool, "mentor-repo@example.test")
+	seeker := testdb.User(t, pool, "seeker-repo@example.test")
 
 	mentor, err := queries.CreateMentorProfile(ctx, db.CreateMentorProfileParams{
 		UserID: mentorUser, CompanySlug: pgtype.Text{String: "repoco", Valid: true}, Slug: "repo-mentor",
@@ -100,14 +89,14 @@ func TestListBusyByKindSeparatesBookingsFromSyncedIntervals(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 	queries := db.New(pool)
-	repo := NewQueriesRepository(queries, pool)
+	repo := NewQueriesRepository(queries)
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO companies (slug, name) VALUES ('busykindco', 'Busy Kind Co') ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
-	mentorUser := seedUser(t, pool, "mentor-busykind@example.test")
-	seeker := seedUser(t, pool, "seeker-busykind@example.test")
+	mentorUser := testdb.User(t, pool, "mentor-busykind@example.test")
+	seeker := testdb.User(t, pool, "seeker-busykind@example.test")
 
 	mentor, err := queries.CreateMentorProfile(ctx, db.CreateMentorProfileParams{
 		UserID: mentorUser, CompanySlug: pgtype.Text{String: "busykindco", Valid: true}, Slug: "busykind-mentor",

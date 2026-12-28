@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   callLine,
-  CONFIRMATION_DECLINE_TEXT,
   groupTitle,
   isExpandable,
   nonEmptyInput,
@@ -151,9 +150,5 @@ describe('parseConfirmationRequest', () => {
     expect(parseConfirmationRequest(call(REQUEST_CONFIRMATION_TOOL, {}))).toBeNull();
     expect(parseConfirmationRequest(call(REQUEST_CONFIRMATION_TOOL, { claim: '  ' }))).toBeNull();
     expect(parseConfirmationRequest(call(REQUEST_CONFIRMATION_TOOL, null))).toBeNull();
-  });
-
-  it('exposes a fixed decline message so the button and its test never drift apart', () => {
-    expect(CONFIRMATION_DECLINE_TEXT.length).toBeGreaterThan(0);
   });
 });

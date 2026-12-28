@@ -369,11 +369,8 @@ func itjobsWorkMode(workModel, locationType string) string {
 // several contracts ("Contrato sem termo, Prestação de Serviços" is FULL_TIME and CONTRACTOR), so
 // only a list that maps to ONE value states it; one that does not states nothing.
 func itjobsEmploymentType(raw json.RawMessage) string {
-	var types []string
-	var one string
-	if json.Unmarshal(raw, &one) == nil {
-		types = []string{one}
-	} else if json.Unmarshal(raw, &types) != nil {
+	types, err := oneOrMany[string](raw)
+	if err != nil {
 		return ""
 	}
 	out := ""

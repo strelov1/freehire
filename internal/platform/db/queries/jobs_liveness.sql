@@ -322,6 +322,7 @@ WHERE j.closed_at IS NULL
 -- 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
 -- catalogue decisions rather than the market saying the vacancy is gone; a relay must not
 -- chain onto another relay's close. A twin still OPEN proves nothing either way.
+-- 'employer_deleted' counts too: the twin was removed for good.
 --
 -- One entry per relay, spelled "<relay id>|<twin source>|<twin external id>|<relay url>":
 -- sqlc's analyzer rejects a multi-array unnest, and one text[] keeps the statement free of
@@ -346,7 +347,7 @@ WITH closed_twins AS MATERIALIZED (
     JOIN jobs relay ON relay.id = r.relay_id
     JOIN jobs t ON t.source = r.twin_source AND t.external_id = r.twin_external_id
     WHERE t.closed_at IS NOT NULL
-      AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+      AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated', 'employer_deleted')
       AND t.source <> relay.source
 )
 SELECT j.id AS relay_id, c.twin_id
@@ -377,6 +378,9 @@ FOR NO KEY UPDATE OF j;
 -- chain onto another relay's close. A twin still OPEN proves nothing either way, so the relay
 -- is left to its own closers (the age rule stays its backstop).
 --
+-- The relay of a twin removed for good ('employer_deleted', a scam for one) takes that reason
+-- over: a 'twin_closed' page stays up and would go on sending people to the twin's.
+--
 -- This is the SECOND statement: jobs were locked first (the global lock order), the activity
 -- row second, here. Recheck the native twin in this statement's snapshot, so a twin
 -- that reopened after the relay was locked cannot close its relay. Never reopens.
@@ -384,20 +388,20 @@ FOR NO KEY UPDATE OF j;
 -- The removal enqueue rides the statement for the reason CloseUnseenJobs gives.
 -- :one rather than :execrows because the CTE moves the row count out of the command tag.
 WITH cand AS (
-    SELECT j.id
+    SELECT j.id, twin.closed_reason AS twin_reason
     FROM unnest(sqlc.arg(relay_ids)::bigint[]) WITH ORDINALITY AS u(id, idx)
     JOIN job_activity a ON a.job_id = u.id
     JOIN jobs j ON j.id = u.id
     JOIN jobs twin ON twin.id = (sqlc.arg(twin_ids)::bigint[])[u.idx::integer]
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND twin.closed_at IS NOT NULL
-      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated', 'employer_deleted')
     ORDER BY j.id
     FOR NO KEY UPDATE OF a
 ), closed AS (
     UPDATE jobs j
     SET closed_at     = now(),
-        closed_reason = 'twin_closed',
+        closed_reason = CASE WHEN c.twin_reason = 'employer_deleted' THEN c.twin_reason ELSE 'twin_closed' END,
         updated_at    = now()
     FROM cand c
     WHERE j.id = c.id AND j.closed_at IS NULL

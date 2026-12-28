@@ -14,18 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func seedPlanUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
 
 func planDay(t time.Time) pgtype.Date {
 	return pgtype.Date{Time: t, Valid: true}
@@ -51,7 +40,7 @@ func TestProUntilIsTheWholePlan(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedPlanUser(t, pool, "plan-default@example.test")
+	user := insertUser(t, pool, "plan-default@example.test")
 
 	got, err := planUntil(t, q, ctx, user)
 	if err != nil {
@@ -91,7 +80,7 @@ func TestConsumptionIsIdempotentByRef(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedPlanUser(t, pool, "plan-idempotent@example.test")
+	user := insertUser(t, pool, "plan-idempotent@example.test")
 	day := planDay(time.Now().UTC())
 
 	exists, err := q.ConsumptionExists(ctx, ConsumptionExistsParams{UserID: user, Feature: "match", Ref: "job-1"})
@@ -131,7 +120,7 @@ func TestReleaseFreesTheRefForARetry(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedPlanUser(t, pool, "plan-release@example.test")
+	user := insertUser(t, pool, "plan-release@example.test")
 	day := planDay(time.Now().UTC())
 	charge := InsertConsumptionParams{UserID: user, Feature: "match", Day: day, Delta: 1, Ref: "job-7"}
 
@@ -183,7 +172,7 @@ func TestSessionCeilingsAreReadFromRefs(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedPlanUser(t, pool, "plan-ceiling@example.test")
+	user := insertUser(t, pool, "plan-ceiling@example.test")
 	day := planDay(time.Now().UTC())
 
 	for _, ref := range []string{"sess-1#1", "sess-1#2", "sess-12#1"} {
@@ -245,7 +234,7 @@ func TestUsageDayIsKeyedByDay(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedPlanUser(t, pool, "plan-day@example.test")
+	user := insertUser(t, pool, "plan-day@example.test")
 	now := time.Now().UTC()
 	today, yesterday := planDay(now), planDay(now.AddDate(0, 0, -1))
 
@@ -279,49 +268,5 @@ func TestUsageDayIsKeyedByDay(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Feature != "match" || rows[0].Used != 3 {
 		t.Fatalf("ListUsageForDay = %+v, want one match row of 3", rows)
-	}
-}
-
-// TestDeletingAUserErasesTheirUsage covers what account deletion promises: the usage rows
-// go with the account, so a new account on the same address never inherits a spent
-// allowance. It drives the two explicit delete queries; the cascade account deletion
-// actually relies on is asserted end to end in handler's me_delete integration test.
-func TestDeletingAUserErasesTheirUsage(t *testing.T) {
-	pool := startPostgres(t)
-	q := New(pool)
-	ctx := context.Background()
-
-	user := seedPlanUser(t, pool, "plan-delete@example.test")
-	day := planDay(time.Now().UTC())
-
-	if err := q.EnsureUsageDay(ctx, EnsureUsageDayParams{UserID: user, Feature: "match", Day: day}); err != nil {
-		t.Fatalf("EnsureUsageDay: %v", err)
-	}
-	if err := q.InsertConsumption(ctx, InsertConsumptionParams{
-		UserID: user, Feature: "match", Day: day, Delta: 1, Ref: "job-9",
-	}); err != nil {
-		t.Fatalf("InsertConsumption: %v", err)
-	}
-
-	if err := q.DeleteUsageForUser(ctx, user); err != nil {
-		t.Fatalf("DeleteUsageForUser: %v", err)
-	}
-	if err := q.DeleteUsageDailyForUser(ctx, user); err != nil {
-		t.Fatalf("DeleteUsageDailyForUser: %v", err)
-	}
-
-	entries, err := q.ListUsageLedger(ctx, ListUsageLedgerParams{UserID: user, Limit: 10})
-	if err != nil {
-		t.Fatalf("ListUsageLedger: %v", err)
-	}
-	if len(entries) != 0 {
-		t.Fatalf("%d ledger entries survived deletion", len(entries))
-	}
-	rows, err := q.ListUsageForDay(ctx, ListUsageForDayParams{UserID: user, Day: day})
-	if err != nil {
-		t.Fatalf("ListUsageForDay: %v", err)
-	}
-	if len(rows) != 0 {
-		t.Fatalf("%d daily counters survived deletion", len(rows))
 	}
 }

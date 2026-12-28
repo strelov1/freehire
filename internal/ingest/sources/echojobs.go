@@ -35,17 +35,11 @@ import (
 // fetch for a posting the catalogue already has). A detail fetch that fails, or a page with no
 // usable JobPosting, drops that posting: there is no list-only fallback.
 type echojobs struct {
-	http echojobsHTTP
+	http sitemapBoardHTTP
 	// maxNewPerRun bounds how many unseen postings one run hydrates; non-positive takes
 	// echojobsMaxNewPerRun. The rest are deferred — not yielded, so not stored — and offered
 	// again by a later run.
 	maxNewPerRun int
-}
-
-// echojobsHTTP is the transport echojobs needs: XML sitemap discovery plus HTML detail pages.
-type echojobsHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -67,7 +61,7 @@ const (
 )
 
 // NewEchoJobs builds the echojobs adapter over the given HTTP client.
-func NewEchoJobs(c echojobsHTTP) Source { return echojobs{http: c} }
+func NewEchoJobs(c sitemapBoardHTTP) Source { return echojobs{http: c} }
 
 func (echojobs) Provider() string { return "echojobs" }
 

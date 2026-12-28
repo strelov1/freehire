@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -124,7 +125,7 @@ func (n *MockMailNotifier) deliver(ctx context.Context, m Mock, to []mockRecipie
 	var errs []error
 	for _, r := range to {
 		nt := render(r)
-		when := mockWhen(m.StartsAt, m.EndsAt, r.zone)
+		when := availability.When(m.StartsAt, m.EndsAt, r.zone)
 		if n.sender != nil && r.email != "" {
 			if err := n.sender.Send(ctx, emailnotify.Message{
 				From: n.from, To: r.email, Subject: nt.subject,
@@ -173,18 +174,6 @@ func (n *MockMailNotifier) renderHTML(nt mockNotice, when string, m Mock) string
 	}
 	fmt.Fprintf(&b, `<p><a href="%s">Your mock interviews</a></p>`, html.EscapeString(n.cabinetURL()))
 	return b.String()
-}
-
-// mockWhen states a mock in one recipient's zone, naming the zone. A zone that is not an
-// IANA place falls back to UTC AND SAYS SO — never to the other participant's zone, since a
-// time labelled with a zone that is not the reader's is undetectably wrong.
-func mockWhen(start, end time.Time, zoneName string) string {
-	zone, ok := ianaZone(zoneName)
-	if !ok {
-		zone, zoneName = time.UTC, "UTC"
-	}
-	return fmt.Sprintf("%s – %s (%s)",
-		start.In(zone).Format("Monday 2 January 2006, 15:04"), end.In(zone).Format("15:04"), zoneName)
 }
 
 // topicPhrase is a topic as it reads inside a sentence.

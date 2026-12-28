@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -31,7 +29,7 @@ import (
 // scraplingProviders), with an occasional 403 that a retry clears. The adapter hydrates only
 // postings the catalogue lacks and refreshes the rest by identity.
 type cadremploi struct {
-	http    cadremploiHTTP
+	http    sitemapBoardHTTP
 	limiter waiter
 	// freshPerRun and backlogPerRun bound one run's posting pages; see cadremploiFreshPerRun.
 	freshPerRun   int
@@ -43,11 +41,6 @@ type cadremploi struct {
 	// retryBackoff is the first pause before a refused request is asked again; it doubles.
 	retryBackoff time.Duration
 	now          func() time.Time
-}
-
-type cadremploiHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -81,7 +74,7 @@ const (
 )
 
 // NewCadremploi builds the adapter over the given client.
-func NewCadremploi(c cadremploiHTTP) Source {
+func NewCadremploi(c sitemapBoardHTTP) Source {
 	return cadremploi{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(cadremploiRequestInterval), 1),
@@ -145,42 +138,12 @@ func (s cadremploi) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exte
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []cadremploiPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, cadremploiDetailWorkers, func(p cadremploiPosting) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("cadremploi: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone; postings left for want of time are not failures.
-	if int64(len(picked)) > outOfTime.Load() && answered.Load() == 0 {
-		return nil, fmt.Errorf("cadremploi: requested %d posting pages and none answered", int64(len(picked))-outOfTime.Load())
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("cadremploi: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("cadremploi: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "cadremploi", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: cadremploiDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p cadremploiPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p cadremploiPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads the sitemap's pages until one answers 404 and returns their postings, most recently
@@ -231,17 +194,12 @@ func (s cadremploi) list(ctx context.Context) ([]cadremploiPosting, error) {
 // retry paces and runs call, asking again after a refusal (403/429) or a server failure, which
 // the Scrapling client does not retry itself.
 func (s cadremploi) retry(ctx context.Context, call func() error) error {
-	return retryWhile(ctx, cadremploiRetries, s.retryBackoff, cadremploiRefused, func() error {
+	return retryWhile(ctx, cadremploiRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
 		return call()
 	})
-}
-
-func cadremploiRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // cadremploiLD is the part of the posting page's schema.org JobPosting the adapter reads.
@@ -343,7 +301,9 @@ func cadremploiJob(ld cadremploiLD, p cadremploiPosting) (Job, bool) {
 	if t := parseRFC3339(strings.TrimSpace(ld.DatePosted)); t != nil {
 		j.PostedAt = NotFuture(t)
 	}
-	j.EmploymentType = cadremploiEmploymentType(ld.EmploymentType)
+	// "CONTRACTOR" is what the site writes for a fixed-term contract, an interim mission and a
+	// franchise or independent agent alike, all of which our vocabulary files under contract.
+	j.EmploymentType = schemaEmploymentType(ld.EmploymentType)
 	sal := ld.BaseSalary
 	if strings.EqualFold(strings.TrimSpace(sal.Value.UnitText), "YEAR") && strings.TrimSpace(sal.Currency) != "" &&
 		sal.Value.MinValue > 0 && sal.Value.MaxValue >= sal.Value.MinValue {
@@ -377,21 +337,4 @@ func cadremploiBody(s string) string {
 		}
 	}
 	return out.String()
-}
-
-// cadremploiEmploymentType maps the JobPosting's employment type. "CONTRACTOR" is what the site
-// writes for a fixed-term contract, an interim mission and a franchise or independent agent
-// alike, all of which our vocabulary files under contract; "OTHER" says nothing.
-func cadremploiEmploymentType(s string) string {
-	switch strings.ToUpper(strings.TrimSpace(s)) {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "CONTRACTOR", "TEMPORARY":
-		return "contract"
-	case "INTERN":
-		return "internship"
-	}
-	return ""
 }

@@ -10,23 +10,8 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
-// apponeGetter serves canned bodies like fakeGetter, and answers the platform's own status for
-// the URLs listed in status — the prober must tell a portal that does not exist (404) from a
-// request the edge turned away (403).
-type apponeGetter struct {
-	fakeGetter
-	status map[string]int
-}
-
-func (g apponeGetter) GetJSON(ctx context.Context, url string, v any) error {
-	if code, ok := g.status[url]; ok {
-		return &sources.StatusError{Method: http.MethodGet, Code: code, URL: url}
-	}
-	return g.fakeGetter.GetJSON(ctx, url, v)
-}
-
 func TestAppOneProbe(t *testing.T) {
-	g := apponeGetter{
+	g := statusGetter{
 		fakeGetter: fakeGetter{
 			sources.ApponePortalURL + "CRWA":  `{"companyName":"Charles River Watershed Association ","jobPosts":[{"jobPostId":"6ab41fa965690128921b7d13"},{"jobPostId":"6ab41b34cb7530b72b454b9e"}]}`,
 			sources.ApponePortalURL + "quiet": `{"companyName":"Quiet LLC","jobPosts":[]}`,
@@ -62,7 +47,7 @@ func TestAppOneDedupFoldsCase(t *testing.T) {
 // The seed URLs below are real apply links (2026-10-20). A posting link names no portal, so
 // resolving it costs the one request for its record.
 func TestAppOneResolveSeed(t *testing.T) {
-	g := apponeGetter{
+	g := statusGetter{
 		fakeGetter: fakeGetter{
 			sources.ApponePostingURL + "6ac801466826443a3bbf043c": `{"jobPostId":"6ac801466826443a3bbf043c","jobPortalUrl":"https://jobs.appone.com/athomecareagency"}`,
 			sources.ApponePostingURL + "6abc28ad695e40521fe45170": `{"jobPostId":"6abc28ad695e40521fe45170","jobPortalUrl":"https://jobs.appone.com/QCRP"}`,
@@ -99,7 +84,7 @@ func TestAppOneResolveSeed(t *testing.T) {
 }
 
 func TestResolveCandidatesResolvesPostingSeeds(t *testing.T) {
-	g := apponeGetter{fakeGetter: fakeGetter{
+	g := statusGetter{fakeGetter: fakeGetter{
 		sources.ApponePostingURL + "6ac801466826443a3bbf043c": `{"jobPortalUrl":"https://jobs.appone.com/athomecareagency"}`,
 		sources.ApponePostingURL + "6a906fced2155dfaf69c5eca": `{"jobPortalUrl":""}`,
 	}}

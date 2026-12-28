@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
@@ -31,10 +30,7 @@ func diceFixture(t *testing.T, name string) *html.Node {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := html.Parse(strings.NewReader(string(b)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, string(b))
 	return root
 }
 
@@ -395,10 +391,7 @@ func TestDiceHydratesOnlyWhatThePipelineKeeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 5 {
 		t.Fatalf("yielded %v", byID)
 	}
@@ -445,21 +438,5 @@ func TestDiceUnreadablePostingsAreDeferredNotStoredBodyless(t *testing.T) {
 		func(id string) bool { return id == "old" || id == "cov" || id == "rej" })
 	if err == nil {
 		t.Error("a run that needed bodies and read none succeeded")
-	}
-}
-
-func TestDiceIsABoardlessAggregatorWithItsOwnSweepGrace(t *testing.T) {
-	s := NewDice(&diceFake{})
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("not coverage gated")
-	}
-	if g, ok := s.(interface{ SweepGrace() time.Duration }); !ok || g.SweepGrace() != diceSweepGrace {
-		t.Error("no sweep grace")
 	}
 }

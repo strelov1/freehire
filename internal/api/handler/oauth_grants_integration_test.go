@@ -16,6 +16,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -45,8 +46,8 @@ func TestOAuthGrantsEndToEnd(t *testing.T) {
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries}
 
-	owner := seedOAuthUser(t, pool, "grants-owner@example.test")
-	other := seedOAuthUser(t, pool, "grants-other@example.test")
+	owner := testdb.VerifiedUser(t, pool, "grants-owner@example.test")
+	other := testdb.VerifiedUser(t, pool, "grants-other@example.test")
 	seedOAuthTestClient(t, queries, "client-grants-1", []string{"http://127.0.0.1:9999/callback"})
 	grantID := seedOAuthGrant(t, queries, owner, "client-grants-1", "grant-hash-1")
 

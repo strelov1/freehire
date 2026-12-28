@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -123,47 +124,53 @@ func (s tenstreet) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew reads the carrier's listing and the posting page of each posting the catalogue
-// lacks. A page that could not be read, or that answers an empty posting (the platform's
-// answer for a posting it has closed, under HTTP 200), is deferred to a later run rather than
-// stored body-less. A crawl that listed new postings and read none of them fails.
+// lacks. A page that could not be read is deferred to a later run rather than stored body-less,
+// under its listed id, which keeps a row already stored for it open. A crawl that listed new
+// postings and got an answer for none of them fails. A closed posting is an answer: its card stays
+// in the listing, so failing on it would fail the board every run.
 func (s tenstreet) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	board := strings.TrimSpace(e.Board)
 	l, err := ReadTenstreetListing(ctx, s.http, board)
 	if err != nil {
 		return nil, err
 	}
-	var wanted, read atomic.Int64
+	var wanted, answered atomic.Int64
 	jobs := fetchDetails(l.PostingIDs, tenstreetDetailWorkers, func(id string) (Job, bool) {
 		u := tenstreetPostingURL(board, id)
 		if seen(id) {
 			return Job{ExternalID: id, URL: u, Company: e.Company, SeenRefresh: true}, true
 		}
 		wanted.Add(1)
-		root, final, err := s.http.GetHTMLResolved(ctx, u)
-		if err == nil {
-			resolved, parseErr := url.Parse(final)
-			if parseErr != nil || resolved.Host != "pulse.tenstreet.com" || resolved.Query().Get("company_id") != board || resolved.Query().Get("active_job_id") != id {
-				return Job{}, false
-			}
-		}
+		job, ok, err := s.posting(ctx, board, id, u)
 		if err != nil {
 			log.Printf("tenstreet: %s: %v; deferring", u, err)
-			return Job{}, false
+			return deferredDetail(id, u, e.Company), true
 		}
-		job, ok := parseTenstreetPosting(root, id)
-		if !ok {
-			log.Printf("tenstreet: %s carries no posting; deferring", u)
-			return Job{}, false
-		}
+		answered.Add(1)
 		job.URL = u
 		job.Company = e.Company
-		read.Add(1)
-		return job, true
+		return job, ok
 	})
-	if wanted.Load() > 0 && read.Load() == 0 {
+	if wanted.Load() > 0 && answered.Load() == 0 {
 		return nil, fmt.Errorf("tenstreet: listed %d new postings and read none of their pages", wanted.Load())
 	}
 	return jobs, nil
+}
+
+// posting reads one posting's page. No job and no error means the posting is closed.
+func (s tenstreet) posting(ctx context.Context, board, id, u string) (Job, bool, error) {
+	root, final, err := s.http.GetHTMLResolved(ctx, u)
+	if err != nil {
+		return Job{}, false, err
+	}
+	resolved, err := url.Parse(final)
+	if err != nil {
+		return Job{}, false, err
+	}
+	if resolved.Host != "pulse.tenstreet.com" || resolved.Query().Get("company_id") != board || resolved.Query().Get("active_job_id") != id {
+		return Job{}, false, errTenstreetOtherPosting
+	}
+	return parseTenstreetPosting(root, id)
 }
 
 // tenstreetRow is one row of a posting page's active_job_array: the posting repeated once per
@@ -184,11 +191,14 @@ type tenstreetRow struct {
 // tenstreetArrayMarker opens the posting's JSON in the page's inline script.
 const tenstreetArrayMarker = "var active_job_array = "
 
-// parseTenstreetPosting maps a posting page. It reports false for a page that carries no
-// posting — `active_job_array = null` (a closed posting, or one asked for under another
-// carrier's company id) — rows naming another posting, or a posting with no title.
-func parseTenstreetPosting(root *html.Node, postingID string) (Job, bool) {
+var errTenstreetOtherPosting = errors.New("the page holds another posting")
+
+// parseTenstreetPosting maps a posting page. A page with an empty active_job_array returns no job:
+// the platform's answer for a closed posting, or for one asked for under another carrier's company
+// id. A page without the array, with another posting's rows or with no title returns an error.
+func parseTenstreetPosting(root *html.Node, postingID string) (Job, bool, error) {
 	var rows []tenstreetRow
+	arrayErr := errors.New("the page carries no posting")
 	found := false
 	walk(root, func(n *html.Node) bool {
 		if found {
@@ -204,26 +214,25 @@ func parseTenstreetPosting(root *html.Node, postingID string) (Job, bool) {
 		}
 		found = true
 		// The decoder reads exactly one JSON value and ignores the script that follows it.
-		if err := json.NewDecoder(strings.NewReader(rest)).Decode(&rows); err != nil {
-			rows = nil
-		}
+		arrayErr = json.NewDecoder(strings.NewReader(rest)).Decode(&rows)
 		return false
 	})
-	if len(rows) == 0 {
-		return Job{}, false
+	if arrayErr != nil || len(rows) == 0 {
+		return Job{}, false, arrayErr
 	}
 	first := rows[0]
 	if first.ActiveJobID == "" {
 		// Current Pulse pages keep only hiring locations in the array; the body is HTML.
 		for _, row := range rows {
 			if row.ActiveJobID != "" {
-				return Job{}, false
+				return Job{}, false, errTenstreetOtherPosting
 			}
 		}
 		walk(root, func(n *html.Node) bool {
 			switch Attr(n, "id") {
 			case "job_title":
-				first.JobTitle = textContent(n)
+				// The template prints empty brackets after every title (seen since 2026-11-16).
+				first.JobTitle = strings.TrimSuffix(strings.TrimSpace(textContent(n)), "()")
 			case "job_description":
 				first.JobDescription = innerHTML(n)
 			case "job_requirements":
@@ -234,12 +243,12 @@ func parseTenstreetPosting(root *html.Node, postingID string) (Job, bool) {
 			return true
 		})
 	} else if first.ActiveJobID != postingID {
-		return Job{}, false
+		return Job{}, false, errTenstreetOtherPosting
 	}
 
 	title := strings.Join(strings.Fields(first.JobTitle), " ")
 	if title == "" {
-		return Job{}, false
+		return Job{}, false, errors.New("the posting has no title")
 	}
 	// A posting with no description and no requirements at all is the platform's own answer, not a
 	// failed read, so it is yielded body-less rather than deferred forever; the pipeline re-offers
@@ -253,7 +262,7 @@ func parseTenstreetPosting(root *html.Node, postingID string) (Job, bool) {
 		// "GA", "DE") and the location dictionary would read them as countries.
 		job.Countries = []string{"us"}
 	}
-	return job, true
+	return job, true, nil
 }
 
 // tenstreetDescription joins the posting's description, its requirements and its pay note

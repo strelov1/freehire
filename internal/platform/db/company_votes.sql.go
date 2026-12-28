@@ -9,20 +9,6 @@ import (
 	"context"
 )
 
-const companySlugExists = `-- name: CompanySlugExists :one
-SELECT EXISTS (SELECT 1 FROM companies WHERE slug = $1)
-`
-
-// Whether a company with this slug exists — the cheap existence check the vote
-// path uses to return 404 before touching company_votes (whose FK would otherwise
-// surface a bad slug as an opaque error on insert, or a silent no-op on clear).
-func (q *Queries) CompanySlugExists(ctx context.Context, slug string) (bool, error) {
-	row := q.db.QueryRow(ctx, companySlugExists, slug)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const deleteCompanyVote = `-- name: DeleteCompanyVote :exec
 DELETE FROM company_votes WHERE user_id = $1 AND company_slug = $2
 `
@@ -67,7 +53,7 @@ SELECT 1 FROM companies WHERE slug = $1 FOR UPDATE
 // (read current, then delete-if-same-else-upsert) and recomputes the company's
 // materialized counters in the same transaction.
 // Take the company row's lock so concurrent votes on the same company serialize
-// (see LockJobForVote for the drift this prevents). Called first in the vote
+// (see LockJob for the drift this prevents). Called first in the vote
 // transaction.
 func (q *Queries) LockCompanyForVote(ctx context.Context, slug string) error {
 	_, err := q.db.Exec(ctx, lockCompanyForVote, slug)

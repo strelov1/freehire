@@ -32,18 +32,6 @@ func yandexDetail(short, duties, keyQual, addReq, conditions, modified string) s
 		`","conditions":"` + conditions + `","modified":"` + modified + `"}`
 }
 
-func TestYandexProvider(t *testing.T) {
-	if got := NewYandex(nil).Provider(); got != "yandex" {
-		t.Errorf("Provider() = %q, want %q", got, "yandex")
-	}
-}
-
-func TestYandexIsBoardless(t *testing.T) {
-	if _, ok := NewYandex(nil).(boardless); !ok {
-		t.Error("yandex must implement boardless: it is a single-company adapter; board selects host/language, not a different tenant")
-	}
-}
-
 func TestYandexCursorPaginatesAndMapsDetail(t *testing.T) {
 	// Page 1 (the bare list URL) returns a next that points at the INTERNAL host with a
 	// ?cursor=ABC query. The adapter parses that cursor and re-issues against the PUBLIC
@@ -82,10 +70,7 @@ func TestYandexCursorPaginatesAndMapsDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (redirect_url and fast_track items skipped, 2 pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["111"]
 	if !ok {

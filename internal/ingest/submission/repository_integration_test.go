@@ -21,18 +21,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-// seedUser inserts a bare user row — job_submissions.submitted_by/.reviewed_by are foreign
-// keys, so every actor in these tests needs a real row.
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
-
 // seedSubmission inserts a job_submissions row at the given status directly, bypassing
 // Service.Submit — used here to plant a target already past 'pending', which the public
 // API can never do (Submit only ever writes 'pending').
@@ -53,8 +41,8 @@ func TestRejectAndBlockHost_TargetAlreadyDecided_RollsBackWholeTransaction(t *te
 	repo := submission.NewQueriesRepository(db.New(pool), pool)
 	ctx := context.Background()
 
-	submitter := seedUser(t, pool, "submitter@example.test")
-	reviewer := seedUser(t, pool, "reviewer@example.test")
+	submitter := testdb.User(t, pool, "submitter@example.test")
+	reviewer := testdb.User(t, pool, "reviewer@example.test")
 
 	// The target is already 'approved' — simulating the exact race window Service.Reject
 	// cannot close alone: its own Get() saw 'pending', but by the time this transactional

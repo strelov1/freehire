@@ -26,7 +26,7 @@ func enrolled(t *testing.T, pool *pgxpool.Pool, label string, uploadedAgo, enrol
 		p := uploaded.Add(paidAfter)
 		paid = &p
 	}
-	exec(t, pool, `
+	testdb.Exec(t, pool, `
 		INSERT INTO cv_lifecycle_enrollments (user_id, uploaded_at, enrolled_at, holdout, paid_at)
 		VALUES ($1, $2, $3, $4, $5)`, id, uploaded, uploaded.Add(enrollAfterUpload), holdout, paid)
 	return id
@@ -34,7 +34,7 @@ func enrolled(t *testing.T, pool *pgxpool.Pool, label string, uploadedAgo, enrol
 
 func sendStep(t *testing.T, pool *pgxpool.Pool, id int64, step int, sentAgo time.Duration, errText string) {
 	t.Helper()
-	exec(t, pool, `INSERT INTO cv_lifecycle_sends (user_id, step, sent_at, error) VALUES ($1, $2, $3, $4)`,
+	testdb.Exec(t, pool, `INSERT INTO cv_lifecycle_sends (user_id, step, sent_at, error) VALUES ($1, $2, $3, $4)`,
 		id, step, time.Now().Add(-sentAgo), errText)
 }
 
@@ -138,13 +138,13 @@ func TestReport_EngagementAddsTheLedgerAndItsDailyCounts(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
 
-	exec(t, pool, `
+	testdb.Exec(t, pool, `
 		INSERT INTO email_events (message_id, type, campaign, occurred_at) VALUES
 		('m1', 'send',  'cv-letter-1', now()),
 		('m1', 'click', 'cv-letter-1', now()),
 		('m2', 'send',  'cv-letter-1', now()),
 		('m3', 'send',  'alerts-digest', now())`)
-	exec(t, pool, `
+	testdb.Exec(t, pool, `
 		INSERT INTO email_event_daily (day, campaign, variant, type, count) VALUES
 		(current_date - 120, 'cv-letter-1', '', 'send', 40),
 		(current_date - 120, 'cv-letter-1', '', 'click', 3),

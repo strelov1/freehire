@@ -3,6 +3,7 @@ package search
 import (
 	"net/url"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/job/jobview"
@@ -98,7 +99,7 @@ func TestMergeClosureGeography_RefreshesMultiCountry(t *testing.T) {
 }
 
 func TestFacetSettings_MultiCountryIsFilterable(t *testing.T) {
-	if !contains(facetSettings().FilterableAttributes, MultiCountryAttr) {
+	if !slices.Contains(facetSettings().FilterableAttributes, MultiCountryAttr) {
 		t.Errorf("%s must be filterable for countries_only", MultiCountryAttr)
 	}
 }

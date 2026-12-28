@@ -11,7 +11,7 @@ import (
 )
 
 func TestFederatedSearchCarriesFilterSortAndFieldsPerQuery(t *testing.T) {
-	p := SearchParams{Query: "ignored", Filter: "source = \"x\"", Sort: []string{"posted_at:desc"}, Limit: 25, Offset: 50, QFields: []string{"company"}}
+	p := SearchParams{Query: "ignored", AllWords: true, Filter: "source = \"x\"", Sort: []string{"posted_at:desc"}, Limit: 25, Offset: 50, QFields: []string{"company"}}
 	req := buildFederatedSearch(p, []Alternative{{Text: "produktchef", Fields: []string{"title"}}, {Text: "\"product owner\""}})
 
 	if req.Federation == nil || req.Federation.Limit != 25 || req.Federation.Offset != 50 {
@@ -26,6 +26,9 @@ func TestFederatedSearchCarriesFilterSortAndFieldsPerQuery(t *testing.T) {
 		}
 		if q.Filter != p.Filter || !reflect.DeepEqual(q.Sort, p.Sort) {
 			t.Errorf("query %d lost filter/sort: %+v", i, q)
+		}
+		if q.MatchingStrategy != meilisearch.All {
+			t.Errorf("query %d MatchingStrategy = %q, want %q", i, q.MatchingStrategy, meilisearch.All)
 		}
 		if q.Limit != 0 || q.Offset != 0 {
 			t.Errorf("query %d carries limit/offset (%d/%d); federation rejects that", i, q.Limit, q.Offset)

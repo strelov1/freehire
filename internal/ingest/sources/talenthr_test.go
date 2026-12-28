@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,12 +31,6 @@ func talenthrDetailJSON(title, employmentType, status string) string {
 		`"city":"","region":"","country":"CH","location_name":"CH",` +
 		`"publish_date":"2026-07-17 10:33:19","created_at":"2026-07-17 10:33:18"}}}}` +
 		`</script>`
-}
-
-func TestTalentHRProvider(t *testing.T) {
-	if got := NewTalentHR(nil).Provider(); got != "talenthr" {
-		t.Errorf("Provider() = %q, want %q", got, "talenthr")
-	}
 }
 
 func TestTalentHRFetchListingThenDetailAndMaps(t *testing.T) {
@@ -134,19 +127,5 @@ func TestTalentHREmploymentType(t *testing.T) {
 		if got := talenthrEmploymentType(in); got != want {
 			t.Errorf("talenthrEmploymentType(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestTalentHRRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["talenthr"]
-	if !ok {
-		t.Fatal("All() missing provider talenthr")
-	}
-	if s.Provider() != "talenthr" {
-		t.Errorf("All()[talenthr].Provider() = %q", s.Provider())
-	}
-	// Multi-tenant, board-based: it belongs in the source facet.
-	if !slices.Contains(FilterableProviders(), "talenthr") {
-		t.Error("FilterableProviders() should include board-based talenthr")
 	}
 }

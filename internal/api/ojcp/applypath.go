@@ -79,7 +79,7 @@ func (p Projector) applyPaths(j jobview.Job, form *applyform.Form, pageURL strin
 		// signed-in candidate can send it, so no agent submits it.
 		path := ApplyPath{Type: pathPlatformNative, URL: pageURL}
 		if form != nil {
-			path.RequiredFields = requiredFieldNames(form)
+			path.RequiredFields = form.RequiredFieldNames()
 		}
 		return []ApplyPath{path}
 	}
@@ -98,7 +98,7 @@ func (p Projector) applyPaths(j jobview.Job, form *applyform.Form, pageURL strin
 		Type:                    pathATSDirect,
 		URL:                     applyEntryPoint(j),
 		ATSProvider:             form.Provider,
-		RequiredFields:          requiredFieldNames(form),
+		RequiredFields:          form.RequiredFieldNames(),
 		SupportsAgentSubmission: p.Submittable[form.Provider] && !demandsAnotherUpload(form),
 	}}
 }
@@ -161,31 +161,4 @@ func demandsAnotherUpload(form *applyform.Form) bool {
 // atsapply uploads the approved CV into (applyform.IsResumeID).
 func isResumeUpload(field applyform.Field) bool {
 	return applyform.IsResumeID(field.ID)
-}
-
-// requiredFieldNames lists what a candidate must supply for the application to be accepted:
-// the standard controls every application demands (name, contact details, CV) plus the
-// employer's own questions the platform will not submit without.
-//
-// It goes through Form.ForDisplay rather than filtering Field values itself: that reader
-// already drops hidden fields (a real Greenhouse form requires "Longitude"), text blocks,
-// consent boilerplate and the equal-opportunity survey, flattens HTML labels, and names a
-// multi-control question once. A second copy of those rules would drift.
-//
-// Basics are listed unconditionally: they are what every application demands, so their
-// per-control Required flag is not the question.
-func requiredFieldNames(form *applyform.Form) []string {
-	display := form.ForDisplay()
-
-	names := make([]string, 0, len(display.Basics)+len(display.Questions))
-	names = append(names, display.Basics...)
-	for _, question := range display.Questions {
-		if question.Required {
-			names = append(names, question.Text)
-		}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	return names
 }

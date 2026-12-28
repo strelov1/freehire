@@ -20,14 +20,16 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 const (
@@ -132,12 +134,7 @@ func New(cfg Config) (*Client, error) {
 func (c *Client) ClientIDs() []string { return append([]string(nil), c.cfg.ClientIDs...) }
 
 func (c *Client) clientAllowed(aud string) bool {
-	for _, id := range c.cfg.ClientIDs {
-		if id == aud {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.cfg.ClientIDs, aud)
 }
 
 func (c *Client) ClientIDForClaims(claims Claims) (string, bool) {
@@ -271,14 +268,7 @@ func (c *Client) Verify(ctx context.Context, raw, expectedNonce string) (Claims,
 	if err != nil || !parsed.Valid || claims.Subject == "" || claims.Nonce != expectedNonce || len(claims.Audience) == 0 {
 		return Claims{}, ErrInvalidToken
 	}
-	allowed := false
-	for _, aud := range claims.Audience {
-		if c.clientAllowed(aud) {
-			allowed = true
-			break
-		}
-	}
-	if !allowed || claims.IssuedAt == nil || claims.IssuedAt.After(c.now().Add(c.cfg.Leeway)) {
+	if _, allowed := c.ClientIDForClaims(claims); !allowed || claims.IssuedAt == nil || claims.IssuedAt.After(c.now().Add(c.cfg.Leeway)) {
 		return Claims{}, ErrInvalidToken
 	}
 	return claims, nil

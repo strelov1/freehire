@@ -10,7 +10,6 @@ var coreCategoryTable15 = []aliasEntry{
 	{"klinikai kutatási munkatárs", "healthcare"},
 	{"лікар", "healthcare"},
 	{"лікарка", "healthcare"},
-	{"фармацевт", "healthcare"},
 	{"провізор", "healthcare"},
 	// The genitive: the doctor's assistant ("Помощник врача"), Russian and Ukrainian.
 	{"врача", "healthcare"},

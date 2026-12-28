@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
-	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 )
@@ -200,7 +199,7 @@ func (p ptsecurity) detail(ctx context.Context, e CompanyEntry, v ptsecurityVaca
 		}
 		return Job{}, false
 	}
-	article := ptsecurityArticle(root)
+	article := firstByAttr(root, "data-testid", "article-content")
 	if article == nil {
 		return unreadableDetail(v.Slug, url, e.Company), true
 	}
@@ -253,23 +252,6 @@ func ptsecurityLatinC(s string) string {
 		return "C" + rest
 	}
 	return s
-}
-
-// ptsecurityArticle returns the element holding the vacancy body, or nil when the page has
-// none.
-func ptsecurityArticle(root *html.Node) *html.Node {
-	var found *html.Node
-	walk(root, func(n *html.Node) bool {
-		if found != nil {
-			return false
-		}
-		if n.Type == html.ElementNode && Attr(n, "data-testid") == "article-content" {
-			found = n
-			return false
-		}
-		return true
-	})
-	return found
 }
 
 // anyRead reports whether at least one job carries a body this crawl actually read, as opposed

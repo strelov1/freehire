@@ -22,6 +22,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/community"
 	"github.com/strelov1/freehire/internal/engage/companyfeedback"
@@ -105,10 +106,7 @@ func TestCompanyFeedbackEndpoints(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('reviewer@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "reviewer@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
@@ -235,13 +233,9 @@ func TestCompanyFeedbackReportAndHide(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var authorID, reporterID, modID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('author@example.test') RETURNING id`).Scan(&authorID); err != nil {
-		t.Fatalf("seed author: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('reporter@example.test') RETURNING id`).Scan(&reporterID); err != nil {
-		t.Fatalf("seed reporter: %v", err)
-	}
+	var modID int64
+	authorID := testdb.User(t, pool, "author@example.test")
+	reporterID := testdb.User(t, pool, "reporter@example.test")
 	if err := pool.QueryRow(ctx, `INSERT INTO users (email, role) VALUES ('mod2@example.test', 'moderator') RETURNING id`).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}

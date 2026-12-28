@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,12 +41,6 @@ func (f *teclaHTTP) GetJSON(_ context.Context, url string, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestTeclaProvider(t *testing.T) {
-	if got := NewTecla(nil).Provider(); got != "tecla" {
-		t.Errorf("Provider() = %q, want %q", got, "tecla")
-	}
-}
-
 func TestTeclaFetchPaginatesAndMaps(t *testing.T) {
 	fake := &teclaHTTP{pages: map[int]string{
 		1: `{"success":true,"data":{"jobs":[
@@ -67,10 +60,7 @@ func TestTeclaFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("got %d jobs, want 3 (two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["3301"]
 	if j.Title != "Practice / Business Development" {
@@ -124,22 +114,5 @@ func TestTeclaTransportErrorFailsBoard(t *testing.T) {
 	fake := &teclaHTTP{fail: true}
 	if _, err := NewTecla(fake).Fetch(context.Background(), CompanyEntry{Company: "Tecla"}); err == nil {
 		t.Fatal("Fetch: want transport error, got nil")
-	}
-}
-
-func TestTeclaRegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["tecla"]
-	if !ok {
-		t.Fatal(`All(nil)["tecla"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("tecla should be boardless (one global feed, no board id)")
-	}
-	// tecla aggregates many companies, so it must stay in the source facet.
-	if _, isAggregator := s.(aggregator); !isAggregator {
-		t.Error("tecla should be an aggregator (multi-company marketplace)")
-	}
-	if !slices.Contains(FilterableProviders(), "tecla") {
-		t.Error("FilterableProviders() should include the tecla aggregator")
 	}
 }

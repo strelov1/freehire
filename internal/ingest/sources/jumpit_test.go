@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,15 +19,6 @@ import (
 // posting (55441892), one listed abroad whose office address is in Seoul (55366649), one open to
 // new graduates (55451145), one filed under two categories that disagree (55425594), and one
 // filed only under the unmapped HW/임베디드 (55482651).
-
-func jumpitFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // jumpitFake serves fixed bodies by URL; an unknown URL is the platform's "Entity Not Found",
 // which it answers with a 400. Safe for the detail workers' concurrent calls.
@@ -66,9 +56,9 @@ func jumpitPage(page int) string { return fmt.Sprintf(jumpitListURL, page, jumpi
 // newJumpitFake serves the listing fixture as page 1 and every fixture detail.
 func newJumpitFake(t *testing.T) *jumpitFake {
 	t.Helper()
-	f := &jumpitFake{bodies: map[string]string{jumpitPage(1): jumpitFixture(t, "jumpit_list.json")}}
+	f := &jumpitFake{bodies: map[string]string{jumpitPage(1): readFixture(t, "testdata/jumpit_list.json")}}
 	for _, id := range jumpitFixtureIDs {
-		f.bodies[fmt.Sprintf(jumpitDetailURL, id)] = jumpitFixture(t, fmt.Sprintf("jumpit_detail_%d.json", id))
+		f.bodies[fmt.Sprintf(jumpitDetailURL, id)] = readFixture(t, "testdata/"+fmt.Sprintf("jumpit_detail_%d.json", id))
 	}
 	return f
 }

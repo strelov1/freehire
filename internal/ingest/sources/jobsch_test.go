@@ -6,21 +6,11 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
-
-func jobschFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/jobsch/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // jobschFake serves the sitemaps gzipped, as the sites do, and the search and posting pages as
 // markup; a URL it does not know answers 404.
@@ -122,7 +112,7 @@ func newJobschFake(t *testing.T) *jobschFake {
 		site int
 		id   string
 	}{{0, jobschDev}, {0, jobschApprt}, {0, jobschSales}, {0, jobschAnon}, {0, jobschHourly}, {1, jobschSecu}} {
-		f.pages[jobschPostingURL(p.site, p.id)] = jobschFixture(t, "posting_"+p.id[:8]+".html")
+		f.pages[jobschPostingURL(p.site, p.id)] = readFixture(t, "testdata/jobsch/posting_"+p.id[:8]+".html")
 	}
 	f.pages[jobschSearchURL(0, 1)] = jobschSearchPage(
 		[3]string{jobschHourly, "Produktionsmitarbeiter", "ASSpro AG"},
@@ -147,14 +137,6 @@ func newTestJobsch(f *jobschFake) jobsch {
 	}
 }
 
-func jobschByID(jobs []Job) map[string]Job {
-	out := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestJobschFetchRefreshesSeenGatesCardsAndHydratesTheRest(t *testing.T) {
 	f := newJobschFake(t)
 	seen := func(id string) bool { return id == jobschApprt }
@@ -165,7 +147,7 @@ func TestJobschFetchRefreshesSeenGatesCardsAndHydratesTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := jobschByID(jobs)
+	got := jobsByID(jobs)
 
 	if j := got[jobschApprt]; !j.SeenRefresh || f.requested(jobschPostingURL(0, jobschApprt)) {
 		t.Errorf("seen posting = %+v, page requested %v; want a refresh with no request", j, f.requested(jobschPostingURL(0, jobschApprt)))
@@ -369,7 +351,7 @@ func TestJobschDetailJobupITPosting(t *testing.T) {
 
 func TestJobschSearchFixtures(t *testing.T) {
 	for i, name := range []string{"search_jobs.html", "search_jobup.html"} {
-		f := &jobschFake{t: t, pages: map[string]string{jobschSearchURL(i, 1): jobschFixture(t, name)}}
+		f := &jobschFake{t: t, pages: map[string]string{jobschSearchURL(i, 1): readFixture(t, "testdata/jobsch/"+name)}}
 		s := newTestJobsch(f)
 		s.searchPages = 1
 		cards, err := s.search(context.Background(), jobschSites[i])

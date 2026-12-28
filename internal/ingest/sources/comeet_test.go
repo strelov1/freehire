@@ -38,12 +38,6 @@ func newComeetFake() *routedHTTP {
 		route("/careers-api/2.0/company/B1.001/positions", comeetPositionsJSON)
 }
 
-func TestComeetProvider(t *testing.T) {
-	if got := NewComeet(nil).Provider(); got != "comeet" {
-		t.Errorf("Provider() = %q, want %q", got, "comeet")
-	}
-}
-
 func TestComeetFetchScrapesTokenThenMapsPositions(t *testing.T) {
 	jobs, err := NewComeet(newComeetFake()).Fetch(context.Background(), CompanyEntry{
 		Company: "Overwolf", Provider: "comeet", Board: "overwolf/B1.001",

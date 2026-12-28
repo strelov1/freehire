@@ -3,20 +3,10 @@ package sources
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 )
-
-func jobindexFixture(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/jobindex/search.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // jobindexStashPage renders a minimal search page around a searchResponse JSON object.
 func jobindexStashPage(searchResponse string) string {
@@ -65,7 +55,7 @@ func (f *jobindexFake) count(u string) int {
 }
 
 func TestJobindexFetchMapsAndDeduplicatesAcrossSubcategories(t *testing.T) {
-	fixture := jobindexFixture(t)
+	fixture := readFixture(t, "testdata/jobindex/search.html")
 	f := &jobindexFake{first: fixture, sliceOne: fixture}
 	jobs, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{Provider: "jobindex"})
 	if err != nil {
@@ -149,7 +139,7 @@ func TestJobindexSkipsArchivedPostings(t *testing.T) {
 }
 
 func TestJobindexFailsTheCrawlWhenAnyPageFails(t *testing.T) {
-	fixture := jobindexFixture(t)
+	fixture := readFixture(t, "testdata/jobindex/search.html")
 	f := &jobindexFake{first: fixture, sliceOne: fixture, failOn: fmt.Sprintf(jobindexSliceURL, 4, 2)}
 	if _, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a failed slice page must fail the crawl, not shrink it")

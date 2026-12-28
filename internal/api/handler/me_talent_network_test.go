@@ -2,8 +2,6 @@ package handler
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -98,29 +96,10 @@ func talentNetworkApp(t *testing.T, store *fakeTalentNetworkStore) (*fiber.App, 
 	return app, token
 }
 
-func doTalentNetwork(t *testing.T, app *fiber.App, method, body, token string) *http.Response {
-	t.Helper()
-	var r *http.Request
-	if body == "" {
-		r = httptest.NewRequestWithContext(context.Background(), method, "/api/v1/me/talent-network", nil)
-	} else {
-		r = httptest.NewRequestWithContext(context.Background(), method, "/api/v1/me/talent-network", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
-	}
-	resp, err := app.Test(r)
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	return resp
-}
-
 func TestGetTalentNetwork_DefaultsToOff(t *testing.T) {
 	store := &fakeTalentNetworkStore{visibility: "off"}
 	app, token := talentNetworkApp(t, store)
-	resp := doTalentNetwork(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/talent-network", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -150,7 +129,7 @@ func TestPutTalentNetwork_RejectsRetiredPublicValue(t *testing.T) {
 	store := &fakeTalentNetworkStore{visibility: "off"}
 	app, token := talentNetworkApp(t, store)
 
-	resp := doTalentNetwork(t, app, fiber.MethodPut, `{"visibility":"public"}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/talent-network", token, `{"visibility":"public"}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Fatalf("PUT status = %d, want 400", resp.StatusCode)
@@ -167,13 +146,13 @@ func TestPutTalentNetwork_AnonymousRoundTrips(t *testing.T) {
 	store := &fakeTalentNetworkStore{visibility: "off"}
 	app, token := talentNetworkApp(t, store)
 
-	putResp := doTalentNetwork(t, app, fiber.MethodPut, `{"visibility":"anonymous"}`, token)
+	putResp := do(t, app, fiber.MethodPut, "/api/v1/me/talent-network", token, `{"visibility":"anonymous"}`)
 	defer putResp.Body.Close()
 	if putResp.StatusCode != fiber.StatusOK {
 		t.Fatalf("PUT status = %d, want 200", putResp.StatusCode)
 	}
 
-	getResp := doTalentNetwork(t, app, fiber.MethodGet, "", token)
+	getResp := do(t, app, fiber.MethodGet, "/api/v1/me/talent-network", token, "")
 	defer getResp.Body.Close()
 	var getGot struct {
 		Data talentNetworkResponse `json:"data"`
@@ -192,7 +171,7 @@ func TestPutTalentNetwork_RejectsInvalidValue(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			store := &fakeTalentNetworkStore{visibility: "off"}
 			app, token := talentNetworkApp(t, store)
-			resp := doTalentNetwork(t, app, fiber.MethodPut, body, token)
+			resp := do(t, app, fiber.MethodPut, "/api/v1/me/talent-network", token, body)
 			defer resp.Body.Close()
 			if resp.StatusCode != fiber.StatusBadRequest {
 				t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -365,7 +344,7 @@ type talentNetworkResponse struct {
 // putTalentNetworkOK PUTs the given visibility and decodes a 200 response.
 func putTalentNetworkOK(t *testing.T, app *fiber.App, token, visibility string) talentNetworkResponse {
 	t.Helper()
-	resp := doTalentNetwork(t, app, fiber.MethodPut, `{"visibility":"`+visibility+`"}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/talent-network", token, `{"visibility":"`+visibility+`"}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("PUT %s status = %d, want 200", visibility, resp.StatusCode)
@@ -383,13 +362,13 @@ func TestTalentNetwork_RequiresAuth(t *testing.T) {
 	store := &fakeTalentNetworkStore{visibility: "off"}
 	app, _ := talentNetworkApp(t, store)
 
-	getResp := doTalentNetwork(t, app, fiber.MethodGet, "", "")
+	getResp := do(t, app, fiber.MethodGet, "/api/v1/me/talent-network", "", "")
 	defer getResp.Body.Close()
 	if getResp.StatusCode != fiber.StatusUnauthorized {
 		t.Errorf("GET status = %d, want 401", getResp.StatusCode)
 	}
 
-	putResp := doTalentNetwork(t, app, fiber.MethodPut, `{"visibility":"anonymous"}`, "")
+	putResp := do(t, app, fiber.MethodPut, "/api/v1/me/talent-network", "", `{"visibility":"anonymous"}`)
 	defer putResp.Body.Close()
 	if putResp.StatusCode != fiber.StatusUnauthorized {
 		t.Errorf("PUT status = %d, want 401", putResp.StatusCode)

@@ -230,10 +230,7 @@ func TestApprove(t *testing.T) {
 
 func moderator(t *testing.T, pool *pgxpool.Pool) int64 {
 	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(), `INSERT INTO users (email) VALUES ('mod@example.test') RETURNING id`).Scan(&id); err != nil {
-		t.Fatal(err)
-	}
+	id := testdb.User(t, pool, "mod@example.test")
 	return id
 }
 

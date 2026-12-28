@@ -79,45 +79,6 @@ func (q *Queries) CompanyForBoard(ctx context.Context, arg CompanyForBoardParams
 	return i, err
 }
 
-const getBoardForResolveInRegion = `-- name: GetBoardForResolveInRegion :one
-SELECT id, provider, board, region, company, hub, tenants, url, status, submitted_by, surface, rejected_reason, created_at, activated_at FROM boards
-WHERE provider = $1
-  AND lower(board) = lower($2)
-  AND region = $3
-  AND status IN ('pending', 'active', 'retired')
-ORDER BY status = 'retired', id DESC
-LIMIT 1
-`
-
-type GetBoardForResolveInRegionParams struct {
-	Provider string `json:"provider"`
-	Board    string `json:"board"`
-	Region   string `json:"region"`
-}
-
-// Preserve the requested API residency when a provider shares a board slug across regions.
-func (q *Queries) GetBoardForResolveInRegion(ctx context.Context, arg GetBoardForResolveInRegionParams) (Board, error) {
-	row := q.db.QueryRow(ctx, getBoardForResolveInRegion, arg.Provider, arg.Board, arg.Region)
-	var i Board
-	err := row.Scan(
-		&i.ID,
-		&i.Provider,
-		&i.Board,
-		&i.Region,
-		&i.Company,
-		&i.Hub,
-		&i.Tenants,
-		&i.URL,
-		&i.Status,
-		&i.SubmittedBy,
-		&i.Surface,
-		&i.RejectedReason,
-		&i.CreatedAt,
-		&i.ActivatedAt,
-	)
-	return i, err
-}
-
 const jobsExistForBoard = `-- name: JobsExistForBoard :one
 
 SELECT EXISTS (

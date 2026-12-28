@@ -138,18 +138,18 @@ func (r *QueriesRepository) AttachJob(ctx context.Context, id, jobID int64) (Sub
 
 // MarkRejected marks a pending submission rejected (see ClaimForApproval for the status scope).
 func (r *QueriesRepository) MarkRejected(ctx context.Context, id, reviewerID int64, reason string) (Submission, error) {
-	sub, err := r.q.MarkSubmissionRejected(ctx, db.MarkSubmissionRejectedParams{
-		ID:           id,
+	rejected, err := r.q.MarkSubmissionsRejectedByIDs(ctx, db.MarkSubmissionsRejectedByIDsParams{
+		Ids:          []int64{id},
 		ReviewedBy:   reviewerID,
 		ReviewReason: reason,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Submission{}, ErrAlreadyDecided
-	}
 	if err != nil {
 		return Submission{}, err
 	}
-	return fromRow(sub), nil
+	if len(rejected) == 0 {
+		return Submission{}, ErrAlreadyDecided
+	}
+	return fromRow(rejected[0]), nil
 }
 
 // IsHostBlocked reports whether host is on the submission-domain blocklist.

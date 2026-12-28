@@ -1,10 +1,10 @@
 package main
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
-
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // stoplist holds lowercase aliases that must never resolve to a city: the parser's
@@ -104,5 +104,5 @@ func buildAliases(name, ascii, alternates string) []string {
 	for _, alt := range strings.Split(alternates, ",") {
 		add(alt)
 	}
-	return stringset.Sorted(set)
+	return slices.Sorted(maps.Keys(set))
 }

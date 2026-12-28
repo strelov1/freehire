@@ -20,7 +20,7 @@ vi.mock('#lib/profile.svelte.js', () => ({
     get profile() {
       return { job_languages: mock.languages };
     },
-    updateJobLanguages: mock.update,
+    setJobLanguage: mock.update,
   },
 }));
 vi.mock('#lib/api.js', () => ({
@@ -42,7 +42,7 @@ describe('job language preferences', () => {
     render(JobLanguagesCard, { onProfileChanged: changed });
     await fireEvent.focus(screen.getByRole('combobox'));
     await fireEvent.click(await screen.findByRole('option', { name: 'Russian' }));
-    await waitFor(() => expect(mock.update).toHaveBeenCalledWith(['en', 'ru']));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('ru', true));
     await waitFor(() => expect(changed).toHaveBeenCalledOnce());
   });
 
@@ -55,7 +55,7 @@ describe('job language preferences', () => {
     await fireEvent.focus(input);
     await fireEvent.click(await screen.findByRole('option', { name: 'Russian' }));
     expect(mock.update).toHaveBeenCalledOnce();
-    expect(mock.update).toHaveBeenCalledWith(['en', 'ru']);
+    expect(mock.update).toHaveBeenCalledWith('ru', true);
     await fireEvent.focus(input);
     await fireEvent.click(await screen.findByRole('option', { name: 'German' }));
     expect(mock.update).toHaveBeenCalledOnce();
@@ -69,7 +69,7 @@ describe('job language preferences', () => {
     render(JobLanguagesCard);
     const english = screen.getByRole('button', { name: 'Remove English' });
     await fireEvent.click(english);
-    await waitFor(() => expect(mock.update).toHaveBeenCalledWith([]));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('en', false));
   });
 
   it('keeps a failed save from triggering alert synchronization', async () => {
@@ -114,7 +114,7 @@ describe('facet-backed language selector', () => {
     expect(screen.queryByRole('option', { name: 'English' })).toBeNull();
     await fireEvent.keyDown(input, { key: 'ArrowDown' });
     await fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(mock.update).toHaveBeenCalledWith(['en', 'ru']));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('ru', true));
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 

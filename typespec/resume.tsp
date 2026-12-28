@@ -124,10 +124,10 @@ op getAtsReport(): Data<unknown> | Problem;
 @post
 op postAtsReport(): Data<unknown> | Problem;
 
-// Whether storage is on, a CV is stored, when, and its structured view. Always 200.
+// Whether storage is on, a CV is stored, when, and its structured view.
 /**
- * Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries
- * the read-only structured résumé, or null when none is current.
+ * Unconfigured storage or no résumé is a normal state, answered with `200`. `structured`
+ * carries the read-only structured résumé, or null when none is current.
  */
 @summary("Your résumé status (enabled / present / uploaded_at).")
 @opExample(#{

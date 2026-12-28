@@ -19,6 +19,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -31,12 +32,8 @@ func TestAPIKeysEndToEnd(t *testing.T) {
 
 	var ownerID, otherID int64
 	// Both accounts are verified: minting a key requires a proven address.
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('keys@example.test', true) RETURNING id`).Scan(&ownerID); err != nil {
-		t.Fatalf("seed owner: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('other@example.test', true) RETURNING id`).Scan(&otherID); err != nil {
-		t.Fatalf("seed other user: %v", err)
-	}
+	ownerID = testdb.VerifiedUser(t, pool, "keys@example.test")
+	otherID = testdb.VerifiedUser(t, pool, "other@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, public_slug)
 		 VALUES ('test', 'apikey-1', 'http://example.test', 'Go Dev', 'go-dev-acme-t35nijto')`); err != nil {
@@ -179,12 +176,7 @@ func TestCreateAPIKey_EmbedScope_Persists(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('volunteer@example.test', true) RETURNING id`,
-	).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "volunteer@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookie, _ := iss.Issue(userID, testTokenVersion)

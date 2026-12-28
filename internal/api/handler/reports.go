@@ -7,21 +7,28 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/engage/jobremoval"
 	"github.com/strelov1/freehire/internal/engage/report"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // reportHandlers serves the job-report moderation queue (file/list/resolve/dismiss);
-// resolving may soft-close the reported job through the job-lifecycle close path.
+// resolving may take the reported job down.
 type reportHandlers struct {
 	report  *report.Service
 	queries *db.Queries
 }
 
-func newReportHandlers(queries *db.Queries) *reportHandlers {
-	// One repository serves both report.Repository and report.JobCloser.
+func newReportHandlers(queries *db.Queries, removals *jobremoval.Service) *reportHandlers {
 	repo := report.NewQueriesRepository(queries)
-	return &reportHandlers{report: report.New(repo, repo), queries: queries}
+	return &reportHandlers{report: report.New(repo, jobCloser{repo, removals}), queries: queries}
+}
+
+// jobCloser is the report.JobCloser: the report repository closes a job, and jobremoval
+// removes one for good.
+type jobCloser struct {
+	*report.QueriesRepository
+	*jobremoval.Service
 }
 
 func (h *reportHandlers) register(api fiber.Router, mw middleware, contract fiber.Handler) {
@@ -128,8 +135,8 @@ func (h *reportHandlers) ListPendingJobReports(ctx context.Context) (*apigen.Lis
 	return &apigen.ListPendingJobReportsOK{Data: out}, nil
 }
 
-// ResolveJobReport marks a pending report resolved, optionally soft-closing the reported job.
-// The body is optional: close_job and notify_reporter default to false.
+// ResolveJobReport marks a pending report resolved, optionally taking the reported job down.
+// The body is optional: close_job, remove_job and notify_reporter default to false.
 func (h *reportHandlers) ResolveJobReport(ctx context.Context, req apigen.OptResolveJobReportRequest, params apigen.ResolveJobReportParams) (*apigen.ResolveJobReportOK, error) {
 	reviewerID, err := requireUserIDFromContext(ctx)
 	if err != nil {
@@ -142,6 +149,7 @@ func (h *reportHandlers) ResolveJobReport(ctx context.Context, req apigen.OptRes
 
 	rev, err := h.report.Resolve(ctx, reviewerID, id, report.ResolveInput{
 		CloseJob:       req.Value.CloseJob.Value,
+		RemoveJob:      req.Value.RemoveJob.Value,
 		NotifyReporter: req.Value.NotifyReporter.Value,
 		Note:           req.Value.Note.Value,
 	})

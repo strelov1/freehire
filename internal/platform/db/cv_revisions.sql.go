@@ -321,44 +321,6 @@ func (q *Queries) MarkCVRevisionReverted(ctx context.Context, arg MarkCVRevision
 	return result.RowsAffected(), nil
 }
 
-const newestCVRevision = `-- name: NewestCVRevision :one
-SELECT id, cv_id, user_id, actor, origin, batch_id, title, note, ops, inverse, base_version, reverts_id, reverted_at, created_at, updated_at
-FROM cv_revisions
-WHERE cv_id = $1 AND user_id = $2
-ORDER BY created_at DESC
-LIMIT 1
-`
-
-type NewestCVRevisionParams struct {
-	CvID   uuid.UUID `json:"cv_id"`
-	UserID int64     `json:"user_id"`
-}
-
-// The revision a follow-on edit might be folded into. Only the newest is a candidate:
-// coalescing into anything older would reorder the log.
-func (q *Queries) NewestCVRevision(ctx context.Context, arg NewestCVRevisionParams) (CvRevision, error) {
-	row := q.db.QueryRow(ctx, newestCVRevision, arg.CvID, arg.UserID)
-	var i CvRevision
-	err := row.Scan(
-		&i.ID,
-		&i.CvID,
-		&i.UserID,
-		&i.Actor,
-		&i.Origin,
-		&i.BatchID,
-		&i.Title,
-		&i.Note,
-		&i.Ops,
-		&i.Inverse,
-		&i.BaseVersion,
-		&i.RevertsID,
-		&i.RevertedAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const trimCVRevisions = `-- name: TrimCVRevisions :execrows
 DELETE FROM cv_revisions old
 WHERE old.cv_id = $1

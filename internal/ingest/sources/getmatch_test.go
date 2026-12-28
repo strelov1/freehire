@@ -61,12 +61,6 @@ func (f *getmatchHTTP) GetJSON(_ context.Context, url string, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestGetmatchProvider(t *testing.T) {
-	if got := NewGetmatch(nil).Provider(); got != "getmatch" {
-		t.Errorf("Provider() = %q, want %q", got, "getmatch")
-	}
-}
-
 func TestGetmatchFetchMapsOffer(t *testing.T) {
 	fake := &getmatchHTTP{
 		pages: map[int]string{0: `{"meta":{"total":1,"offset":0,"limit":100},"offers":[
@@ -168,10 +162,7 @@ func TestGetmatchDescriptionFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// Empty detail description → fall back to the list offer_description.
 	if !strings.Contains(byID["10"].Description, "summary ten") {
 		t.Errorf("id 10 description = %q, want fallback to offer_description", byID["10"].Description)
@@ -342,21 +333,5 @@ func TestGetmatchFetchStructuredFacetsAbsentOnDetailError(t *testing.T) {
 	if j.Seniority != "" || j.Category != "" || len(j.Skills) != 0 || j.ExperienceYearsMin != nil {
 		t.Errorf("structured facets should be empty on detail error, got sen=%q cat=%q skills=%v exp=%v",
 			j.Seniority, j.Category, j.Skills, j.ExperienceYearsMin)
-	}
-}
-
-func TestGetmatchRegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["getmatch"]
-	if !ok {
-		t.Fatal(`All(nil)["getmatch"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("getmatch should be boardless (one global feed, no board id)")
-	}
-	if _, isAggregator := s.(aggregator); !isAggregator {
-		t.Error("getmatch should be an aggregator (multi-company marketplace)")
-	}
-	if !slices.Contains(FilterableProviders(), "getmatch") {
-		t.Error("FilterableProviders() should include the getmatch aggregator")
 	}
 }

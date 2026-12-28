@@ -94,11 +94,11 @@ func Build(in Input) []Document {
 	}
 
 	for slug, n := range in.Categories {
-		add(KindCategory, slug, categoryText(slug), n)
+		add(KindCategory, slug, titleWords(slug), n)
 	}
 
 	for slug, n := range in.Skills {
-		add(KindSkill, slug, skillText(slug), n)
+		add(KindSkill, slug, titleWords(slug), n)
 	}
 
 	for _, c := range in.Companies {
@@ -119,11 +119,8 @@ func documentID(kind Kind, value string) string {
 	return string(kind) + "_" + hex.EncodeToString(sum[:])
 }
 
-// categoryText and skillText render a slug as words. Display labels live in the web
-// contracts, so the slug's shape is the fallback instead of a second label table.
-func categoryText(slug string) string { return titleWords(slug) }
-func skillText(slug string) string    { return titleWords(slug) }
-
+// titleWords renders a slug as words. Display labels live in the web contracts, so the slug's
+// shape is the fallback instead of a second label table.
 func titleWords(slug string) string {
 	return capitalise(strings.FieldsFunc(slug, func(r rune) bool { return r == '_' || r == '-' }))
 }

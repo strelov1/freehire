@@ -53,14 +53,6 @@ func onstriderClosedDetailHTML(id, title, description, datePosted, jobLocationTy
 	return strings.Replace(open, onstriderHeroHTML(true), onstriderHeroHTML(false), 1)
 }
 
-func onstriderSitemapXML(locs ...string) string {
-	s := `<?xml version="1.0" encoding="UTF-8"?><urlset>`
-	for _, l := range locs {
-		s += `<url><loc>` + l + `</loc></url>`
-	}
-	return s + `</urlset>`
-}
-
 func TestOnstriderDetailMapsJobPosting(t *testing.T) {
 	jobURL := "https://www.onstrider.com/jobs/full-stack-engineer-975f80e4"
 	detail := onstriderDetailHTML(
@@ -168,7 +160,7 @@ func TestOnstriderDropsPostingWithoutIdentifier(t *testing.T) {
 func TestOnstriderFetchFiltersSitemapToVacancies(t *testing.T) {
 	jobURL := "https://www.onstrider.com/jobs/full-stack-engineer-975f80e4"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", onstriderSitemapXML(
+		route("sitemap.xml", urlsetXML(
 			jobURL,
 			"https://www.onstrider.com/preview-slug-0f985246-f06e-5582cab4c338/mobile-engineer-53604156", // preview dup
 			"https://www.onstrider.com/pt/blog/linguagens-de-programacao",                                // blog
@@ -221,7 +213,7 @@ func TestOnstriderFetchFailsWhenNoVacancyMaps(t *testing.T) {
 		`{"@context":"https://schema.org/","@type":"Organization","name":"Strider"}` +
 		`</script></head><body></body></html>`
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", onstriderSitemapXML("https://www.onstrider.com/jobs/closed-role-0f0f72b5")).
+		route("sitemap.xml", urlsetXML("https://www.onstrider.com/jobs/closed-role-0f0f72b5")).
 		route("/jobs/closed-role-0f0f72b5", closed)
 
 	if _, err := NewOnstrider(fake, "").Fetch(context.Background(),
@@ -252,8 +244,8 @@ func TestOnstriderVacancyURL(t *testing.T) {
 		"https://www.onstrider.com/preview-slug-0f985246-f06e-5582cab4c338/mobile-engineer-53604156": false, // preview dup
 	}
 	for u, want := range cases {
-		if got := onstriderVacancyURL(u); got != want {
-			t.Errorf("onstriderVacancyURL(%q) = %v, want %v", u, got, want)
+		if got := onstriderVacancyURLPattern.MatchString(u); got != want {
+			t.Errorf("onstriderVacancyURLPattern.MatchString(%q) = %v, want %v", u, got, want)
 		}
 	}
 }
@@ -292,7 +284,7 @@ func TestOnstriderApplyURLIsCanonicalWithoutAHandle(t *testing.T) {
 func TestOnstriderFetchAttributesOutboundLinks(t *testing.T) {
 	jobURL := "https://www.onstrider.com/jobs/full-stack-engineer-975f80e4"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", onstriderSitemapXML(jobURL)).
+		route("sitemap.xml", urlsetXML(jobURL)).
 		route("/jobs/full-stack-engineer-975f80e4",
 			onstriderDetailHTML("975f80e4-ee1e-4652-b18c-d2defecf83aa",
 				"Full-stack Engineer", "<p>x</p>", "2024-10-01", "TELECOMMUTE", "BR"))

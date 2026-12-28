@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,12 +44,6 @@ func startupandvcListingHTML(slugs ...string) string {
 	b.WriteString(`<a href="/about-us">About</a>`)                // nav: ignored
 	b.WriteString(`</div></body></html>`)
 	return b.String()
-}
-
-func TestStartupAndVCProvider(t *testing.T) {
-	if got := NewStartupAndVC(nil).Provider(); got != "startupandvc" {
-		t.Errorf("Provider() = %q, want %q", got, "startupandvc")
-	}
 }
 
 func TestStartupAndVCSlug(t *testing.T) {
@@ -174,19 +167,5 @@ func TestStartupAndVCDropsDetailWithoutJobPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != good {
 		t.Fatalf("got %v, want only the posting with a JobPosting block", jobs)
-	}
-}
-
-func TestStartupAndVCRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["startupandvc"]
-	if !ok {
-		t.Fatal("All() missing provider startupandvc")
-	}
-	if s.Provider() != "startupandvc" {
-		t.Errorf("All()[startupandvc].Provider() = %q", s.Provider())
-	}
-	// Aggregator (boardless but many companies) — it stays in the source facet.
-	if !slices.Contains(FilterableProviders(), "startupandvc") {
-		t.Error("FilterableProviders() should include startupandvc (aggregator)")
 	}
 }

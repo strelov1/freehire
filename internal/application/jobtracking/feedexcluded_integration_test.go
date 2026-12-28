@@ -20,10 +20,7 @@ func TestFeedExcludedJobIDs(t *testing.T) {
 	pool := testdb.Pool(t)
 	repo := jobtracking.NewQueriesRepository(db.New(pool), pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('f@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "f@example.test")
 	job := func(n string) int64 {
 		t.Helper()
 		var id int64

@@ -114,9 +114,18 @@ func (im *Importer) ResolveNative(ctx context.Context, row db.Job, raw, employer
 	if !found || j.Unreadable || j.Removed || strings.TrimSpace(j.Description) == "" {
 		return verified, fmt.Errorf("native ATS did not return a readable live posting for the destination")
 	}
-	if normalize.CompanySlug(j.Company) != normalize.CompanySlug(row.Company) || !strings.EqualFold(strings.Join(strings.Fields(j.Title), " "), strings.Join(strings.Fields(row.Title), " ")) {
+	if normalize.CompanySlug(j.Company) != normalize.CompanySlug(row.Company) || !sameTitle(j.Title, row.Title) {
 		return verified, fmt.Errorf("native posting's employer or title differs; refusing automatic identity transfer")
 	}
 	verified.Job = j
 	return verified, nil
+}
+
+// sameTitle compares two titles as a reader sees them. Either may still hold HTML codes: a title
+// straight from an adapter, or one stored before job.New decoded them.
+func sameTitle(a, b string) bool {
+	plain := func(title string) string {
+		return strings.Join(strings.Fields(normalize.DecodeText(title)), " ")
+	}
+	return strings.EqualFold(plain(a), plain(b))
 }

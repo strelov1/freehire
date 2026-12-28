@@ -53,7 +53,7 @@ func (h *resumeHandlers) MarketCoverage(ctx context.Context, req *apigen.ResumeC
 		return nil, err
 	}
 	out := &apigen.MarketCoverageOK{Data: raw}
-	ignored, values := contractIgnoredParams(coverageIgnoredParams(query)), contractIgnoredValues(ignoredJobValues(query))
+	ignored, values := contractIgnoredParams(coverageIgnoredParams(query)), contractIgnoredValues(search.IgnoredValues(query))
 	if ignored != nil || values != nil {
 		out.Meta = apigen.NewOptIgnoredMeta(apigen.IgnoredMeta{IgnoredParams: ignored, IgnoredValues: values})
 	}

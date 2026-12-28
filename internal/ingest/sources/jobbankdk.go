@@ -120,18 +120,11 @@ func (s jobbankdk) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(
 		return nil, err
 	}
 	return hydrateNew(ctx, hydration{Provider: "jobbankdk", Noun: "posting", Plural: "postings", Unit: "posting pages",
-		MaxNewPerRun: s.maxNewPerRun, Workers: jobbankdkDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{},
-		s.order,
+		MaxNewPerRun: s.maxNewPerRun, Backlog: s.maxNewPerRun / 4, Now: s.now(),
+		Workers: jobbankdkDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
 		func(p jobbankdkPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
 		func(p jobbankdkPosting) any { return p.id },
 		s.detail)
-}
-
-// order moves the postings this run buys to the head of the unseen slice, newest first then
-// the backlog window; hydrateNew reads the head up to maxNewPerRun.
-func (s jobbankdk) order(unseen []jobbankdkPosting) {
-	backlog := s.maxNewPerRun / 4
-	copy(unseen, hydrationLanes(unseen, s.maxNewPerRun-backlog, backlog, s.now()))
 }
 
 // list reads the jobs sitemap, newest id first. It failing fails the crawl.

@@ -260,13 +260,7 @@ func (s startupjobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs := make([]Job, 0, len(c.candidates))
-	for _, h := range c.candidates {
-		if job, ok := h.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(c.candidates, startupjobsHit.toJob), nil
 }
 
 // FetchNew hydrates the new postings within the run's budget. It is the path taken when the

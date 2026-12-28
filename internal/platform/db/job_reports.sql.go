@@ -58,7 +58,9 @@ func (q *Queries) CreateReport(ctx context.Context, arg CreateReportParams) (Job
 }
 
 const getReport = `-- name: GetReport :one
-SELECT r.id, r.reported_by, r.job_id, r.reason, r.details, r.contact_telegram, r.status, r.review_reason, r.reviewed_by, r.reviewed_at, r.created_at, u.email AS reporter_email, j.public_slug AS job_slug, j.title AS job_title
+SELECT r.id, r.reported_by, r.job_id, r.reason, r.details, r.contact_telegram, r.status, r.review_reason, r.reviewed_by, r.reviewed_at, r.created_at, u.email AS reporter_email,
+       (CASE WHEN j.closed_reason = 'employer_deleted' THEN '' ELSE j.public_slug END)::text AS job_slug,
+       j.title AS job_title
 FROM job_reports r
 JOIN users u ON u.id = r.reported_by
 JOIN jobs j ON j.id = r.job_id
@@ -84,7 +86,8 @@ type GetReportRow struct {
 
 // Load a single report by id for the review path, with the reporter's email and the
 // reported job's slug and title — the decision notice needs them, and joining here spares
-// the decision path a second round trip. The resolve/dismiss flow guards the status in the
+// the decision path a second round trip. The slug is empty for a job removed for good, which
+// has no page to link to. The resolve/dismiss flow guards the status in the
 // service; the Mark* queries are additionally scoped to status='pending' as defense-in-depth
 // against a concurrent second decision.
 func (q *Queries) GetReport(ctx context.Context, id int64) (GetReportRow, error) {
@@ -110,7 +113,9 @@ func (q *Queries) GetReport(ctx context.Context, id int64) (GetReportRow, error)
 }
 
 const listPendingReports = `-- name: ListPendingReports :many
-SELECT r.id, r.reported_by, r.job_id, r.reason, r.details, r.contact_telegram, r.status, r.review_reason, r.reviewed_by, r.reviewed_at, r.created_at, u.email AS reporter_email, j.public_slug AS job_slug, j.title AS job_title
+SELECT r.id, r.reported_by, r.job_id, r.reason, r.details, r.contact_telegram, r.status, r.review_reason, r.reviewed_by, r.reviewed_at, r.created_at, u.email AS reporter_email,
+       (CASE WHEN j.closed_reason = 'employer_deleted' THEN '' ELSE j.public_slug END)::text AS job_slug,
+       j.title AS job_title
 FROM job_reports r
 JOIN users u ON u.id = r.reported_by
 JOIN jobs j ON j.id = r.job_id
@@ -137,7 +142,8 @@ type ListPendingReportsRow struct {
 }
 
 // The moderator review queue: pending reports, newest first, with the reporter's email
-// and the reported job's slug and title so the moderator can judge it and link to it.
+// and the reported job's slug (as in GetReport) and title so the moderator can judge it and
+// link to it.
 // Capped at 500 as a runaway-growth guard — far above any plausible backlog; a queue
 // that deep needs bulk triage, not a longer page.
 func (q *Queries) ListPendingReports(ctx context.Context) ([]ListPendingReportsRow, error) {
@@ -175,66 +181,36 @@ func (q *Queries) ListPendingReports(ctx context.Context) ([]ListPendingReportsR
 	return items, nil
 }
 
-const markReportDismissed = `-- name: MarkReportDismissed :one
+const markReportDecided = `-- name: MarkReportDecided :one
 UPDATE job_reports
-SET status        = 'dismissed',
-    reviewed_by   = $1::bigint,
+SET status        = $1,
+    reviewed_by   = $2::bigint,
     reviewed_at   = now(),
-    review_reason = $2
-WHERE id = $3 AND status = 'pending'
+    review_reason = $3
+WHERE id = $4 AND status = 'pending'
 RETURNING id, reported_by, job_id, reason, details, contact_telegram, status, review_reason, reviewed_by, reviewed_at, created_at
 `
 
-type MarkReportDismissedParams struct {
+type MarkReportDecidedParams struct {
+	Status       string `json:"status"`
 	ReviewedBy   int64  `json:"reviewed_by"`
 	ReviewReason string `json:"review_reason"`
 	ID           int64  `json:"id"`
 }
 
-// Mark a pending report dismissed with an optional reason, recording the deciding
-// moderator. Scoped to status='pending' (see MarkReportResolved). The job is not touched.
-func (q *Queries) MarkReportDismissed(ctx context.Context, arg MarkReportDismissedParams) (JobReport, error) {
-	row := q.db.QueryRow(ctx, markReportDismissed, arg.ReviewedBy, arg.ReviewReason, arg.ID)
-	var i JobReport
-	err := row.Scan(
-		&i.ID,
-		&i.ReportedBy,
-		&i.JobID,
-		&i.Reason,
-		&i.Details,
-		&i.ContactTelegram,
-		&i.Status,
-		&i.ReviewReason,
-		&i.ReviewedBy,
-		&i.ReviewedAt,
-		&i.CreatedAt,
+// Mark a pending report resolved or dismissed (status), recording the deciding moderator and why.
+// A resolve's note and a dismiss's reason share review_reason: both answer "why the moderator
+// decided this", and both are quoted back to the reporter in the decision notice. Scoped to
+// status='pending' so a concurrent second decision affects no row (the service maps 0 rows to
+// ErrAlreadyDecided). The job is not touched: taking it down is a separate write (CloseJobByID, or
+// RemoveJob for a scam).
+func (q *Queries) MarkReportDecided(ctx context.Context, arg MarkReportDecidedParams) (JobReport, error) {
+	row := q.db.QueryRow(ctx, markReportDecided,
+		arg.Status,
+		arg.ReviewedBy,
+		arg.ReviewReason,
+		arg.ID,
 	)
-	return i, err
-}
-
-const markReportResolved = `-- name: MarkReportResolved :one
-UPDATE job_reports
-SET status        = 'resolved',
-    reviewed_by   = $1::bigint,
-    reviewed_at   = now(),
-    review_reason = $2
-WHERE id = $3 AND status = 'pending'
-RETURNING id, reported_by, job_id, reason, details, contact_telegram, status, review_reason, reviewed_by, reviewed_at, created_at
-`
-
-type MarkReportResolvedParams struct {
-	ReviewedBy   int64  `json:"reviewed_by"`
-	ReviewReason string `json:"review_reason"`
-	ID           int64  `json:"id"`
-}
-
-// Mark a pending report resolved, recording the deciding moderator and their note. The note
-// shares review_reason with dismiss: both answer "why the moderator decided this", and both
-// are quoted back to the reporter in the decision notice. Scoped to status='pending' so a
-// concurrent second decision affects no row (the service maps 0 rows to ErrAlreadyDecided).
-// The optional job close is a separate write (CloseJobByID).
-func (q *Queries) MarkReportResolved(ctx context.Context, arg MarkReportResolvedParams) (JobReport, error) {
-	row := q.db.QueryRow(ctx, markReportResolved, arg.ReviewedBy, arg.ReviewReason, arg.ID)
 	var i JobReport
 	err := row.Scan(
 		&i.ID,

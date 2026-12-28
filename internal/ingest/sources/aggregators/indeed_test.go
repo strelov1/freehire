@@ -3,7 +3,6 @@ package aggregators
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -47,15 +46,6 @@ func (f *indeedFake) GetHTMLResolved(_ context.Context, raw string) (*html.Node,
 	return root, a.final, err
 }
 
-func indeedFixture(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/indeed/search_golang_remote.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // indeedOpening is the fixture as the site serves it with another card selected: the same cards,
 // the opened posting swapped for key's.
 func indeedOpening(page, key, description string) string {
@@ -71,7 +61,7 @@ func indeedEntry() kit.CompanyEntry {
 
 func newIndeedFake(t *testing.T) *indeedFake {
 	t.Helper()
-	page := indeedFixture(t)
+	page := readFixture(t, "testdata/indeed/search_golang_remote.html")
 	return &indeedFake{answers: map[string]indeedAnswer{
 		indeedListURL: {body: page, final: indeedListURL + "&vjk=" + indeedOpened},
 		indeedListURL + "&vjk=" + indeedApplyKey: {
@@ -83,14 +73,6 @@ func newIndeedFake(t *testing.T) *indeedFake {
 			final: indeedListURL + "&vjk=" + indeedPlainKey,
 		},
 	}}
-}
-
-func byKey(jobs []kit.Job) map[string]kit.Job {
-	out := map[string]kit.Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestIndeedReadsEveryCardAndOpensEachOnce(t *testing.T) {
@@ -106,7 +88,7 @@ func TestIndeedReadsEveryCardAndOpensEachOnce(t *testing.T) {
 	if len(f.requests) != 3 {
 		t.Errorf("requests = %v, want the listing plus two selections", f.requests)
 	}
-	got := byKey(jobs)
+	got := jobsByID(jobs)
 
 	first := got[indeedOpened]
 	if first.Title != "Senior DevOps Engineer - Tempus" || first.Company != "PNC Financial Services Group" {
@@ -149,7 +131,7 @@ func TestIndeedRefreshesSeenCardsWithoutOpeningThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := byKey(jobs)
+	got := jobsByID(jobs)
 	if j := got[indeedApplyKey]; !j.SeenRefresh || j.Description != "" {
 		t.Errorf("seen card = %+v, want an identity-only refresh", j)
 	}
@@ -170,7 +152,7 @@ func TestIndeedRejectsAPageThatOpenedAnotherPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := byKey(jobs)[indeedPlainKey]; !j.Unreadable || j.Description != "" {
+	if j := jobsByID(jobs)[indeedPlainKey]; !j.Unreadable || j.Description != "" {
 		t.Errorf("mismatched card = %+v, want unreadable", j)
 	}
 }

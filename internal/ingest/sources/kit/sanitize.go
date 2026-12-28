@@ -6,6 +6,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/yuin/goldmark"
 )
 
 // SanitizeHTML is the package-local name for the description sanitizer in
@@ -80,4 +81,18 @@ func unhex(c byte) byte {
 	default:
 		return c - 'A' + 10
 	}
+}
+
+// MarkdownToHTML renders a Markdown body to HTML for providers publishing Markdown;
+// the rendered HTML is then sanitized so the stored description matches the "descriptions
+// are sanitized HTML" convention. A render error (or empty input) yields "".
+func MarkdownToHTML(md string) string {
+	if strings.TrimSpace(md) == "" {
+		return ""
+	}
+	var b strings.Builder
+	if err := goldmark.Convert([]byte(md), &b); err != nil {
+		return ""
+	}
+	return b.String()
 }

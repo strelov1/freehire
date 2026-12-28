@@ -1,10 +1,11 @@
-// Package accountdelete erases a member's account. Deletion spans four systems that
-// cannot share a transaction (Postgres, object storage, Google, the LLM gateway), so the
-// ordering between them is the design, kept here so it can be tested with fakes.
+// Package accountdelete erases a member's account. Deletion spans five systems that
+// cannot share a transaction (Postgres, object storage, Google, the LLM gateway, the payment
+// provider), so the ordering between them is the design, kept here so it can be tested with
+// fakes.
 //
 // Every user-owned table cascades on delete, so one DELETE covers the rows. This package
-// adds what the cascade cannot reach: bucket objects, the Google OAuth grant, and the
-// gateway credential.
+// adds what the cascade cannot reach: bucket objects, the Google OAuth grant, the gateway
+// credential, and a subscription that would go on charging for an account that is gone.
 //
 // The gateway credential is blocked, not erased: the gateway's spend history hangs off it.
 package accountdelete
@@ -22,6 +23,10 @@ import (
 // ErrStorageUnavailable reports that the member's objects could not be erased, so nothing
 // was deleted and the request can be retried.
 var ErrStorageUnavailable = errors.New("accountdelete: object storage unavailable")
+
+// ErrBillingUnavailable reports that the member's subscriptions could not be ended, so nothing
+// was deleted and the request can be retried.
+var ErrBillingUnavailable = errors.New("accountdelete: payment provider unavailable")
 
 // Repository is the database side of erasure.
 type Repository interface {
@@ -41,6 +46,11 @@ type RevokeFunc func(ctx context.Context, userID int64) error
 // hits a raw FK violation.
 type AppleGrantsFunc func(ctx context.Context, userID int64) error
 
+// SubscriptionsFunc ends every subscription the account pays for on the web. Not best-effort:
+// once the row is gone nothing here can name the customer, so a subscription left behind keeps
+// charging somebody who has no account to cancel it from.
+type SubscriptionsFunc func(ctx context.Context, userID int64) error
+
 // Service erases accounts. blobs is nil when object storage is unconfigured and revoke is
 // nil when Gmail is; there is nothing to erase there and it must not block leaving.
 type Service struct {
@@ -53,6 +63,9 @@ type Service struct {
 	// appleGrants releases Apple Sign In grants. Nil only in tests; production always wires
 	// it, since apple_grants exists regardless of AUTH_V2_ENABLED.
 	appleGrants AppleGrantsFunc
+	// endSubscriptions stops the account being charged. Nil only in tests; production always
+	// wires it, and it has nothing to do where billing is unconfigured.
+	endSubscriptions SubscriptionsFunc
 }
 
 // New builds the service; nil blobs or revoke mean those features are off.
@@ -62,33 +75,32 @@ func New(repo Repository, blobs blobstore.Store, revoke RevokeFunc) *Service {
 
 // Delete erases the account and everything it owns, permanently.
 //
-// Every step that can hard-fail runs before the irrecoverable one, object deletion. Apple
-// grants go first (a failure aborts with nothing lost). Object keys are collected next,
-// since mail and referral-proof keys are only knowable through rows about to disappear.
+// Every step that can hard-fail runs before the irrecoverable one, object deletion. Object
+// keys are collected first, since mail and referral-proof keys are only knowable through rows
+// about to disappear. Subscriptions end next: an ended one cannot be brought back, so storage
+// has to have answered by then. Apple grants go after them, so that the payment provider, the
+// step most likely to fail, stops deletion with nothing released.
 // Objects go before the rows: if that fails the member can retry, whereas the reverse would
 // strand their objects with no key left to find them. Object deletes are idempotent.
 func (s *Service) Delete(ctx context.Context, userID int64) error {
-	// Runs first: unlike the best-effort steps below, a failure stops deletion, and it must
-	// do so before the objects, which cannot be un-deleted, are gone.
+	keys, err := s.objectKeys(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if s.endSubscriptions != nil {
+		if err := s.endSubscriptions(ctx, userID); err != nil {
+			return fmt.Errorf("%w: %w", ErrBillingUnavailable, err)
+		}
+	}
+	// Unlike the best-effort steps below, a failure stops deletion, and it must do so before
+	// the objects, which cannot be un-deleted, are gone.
 	if s.appleGrants != nil {
 		if err := s.appleGrants(ctx, userID); err != nil {
 			return fmt.Errorf("accountdelete: release apple grants: %w", err)
 		}
 	}
-	if s.blobs != nil {
-		keys, err := s.repo.BlobKeys(ctx, userID)
-		if err != nil {
-			return fmt.Errorf("accountdelete: collect object keys: %w", err)
-		}
-		// The row names only the current CV object; others under the member's prefix (failed
-		// cleanups, interrupted uploads) are found by listing.
-		cvKeys, err := blobstore.ResumeObjectKeys(ctx, s.blobs, userID)
-		if err != nil {
-			return fmt.Errorf("%w: list CV objects: %v", ErrStorageUnavailable, err)
-		}
-		if err := s.deleteObjects(ctx, unique(append(keys, cvKeys...))); err != nil {
-			return err
-		}
+	if err := s.deleteObjects(ctx, keys); err != nil {
+		return err
 	}
 	// Best-effort: the token is discarded anyway, and Google's availability must not block
 	// the member leaving.
@@ -110,6 +122,24 @@ func (s *Service) Delete(ctx context.Context, userID int64) error {
 	}
 	s.sweepCVObjects(ctx, userID)
 	return nil
+}
+
+// objectKeys names every stored object the account owns; none when storage is unconfigured.
+func (s *Service) objectKeys(ctx context.Context, userID int64) ([]string, error) {
+	if s.blobs == nil {
+		return nil, nil
+	}
+	keys, err := s.repo.BlobKeys(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("accountdelete: collect object keys: %w", err)
+	}
+	// The row names only the current CV object; others under the member's prefix (failed
+	// cleanups, interrupted uploads) are found by listing.
+	cvKeys, err := blobstore.ResumeObjectKeys(ctx, s.blobs, userID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: list CV objects: %w", ErrStorageUnavailable, err)
+	}
+	return unique(append(keys, cvKeys...)), nil
 }
 
 // sweepCVObjects re-lists the member's CV upload prefix after the row is gone: an upload
@@ -156,6 +186,12 @@ func (s *Service) WithGatewayKeys(block RevokeFunc) *Service {
 // WithAppleGrants attaches the releaser for the account's Apple Sign In grants.
 func (s *Service) WithAppleGrants(release AppleGrantsFunc) *Service {
 	s.appleGrants = release
+	return s
+}
+
+// WithSubscriptions attaches what ends the account's web subscriptions.
+func (s *Service) WithSubscriptions(end SubscriptionsFunc) *Service {
+	s.endSubscriptions = end
 	return s
 }
 

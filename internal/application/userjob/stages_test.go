@@ -45,9 +45,6 @@ func TestExpiredIsASettledOutcomeInClosed(t *testing.T) {
 	if !IsTerminal("expired") {
 		t.Error("IsTerminal(\"expired\") = false: an application does not pass through it")
 	}
-	if got := GroupOf("expired"); got != "closed" {
-		t.Errorf("GroupOf(\"expired\") = %q, want \"closed\"", got)
-	}
 	if got := Label("expired"); got != "Expired" {
 		t.Errorf("Label(\"expired\") = %q, want \"Expired\"", got)
 	}

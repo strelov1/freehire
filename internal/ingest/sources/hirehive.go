@@ -24,15 +24,11 @@ var (
 	hirehiveCurrency = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 
-type hirehiveHTTP interface {
-	JSONGetter
-}
-
 type hirehive struct {
-	http hirehiveHTTP
+	http JSONGetter
 }
 
-func NewHireHive(c hirehiveHTTP) Source { return hirehive{http: c} }
+func NewHireHive(c JSONGetter) Source { return hirehive{http: c} }
 
 func (hirehive) Provider() string { return "hirehive" }
 

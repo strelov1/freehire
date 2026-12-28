@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -23,15 +22,6 @@ import (
 
 const ijbrAcre = infojobsBRBase + "/empregos-em-acre.aspx"
 
-func ijbrFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/infojobsbr/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // ijbrFake serves pages by URL and pager answers by "<listing>?page=N".
 type ijbrFake struct {
 	pages map[string]string
@@ -41,14 +31,7 @@ type ijbrFake struct {
 }
 
 func (f *ijbrFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 500, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 500)
 }
 
 func (f *ijbrFake) GetJSON(_ context.Context, u string, v any) error {
@@ -69,18 +52,15 @@ func ijbrAdapter(f *ijbrFake) infojobsBR {
 
 func acreFake(t *testing.T) *ijbrFake {
 	return &ijbrFake{pages: map[string]string{
-		ijbrAcre:             ijbrFixture(t, "acre_page1.html"),
-		ijbrAcre + "?page=2": ijbrFixture(t, "acre_frag2.json"),
-		ijbrAcre + "?page=3": ijbrFixture(t, "acre_frag3.json"),
-		ijbrAcre + "?page=4": ijbrFixture(t, "acre_frag_eof.json"),
+		ijbrAcre:             readFixture(t, "testdata/infojobsbr/acre_page1.html"),
+		ijbrAcre + "?page=2": readFixture(t, "testdata/infojobsbr/acre_frag2.json"),
+		ijbrAcre + "?page=3": readFixture(t, "testdata/infojobsbr/acre_frag3.json"),
+		ijbrAcre + "?page=4": readFixture(t, "testdata/infojobsbr/acre_frag_eof.json"),
 	}}
 }
 
 func TestInfojobsBRCardsReadTheListingFacts(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(ijbrFixture(t, "acre_page1.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/infojobsbr/acre_page1.html")
 	cards := parseInfojobsBRCards(root)
 	if len(cards) != 4 {
 		t.Fatalf("cards = %d, want 4", len(cards))
@@ -102,7 +82,7 @@ func TestInfojobsBRDropsTheHiddenEmployer(t *testing.T) {
 	var p struct {
 		HTML string `json:"listFragmentHTML"`
 	}
-	if err := json.Unmarshal([]byte(ijbrFixture(t, "acre_frag_eof.json")), &p); err != nil {
+	if err := json.Unmarshal([]byte(readFixture(t, "testdata/infojobsbr/acre_frag_eof.json")), &p); err != nil {
 		t.Fatal(err)
 	}
 	root, _ := html.Parse(strings.NewReader(p.HTML))
@@ -162,8 +142,8 @@ func TestInfojobsBRCutsATooLargeListing(t *testing.T) {
 	// Acre's listing claims more than one walk can reach, so it is cut by its categories, each
 	// of which the fake serves small enough to walk.
 	f.pages[ijbrAcre] = strings.Replace(f.pages[ijbrAcre], `content="1.969 Vagas`, `content="19.690 Vagas`, 1)
-	page := ijbrFixture(t, "acre_page1.html")
-	for _, u := range infojobsBRFilterURLs(mustParse(t, page), "categoria", ijbrAcre) {
+	page := readFixture(t, "testdata/infojobsbr/acre_page1.html")
+	for _, u := range infojobsBRFilterURLs(parseHTML(t, page), "categoria", ijbrAcre) {
 		f.pages[u] = page
 	}
 	sl, err := ijbrAdapter(f).slices(context.Background(), ijbrAcre, 0)
@@ -187,7 +167,7 @@ func TestInfojobsBRFailsAListingNoCutReaches(t *testing.T) {
 func TestInfojobsBRHydratesOnlyWhatTheGateLeaves(t *testing.T) {
 	f := acreFake(t)
 	link := infojobsBRBase + "/vaga-de-representante-vendas-rio-branco-em-acre__12151206.aspx"
-	f.pages[link] = ijbrFixture(t, "detail.html")
+	f.pages[link] = readFixture(t, "testdata/infojobsbr/detail.html")
 	seen := map[string]bool{"12149475": true}
 	gate := DetailGate{
 		Covered: func([]string) map[string]bool { return map[string]bool{"REPOR BRASIL": true} },
@@ -207,10 +187,7 @@ func TestInfojobsBRHydratesOnlyWhatTheGateLeaves(t *testing.T) {
 	if len(details) != 1 || details[0] != link {
 		t.Errorf("detail requests = %v, want only %s", details, link)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["12149475"].SeenRefresh {
 		t.Error("a stored posting must be refreshed")
 	}
@@ -242,7 +219,7 @@ func TestInfojobsBRHydratesOnlyWhatTheGateLeaves(t *testing.T) {
 
 func TestInfojobsBRNationalPostingHasNoJobPosting(t *testing.T) {
 	c := infojobsBRCard{ID: "12151980", Title: "Analista Acadêmico II", Company: "UNIASSELVI", Location: "Todo Brasil", WorkMode: "Home office"}
-	j, ok := infojobsBRJob(mustParse(t, ijbrFixture(t, "detail_national.html")), c, "u")
+	j, ok := infojobsBRJob(parseFixture(t, "testdata/infojobsbr/detail_national.html"), c, "u")
 	if !ok {
 		t.Fatal("a live posting without a JobPosting must still be read")
 	}
@@ -265,7 +242,7 @@ func TestInfojobsBRSkipsAListingWithNoResult(t *testing.T) {
 }
 
 func TestInfojobsBRClosedPostingIsDeferred(t *testing.T) {
-	if _, ok := infojobsBRJob(mustParse(t, ijbrFixture(t, "closed.html")), infojobsBRCard{ID: "10500000", Title: "x"}, "u"); ok {
+	if _, ok := infojobsBRJob(parseFixture(t, "testdata/infojobsbr/closed.html"), infojobsBRCard{ID: "10500000", Title: "x"}, "u"); ok {
 		t.Fatal("a closed posting's page carries no JobPosting and must not be read")
 	}
 }
@@ -314,7 +291,7 @@ func TestInfojobsBRSalaryAndEmploymentType(t *testing.T) {
 
 func TestInfojobsBRDoesNotStoreAPostingClosedSinceTheListing(t *testing.T) {
 	f := acreFake(t)
-	closed := ijbrFixture(t, "closed.html")
+	closed := readFixture(t, "testdata/infojobsbr/closed.html")
 	for _, p := range []string{
 		"/vaga-de-representante-vendas-rio-branco-em-acre__12151206.aspx",
 		"/vaga-de-artifice-rio-branco-acre-em-acre__12149475.aspx",

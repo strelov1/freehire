@@ -22,7 +22,6 @@ type (
 	StatusError        = kit.StatusError
 	ChallengeError     = kit.ChallengeError
 	JSONGetter         = kit.JSONGetter
-	JSONResolvedGetter = kit.JSONResolvedGetter
 	StreamGetter       = kit.StreamGetter
 	XMLGetter          = kit.XMLGetter
 	XMLResolvedGetter  = kit.XMLResolvedGetter
@@ -38,6 +37,11 @@ type (
 	HeaderFormPoster   = kit.HeaderFormPoster
 	FormJSONPoster     = kit.FormJSONPoster
 	FormTextPoster     = kit.FormTextPoster
+	JSONGetPoster      = kit.JSONGetPoster
+	HTMLJSONGetter     = kit.HTMLJSONGetter
+	HTMLTextGetter     = kit.HTMLTextGetter
+	HTMLStreamGetter   = kit.HTMLStreamGetter
+	TextHeaderPoster   = kit.TextHeaderPoster
 	HTTPClient         = kit.HTTPClient
 	CompanyEntry       = kit.CompanyEntry
 	ApplicationMethod  = kit.ApplicationMethod
@@ -60,7 +64,6 @@ const (
 
 func NotFuture(t *time.Time) *time.Time      { return kit.NotFuture(t) }
 func ParseDate(s string) *time.Time          { return kit.ParseDate(s) }
-func ParseEpochMillis(ms int64) *time.Time   { return kit.ParseEpochMillis(ms) }
 func ParseRFC3339(s string) *time.Time       { return kit.ParseRFC3339(s) }
 func IsRemote(location string) bool          { return kit.IsRemote(location) }
 func UnescapeEncodedHTML(s string) string    { return kit.UnescapeEncodedHTML(s) }
@@ -90,10 +93,17 @@ var (
 	headedSection            = kit.HeadedSection
 	walk                     = kit.Walk
 	Attr                     = kit.Attr
+	HasClass                 = kit.HasClass
+	firstByClass             = kit.FirstByClass
+	scriptTextByID           = kit.ScriptTextByID
+	schemaEmploymentType     = kit.SchemaEmploymentType
+	schemaEmploymentRaw      = kit.SchemaEmploymentRaw
+	pascalEmploymentType     = kit.PascalEmploymentType
 	textContent              = kit.TextContent
 	ldJobPosting             = kit.LDJobPosting
 	jobPostingNode           = kit.JobPostingNode
 	isRateLimited            = kit.IsRateLimited
+	isRefused                = kit.IsRefused
 	isRefusedOrTransient     = kit.IsRefusedOrTransient
 	isRemote                 = kit.IsRemote
 	joinNonEmpty             = kit.JoinNonEmpty
@@ -110,10 +120,14 @@ var (
 	encodedTagOpener         = kit.EncodedTagOpener
 	liveTagOpener            = kit.LiveTagOpener
 	sanitizeHTML             = kit.SanitizeHTML
+	markdownToHTML           = kit.MarkdownToHTML
 	unescapeEncodedHTML      = kit.UnescapeEncodedHTML
 	errListingAbsent         = kit.ErrListingAbsent
 )
 
+func listedJobs[P any](postings []P, toJob func(P) (Job, bool)) []Job {
+	return kit.ListedJobs(postings, toJob)
+}
 func fetchDetails[P any](postings []P, workers int, fetch func(P) (Job, bool)) []Job {
 	return kit.FetchDetails(postings, workers, fetch)
 }
@@ -129,15 +143,10 @@ type hydration = kit.Hydration
 func fetchDetailsStream[P any](postings []P, workers int, fetch func(P) (Job, bool), emit func(Job)) {
 	kit.FetchDetailsStream(postings, workers, fetch, emit)
 }
+func oneOrMany[T any](raw json.RawMessage) ([]T, error) { return kit.OneOrMany[T](raw) }
 func distinctJoin[T any](items []T, sep string, label func(T) string) string {
 	return kit.DistinctJoin(items, sep, label)
 }
-
-// LDJobPostings decodes EVERY schema.org JobPosting block on the page, for listing pages that
-// inline multiple postings as separate ld+json blocks (e.g. a static careers page that renders
-// each vacancy's JobPosting alongside it). Unlike LDJobPosting (first block only) it walks all
-// ld+json scripts and returns each posting's raw JSON so a multi-job adapter maps every one.
-func LDJobPostings(root *html.Node) []json.RawMessage { return kit.LDJobPostings(root) }
 
 // LDJobPosting is the exported form of ldJobPosting, for sibling packages that parse a
 // server-rendered detail page into a sources.Job (e.g. internal/ingest/linksource).

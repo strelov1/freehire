@@ -36,14 +36,16 @@ func (q *Queries) ActivateBoard(ctx context.Context, arg ActivateBoardParams) (i
 const getBoardForResolve = `-- name: GetBoardForResolve :one
 SELECT id, provider, board, region, company, hub, tenants, url, status, submitted_by, surface, rejected_reason, created_at, activated_at FROM boards
 WHERE provider = $1 AND lower(board) = lower($2)
+  AND ($3::text IS NULL OR region = $3)
   AND status IN ('pending', 'active', 'retired')
 ORDER BY status = 'retired', id DESC
 LIMIT 1
 `
 
 type GetBoardForResolveParams struct {
-	Provider string `json:"provider"`
-	Board    string `json:"board"`
+	Provider string      `json:"provider"`
+	Board    string      `json:"board"`
+	Region   pgtype.Text `json:"region"`
 }
 
 // The catalogue row a link import reads one board through (internal/ingest/linksource
@@ -51,8 +53,10 @@ type GetBoardForResolveParams struct {
 // all its company, which most adapters copy onto every posting. A retired board still names
 // the employer of the postings crawled under it, so it answers too, after a live one;
 // 'rejected' never does, since no crawl ever read it. Case-insensitive like the identity key.
+// A region preserves the requested API residency when a provider shares a board slug across
+// regions; NULL takes any region.
 func (q *Queries) GetBoardForResolve(ctx context.Context, arg GetBoardForResolveParams) (Board, error) {
-	row := q.db.QueryRow(ctx, getBoardForResolve, arg.Provider, arg.Board)
+	row := q.db.QueryRow(ctx, getBoardForResolve, arg.Provider, arg.Board, arg.Region)
 	var i Board
 	err := row.Scan(
 		&i.ID,

@@ -359,29 +359,17 @@ func (q *Queries) ListViewedJobSlugs(ctx context.Context, userID int64) ([]strin
 	return items, nil
 }
 
-const lockJobForApply = `-- name: LockJobForApply :exec
+const lockJob = `-- name: LockJob :exec
 SELECT 1 FROM jobs WHERE id = $1 FOR UPDATE
 `
 
-// Take the job row's lock so concurrent applies on the same job serialize. Without
-// it, two applies in the same window under READ COMMITTED each read a snapshot
-// missing the other's user_jobs row and both bump applied_count. Called first in
-// the apply transaction, before MarkJobApplied (same pattern as LockJobForVote).
-func (q *Queries) LockJobForApply(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, lockJobForApply, id)
-	return err
-}
-
-const lockJobForVote = `-- name: LockJobForVote :exec
-SELECT 1 FROM jobs WHERE id = $1 FOR UPDATE
-`
-
-// Take the job row's lock so concurrent votes on the same job serialize. Without
-// it, two votes in the same window under READ COMMITTED each recompute against a
-// snapshot missing the other's user_jobs row, permanently undercounting the target
-// until the next uncontended vote. Called first in the vote transaction.
-func (q *Queries) LockJobForVote(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, lockJobForVote, id)
+// Take the job row's lock so concurrent applies, or concurrent votes, on the same job serialize.
+// Without it, two writes in the same window under READ COMMITTED each read a snapshot missing the
+// other's user_jobs row: two applies both bump applied_count, and two votes permanently
+// undercount the target until the next uncontended vote. Called first in the apply transaction,
+// before MarkJobApplied, and first in the vote transaction.
+func (q *Queries) LockJob(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, lockJob, id)
 	return err
 }
 
@@ -459,10 +447,10 @@ type MarkJobAppliedRow struct {
 // unchanged. When (and only when) applied_at transitions from
 // unset to set, bump the job's materialized applied_count in the same statement;
 // `prior` sees the pre-upsert applied_at, so a re-apply never re-bumps.
-// MUST run inside a transaction that took LockJobForApply first: `prior` reads
+// MUST run inside a transaction that took LockJob first: `prior` reads
 // the per-statement snapshot, so without the serializing lock two concurrent
 // applies would both see applied_at unset and double-bump (same pattern as
-// LockJobForVote for the vote counters).
+// the vote counters).
 // `at` is the optional recording date, used when an application is reconstructed
 // from employer mail: the application demonstrably existed by the time they
 // wrote, so the mail's timestamp is an honest upper bound and now() would
@@ -536,7 +524,7 @@ type RecordJobViewRow struct {
 // Record (or refresh) a user's view of a job. Idempotent on (user_id, job_id):
 // the first view creates the row, a repeat view touches viewed_at. Returns the
 // row so the caller learns the current applied_at in the same round-trip. This
-// does NOT touch jobs.view_count — that materialized counter is maintained solely
+// does NOT count the view — a job's view_count is maintained solely
 // by the nginx-log aggregation worker (cmd/rollup-views), which counts all traffic
 // (anonymous + signed-in + API), so the signed-in beacon must not double-count.
 // The interaction shape the caller has always received is now assembled from two

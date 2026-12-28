@@ -53,16 +53,16 @@ func TestMailer_RenderMentionsTier(t *testing.T) {
 		if err != nil {
 			t.Fatalf("render(%s): %v", tc.tier, err)
 		}
-		if !strings.Contains(mail.subject, tc.wantLabel) {
-			t.Errorf("%s subject = %q, want it to mention %q", tc.tier, mail.subject, tc.wantLabel)
+		if !strings.Contains(mail.Subject, tc.wantLabel) {
+			t.Errorf("%s subject = %q, want it to mention %q", tc.tier, mail.Subject, tc.wantLabel)
 		}
-		if !strings.Contains(mail.html, tc.wantLabel) {
+		if !strings.Contains(mail.HTML, tc.wantLabel) {
 			t.Errorf("%s html does not mention %q", tc.tier, tc.wantLabel)
 		}
-		if !strings.Contains(mail.text, tc.wantLabel) {
+		if !strings.Contains(mail.Text, tc.wantLabel) {
 			t.Errorf("%s text does not mention %q", tc.tier, tc.wantLabel)
 		}
-		if !strings.Contains(mail.html, "October 15, 2026") {
+		if !strings.Contains(mail.HTML, "October 15, 2026") {
 			t.Errorf("%s html does not mention the entitlement's end date", tc.tier)
 		}
 	}
@@ -79,10 +79,10 @@ func TestMailer_RenderLinksDiscordAndLinkedIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	if !strings.Contains(mail.html, mailtpl.DiscordURL) {
+	if !strings.Contains(mail.HTML, mailtpl.DiscordURL) {
 		t.Error("html does not link the Discord community")
 	}
-	if !strings.Contains(mail.html, mailtpl.LinkedInURL) {
+	if !strings.Contains(mail.HTML, mailtpl.LinkedInURL) {
 		t.Error("html does not link the founder's LinkedIn profile")
 	}
 }

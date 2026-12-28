@@ -51,9 +51,14 @@ func pageLimit(raw string, fallback, ceiling int) (int, error) {
 // sign strconv allows.
 var wholeNumber = regexp.MustCompile(`^\+?[0-9]+$`)
 
-// pageOffset clamps an offset into Postgres int4 (see pageParamsBounded).
+// pageOffset clamps an offset into Postgres int4 (see pageParamsBounded). The upper bound is an
+// if, not min: code scanning reads only a comparison as a bound, and without one it reports every
+// int32(offset) as an overflow.
 func pageOffset(offset int) int {
-	return min(max(offset, 0), math.MaxInt32)
+	if offset > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return max(offset, 0)
 }
 
 // contractPageBounded reads a contract operation's page params. The contract declares them
@@ -168,10 +173,4 @@ func addIgnored(meta fiber.Map, ignored []search.UnknownParam, values map[string
 	if len(values) > 0 {
 		meta["ignored_values"] = values
 	}
-}
-
-// ignoredJobValues is search.IgnoredValues over this request's query, for the
-// endpoints that build a job filter from it.
-func ignoredJobValues(vals url.Values) map[string][]string {
-	return search.IgnoredValues(vals)
 }

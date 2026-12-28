@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const claimDueHeavyRuns = `-- name: ClaimDueHeavyRuns :many
+const claimDueRuns = `-- name: ClaimDueRuns :many
 WITH candidate AS (
     SELECT rs.provider,
            rs.shard,
@@ -39,18 +39,20 @@ WITH candidate AS (
     -- owns it. COALESCE to false: while the column exists, a provider nobody has handed
     -- over is still the static timer's.
     AND COALESCE(s.managed, false)
-    -- The heavy-pool gate. See the query's header for what "heavy" means and why it is
-    -- read the same way in Go and SQL.
+    -- The pool gate. See the query's header for what "heavy" means and why it is read the
+    -- same way in Go and SQL. The gate is never NULL, so every due, managed row belongs to
+    -- exactly one pool.
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+        = $4::boolean
     -- The layout gate. See the query's header.
-    AND (SELECT count(*) = COALESCE(s.shards, $4::int)
-                AND max(l.shard) = COALESCE(s.shards, $4::int)
+    AND (SELECT count(*) = COALESCE(s.shards, $5::int)
+                AND max(l.shard) = COALESCE(s.shards, $5::int)
                 AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
-                             OR l.claimed_shards = COALESCE(s.shards, $4::int))
+                             OR l.claimed_shards = COALESCE(s.shards, $5::int))
          FROM ingest_run_state l WHERE l.provider = rs.provider)
     ORDER BY rs.next_due_at
-    LIMIT $5
+    LIMIT $6
     FOR UPDATE OF rs SKIP LOCKED
 )
 UPDATE ingest_run_state rs
@@ -63,24 +65,25 @@ WHERE rs.provider = c.provider AND rs.shard = c.shard
 RETURNING rs.provider, rs.shard, c.shards, c.timeout_sec
 `
 
-type ClaimDueHeavyRunsParams struct {
+type ClaimDueRunsParams struct {
 	DefaultCadenceSec int32 `json:"default_cadence_sec"`
 	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
 	GraceSec          int32 `json:"grace_sec"`
+	Heavy             bool  `json:"heavy"`
 	DefaultShards     int32 `json:"default_shards"`
 	MaxRuns           int32 `json:"max_runs"`
 }
 
-type ClaimDueHeavyRunsRow struct {
+type ClaimDueRunsRow struct {
 	Provider   string `json:"provider"`
 	Shard      int32  `json:"shard"`
 	Shards     int32  `json:"shards"`
 	TimeoutSec int32  `json:"timeout_sec"`
 }
 
-// Take up to max_runs due runs, exactly once each, from the HEAVY pool only. See
-// ClaimDueLightRuns for the sibling that claims from the other pool: the scheduler calls
-// both every tick, each against its own budget (ingestsched.DefaultHeavyCap /
+// Take up to max_runs due runs, exactly once each, from one pool only: the HEAVY one when
+// heavy is true, the light one when it is false. The scheduler calls it for both pools
+// every tick, each against its own budget (ingestsched.DefaultHeavyCap /
 // ingestsched.DefaultCap - DefaultHeavyCap), so a burst of long sharded crawls can never
 // crowd the short tail out of the fleet the way freehire-ops' scripts/host2/ingest-slot.sh's own HEAVY_SLOTS
 // split exists to prevent for the flock semaphore this scheduler replaces.
@@ -104,9 +107,8 @@ type ClaimDueHeavyRunsRow struct {
 //   - raising 1 shard to 3 with the whole-provider run in flight would start shards 2 and 3
 //     over companies that run already holds.
 //
-// Otherwise identical to ClaimDueLightRuns and to the single query both replace: the CTE
-// resolves cadence/timeout through the same LEFT JOIN and defaults the listing uses, so a
-// claim can never disagree with the report; FOR UPDATE ... SKIP LOCKED is what makes two
+// The CTE resolves cadence/timeout through the same LEFT JOIN and defaults the listing uses,
+// so a claim can never disagree with the report; FOR UPDATE ... SKIP LOCKED is what makes two
 // overlapping scheduler ticks safe, `OF rs` naming only the run-state table since FOR
 // UPDATE may not apply to the nullable side of an outer join; a row is claimable when due
 // and unclaimed, or when its claim has outlived the provider's timeout plus grace — a
@@ -114,11 +116,12 @@ type ClaimDueHeavyRunsRow struct {
 // timeout, both recover through that arm with no operator; and next_due_at advances to
 // now() + cadence, not to next_due_at + cadence, so a 40-minute crawl cannot halve its own
 // frequency and a six-hour outage owes exactly one run rather than a stampede of six.
-func (q *Queries) ClaimDueHeavyRuns(ctx context.Context, arg ClaimDueHeavyRunsParams) ([]ClaimDueHeavyRunsRow, error) {
-	rows, err := q.db.Query(ctx, claimDueHeavyRuns,
+func (q *Queries) ClaimDueRuns(ctx context.Context, arg ClaimDueRunsParams) ([]ClaimDueRunsRow, error) {
+	rows, err := q.db.Query(ctx, claimDueRuns,
 		arg.DefaultCadenceSec,
 		arg.DefaultTimeoutSec,
 		arg.GraceSec,
+		arg.Heavy,
 		arg.DefaultShards,
 		arg.MaxRuns,
 	)
@@ -126,98 +129,9 @@ func (q *Queries) ClaimDueHeavyRuns(ctx context.Context, arg ClaimDueHeavyRunsPa
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ClaimDueHeavyRunsRow{}
+	items := []ClaimDueRunsRow{}
 	for rows.Next() {
-		var i ClaimDueHeavyRunsRow
-		if err := rows.Scan(
-			&i.Provider,
-			&i.Shard,
-			&i.Shards,
-			&i.TimeoutSec,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const claimDueLightRuns = `-- name: ClaimDueLightRuns :many
-WITH candidate AS (
-    SELECT rs.provider,
-           rs.shard,
-           (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
-           COALESCE(s.cadence_sec, $1::int) AS cadence_sec,
-           COALESCE(s.timeout_sec, $2::int) AS timeout_sec
-    FROM ingest_run_state rs
-    LEFT JOIN ingest_schedule s ON s.provider = rs.provider
-    WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
-        OR (rs.claimed_at IS NOT NULL
-            AND rs.claimed_at < now() - make_interval(
-                    secs => COALESCE(s.timeout_sec, $2::int)
-                            + $3::int)))
-    AND COALESCE(s.managed, false)
-    -- The light-pool gate: the negation of ClaimDueHeavyRuns's heavy gate, so every due,
-    -- managed row is claimed by exactly one of the two queries and never by both.
-    AND NOT (COALESCE(s.heavy, false)
-             OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    -- The layout gate, as in ClaimDueHeavyRuns.
-    AND (SELECT count(*) = COALESCE(s.shards, $4::int)
-                AND max(l.shard) = COALESCE(s.shards, $4::int)
-                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
-                             OR l.claimed_shards = COALESCE(s.shards, $4::int))
-         FROM ingest_run_state l WHERE l.provider = rs.provider)
-    ORDER BY rs.next_due_at
-    LIMIT $5
-    FOR UPDATE OF rs SKIP LOCKED
-)
-UPDATE ingest_run_state rs
-SET claimed_at      = now(),
-    claimed_shards  = c.shards,
-    last_started_at = now(),
-    next_due_at     = now() + make_interval(secs => c.cadence_sec)
-FROM candidate c
-WHERE rs.provider = c.provider AND rs.shard = c.shard
-RETURNING rs.provider, rs.shard, c.shards, c.timeout_sec
-`
-
-type ClaimDueLightRunsParams struct {
-	DefaultCadenceSec int32 `json:"default_cadence_sec"`
-	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
-	GraceSec          int32 `json:"grace_sec"`
-	DefaultShards     int32 `json:"default_shards"`
-	MaxRuns           int32 `json:"max_runs"`
-}
-
-type ClaimDueLightRunsRow struct {
-	Provider   string `json:"provider"`
-	Shard      int32  `json:"shard"`
-	Shards     int32  `json:"shards"`
-	TimeoutSec int32  `json:"timeout_sec"`
-}
-
-// The LIGHT pool's half of ClaimDueHeavyRuns: identical query, opposite gate. See that
-// query's header for the reasoning shared by both — the predicate, the reclaim arm, the
-// heavy/light split's purpose — and for why sqlc leaves the two written out in full rather
-// than shared.
-func (q *Queries) ClaimDueLightRuns(ctx context.Context, arg ClaimDueLightRunsParams) ([]ClaimDueLightRunsRow, error) {
-	rows, err := q.db.Query(ctx, claimDueLightRuns,
-		arg.DefaultCadenceSec,
-		arg.DefaultTimeoutSec,
-		arg.GraceSec,
-		arg.DefaultShards,
-		arg.MaxRuns,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ClaimDueLightRunsRow{}
-	for rows.Next() {
-		var i ClaimDueLightRunsRow
+		var i ClaimDueRunsRow
 		if err := rows.Scan(
 			&i.Provider,
 			&i.Shard,
@@ -278,7 +192,7 @@ type DeleteSurplusRunStateShardsParams struct {
 // crawl is still executing, so the fleet would under-count itself and launch past its cap —
 // and the surviving run would finish with nothing to report to. The row goes on the next
 // tick after it is reaped; until then the provider launches nothing (the layout gate in
-// ClaimDueHeavyRuns), so the extra row changes no run's shard count.
+// ClaimDueRuns), so the extra row changes no run's shard count.
 func (q *Queries) DeleteSurplusRunStateShards(ctx context.Context, arg DeleteSurplusRunStateShardsParams) error {
 	_, err := q.db.Exec(ctx, deleteSurplusRunStateShards, arg.Provider, arg.DefaultShards)
 	return err
@@ -316,7 +230,7 @@ func (q *Queries) EnsureRunStateShards(ctx context.Context, arg EnsureRunStateSh
 	return err
 }
 
-const listInFlightHeavyRuns = `-- name: ListInFlightHeavyRuns :many
+const listInFlightRuns = `-- name: ListInFlightRuns :many
 SELECT rs.provider,
        rs.shard,
        run.shards,
@@ -328,19 +242,24 @@ CROSS JOIN LATERAL (
                     (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider))::int AS shards
 ) run
 WHERE rs.claimed_at IS NOT NULL
-  AND (COALESCE(s.heavy, false) OR run.shards > 1)
+  AND (COALESCE(s.heavy, false) OR run.shards > 1) = $2::boolean
 ORDER BY rs.claimed_at
 `
 
-type ListInFlightHeavyRunsRow struct {
+type ListInFlightRunsParams struct {
+	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
+	Heavy             bool  `json:"heavy"`
+}
+
+type ListInFlightRunsRow struct {
 	Provider   string `json:"provider"`
 	Shard      int32  `json:"shard"`
 	Shards     int32  `json:"shards"`
 	TimeoutSec int32  `json:"timeout_sec"`
 }
 
-// Every claimed HEAVY-pool run, with what the scheduler needs to ask the service manager
-// about it. See ListInFlightLightRuns for the other pool, and ClaimDueHeavyRuns for what
+// Every claimed run of one pool (heavy picks it, as in ClaimDueRuns), with what the
+// scheduler needs to ask the service manager about it. See ClaimDueRuns for what
 // "heavy" means and why the two pools are counted apart: the budget each pool claims
 // against next tick is that pool's own cap minus how many of ITS runs are still going, so a
 // heavy provider running long must never shrink the light tail's own budget, and vice versa.
@@ -361,66 +280,15 @@ type ListInFlightHeavyRunsRow struct {
 // follows the same count, so a run stays in the pool whose budget it was claimed against
 // (ingest_schedule.heavy is still read live). A claimed row WITHOUT a count was claimed by
 // a binary older than the column; the live row count is the best answer for it.
-func (q *Queries) ListInFlightHeavyRuns(ctx context.Context, defaultTimeoutSec int32) ([]ListInFlightHeavyRunsRow, error) {
-	rows, err := q.db.Query(ctx, listInFlightHeavyRuns, defaultTimeoutSec)
+func (q *Queries) ListInFlightRuns(ctx context.Context, arg ListInFlightRunsParams) ([]ListInFlightRunsRow, error) {
+	rows, err := q.db.Query(ctx, listInFlightRuns, arg.DefaultTimeoutSec, arg.Heavy)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListInFlightHeavyRunsRow{}
+	items := []ListInFlightRunsRow{}
 	for rows.Next() {
-		var i ListInFlightHeavyRunsRow
-		if err := rows.Scan(
-			&i.Provider,
-			&i.Shard,
-			&i.Shards,
-			&i.TimeoutSec,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listInFlightLightRuns = `-- name: ListInFlightLightRuns :many
-SELECT rs.provider,
-       rs.shard,
-       run.shards,
-       COALESCE(s.timeout_sec, $1::int) AS timeout_sec
-FROM ingest_run_state rs
-LEFT JOIN ingest_schedule s ON s.provider = rs.provider
-CROSS JOIN LATERAL (
-    SELECT COALESCE(rs.claimed_shards,
-                    (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider))::int AS shards
-) run
-WHERE rs.claimed_at IS NOT NULL
-  AND NOT (COALESCE(s.heavy, false) OR run.shards > 1)
-ORDER BY rs.claimed_at
-`
-
-type ListInFlightLightRunsRow struct {
-	Provider   string `json:"provider"`
-	Shard      int32  `json:"shard"`
-	Shards     int32  `json:"shards"`
-	TimeoutSec int32  `json:"timeout_sec"`
-}
-
-// The LIGHT pool's half of ListInFlightHeavyRuns: identical query, opposite gate. See that
-// query's header for why the fleet's claimed runs are counted apart by pool, and why the
-// shard count is the one recorded at claim.
-func (q *Queries) ListInFlightLightRuns(ctx context.Context, defaultTimeoutSec int32) ([]ListInFlightLightRunsRow, error) {
-	rows, err := q.db.Query(ctx, listInFlightLightRuns, defaultTimeoutSec)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListInFlightLightRunsRow{}
-	for rows.Next() {
-		var i ListInFlightLightRunsRow
+		var i ListInFlightRunsRow
 		if err := rows.Scan(
 			&i.Provider,
 			&i.Shard,
@@ -501,7 +369,7 @@ func (q *Queries) ListSchedulableProviders(ctx context.Context) ([]ListSchedulab
 	return items, nil
 }
 
-const previewDueHeavyRuns = `-- name: PreviewDueHeavyRuns :many
+const previewDueRuns = `-- name: PreviewDueRuns :many
 SELECT rs.provider,
        rs.shard,
        (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
@@ -522,42 +390,45 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
     AND COALESCE(s.managed, false)
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    AND (SELECT count(*) = COALESCE(s.shards, $3::int)
-                AND max(l.shard) = COALESCE(s.shards, $3::int)
+        = $3::boolean
+    AND (SELECT count(*) = COALESCE(s.shards, $4::int)
+                AND max(l.shard) = COALESCE(s.shards, $4::int)
                 AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
-                             OR l.claimed_shards = COALESCE(s.shards, $3::int))
+                             OR l.claimed_shards = COALESCE(s.shards, $4::int))
          FROM ingest_run_state l WHERE l.provider = rs.provider)
 ORDER BY rs.next_due_at
-LIMIT $4
+LIMIT $5
 `
 
-type PreviewDueHeavyRunsParams struct {
+type PreviewDueRunsParams struct {
 	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
 	GraceSec          int32 `json:"grace_sec"`
+	Heavy             bool  `json:"heavy"`
 	DefaultShards     int32 `json:"default_shards"`
 	MaxRuns           int32 `json:"max_runs"`
 }
 
-type PreviewDueHeavyRunsRow struct {
+type PreviewDueRunsRow struct {
 	Provider   string `json:"provider"`
 	Shard      int32  `json:"shard"`
 	Shards     int32  `json:"shards"`
 	TimeoutSec int32  `json:"timeout_sec"`
 }
 
-// What ClaimDueHeavyRuns WOULD take from the heavy pool, without taking it. Shadow mode's
+// What ClaimDueRuns WOULD take from the same pool, without taking it. Shadow mode's
 // read: the first deployment lands underneath a fleet still driven by the static timers, so
 // a tick that advanced a due time would desynchronise state the real timers know nothing
-// about. See PreviewDueLightRuns for the other pool.
+// about.
 //
-// The predicate is copied from ClaimDueHeavyRuns rather than shared, because sqlc has no
+// The predicate is copied from ClaimDueRuns rather than shared, because sqlc has no
 // way to share one. A divergence between the two would make the shadow run a measurement of
 // something other than what apply mode does, so they are asserted equivalent by an
 // integration test rather than by inspection.
-func (q *Queries) PreviewDueHeavyRuns(ctx context.Context, arg PreviewDueHeavyRunsParams) ([]PreviewDueHeavyRunsRow, error) {
-	rows, err := q.db.Query(ctx, previewDueHeavyRuns,
+func (q *Queries) PreviewDueRuns(ctx context.Context, arg PreviewDueRunsParams) ([]PreviewDueRunsRow, error) {
+	rows, err := q.db.Query(ctx, previewDueRuns,
 		arg.DefaultTimeoutSec,
 		arg.GraceSec,
+		arg.Heavy,
 		arg.DefaultShards,
 		arg.MaxRuns,
 	)
@@ -565,79 +436,9 @@ func (q *Queries) PreviewDueHeavyRuns(ctx context.Context, arg PreviewDueHeavyRu
 		return nil, err
 	}
 	defer rows.Close()
-	items := []PreviewDueHeavyRunsRow{}
+	items := []PreviewDueRunsRow{}
 	for rows.Next() {
-		var i PreviewDueHeavyRunsRow
-		if err := rows.Scan(
-			&i.Provider,
-			&i.Shard,
-			&i.Shards,
-			&i.TimeoutSec,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const previewDueLightRuns = `-- name: PreviewDueLightRuns :many
-SELECT rs.provider,
-       rs.shard,
-       (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
-       COALESCE(s.timeout_sec, $1::int) AS timeout_sec
-FROM ingest_run_state rs
-LEFT JOIN ingest_schedule s ON s.provider = rs.provider
-WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
-    OR (rs.claimed_at IS NOT NULL
-        AND rs.claimed_at < now() - make_interval(
-                secs => COALESCE(s.timeout_sec, $1::int)
-                        + $2::int)))
-    AND COALESCE(s.managed, false)
-    AND NOT (COALESCE(s.heavy, false)
-             OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    AND (SELECT count(*) = COALESCE(s.shards, $3::int)
-                AND max(l.shard) = COALESCE(s.shards, $3::int)
-                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
-                             OR l.claimed_shards = COALESCE(s.shards, $3::int))
-         FROM ingest_run_state l WHERE l.provider = rs.provider)
-ORDER BY rs.next_due_at
-LIMIT $4
-`
-
-type PreviewDueLightRunsParams struct {
-	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
-	GraceSec          int32 `json:"grace_sec"`
-	DefaultShards     int32 `json:"default_shards"`
-	MaxRuns           int32 `json:"max_runs"`
-}
-
-type PreviewDueLightRunsRow struct {
-	Provider   string `json:"provider"`
-	Shard      int32  `json:"shard"`
-	Shards     int32  `json:"shards"`
-	TimeoutSec int32  `json:"timeout_sec"`
-}
-
-// The LIGHT pool's half of PreviewDueHeavyRuns: identical query, opposite gate, mirroring
-// ClaimDueLightRuns the same way PreviewDueHeavyRuns mirrors ClaimDueHeavyRuns.
-func (q *Queries) PreviewDueLightRuns(ctx context.Context, arg PreviewDueLightRunsParams) ([]PreviewDueLightRunsRow, error) {
-	rows, err := q.db.Query(ctx, previewDueLightRuns,
-		arg.DefaultTimeoutSec,
-		arg.GraceSec,
-		arg.DefaultShards,
-		arg.MaxRuns,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []PreviewDueLightRunsRow{}
-	for rows.Next() {
-		var i PreviewDueLightRunsRow
+		var i PreviewDueRunsRow
 		if err := rows.Scan(
 			&i.Provider,
 			&i.Shard,
@@ -735,7 +536,7 @@ type ReportIngestScheduleRow struct {
 // paylocity rows would bury the answer.
 //
 // shards_in_state is counted from run state rather than read from the override, for the
-// same reason ClaimDueHeavyRuns/ClaimDueLightRuns count it: the rows ARE the shard count,
+// same reason ClaimDueRuns counts it: the rows ARE the shard count,
 // and a report that read the intended number instead would show a healthy 24 while 12 rows
 // existed.
 func (q *Queries) ReportIngestSchedule(ctx context.Context) ([]ReportIngestScheduleRow, error) {

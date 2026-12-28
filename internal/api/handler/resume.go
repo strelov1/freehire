@@ -310,6 +310,7 @@ func (h *resumeHandlers) extractStructuredResume(userID int64, text string, uplo
 		_ = h.resume.MarkExtractFailed(ctx, userID, "extract failed", *uploadedAt)
 		return
 	}
+	h.fillProfileFromTitles(ctx, userID, st, *uploadedAt)
 	if err := h.resume.SetStructured(ctx, userID, st, extractor.ModelID(), *uploadedAt); err != nil {
 		log.Printf("resume structured persist: user %d: %v", userID, err)
 		_ = h.resume.MarkExtractFailed(ctx, userID, "persist failed", *uploadedAt)
@@ -317,12 +318,6 @@ func (h *resumeHandlers) extractStructuredResume(userID int64, text string, uplo
 	}
 	success = true
 	h.importExperience(ctx, userID, st, uploadedAt.UTC().Format(time.RFC3339))
-}
-
-// wireParseStatus is the parse status a client sees, and whether a structure is still owed.
-// A failure is reported as pending-structure (the retry may fill it).
-func wireParseStatus(es resume.ExtractStatus) (status string, pending bool) {
-	return string(es.Status), es.Status == resume.ExtractStatusPending || es.Status == resume.ExtractStatusFailed
 }
 
 // resumeDataOK answers GetResume with the value as the Go type marshals it.
@@ -334,8 +329,8 @@ func resumeDataOK(v any) (*apigen.GetResumeOK, error) {
 	return &apigen.GetResumeOK{Data: raw}, nil
 }
 
-// GetResume reports whether the caller has a stored résumé (and when). Always 200:
-// unconfigured storage or no résumé is a normal state. Cookie-only.
+// GetResume reports whether the caller has a stored résumé (and when). Unconfigured storage or no
+// résumé is a normal state, answered with 200. Cookie-only.
 // Identity composition follows internal/candidate/resume/AGENTS.md: owned contacts as a block,
 // current structure for semantic sections, provisional contacts while pending.
 func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, error) {
@@ -343,54 +338,61 @@ func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, er
 	if err != nil {
 		return nil, err
 	}
-	if !h.resume.Enabled() {
-		return resumeDataOK(newResumeMeta(false, resume.Meta{}))
+	enabled := h.resume.Enabled()
+	var meta resume.Meta
+	if enabled {
+		if meta, err = h.resume.Status(ctx, userID); err != nil {
+			return nil, err
+		}
 	}
-	meta, err := h.resume.Status(ctx, userID)
+	resp := newResumeMeta(enabled, meta)
+
+	// The profile page saves this block whole, built from what it reads here. Leaving it out of a
+	// 200 would read as "no contacts yet", and the next save would erase them. So it is here
+	// without CV storage too: it is kept in the database.
+	owned, err := h.resume.CandidateOwned(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	resp := newResumeMeta(true, meta)
+	if !owned.Empty() {
+		resp.Contacts = &owned
+	}
+	if !enabled {
+		return resumeDataOK(resp)
+	}
 
 	row, err := h.resume.StructuredRow(ctx, userID)
 	if err != nil {
 		log.Printf("resume structured row: user %d: %v", userID, err)
 	} else {
 		es := resume.ResolveExtractStatus(row)
-		resp.ParseStatus, resp.StructurePending = wireParseStatus(es)
+		resp.ParseStatus = string(es.Status)
 		resp.ParseDetail = es.Detail
 	}
 
-	if owned, err := h.resume.CandidateOwned(ctx, userID); err != nil {
-		log.Printf("resume owned: user %d: %v", userID, err)
-	} else if !owned.Empty() {
-		contacts := owned
-		resp.Contacts = &contacts
+	// The profile page saves the CV's lists back too, so they must not be missing from a 200 either.
+	pr, err := h.resume.ProfileReadForUser(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
-
-	var st resumeextract.Structured
-	if pr, err := h.resume.ProfileReadForUser(ctx, userID); err != nil {
-		log.Printf("resume structured read: user %d: %v", userID, err)
-	} else {
-		if pr.Pending {
-			resp.StructurePending = true
+	// Said by the read the lists come from: a CV may have been read since the one above, and the
+	// page takes "pending" to mean that its lists are not known yet.
+	resp.StructurePending = pr.Pending
+	// pr.Structure already carries only identity fields when !pr.Current.
+	st := pr.Structure
+	st.Experience = nil
+	// Owned overrides win over the latest extract, field by field. Identity and body are gated
+	// separately: blank owned identity fields (only a summary was edited) must NOT blank a
+	// real name/email from the extract.
+	if resp.Contacts != nil {
+		if !resp.Contacts.IdentityEmpty() {
+			st.FullName = resp.Contacts.FullName
+			st.Email = resp.Contacts.Email
+			st.Phone = resp.Contacts.Phone
+			st.Location = resp.Contacts.Location
+			st.Links = append([]string(nil), resp.Contacts.Links...)
 		}
-		// pr.Structure already carries only identity fields when !pr.Current.
-		st = pr.Structure
-		st.Experience = nil
-		// Owned overrides win over the latest extract, field by field. Identity and body are gated
-		// separately: blank owned identity fields (only a summary was edited) must NOT blank a
-		// real name/email from the extract.
-		if resp.Contacts != nil {
-			if !resp.Contacts.IdentityEmpty() {
-				st.FullName = resp.Contacts.FullName
-				st.Email = resp.Contacts.Email
-				st.Phone = resp.Contacts.Phone
-				st.Location = resp.Contacts.Location
-				st.Links = append([]string(nil), resp.Contacts.Links...)
-			}
-			resp.Contacts.ApplyBody(&st)
-		}
+		resp.Contacts.ApplyBody(&st)
 	}
 	if h.bank != nil {
 		history, err := h.bank.SeedHistory(ctx, userID)
@@ -444,7 +446,7 @@ func (h *resumeHandlers) ReplaceResumeContactsFromCv(ctx context.Context) (*apig
 	if !ok {
 		return nil, fiber.NewError(fiber.StatusConflict, "no current structured résumé to copy contacts from")
 	}
-	out, err := h.resume.ReplaceOwnedFromStructured(ctx, userID, st)
+	out, err := h.resume.SetCandidateOwned(ctx, userID, resume.OwnedFromStructured(st))
 	if err != nil {
 		return nil, err
 	}

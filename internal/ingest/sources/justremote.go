@@ -25,12 +25,7 @@ import (
 // lacks, and — the board being ~96% reposts of Greenhouse/Lever/Ashby postings — only those of
 // employers the aggregator-coverage gate will not discard.
 type justremote struct {
-	http justremoteHTTP
-}
-
-type justremoteHTTP interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter
 }
 
 const (
@@ -41,7 +36,7 @@ const (
 )
 
 // NewJustRemote builds the JustRemote adapter over the given HTTP client.
-func NewJustRemote(c justremoteHTTP) Source { return justremote{http: c} }
+func NewJustRemote(c HTMLTextGetter) Source { return justremote{http: c} }
 
 func (justremote) Provider() string { return "justremote" }
 

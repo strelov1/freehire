@@ -12,28 +12,11 @@ import (
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
-// employmentRow is what Repository returns for one employment, independent of sqlc's
-// per-query row type. Each employment query selects a different column set, so sqlc
-// generates a distinct Go type per query; one shape here gives employmentFromRow (store.go)
-// a single type to convert from, and fakeRepo (store_test.go) needs no sqlc types.
-type employmentRow struct {
-	ID               uuid.UUID
-	UserID           int64
-	Kind             string
-	Company          string
-	Role             string
-	Location         string
-	PeriodStartYear  pgtype.Int4
-	PeriodStartMonth pgtype.Int2
-	PeriodEndYear    pgtype.Int4
-	PeriodEndMonth   pgtype.Int2
-	IsCurrent        bool
-	Summary          string
-	Stack            []string
-	Link             string
-	CreatedAt        pgtype.Timestamptz
-	UpdatedAt        pgtype.Timestamptz
-}
+// employmentRow is what Repository returns for one employment. Each employment query makes
+// sqlc generate its own row type, all with the same fields, so each converts to this one:
+// employmentFromRow (store.go) has a single type to read, and fakeRepo (store_test.go) needs
+// no per-query types.
+type employmentRow db.ListExperienceEmploymentsRow
 
 // PeriodToColumns splits d into the two nullable columns experience_employments stores a
 // period boundary as — both invalid (NULL) for a nil date, month additionally invalid for
@@ -77,13 +60,7 @@ func (r queriesRepository) ListEmployments(ctx context.Context, userID int64) ([
 	}
 	out := make([]employmentRow, len(rows))
 	for i, row := range rows {
-		out[i] = employmentRow{
-			ID: row.ID, UserID: row.UserID, Kind: row.Kind, Company: row.Company, Role: row.Role, Location: row.Location,
-			PeriodStartYear: row.PeriodStartYear, PeriodStartMonth: row.PeriodStartMonth,
-			PeriodEndYear: row.PeriodEndYear, PeriodEndMonth: row.PeriodEndMonth,
-			IsCurrent: row.IsCurrent, Summary: row.Summary, Stack: row.Stack, Link: row.Link,
-			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		}
+		out[i] = employmentRow(row)
 	}
 	return out, nil
 }
@@ -93,12 +70,7 @@ func (r queriesRepository) GetEmployment(ctx context.Context, id uuid.UUID, user
 	if err != nil {
 		return employmentRow{}, err
 	}
-	return employmentRow{
-		ID: row.ID, Kind: row.Kind, Company: row.Company, Role: row.Role, Location: row.Location,
-		PeriodStartYear: row.PeriodStartYear, PeriodStartMonth: row.PeriodStartMonth,
-		PeriodEndYear: row.PeriodEndYear, PeriodEndMonth: row.PeriodEndMonth,
-		IsCurrent: row.IsCurrent, Summary: row.Summary, Stack: row.Stack, Link: row.Link,
-	}, nil
+	return employmentRow(row), nil
 }
 
 func (r queriesRepository) FindEmployment(ctx context.Context, userID int64, company, role string) (employmentRow, error) {
@@ -108,12 +80,7 @@ func (r queriesRepository) FindEmployment(ctx context.Context, userID int64, com
 	if err != nil {
 		return employmentRow{}, err
 	}
-	return employmentRow{
-		ID: row.ID, Kind: row.Kind, Company: row.Company, Role: row.Role, Location: row.Location,
-		PeriodStartYear: row.PeriodStartYear, PeriodStartMonth: row.PeriodStartMonth,
-		PeriodEndYear: row.PeriodEndYear, PeriodEndMonth: row.PeriodEndMonth,
-		IsCurrent: row.IsCurrent, Summary: row.Summary, Stack: row.Stack, Link: row.Link,
-	}, nil
+	return employmentRow(row), nil
 }
 
 func (r queriesRepository) CreateEmployment(ctx context.Context, userID int64, e Employment) (employmentRow, error) {
@@ -128,12 +95,7 @@ func (r queriesRepository) CreateEmployment(ctx context.Context, userID int64, e
 	if err != nil {
 		return employmentRow{}, err
 	}
-	return employmentRow{
-		ID: row.ID, Kind: row.Kind, Company: row.Company, Role: row.Role, Location: row.Location,
-		PeriodStartYear: row.PeriodStartYear, PeriodStartMonth: row.PeriodStartMonth,
-		PeriodEndYear: row.PeriodEndYear, PeriodEndMonth: row.PeriodEndMonth,
-		IsCurrent: row.IsCurrent, Summary: row.Summary, Stack: row.Stack, Link: row.Link,
-	}, nil
+	return employmentRow(row), nil
 }
 
 func (r queriesRepository) UpdateEmployment(ctx context.Context, id uuid.UUID, userID int64, e Employment) (employmentRow, error) {
@@ -148,12 +110,7 @@ func (r queriesRepository) UpdateEmployment(ctx context.Context, id uuid.UUID, u
 	if err != nil {
 		return employmentRow{}, err
 	}
-	return employmentRow{
-		ID: row.ID, Kind: row.Kind, Company: row.Company, Role: row.Role, Location: row.Location,
-		PeriodStartYear: row.PeriodStartYear, PeriodStartMonth: row.PeriodStartMonth,
-		PeriodEndYear: row.PeriodEndYear, PeriodEndMonth: row.PeriodEndMonth,
-		IsCurrent: row.IsCurrent, Summary: row.Summary, Stack: row.Stack, Link: row.Link,
-	}, nil
+	return employmentRow(row), nil
 }
 
 // FillEmploymentBlanks passes no is_current: the query does not touch it, because a CV
@@ -170,12 +127,7 @@ func (r queriesRepository) FillEmploymentBlanks(ctx context.Context, id uuid.UUI
 	if err != nil {
 		return employmentRow{}, err
 	}
-	return employmentRow{
-		ID: row.ID, Kind: row.Kind, Company: row.Company, Role: row.Role, Location: row.Location,
-		PeriodStartYear: row.PeriodStartYear, PeriodStartMonth: row.PeriodStartMonth,
-		PeriodEndYear: row.PeriodEndYear, PeriodEndMonth: row.PeriodEndMonth,
-		IsCurrent: row.IsCurrent, Summary: row.Summary, Stack: row.Stack, Link: row.Link,
-	}, nil
+	return employmentRow(row), nil
 }
 
 func (r queriesRepository) DeleteEmployment(ctx context.Context, id uuid.UUID, userID int64) (int64, error) {

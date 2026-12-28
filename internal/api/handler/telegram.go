@@ -158,23 +158,18 @@ func (h *telegramHandlers) TelegramWebhook(c *fiber.Ctx) error {
 	userID, err := h.telegramLinks.Parse(token)
 	if err != nil {
 		log.Printf("telegram webhook: invalid link token: %v", err)
-		h.replyTelegram(c, chatID, "⚠️ This link is invalid or has expired. Open the link again from the site.")
+		h.sendTelegram(c.Context(), chatID, "⚠️ This link is invalid or has expired. Open the link again from the site.")
 		return c.SendStatus(fiber.StatusOK)
 	}
 
 	if err := h.queries.UpsertTelegramLink(c.Context(), db.UpsertTelegramLinkParams{UserID: userID, ChatID: chatID}); err != nil {
 		log.Printf("telegram webhook: upsert link user=%d: %v", userID, err)
-		h.replyTelegram(c, chatID, "⚠️ Something went wrong linking your account. Please try again.")
+		h.sendTelegram(c.Context(), chatID, "⚠️ Something went wrong linking your account. Please try again.")
 		return c.SendStatus(fiber.StatusOK)
 	}
 
-	h.replyTelegram(c, chatID, "✅ Linked! You'll get notifications here for your saved searches.")
+	h.sendTelegram(c.Context(), chatID, "✅ Linked! You'll get notifications here for your saved searches.")
 	return c.SendStatus(fiber.StatusOK)
-}
-
-// replyTelegram sends a confirmation back to the chat; a send failure is only logged.
-func (h *telegramHandlers) replyTelegram(c *fiber.Ctx, chatID int64, msg string) {
-	h.sendTelegram(c.Context(), chatID, msg)
 }
 
 // sendTelegram posts msg to the chat, logging (not surfacing) a send failure.

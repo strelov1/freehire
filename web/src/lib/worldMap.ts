@@ -4,6 +4,8 @@
 // admin-0 set, with the few small territories that set omits filled in by hand. Static
 // data: regenerate rather than edit if the outline ever needs more detail.
 
+import { cityKey } from './cityKey';
+
 /** A latitude/longitude as a point in the same 360x180 box LAND_PATH is drawn in. */
 export function projectToMap(lat: number, lng: number): { x: number; y: number } {
   return { x: lng + 180, y: 90 - lat };
@@ -95,13 +97,6 @@ export function layoutBubbles<T extends MapPlace>(
 
 /** City coordinates by lowercase ISO country code, then by `cityKey` of the name. */
 export type CityTable = Record<string, Record<string, [number, number]>>;
-
-/** A facet city name in the form `CityTable` is keyed by: accents dropped, lowercased,
- *  whitespace collapsed. `static/geo-cities.json` is generated with the same rule, so
- *  "Sao Paulo", "São Paulo" and "SÃO PAULO" are one key. */
-function cityKey(name: string): string {
-  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
-}
 
 /** The cities of `country` the table can place, in the order given (busiest first).
  *  A name it cannot find — a typo, a place in another country that a multi-country

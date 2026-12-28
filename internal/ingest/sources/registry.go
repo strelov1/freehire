@@ -121,7 +121,9 @@ func All(c HTTPClient) map[string]Source {
 			// infrastructure, and the run's own aggregate volume 403s a large fraction of them
 			// unpaced. See pacer.go.
 			NewPhenom(pacedPhenomGetter(c)),
-			NewAvature(c),
+			// Paced: every tenant shares one edge that refuses an eager address on all of them. See
+			// avature.go.
+			NewAvature(pacedAvature(c)),
 			NewComeet(c),
 			NewCornerstone(c),
 			NewRadancy(c),

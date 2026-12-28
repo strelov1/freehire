@@ -37,15 +37,12 @@ import (
 //     HydratingSource: a re-listed posting the catalogue already has costs no detail request.
 //   - Neither page states a publish date in any form, so PostedAt is always nil.
 type gusto struct {
-	http gustoHTTP
+	http HTMLGetter
 }
-
-// gustoHTTP is the transport gusto needs: the board listing and each posting page as HTML.
-type gustoHTTP interface{ HTMLGetter }
 
 // NewGusto builds the Gusto Hiring adapter over the given HTTP client (the shared
 // Chrome-fingerprint fingerprintHTTP in production — see registry.go).
-func NewGusto(c gustoHTTP) Source { return gusto{http: c} }
+func NewGusto(c HTMLGetter) Source { return gusto{http: c} }
 
 func (gusto) Provider() string { return "gusto" }
 

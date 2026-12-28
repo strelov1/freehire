@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -213,9 +214,33 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 			sawFailure = true
 			return
 		}
-		for id, ref := range refs {
-			stored[id] = ref
+		maps.Copy(stored, refs)
+	}
+	// queueThread lines a conversation up for the thread expansion below, once.
+	queueThread := func(threadID string) {
+		if threadID != "" && !seenThread[threadID] {
+			seenThread[threadID] = true
+			threadIDs = append(threadIDs, threadID)
 		}
+	}
+	// failed sorts a refused call: a revoked grant and a spent limit both stop the wave, anything
+	// else fails only what was asked.
+	failed := func(what string, err error) {
+		if RevokedGrant(err) {
+			log.Printf("gmail-sync: user %d: %s: %v — marking needs_reconsent", u.UserID, what, err)
+			revoked = true
+			return
+		}
+		log.Printf("gmail-sync: user %d: %s: %v", u.UserID, what, err)
+		throttled = throttled || LimitHit(err)
+		sawFailure = sawFailure || !LimitHit(err)
+	}
+	stopThrottled := func() outcome {
+		result := w.markThrottled(ctx, u.UserID)
+		if sawFailure {
+			return outcomeFailed
+		}
+		return result
 	}
 
 	// fetch persists one message, deduping by id, tracking the watermark, and
@@ -233,43 +258,27 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 		}
 		seen[id] = true
 		if ref, ok := stored[id]; ok {
-			if ref.ThreadID != "" && !seenThread[ref.ThreadID] {
-				seenThread[ref.ThreadID] = true
-				threadIDs = append(threadIDs, ref.ThreadID)
-			}
-			if ts := ref.ReceivedAt.Unix(); ref.Incoming && ts > newest {
-				newest = ts
+			queueThread(ref.ThreadID)
+			if ref.Incoming {
+				newest = max(newest, ref.ReceivedAt.Unix())
 			}
 			return
 		}
 		msg, err := reader.GetMessage(ctx, id)
 		if err != nil {
-			if missingMessage(err) {
-				return
+			if !missingMessage(err) {
+				failed("get "+id, err)
 			}
-			if RevokedGrant(err) {
-				log.Printf("gmail-sync: user %d: get %s: %v — marking needs_reconsent", u.UserID, id, err)
-				revoked = true
-				return
-			}
-			log.Printf("gmail-sync: user %d: get %s: %v", u.UserID, id, err)
-			throttled = throttled || LimitHit(err)
-			sawFailure = sawFailure || !LimitHit(err)
 			return
 		}
 		if msg.SystemNotification {
-			if ts := msg.ReceivedAt.Unix(); ts > newest {
-				newest = ts
-			}
+			newest = max(newest, msg.ReceivedAt.Unix())
 			return
 		}
 		if msg.Draft {
 			return
 		}
-		if msg.ThreadID != "" && !seenThread[msg.ThreadID] {
-			seenThread[msg.ThreadID] = true
-			threadIDs = append(threadIDs, msg.ThreadID)
-		}
+		queueThread(msg.ThreadID)
 		if msg.Direction == "" {
 			msg.Direction = DirectionIncoming
 		}
@@ -281,8 +290,8 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 			sawFailure = true
 			return
 		}
-		if ts := msg.ReceivedAt.Unix(); msg.Direction == DirectionIncoming && ts > newest {
-			newest = ts
+		if msg.Direction == DirectionIncoming {
+			newest = max(newest, msg.ReceivedAt.Unix())
 		}
 	}
 
@@ -294,11 +303,7 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 		}
 	}
 	if throttled {
-		result := w.markThrottled(ctx, u.UserID)
-		if sawFailure {
-			return outcomeFailed
-		}
-		return result
+		return stopThrottled()
 	}
 	// Existing stored threads are the privacy boundary for outgoing discovery.
 	knownThreads, err := w.store.ListThreadIDs(ctx, u.UserID)
@@ -313,20 +318,14 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 		// replies; it is capped because an unbounded burst gets rate-limited by Google.
 		// shortcut: older conversations never get their past replies, raise the cap or
 		// make the scan resumable if users ask for them.
-		if u.SentCursor == 0 && i < firstSentScanThreads && !seenThread[tid] {
-			seenThread[tid] = true
-			threadIDs = append(threadIDs, tid)
+		if u.SentCursor == 0 && i < firstSentScanThreads {
+			queueThread(tid)
 		}
 	}
-	if u.SentCursor != 0 && !revoked && !throttled {
+	if u.SentCursor != 0 && !revoked {
 		refs, err := reader.ListSentMessages(ctx, u.SentCursor)
 		if err != nil {
-			if RevokedGrant(err) {
-				return w.markRevoked(ctx, u.UserID)
-			}
-			log.Printf("gmail-sync: user %d: sent messages: %v", u.UserID, err)
-			throttled = throttled || LimitHit(err)
-			sawFailure = sawFailure || !LimitHit(err)
+			failed("sent messages", err)
 		} else {
 			for _, ref := range refs {
 				if known[ref.ThreadID] || seenThread[ref.ThreadID] {
@@ -352,14 +351,7 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 			if missingMessage(err) {
 				continue
 			}
-			if RevokedGrant(err) {
-				log.Printf("gmail-sync: user %d: thread %s: %v — marking needs_reconsent", u.UserID, tid, err)
-				revoked = true
-				break
-			}
-			log.Printf("gmail-sync: user %d: thread %s: %v", u.UserID, tid, err)
-			throttled = throttled || LimitHit(err)
-			sawFailure = sawFailure || !LimitHit(err)
+			failed("thread "+tid, err)
 			continue
 		}
 		loadStored(siblings)
@@ -376,11 +368,7 @@ func (w *Worker) syncUser(ctx context.Context, u Connection) outcome {
 	}
 
 	if throttled {
-		result := w.markThrottled(ctx, u.UserID)
-		if sawFailure {
-			return outcomeFailed
-		}
-		return result
+		return stopThrottled()
 	}
 	if sawFailure {
 		newest = u.Cursor

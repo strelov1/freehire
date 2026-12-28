@@ -18,10 +18,7 @@ const mockReminderWindow = time.Hour
 
 // mockReminderFloor is the bottom of one offset's window, never below zero.
 func mockReminderFloor(offset time.Duration) time.Duration {
-	if floor := offset - mockReminderWindow; floor > 0 {
-		return floor
-	}
-	return 0
+	return max(offset-mockReminderWindow, 0)
 }
 
 // MockReminderStats is what one run did.

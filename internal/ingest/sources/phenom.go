@@ -62,9 +62,14 @@ func (phenom) Provider() string { return "phenom" }
 
 // phenomPosting is one job from the refineSearch list (no full description here).
 type phenomPosting struct {
-	JobSeqNo   string `json:"jobSeqNo"`
-	Title      string `json:"title"`
+	JobSeqNo string `json:"jobSeqNo"`
+	Title    string `json:"title"`
+	// CityState is the short place ("Bonn, NRW"), empty on every posting of some boards.
+	// Location is the full one ("Dubai, United Arab Emirates"), often with a street or a
+	// postal code, so it stands in only for an empty CityState.
 	CityState  string `json:"cityState"`
+	Location   string `json:"location"`
+	Country    string `json:"country"`
 	Locale     string `json:"locale"`
 	PostedDate string `json:"postedDate"`
 }
@@ -167,8 +172,9 @@ func claimBudget(budget *atomic.Int64, want int64) int64 {
 //
 // It is not a proof of the whole board, and the adapter does not claim fullBoardListing: the
 // listing's order is not stable between requests, so one walk reads only part of a board's
-// distinct postings (see TestPhenomIsNotFullBoardListing). Successive walks read different
-// subsets, which is what keeps the 48h company-scoped sweep safe.
+// distinct postings (careers.kohls.com, 2026-10-30: 4,403 and 4,398 of a stated 5,211, all of
+// them only together). Successive walks read different subsets, which is what keeps the 48h
+// company-scoped sweep safe.
 func (s phenom) list(ctx context.Context, board string) ([]phenomPosting, error) {
 	first, err := s.page(ctx, board, nil, 0, true)
 	if err != nil {
@@ -339,14 +345,16 @@ func (s phenom) detail(ctx context.Context, e CompanyEntry, p phenomPosting) (Jo
 		return Job{}, false
 	}
 
+	place := firstNonEmpty(p.CityState, p.Location)
 	return Job{
 		ExternalID:  p.JobSeqNo,
 		URL:         phenomJobURL(e.Board, p.Locale, p.JobSeqNo),
 		Title:       firstNonEmpty(p.Title, job.Title),
 		Company:     e.Company,
-		Location:    p.CityState,
+		Location:    place,
+		Countries:   countriesFromCodes([]string{p.Country}),
 		Description: sanitizeHTML(job.Description),
-		Remote:      isRemote(p.CityState),
+		Remote:      isRemote(place),
 		PostedAt:    parseLayout(phenomDateLayout, p.PostedDate),
 	}, true
 }

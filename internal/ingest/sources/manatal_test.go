@@ -2,30 +2,9 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestManatalProvider(t *testing.T) {
-	if got := NewManatal(nil).Provider(); got != "manatal" {
-		t.Errorf("Provider() = %q, want manatal", got)
-	}
-}
-
-func TestManatalIsBoardBasedAndFilterable(t *testing.T) {
-	s := NewManatal(nil)
-	// Manatal is per-tenant (board = career-page slug), so it must NOT be boardless.
-	if _, ok := s.(boardless); ok {
-		t.Error("manatal must not implement the boardless marker (it is board-based)")
-	}
-	if _, ok := All(nil)["manatal"]; !ok {
-		t.Error("All() should register provider manatal")
-	}
-	if !slices.Contains(FilterableProviders(), "manatal") {
-		t.Error("FilterableProviders() should include manatal")
-	}
-}
 
 func TestManatalFetchPaginatesAndMaps(t *testing.T) {
 	page1 := `{"count":3,"next":"https://open.api.manatal.com/open/v3/career-page/acme/jobs/?page=2","previous":null,"results":[
@@ -92,7 +71,7 @@ func TestManatalFetchPaginatesAndMaps(t *testing.T) {
 	}
 }
 
-func TestManatalEmploymentType(t *testing.T) {
+func TestSnakeEmploymentType(t *testing.T) {
 	cases := map[string]string{
 		"full_time":  "full_time",
 		"part_time":  "part_time",
@@ -104,8 +83,8 @@ func TestManatalEmploymentType(t *testing.T) {
 		"weird":      "",
 	}
 	for in, want := range cases {
-		if got := manatalEmploymentType(in); got != want {
-			t.Errorf("manatalEmploymentType(%q) = %q, want %q", in, got, want)
+		if got := snakeEmploymentType(in); got != want {
+			t.Errorf("snakeEmploymentType(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

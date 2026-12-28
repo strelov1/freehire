@@ -2,6 +2,7 @@ package experience
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,12 +87,12 @@ func TestImportMinesSkillsFromTheBulletNotTheRoleStack(t *testing.T) {
 			sla = a
 		}
 	}
-	if !contains(mongo.Skills, "mongodb") {
+	if !slices.Contains(mongo.Skills, "mongodb") {
 		t.Errorf("the MongoDB bullet has skills %q, want mongodb mined from its own text", mongo.Skills)
 	}
 	// The bullet's own "incident response" is a skill; the role's stack must not join it.
 	for _, stack := range []string{"typescript", "go", "mongodb"} {
-		if contains(sla.Skills, stack) {
+		if slices.Contains(sla.Skills, stack) {
 			t.Errorf("the uptime bullet has skills %q — the role's stack must not be copied onto every bullet", sla.Skills)
 		}
 	}
@@ -286,13 +287,4 @@ func TestImportDoesNotReverifyEmploymentOwnershipPerClaim(t *testing.T) {
 	if repo.getEmploymentCalls != 0 {
 		t.Errorf("GetEmployment called %d times during import, want 0", repo.getEmploymentCalls)
 	}
-}
-
-func contains(haystack []string, needle string) bool {
-	for _, v := range haystack {
-		if v == needle {
-			return true
-		}
-	}
-	return false
 }

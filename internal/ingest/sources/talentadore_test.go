@@ -2,16 +2,9 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestTalentAdoreProvider(t *testing.T) {
-	if got := NewTalentAdore(nil).Provider(); got != "talentadore" {
-		t.Errorf("Provider() = %q, want %q", got, "talentadore")
-	}
-}
 
 func TestTalentAdoreFetch(t *testing.T) {
 	fake := &fakeHTTP{body: `{
@@ -146,19 +139,5 @@ func TestTalentAdoreSkipsMissingToken(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "keep" {
 		t.Fatalf("got %v, want only the posting with a job_token", jobs)
-	}
-}
-
-func TestTalentAdoreRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["talentadore"]
-	if !ok {
-		t.Fatal("All() missing provider talentadore")
-	}
-	if s.Provider() != "talentadore" {
-		t.Errorf("All()[talentadore].Provider() = %q", s.Provider())
-	}
-	// Board-based (per-employer feed token): stays in the source facet.
-	if !slices.Contains(FilterableProviders(), "talentadore") {
-		t.Error("FilterableProviders() should include board-based talentadore")
 	}
 }

@@ -19,16 +19,12 @@ const hrmosMaxPages = 50
 // (hrmos.co/pages/<board>/jobs) pages via "?page=N"; each job page carries a standard
 // schema.org JobPosting ld+json block, read via the same shared helper herp/breezy/teamtailor
 // already use.
-type hrmosHTTP interface {
-	HTMLGetter
-}
-
 type hrmos struct {
-	http hrmosHTTP
+	http HTMLGetter
 }
 
 // NewHrmos builds the HRMOS adapter over the given HTTP client.
-func NewHrmos(c hrmosHTTP) Source { return hrmos{http: c} }
+func NewHrmos(c HTMLGetter) Source { return hrmos{http: c} }
 
 func (hrmos) Provider() string { return "hrmos" }
 

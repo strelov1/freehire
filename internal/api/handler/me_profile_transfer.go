@@ -140,21 +140,14 @@ func (e *exportedEmployment) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// experienceTransfer is what the transfer needs from the bank (*experience.Store).
-type experienceTransfer interface {
-	ListEmployments(ctx context.Context, userID int64) ([]experience.Employment, error)
-	ListAtoms(ctx context.Context, userID int64) ([]experience.Atom, error)
-	Restore(ctx context.Context, userID int64, entries []experience.RestoreEntry, author experience.Author, sourceRef string) (experience.ImportResult, error)
-}
-
 // profileTransferHandlers serve GET /me/profile/export and POST /me/profile/import.
 type profileTransferHandlers struct {
 	profile *profileHandlers
-	bank    experienceTransfer
+	bank    *experience.Store
 	now     func() time.Time
 }
 
-func newProfileTransferHandlers(profile *profileHandlers, bank experienceTransfer) *profileTransferHandlers {
+func newProfileTransferHandlers(profile *profileHandlers, bank *experience.Store) *profileTransferHandlers {
 	return &profileTransferHandlers{profile: profile, bank: bank, now: time.Now}
 }
 

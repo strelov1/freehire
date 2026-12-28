@@ -63,12 +63,8 @@ func TestProcessAgentAppliesFinishedDaysOnce(t *testing.T) {
 		if agent != 2 || uniques != 0 || page != 0 {
 			t.Errorf("agent/uniques/page = %d/%d/%d, want 2/0/0", agent, uniques, page)
 		}
-		var vc int
-		if err := pool.QueryRow(ctx, `SELECT view_count FROM jobs WHERE id = $1`, id).Scan(&vc); err != nil {
-			t.Fatal(err)
-		}
-		if vc != 2 {
-			t.Errorf("view_count = %d, want 2", vc)
+		if v := viewCount(t, pool, id); v != 2 {
+			t.Errorf("view_count = %d, want 2", v)
 		}
 	}
 	check()

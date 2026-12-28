@@ -23,10 +23,7 @@ func TestLinkedInFetchNewReadsOnlyUnseenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if j := byID["123"]; !j.SeenRefresh || j.Unreadable || j.Description != "" || j.URL != LinkedInPostingURL("123") || j.Title == "" || j.Company == "" {
 		t.Errorf("seen posting = %+v, want identity-only SeenRefresh", j)
 	}

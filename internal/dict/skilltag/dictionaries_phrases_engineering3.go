@@ -75,7 +75,6 @@ var engineeringPhraseAliases3 = []phraseAlias{
 	{"programação orientada a objetos", "oop"}, {"programacao orientada a objetos", "oop"},
 	{"orientação a objetos", "oop"}, {"orientacao a objetos", "oop"},
 	{"inteligência de negócios", "business-intelligence"},
-	{"inteligencia de negocios", "business-intelligence"},
 	{"inteligência de negócio", "business-intelligence"},
 	{"sistemas embarcados", "embedded-systems"},
 	{"visão computacional", "computer-vision"}, {"visao computacional", "computer-vision"},

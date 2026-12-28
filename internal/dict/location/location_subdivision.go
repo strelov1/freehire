@@ -3,6 +3,7 @@ package location
 import (
 	"strings"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -155,13 +156,14 @@ func stripAustralianState(tok string) (string, bool) {
 
 // subdivisionAccepted reports whether a matched subdivision code should win over
 // its identically-spelled country-code reading. A code outside
-// collidingSubdivisions is unambiguous and always accepted; a colliding one is
+// collidingSubdivisions is accepted unless it follows a place of the country it is also
+// the code of ("Libreville, GA": codeAfterItsPlace); a colliding one is
 // accepted when cityTok is isRecognizedUSCACity — or, for a stateFirstSubdivisions
 // code, when there is a city at all and the dictionary does not place it in the
 // colliding country itself.
 func subdivisionAccepted(code, cityTok string) bool {
 	if _, ambiguous := collidingSubdivisions[code]; !ambiguous {
-		return true
+		return !codeAfterItsPlace(code, cityTok)
 	}
 	if isRecognizedUSCACity(cityTok) {
 		return true
@@ -179,9 +181,10 @@ func subdivisionAccepted(code, cityTok string) bool {
 
 // isRecognizedCityOf reports whether tok names a place the parser already knows is
 // in the given country — the same two lookups isRecognizedUSCACity makes. It is what
-// keeps "Casablanca, MA" Moroccan once MA defaults to Massachusetts.
+// keeps "Casablanca, MA" Moroccan once MA defaults to Massachusetts. The name of a
+// nameOnlyCountries country is also the town the city table knows by it: "Jamaica" in Queens.
 func isRecognizedCityOf(tok, country string) bool {
-	if code, ok := nameToCountry[tok]; ok {
+	if code, ok := nameToCountry[tok]; ok && (code == country || !isNameOnlyCode(code)) {
 		return code == country
 	}
 	if ce, ok := cityDict[tok]; ok {
@@ -198,13 +201,7 @@ func isRecognizedCityOf(tok, country string) bool {
 // code: "Baton Rouge, LA" stays Louisiana because "baton rouge" resolves here to
 // us, while "Vientiane, LA" does not, so "la" falls back to the country code Laos.
 func isRecognizedUSCACity(tok string) bool {
-	if code, ok := nameToCountry[tok]; ok {
-		return code == "us" || code == "ca"
-	}
-	if ce, ok := cityDict[tok]; ok {
-		return ce.Country == "us" || ce.Country == "ca"
-	}
-	return false
+	return isRecognizedCityOf(tok, "us") || isRecognizedCityOf(tok, "ca")
 }
 
 // ukPostcodePattern matches a full UK postcode as a whole word: an outward code (area
@@ -259,19 +256,10 @@ func stripUKPostcode(tok string) (string, bool) {
 func isUSZip(s string) bool {
 	switch len(s) {
 	case 5:
-		return allDigits(s)
+		return normalize.AllDigits(s)
 	case 10:
-		return s[5] == '-' && allDigits(s[:5]) && allDigits(s[6:])
+		return s[5] == '-' && normalize.AllDigits(s[:5]) && normalize.AllDigits(s[6:])
 	default:
 		return false
 	}
-}
-
-func allDigits(s string) bool {
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return s != ""
 }

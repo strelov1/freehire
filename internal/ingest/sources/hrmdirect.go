@@ -38,18 +38,13 @@ import (
 // whole, so the request asks for hrmdirectMaxPostings and is read through the streaming client,
 // whose timeout is sized for a large board's slow answer.
 type hrmdirect struct {
-	http hrmdirectHTTP
-}
-
-// hrmdirectHTTP is the transport this adapter needs: the career page as HTML, the posting API
-// as a stream (a large board's answer outlasts the ordinary client's timeout).
-type hrmdirectHTTP interface {
-	HTMLGetter
-	StreamGetter
+	// The posting API is read as a stream: a large board's answer outlasts the ordinary client's
+	// timeout.
+	http HTMLStreamGetter
 }
 
 // NewHRMDirect builds the HRM Direct adapter over the given HTTP client.
-func NewHRMDirect(c hrmdirectHTTP) Source { return hrmdirect{http: c} }
+func NewHRMDirect(c HTMLStreamGetter) Source { return hrmdirect{http: c} }
 
 func (hrmdirect) Provider() string { return "hrmdirect" }
 

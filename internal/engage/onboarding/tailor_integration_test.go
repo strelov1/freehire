@@ -14,11 +14,7 @@ import (
 
 func tailorUser(t *testing.T, pool *pgxpool.Pool, email string, parsedCV bool) int64 {
 	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	id := testdb.VerifiedUser(t, pool, email)
 	if parsedCV {
 		if _, err := pool.Exec(context.Background(),
 			`UPDATE users SET resume_uploaded_at = now(), resume_extract_status = 'ok', resume_structured_uploaded_at = now() WHERE id = $1`, id); err != nil {

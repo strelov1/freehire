@@ -5,7 +5,7 @@
   import FilterSummaryShell, { type SummaryGroup } from './FilterSummaryShell.svelte';
 
   // What is currently narrowing the catalogue, as removable chips — the catalogue
-  // counterpart of FilterSummary and CompanyFilterSummary, over the same shell.
+  // counterpart of FilterSummary and FacetFilterSummary, over the same shell.
   //
   // Catalogue facets are include-only and flat (one group per facet); removing a chip
   // applies immediately. `onOpen` opens TalentFilterModal.

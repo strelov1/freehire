@@ -13,7 +13,7 @@ import (
 
 const claimSearchOutboxBatch = `-- name: ClaimSearchOutboxBatch :many
 WITH claimable AS (
-    SELECT o.id, o.job_id
+    SELECT o.job_id
     FROM search_outbox o
     WHERE o.failed_at IS NULL
       AND (o.claimed_at IS NULL
@@ -42,8 +42,8 @@ WITH claimable AS (
 UPDATE search_outbox o
 SET claimed_at = now()
 FROM claimable c
-WHERE o.id = c.id
-RETURNING o.id, o.job_id
+WHERE o.job_id = c.job_id
+RETURNING o.id, o.job_id, o.claimed_at
 `
 
 type ClaimSearchOutboxBatchParams struct {
@@ -52,8 +52,9 @@ type ClaimSearchOutboxBatchParams struct {
 }
 
 type ClaimSearchOutboxBatchRow struct {
-	ID    int64 `json:"id"`
-	JobID int64 `json:"job_id"`
+	ID        int64              `json:"id"`
+	JobID     int64              `json:"job_id"`
+	ClaimedAt pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Claim a batch of live, unleased entries for OPEN canonical jobs, freshest job
@@ -80,6 +81,11 @@ type ClaimSearchOutboxBatchRow struct {
 // FOR UPDATE OF o locks only outbox rows; SKIP LOCKED lets concurrent workers take
 // disjoint rows; the lease predicate reclaims entries whose worker died (stale
 // claimed_at), so no separate reaper process is needed.
+//
+// The locked rows are stamped by job_id, not id: a writer that re-stamped an entry after this
+// statement began gave it a new id, which the statement cannot look up. Such entries dropped out,
+// and a short wave ends a run: three in a row stopped with 350,000 to 600,000 entries queued,
+// because their last wave was 2 to 5 short of 40,000 (2026-12-23).
 func (q *Queries) ClaimSearchOutboxBatch(ctx context.Context, arg ClaimSearchOutboxBatchParams) ([]ClaimSearchOutboxBatchRow, error) {
 	rows, err := q.db.Query(ctx, claimSearchOutboxBatch, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
@@ -89,7 +95,7 @@ func (q *Queries) ClaimSearchOutboxBatch(ctx context.Context, arg ClaimSearchOut
 	items := []ClaimSearchOutboxBatchRow{}
 	for rows.Next() {
 		var i ClaimSearchOutboxBatchRow
-		if err := rows.Scan(&i.ID, &i.JobID); err != nil {
+		if err := rows.Scan(&i.ID, &i.JobID, &i.ClaimedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -100,45 +106,66 @@ func (q *Queries) ClaimSearchOutboxBatch(ctx context.Context, arg ClaimSearchOut
 	return items, nil
 }
 
-const deleteIneligibleSearchOutbox = `-- name: DeleteIneligibleSearchOutbox :execrows
-DELETE FROM search_outbox
-WHERE id IN (
-    SELECT o.id
-    FROM search_outbox o
-    LEFT JOIN jobs j ON j.id = o.job_id
-    WHERE o.failed_at IS NULL
-      -- The exact complement of ClaimSearchOutboxBatch's EXISTS (open, canonical, NOT
-      -- is_private). A private posting (a user's pasted JD) is never indexed, so its
-      -- entry can never be claimed; without OR j.is_private it stayed queued forever,
-      -- counted in depth and pinned the oldest-age gauge to its own age.
-      AND (j.id IS NULL OR j.closed_at IS NOT NULL OR j.duplicate_of IS NOT NULL OR j.is_private)
-    LIMIT $1
+const completeSearchOutbox = `-- name: CompleteSearchOutbox :one
+WITH wave AS (
+    SELECT unnest($1::bigint[]) AS id,
+           unnest($2::bigint[]) AS job_id,
+           unnest($3::timestamptz[]) AS claimed_at,
+           unnest($4::timestamptz[]) AS job_updated_at
+), entries AS MATERIALIZED (
+    SELECT o.id, w.claimed_at, (o.id <> w.id OR j.updated_at <> w.job_updated_at) AS changed
+    FROM wave w
+    JOIN search_outbox o ON o.job_id = w.job_id
+    JOIN jobs j ON j.id = w.job_id
+), completed AS (
+    DELETE FROM search_outbox o
+    USING entries e
+    WHERE o.id = e.id AND o.claimed_at = e.claimed_at AND NOT e.changed
+), kept AS (
+    UPDATE search_outbox o
+    SET claimed_at = NULL
+    FROM entries e
+    WHERE o.id = e.id AND o.claimed_at = e.claimed_at AND e.changed
+    RETURNING 1
 )
+SELECT count(*)::bigint AS kept FROM kept
 `
 
-// Reap live entries ClaimSearchOutboxBatch can never take: their job has closed, become
-// a non-canonical repost, or gone. That query's EXISTS requires open AND canonical, so
-// these rows are correctly skipped — there is nothing left to index — but until this
-// existed nothing deleted them either, and they accumulated.
+type CompleteSearchOutboxParams struct {
+	Ids           []int64              `json:"ids"`
+	JobIds        []int64              `json:"job_ids"`
+	ClaimedAt     []pgtype.Timestamptz `json:"claimed_at"`
+	JobsUpdatedAt []pgtype.Timestamptz `json:"jobs_updated_at"`
+}
+
+// End a wave whose documents are indexed: delete the entries of jobs that are as the wave read them,
+// free the others for the next claim, and count these. The arrays run in parallel: the claimed entry,
+// its job, the time of the claim, and the job's updated_at as the wave read it.
 //
-// DeleteSearchOutboxCreatedBefore does not cover them. It additionally requires
-// jobs.updated_at to predate the reindex, and a job demoted to a duplicate is still in
-// its board's feed, so ingest keeps touching it and its updated_at keeps moving. Measured
-// on prod 2026-08-15: 1,618 such rows, 631 of the day-old ones behind a duplicate_of and
-// 138 behind a closed job, the oldest queued eight days earlier.
+// A change made after that read is not in the document, and only the entry the wave holds can still
+// bring it to search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes)
+// meets that entry and leaves it as it is. So its write has to stamp updated_at. A writer that
+// re-stamps an entry gives it a new id, which is why the entries are looked up by job. Before this
+// check 10 to 20 searchable postings of every 40,000 kept an old document until they changed again
+// (2026-12-25).
 //
-// Dead-lettered rows (failed_at set) are deliberately left alone: they are a deliberate
-// record of repeated failure and are surfaced as freehire_queue_dead_letters, so reaping
-// them here would erase the evidence rather than the garbage.
+// A job that closed or became a copy has changed too. No claim takes its entry, but a job that is
+// reopened counts on it, since that queues with DO NOTHING as well. The daily cleanup
+// (ReapIneligibleSearchOutboxAfter) drops the rest. An entry claimed again after this wave's lease ran
+// out belongs to that claim.
 //
-// Bounded by max_rows so one drain run cannot turn into an unbounded delete on the first
-// pass over a long-accumulated backlog; the next run takes the next slice.
-func (q *Queries) DeleteIneligibleSearchOutbox(ctx context.Context, maxRows int32) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteIneligibleSearchOutbox, maxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// A change committed between this statement's read and its delete, a few seconds, is still lost: about
+// one posting in 80 waves. Closing that gap would take a lock on every job of the wave.
+func (q *Queries) CompleteSearchOutbox(ctx context.Context, arg CompleteSearchOutboxParams) (int64, error) {
+	row := q.db.QueryRow(ctx, completeSearchOutbox,
+		arg.Ids,
+		arg.JobIds,
+		arg.ClaimedAt,
+		arg.JobsUpdatedAt,
+	)
+	var kept int64
+	err := row.Scan(&kept)
+	return kept, err
 }
 
 const deleteSearchOutboxCreatedBefore = `-- name: DeleteSearchOutboxCreatedBefore :execrows
@@ -169,16 +196,6 @@ func (q *Queries) DeleteSearchOutboxCreatedBefore(ctx context.Context, before pg
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const deleteSearchOutboxEntries = `-- name: DeleteSearchOutboxEntries :exec
-DELETE FROM search_outbox
-WHERE id = ANY($1::bigint[])
-`
-
-func (q *Queries) DeleteSearchOutboxEntries(ctx context.Context, ids []int64) error {
-	_, err := q.db.Exec(ctx, deleteSearchOutboxEntries, ids)
-	return err
 }
 
 const enqueueSearchAgeCrossings = `-- name: EnqueueSearchAgeCrossings :execrows
@@ -261,10 +278,12 @@ ON CONFLICT (job_id) DO NOTHING
 // transaction as the job's upsert, only when the write inserted or changed indexed
 // content (mirrors the gate the old inline SubmitJobs push used). ON CONFLICT keeps
 // exactly one live entry per job, so a job changed again before it drains is not
-// queued twice. job_posted_at denormalizes COALESCE(posted_at, created_at) onto the
-// outbox row so ClaimSearchOutboxBatch can sort by it without joining jobs on every
-// claim (see that query's doc comment); the single-row subquery here costs nothing
-// beyond the jobs PK lookup this call already implies.
+// queued twice. An entry a drain wave holds is left alone too: the wave sees by the
+// job's updated_at that it changed (CompleteSearchOutbox). job_posted_at denormalizes
+// COALESCE(posted_at, created_at) onto the outbox row so ClaimSearchOutboxBatch can
+// sort by it without joining jobs on every claim (see that query's doc comment); the
+// single-row subquery here costs nothing beyond the jobs PK lookup this call already
+// implies.
 func (q *Queries) EnqueueSearchOutbox(ctx context.Context, jobID int64) error {
 	_, err := q.db.Exec(ctx, enqueueSearchOutbox, jobID)
 	return err
@@ -376,9 +395,24 @@ type ReapIneligibleSearchOutboxAfterRow struct {
 	Reaped int64 `json:"reaped"`
 }
 
-// The daily cleanup's step (search-drain -cleanup): the same predicate as
-// DeleteIneligibleSearchOutbox, over the next max_rows live entries by id after after_id
-// (up to ceiling). Walking the primary key in order reads each entry once; the unordered
+// The daily cleanup's step (search-drain -cleanup): reap the entries ClaimSearchOutboxBatch can
+// never take, their job closed, a non-canonical repost, private or gone, over the next max_rows
+// live entries by id after after_id (up to ceiling). The predicate is the exact complement of
+// that claim's EXISTS (open, canonical, NOT is_private). A private posting (a user's pasted JD)
+// is never indexed, so its entry can never be claimed; without OR j.is_private it stayed queued
+// forever, counted in depth and pinned the oldest-age gauge to its own age.
+//
+// DeleteSearchOutboxCreatedBefore does not cover these. It additionally requires jobs.updated_at
+// to predate the reindex, and a job demoted to a duplicate is still in its board's feed, so
+// ingest keeps touching it and its updated_at keeps moving. Measured on prod 2026-08-15: 1,618
+// such rows, 631 of the day-old ones behind a duplicate_of and 138 behind a closed job, the
+// oldest queued eight days earlier.
+//
+// Dead-lettered rows (failed_at set) are deliberately left alone: they are a deliberate record of
+// repeated failure and are surfaced as freehire_queue_dead_letters, so reaping them here would
+// erase the evidence rather than the garbage.
+//
+// Walking the primary key in order reads each entry once; the unordered
 // bounded DELETE rescans the rows it already kept on every batch, which made a whole pass
 // take ~40 s on a 90k queue instead of ~1 s. last_id is the cursor for the next step and
 // comes back 0 once nothing is left.

@@ -20,26 +20,17 @@ export function onboardingCarryDeps(): CarryDeps {
       resumeStore.noteUpload();
     },
     async saveProfile(d) {
-      // Whatever the account already excludes stays excluded.
-      await profileStore.ensureLoaded();
-      const current = profileStore.profile;
-      const saved = await profileStore.save(
-        d.specializations,
-        d.skills,
-        d.seniorities,
-        current?.excluded_skills ?? [],
-        current?.excluded_sources ?? [],
-        d.location,
-      );
+      const saved = await profileStore.save(d.specializations, d.skills, d.seniorities, d.location);
       await syncProfileAlert();
       return saved;
     },
     savePay: ({ amount, currency }) =>
-      screeningStore.save({
+      screeningStore.save((stored) => ({
+        ...stored,
         desired_salary_amount: amount,
         desired_salary_currency: currency,
         desired_salary_period: 'year',
-      }),
+      })),
     async enableAlert(profile) {
       // A panel that narrows nothing (no role, level, skills or place) has no alert to send.
       if (!canEnableProfileAlert(profile)) return;

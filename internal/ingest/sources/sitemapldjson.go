@@ -279,19 +279,6 @@ func (p sitemapldjsonPosting) countries() []string {
 	return countriesFromCodes(p.ApplicantLocationRequirements.Names())
 }
 
-func schemaEmploymentRaw(raw json.RawMessage) string {
-	values, err := oneOrMany[string](raw)
-	if err != nil {
-		return ""
-	}
-	for _, value := range values {
-		if mapped := schemaEmploymentType(value); mapped != "" {
-			return mapped
-		}
-	}
-	return ""
-}
-
 func sitemapLDJSONBoardURL(board string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(board))
 	if err != nil || u == nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
@@ -333,10 +320,6 @@ func sitemapLDJSONID(raw string) string {
 		u.Path = strings.TrimRight(u.Path, "/")
 	}
 	return u.String()
-}
-
-func urlMatchesPattern(raw, pattern string) bool {
-	return urlPattern(pattern)(raw)
 }
 
 func urlPattern(pattern string) func(string) bool {

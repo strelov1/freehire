@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -61,18 +60,9 @@ func (f *braintrustFake) GetHTML(_ context.Context, u string) (*html.Node, error
 	return html.Parse(strings.NewReader(string(b)))
 }
 
-func braintrustFile(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile(fmt.Sprintf("testdata/braintrust/%s", name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func newBraintrustFake(t *testing.T) *braintrustFake {
 	t.Helper()
-	list := braintrustFile(t, "list.html")
+	list := readFixture(t, "testdata/braintrust/list.html")
 	return &braintrustFake{
 		list: func(int) string { return list },
 		pages: map[string]string{
@@ -117,7 +107,7 @@ func TestBraintrustListSkipsTheUndisclosedClientAndReadsCards(t *testing.T) {
 
 func TestBraintrustWalkEndsWhereTheListWraps(t *testing.T) {
 	f := newBraintrustFake(t)
-	one := braintrustFile(t, "list.html")
+	one := readFixture(t, "testdata/braintrust/list.html")
 	two := strings.NewReplacer("17884", "17000", "19233", "17001", "19305", "17002", "19304", "17003").Replace(one)
 	f.list = func(page int) string {
 		if page == 1 {
@@ -151,7 +141,7 @@ func TestBraintrustListFailures(t *testing.T) {
 		t.Error("a failing first page did not fail the crawl")
 	}
 	f = newBraintrustFake(t)
-	one := braintrustFile(t, "list.html")
+	one := readFixture(t, "testdata/braintrust/list.html")
 	f.list = func(page int) string {
 		if page == 1 {
 			return one
@@ -173,7 +163,7 @@ func TestBraintrustListFailures(t *testing.T) {
 	}
 	f = newBraintrustFake(t)
 	f.list = func(int) string {
-		return braintrustFile(t, "list.html") + `<article data-job-card="99999"><h3>Orphan role</h3></article>`
+		return readFixture(t, "testdata/braintrust/list.html") + `<article data-job-card="99999"><h3>Orphan role</h3></article>`
 	}
 	if _, err := fastBraintrust(f).list(context.Background()); err == nil {
 		t.Error("an identified card without an employer was dropped, not refused")
@@ -182,7 +172,7 @@ func TestBraintrustListFailures(t *testing.T) {
 	n := 0
 	f.list = func(int) string {
 		n++
-		return strings.NewReplacer("17884", fmt.Sprint(30000+n), "19233", fmt.Sprint(40000+n), "19305", fmt.Sprint(50000+n)).Replace(braintrustFile(t, "list.html"))
+		return strings.NewReplacer("17884", fmt.Sprint(30000+n), "19233", fmt.Sprint(40000+n), "19305", fmt.Sprint(50000+n)).Replace(readFixture(t, "testdata/braintrust/list.html"))
 	}
 	if _, err := fastBraintrust(f).list(context.Background()); err == nil {
 		t.Error("an endless list succeeded")
@@ -195,10 +185,7 @@ func TestBraintrustDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	by := map[string]Job{}
-	for _, j := range jobs {
-		by[j.ExternalID] = j
-	}
+	by := jobsByID(jobs)
 	if _, ok := by["19305"]; ok {
 		t.Error("a posting whose page says it is closed was yielded")
 	}
@@ -287,12 +274,6 @@ func TestBraintrustSalary(t *testing.T) {
 		if lo == nil || hi == nil || *lo != c.lo || *hi != c.hi || period != c.period {
 			t.Errorf("%q = %v %v %q, want %d-%d %s", c.in, lo, hi, period, c.lo, c.hi, c.period)
 		}
-	}
-}
-
-func TestBraintrustIsAFullCatalogAggregator(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(All(nil)), "braintrust") {
-		t.Error("FullCatalogProviders(All(nil)) should include braintrust")
 	}
 }
 

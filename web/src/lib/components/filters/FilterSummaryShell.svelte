@@ -28,7 +28,7 @@
 
   // The reusable filter-summary sidebar chrome: heading + Clear all, the All-filters
   // button (with active badge), the empty state, and the applied-filter chip groups.
-  // A domain summary (FilterSummary, CompanyFilterSummary) computes `groups` from its
+  // A domain summary (FilterSummary, FacetFilterSummary) computes `groups` from its
   // store and passes the counts/handlers; removing a chip applies immediately (each
   // chip owns its `remove`).
   let {

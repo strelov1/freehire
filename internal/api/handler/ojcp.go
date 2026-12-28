@@ -157,7 +157,8 @@ func (h *ojcpHandlers) SearchJobs(ctx context.Context, input ojcp.SearchInput) (
 
 	values, unsupported := input.QueryValues()
 	limit, offset := input.Page()
-	res, err := runAgentSearch(ctx, h.search, values, limit, offset)
+	inCountry, _ := facetGroups("countries", []string{input.CityCountry()}) // no group for ""
+	res, err := runAgentSearch(ctx, h.search, values, limit, offset, inCountry...)
 	if err != nil {
 		return ojcp.SearchJobsResponse{}, err
 	}

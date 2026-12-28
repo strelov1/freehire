@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -92,6 +93,51 @@ func TestSubscriptionOverviewReadsTheSubscribedPrice(t *testing.T) {
 	// purpose: "renews on the 4th" beside "you cancelled" is a contradiction.
 	if out.RenewsAt == nil || out.EndsAt != nil {
 		t.Fatalf("want a renewal date and no end date, got renews=%v ends=%v", out.RenewsAt, out.EndsAt)
+	}
+}
+
+// writePriceInTwoCurrencies answers with a monthly price sold in dollars and in reais. As at the
+// provider, its own amount is the dollar one, and the other currency is there only when the read
+// asks for it.
+func writePriceInTwoCurrencies(w http.ResponseWriter, r *http.Request, id string, usd, brl int64) {
+	options := ""
+	if r.URL.Query().Get("expand[]") == "currency_options" {
+		options = fmt.Sprintf(`,"currency_options":{"brl":{"unit_amount":%d},"usd":{"unit_amount":%d}}`, brl, usd)
+	}
+	_, _ = fmt.Fprintf(w, `{"id":%q,"unit_amount":%d,"currency":"usd","recurring":{"interval":"month"}%s}`, id, usd, options)
+}
+
+// TestSubscriptionOverviewShowsTheCurrencyTheSubscriptionIsBilledIn: one price carries an amount
+// per currency, and its own amount is only the default one. A subscriber charged R$29.00 was
+// shown "$5 / month" above receipts for R$29.00.
+func TestSubscriptionOverviewShowsTheCurrencyTheSubscriptionIsBilledIn(t *testing.T) {
+	billedIn := func(currency string) *Service {
+		return serviceWithProvider(t, func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/subscriptions":
+				_, _ = fmt.Fprintf(w, `{"object":"list","data":[{"status":"active","currency":%q,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}}]}`, currency)
+			case "/prices/price_pro_monthly":
+				writePriceInTwoCurrencies(w, r, "price_pro_monthly", 500, 2900)
+			default:
+				_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
+			}
+		})
+	}
+
+	for currency, want := range map[string]int64{"brl": 2900, "usd": 500} {
+		out, err := billedIn(currency).overviewFor(context.Background(), "cus_9")
+		if err != nil {
+			t.Fatalf("%s: want no error, got %v", currency, err)
+		}
+		if out.AmountCents != want || out.Currency != currency {
+			t.Errorf("%s: overview shows %d %s, want %d %s", currency, out.AmountCents, out.Currency, want, currency)
+		}
+	}
+
+	// A currency the price does not name is an unreadable price, never the dollar amount
+	// under another currency's sign.
+	if out, err := billedIn("jpy").overviewFor(context.Background(), "cus_9"); err == nil {
+		t.Errorf("want an error for a currency the price does not carry, got %+v", out)
 	}
 }
 
@@ -212,5 +258,82 @@ func TestSubscriptionOverviewDoesNotFlagASingleSubscription(t *testing.T) {
 	}
 	if out.MultipleSubscriptions {
 		t.Fatalf("a single subscription must never be reported as a duplicate: %+v", out)
+	}
+}
+
+// heldByCustomer is a customer with a live subscription in each product, both on prices a new
+// buyer is not offered: a retired weekly Pro and an API plan billed in reais. An ended
+// subscription and one for something that is not a plan stand beside them.
+func heldByCustomer(apiCurrency string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/subscriptions":
+			_, _ = fmt.Fprintf(w, `{"object":"list","data":[`+
+				`{"status":"active","currency":"usd","cancel_at":4102444800,"canceled_at":1797465600,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
+				`{"status":"past_due","currency":%q,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_api_monthly"}}]}},`+
+				`{"status":"canceled","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
+				`{"status":"active","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_something_else"}}]}}]}`, apiCurrency)
+		case "/prices/price_pro_monthly":
+			_, _ = w.Write([]byte(`{"id":"price_pro_monthly","unit_amount":300,"currency":"usd","active":false,"recurring":{"interval":"week"}}`))
+		case "/prices/price_api_monthly":
+			writePriceInTwoCurrencies(w, r, "price_api_monthly", 2900, 16900)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}
+}
+
+// TestHeldPricesAreWhatTheAccountPays covers the answer the public price list cannot give: what
+// THIS account is charged. Both live subscriptions are on it, each at its own price and in the
+// currency it is billed in, and the cancelled one says when that was: it still looks held until
+// its period ends.
+func TestHeldPricesAreWhatTheAccountPays(t *testing.T) {
+	t.Setenv("STRIPE_API_PRICE_IDS", apiPrice)
+	s := serviceWithProvider(t, heldByCustomer("brl"))
+
+	held, err := s.heldPricesOf(context.Background(), "cus_9")
+	if err != nil {
+		t.Fatalf("want no error, got %v", err)
+	}
+	var got []string
+	for _, p := range held {
+		line := fmt.Sprintf("%s %d %s/%s", p.Tier, p.AmountCents, p.Currency, p.Interval)
+		if !p.CancelledAt.IsZero() {
+			line += p.CancelledAt.Format(" cancelled 2006-01-02")
+		}
+		got = append(got, line)
+	}
+	want := []string{"pro 300 usd/week cancelled 2026-12-17", "api 16900 brl/month"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("held prices = %q, want %q", got, want)
+	}
+}
+
+// TestHeldPricesAreAllOrNothing: with one of two prices missing, a real charge would look like
+// one that belongs to nothing the account holds.
+func TestHeldPricesAreAllOrNothing(t *testing.T) {
+	t.Setenv("STRIPE_API_PRICE_IDS", apiPrice)
+	apiPriceAnswers := func(status int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/prices/price_api_monthly" {
+				heldByCustomer("usd")(w, r)
+				return
+			}
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}
+	}
+	for name, provider := range map[string]http.HandlerFunc{
+		"a price that cannot be read": apiPriceAnswers(http.StatusServiceUnavailable, ""),
+		"a price with no fixed amount": apiPriceAnswers(http.StatusOK,
+			`{"id":"price_api_monthly","billing_scheme":"tiered","unit_amount":null,"currency":"usd","recurring":{"interval":"month"}}`),
+		"a price with no amount in the currency charged": heldByCustomer("jpy"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			held, err := serviceWithProvider(t, provider).heldPricesOf(context.Background(), "cus_9")
+			if err == nil || held != nil {
+				t.Fatalf("want an error and no prices, got %+v and %v", held, err)
+			}
+		})
 	}
 }

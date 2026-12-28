@@ -46,10 +46,3 @@ func (covetoProber) probe(ctx context.Context, c httpClient, board string) (stri
 	}
 	return name, len(feed.Channel.Items), nil
 }
-
-// discover enumerates candidate tenants from Common Crawl's index of *.coveto.de. Common Crawl
-// sees few of them: a label is the customer number and coveto's DNS has no wildcard, so a sweep
-// of the number range resolving k<n>.coveto.de is the fuller seed, passed as a file.
-func (covetoProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.coveto.de", recognizedBoard("coveto"))
-}

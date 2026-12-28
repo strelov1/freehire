@@ -2,28 +2,11 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-func TestUSAJobsProvider(t *testing.T) {
-	if got := NewUSAJobs(nil, "k").Provider(); got != "usajobs" {
-		t.Errorf("Provider() = %q, want usajobs", got)
-	}
-}
-
-func TestUSAJobsIsBoardlessAggregator(t *testing.T) {
-	s := NewUSAJobs(nil, "k")
-	if _, ok := s.(boardless); !ok {
-		t.Error("usajobs should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("usajobs should implement the aggregator marker")
-	}
-}
 
 // usajobs is a keyed source, and USAJOBS_API_KEY gates the CRAWL registry only — an
 // unconfigured host must not start a crawl that cannot authenticate. The taxonomy registry
@@ -57,11 +40,8 @@ func (f *fakeUSAJobs) GetJSONWithHeaders(_ context.Context, url string, headers 
 }
 
 func TestUSAJobsFetchMapsAndPaginates(t *testing.T) {
-	page1, err := os.ReadFile("testdata/usajobs_search.json")
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	fake := &fakeUSAJobs{page1: string(page1)}
+	page1 := readFixture(t, "testdata/usajobs_search.json")
+	fake := &fakeUSAJobs{page1: page1}
 
 	jobs, err := NewUSAJobs(fake, "secret-key").Fetch(context.Background(), CompanyEntry{})
 	if err != nil {

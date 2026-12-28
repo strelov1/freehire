@@ -222,37 +222,6 @@ WITH closed AS (
 )
 SELECT count(*) FROM closed;
 
--- name: CloseEmptyFeedProviderJobs :one
--- The empty-feed safety net's source-scoped sibling, for a BOARDLESS provider's record
--- (board = '', see ingest-board-health spec): such a record already stands for the provider's
--- whole crawl, so closing "this board's jobs" means the whole provider's open jobs, by source
--- alone. Mirrors CloseChronicProviderJobs, carrying the same re-validation EXISTS clause as
--- CloseEmptyFeedBoardJobs and for the same reason.
-WITH closed AS (
-    UPDATE jobs
-    SET closed_at     = now(),
-        closed_reason = 'feed_empty',
-        updated_at    = now()
-    WHERE closed_at IS NULL
-      AND source = sqlc.arg(source)
-      AND EXISTS (
-          SELECT 1 FROM board_health bh
-          WHERE bh.provider = sqlc.arg(source)
-            AND lower(bh.board) = '' AND bh.board = ''
-            AND bh.last_yield_at IS NOT NULL
-            AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
-            AND bh.last_success_at IS NOT NULL
-            AND bh.last_success_at >= now() - sqlc.arg(age_window)::interval
-            AND bh.consecutive_failures = 0
-      )
-    RETURNING id
-), queued AS (
-    INSERT INTO search_delete_outbox (job_id)
-    SELECT id FROM closed
-    ON CONFLICT (job_id) DO NOTHING
-)
-SELECT count(*) FROM closed;
-
 -- name: CountEmptyFeedBoardJobs :one
 -- What CloseEmptyFeedBoardJobs would close, for the safety-net worker's dry-run report — same
 -- predicate including the board_health re-validation, so a dry run cannot report a count for a
@@ -265,23 +234,6 @@ WHERE closed_at IS NULL
       SELECT 1 FROM board_health bh
       WHERE bh.provider = sqlc.arg(source)
         AND lower(bh.board) = lower(sqlc.arg(board)) AND bh.board = sqlc.arg(board)
-        AND bh.last_yield_at IS NOT NULL
-        AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
-        AND bh.last_success_at IS NOT NULL
-        AND bh.last_success_at >= now() - sqlc.arg(age_window)::interval
-        AND bh.consecutive_failures = 0
-  );
-
--- name: CountEmptyFeedProviderJobs :one
--- What CloseEmptyFeedProviderJobs would close, for the safety-net worker's dry-run report.
--- Same board_health re-validation as its close counterpart.
-SELECT count(*) FROM jobs
-WHERE closed_at IS NULL
-  AND source = sqlc.arg(source)
-  AND EXISTS (
-      SELECT 1 FROM board_health bh
-      WHERE bh.provider = sqlc.arg(source)
-        AND lower(bh.board) = '' AND bh.board = ''
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
         AND bh.last_success_at IS NOT NULL

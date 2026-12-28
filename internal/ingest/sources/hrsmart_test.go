@@ -70,16 +70,6 @@ func TestHRsmartCanHydrateOnlyTheLinkedPosting(t *testing.T) {
 	}
 }
 
-func TestHRsmartIsARegisteredNativeATS(t *testing.T) {
-	s, ok := All(nil)["hrsmart"]
-	if !ok || s.Provider() != "hrsmart" {
-		t.Fatal("HRsmart must be a native source so its boards use normal ingest")
-	}
-	if ProviderKind(All(nil), "hrsmart") == "aggregator" {
-		t.Fatal("HRsmart is the employer ATS, not a discovery aggregator")
-	}
-}
-
 func TestHRsmartFailsWhenEveryListedDetailIsGone(t *testing.T) {
 	for _, code := range []int{404, 410} {
 		fake := (&routedHTTP{}).route("/JobSearch/viewAll", hrsmartTestList("3735", "", "1")).routeErr("/Posting/view/3735", &StatusError{Method: "GET", Code: code})

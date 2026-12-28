@@ -217,30 +217,8 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 		return nil, nil
 	}
 
-	if heavy {
-		rows, err := r.q.ClaimDueHeavyRuns(ctx, db.ClaimDueHeavyRunsParams{
-			DefaultCadenceSec: seconds(DefaultCadence),
-			DefaultShards:     DefaultShards,
-			DefaultTimeoutSec: seconds(DefaultRunTimeout),
-			GraceSec:          seconds(grace),
-			MaxRuns:           toInt32(limit, 0, maxRuns),
-		})
-		if err != nil {
-			return nil, fmt.Errorf("claim due heavy runs: %w", err)
-		}
-		out := make([]Run, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, Run{
-				Provider:   row.Provider,
-				Shard:      int(row.Shard),
-				Shards:     int(row.Shards),
-				RunTimeout: time.Duration(row.TimeoutSec) * time.Second,
-			})
-		}
-		return out, nil
-	}
-
-	rows, err := r.q.ClaimDueLightRuns(ctx, db.ClaimDueLightRunsParams{
+	rows, err := r.q.ClaimDueRuns(ctx, db.ClaimDueRunsParams{
+		Heavy:             heavy,
 		DefaultCadenceSec: seconds(DefaultCadence),
 		DefaultShards:     DefaultShards,
 		DefaultTimeoutSec: seconds(DefaultRunTimeout),
@@ -248,7 +226,7 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 		MaxRuns:           toInt32(limit, 0, maxRuns),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("claim due light runs: %w", err)
+		return nil, fmt.Errorf("claim due runs: %w", err)
 	}
 	out := make([]Run, 0, len(rows))
 	for _, row := range rows {
@@ -263,26 +241,12 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 }
 
 func (r *QueriesRepository) InFlightRuns(ctx context.Context, heavy bool) ([]Run, error) {
-	if heavy {
-		rows, err := r.q.ListInFlightHeavyRuns(ctx, seconds(DefaultRunTimeout))
-		if err != nil {
-			return nil, fmt.Errorf("list in-flight heavy runs: %w", err)
-		}
-		out := make([]Run, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, Run{
-				Provider:   row.Provider,
-				Shard:      int(row.Shard),
-				Shards:     int(row.Shards),
-				RunTimeout: time.Duration(row.TimeoutSec) * time.Second,
-			})
-		}
-		return out, nil
-	}
-
-	rows, err := r.q.ListInFlightLightRuns(ctx, seconds(DefaultRunTimeout))
+	rows, err := r.q.ListInFlightRuns(ctx, db.ListInFlightRunsParams{
+		Heavy:             heavy,
+		DefaultTimeoutSec: seconds(DefaultRunTimeout),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list in-flight light runs: %w", err)
+		return nil, fmt.Errorf("list in-flight runs: %w", err)
 	}
 	out := make([]Run, 0, len(rows))
 	for _, row := range rows {
@@ -301,36 +265,15 @@ func (r *QueriesRepository) PreviewDue(ctx context.Context, heavy bool, limit in
 		return nil, nil
 	}
 
-	if heavy {
-		rows, err := r.q.PreviewDueHeavyRuns(ctx, db.PreviewDueHeavyRunsParams{
-			DefaultShards:     DefaultShards,
-			DefaultTimeoutSec: seconds(DefaultRunTimeout),
-			GraceSec:          seconds(grace),
-			MaxRuns:           toInt32(limit, 0, maxRuns),
-		})
-		if err != nil {
-			return nil, fmt.Errorf("preview due heavy runs: %w", err)
-		}
-		out := make([]Run, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, Run{
-				Provider:   row.Provider,
-				Shard:      int(row.Shard),
-				Shards:     int(row.Shards),
-				RunTimeout: time.Duration(row.TimeoutSec) * time.Second,
-			})
-		}
-		return out, nil
-	}
-
-	rows, err := r.q.PreviewDueLightRuns(ctx, db.PreviewDueLightRunsParams{
+	rows, err := r.q.PreviewDueRuns(ctx, db.PreviewDueRunsParams{
+		Heavy:             heavy,
 		DefaultShards:     DefaultShards,
 		DefaultTimeoutSec: seconds(DefaultRunTimeout),
 		GraceSec:          seconds(grace),
 		MaxRuns:           toInt32(limit, 0, maxRuns),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("preview due light runs: %w", err)
+		return nil, fmt.Errorf("preview due runs: %w", err)
 	}
 	out := make([]Run, 0, len(rows))
 	for _, row := range rows {

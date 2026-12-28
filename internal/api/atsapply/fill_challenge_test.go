@@ -3,6 +3,7 @@ package atsapply
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestFillFailure_UnderAVisibleChallengeIsACaptchaRefusal(t *testing.T) {
 	if !errors.Is(err, errCaptchaRefused) {
 		t.Fatalf("err = %v, want it to wrap errCaptchaRefused", err)
 	}
-	if !contains(err.Error(), "location") {
+	if !strings.Contains(err.Error(), "location") {
 		t.Errorf("err = %v, want it to still name the field that failed", err)
 	}
 }
@@ -32,13 +33,4 @@ func TestFillFailure_WithoutAChallengeStaysOrdinary(t *testing.T) {
 	if err := classifyFillFailure(cause, false); errors.Is(err, errCaptchaRefused) {
 		t.Errorf("err = %v, want an ordinary failure", err)
 	}
-}
-
-func contains(haystack, needle string) bool {
-	for i := 0; i+len(needle) <= len(haystack); i++ {
-		if haystack[i:i+len(needle)] == needle {
-			return true
-		}
-	}
-	return false
 }

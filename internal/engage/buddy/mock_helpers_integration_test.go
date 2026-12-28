@@ -18,6 +18,7 @@ import (
 	"github.com/strelov1/freehire/internal/engage/buddy"
 	"github.com/strelov1/freehire/internal/engage/slots"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // recordingNotifier is a MockNotifier that keeps what it was asked to send. failReminders
@@ -66,7 +67,7 @@ func mockSetup(t *testing.T) (*pgxpool.Pool, *buddy.Service, *buddy.MockService,
 // joined seeds an account, joins it, and returns its id and handle.
 func joined(t *testing.T, pool *pgxpool.Pool, svc *buddy.Service, email string) (int64, string) {
 	t.Helper()
-	id := seedUser(t, pool, email)
+	id := testdb.User(t, pool, email)
 	m, err := svc.Join(context.Background(), id)
 	if err != nil {
 		t.Fatalf("join %s: %v", email, err)

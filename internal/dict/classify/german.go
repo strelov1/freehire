@@ -191,7 +191,6 @@ var germanCategoryTable = []aliasEntry{
 	// Engineering.
 	{"-bauingenieur", "industrial_engineering"},
 	{"-elektroingenieur", "industrial_engineering"},
-	{"-maschinenbauingenieur", "industrial_engineering"},
 	{"-verfahrensingenieur", "industrial_engineering"},
 	{"-konstrukteur", "engineering_design"},
 	{"-bauzeichner", "engineering_design"},
@@ -333,6 +332,17 @@ var germanCategoryTable = []aliasEntry{
 	{"-anlageberater", "finance"},
 	{"-bankkaufmann", "finance"},
 	{"-bankkauffrau", "finance"},
+	{"-datenbankberater", categoryNone}, // a database consultant
+	{"-bankberater", "financial_services"},
+	{"-bankfachwirt", "financial_services"},
+	{"-bankier", "financial_services"},
+	{"-kreditanalyst", "financial_services"},
+	{"-kreditspezialist", "financial_services"},
+	{"-versicherungskaufmann", "financial_services"},
+	{"-versicherungskauffrau", "financial_services"},
+	{"-versicherungskaufleute", "financial_services"},
+	{"-versicherungsfachmann", "financial_services"},
+	{"-versicherungsfachfrau", "financial_services"},
 
 	// Law.
 	{"-rechtsanwaltsfachangestellte", "legal"},
@@ -409,6 +419,8 @@ var germanCategoryTable = []aliasEntry{
 	{"-verkaufsleiter", "sales"},
 	{"-agenturleiter", "sales"}, // an insurer's agency
 	{"-versicherungsvertreter", "sales"},
+	{"-versicherungsvermittler", "sales"},
+	{"-versicherungsberater", "sales"},
 	{"-handelsvertreter", "sales"},
 	{"-vertriebler", "sales"},
 	{"-makler", "sales"}, // Immobilienmakler, Versicherungsmakler

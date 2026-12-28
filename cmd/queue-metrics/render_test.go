@@ -26,7 +26,8 @@ func fullSnapshot() snapshot {
 			{name: "auto_apply_queue", depth: 6, deadLetters: ptr(int64(1)), blocked: ptr(int64(22)), oldestAgeSeconds: 300},
 			{name: "push_ticket_outbox", depth: 48, oldestAgeSeconds: 1200},
 		},
-		newestJob: time.Unix(1786821346, 0),
+		newestJob:       time.Unix(1786821346, 0),
+		figuresMeasured: time.Unix(1786813607, 0),
 		// The fleet-wide board family is summed from these two, so it is pinned below as
 		// their sum: 74894 healthy, 7002 failing, 1882 cooled, 3624 uncrawled.
 		providers: []providerHealth{
@@ -108,6 +109,9 @@ freehire_boards_total{state="uncrawled"} 3624
 # HELP freehire_catalogue_newest_job_timestamp_seconds Unix time the newest open job was created.
 # TYPE freehire_catalogue_newest_job_timestamp_seconds gauge
 freehire_catalogue_newest_job_timestamp_seconds 1786821346
+# HELP freehire_catalogue_figures_measured_timestamp_seconds Unix time the public catalogue figures were last measured.
+# TYPE freehire_catalogue_figures_measured_timestamp_seconds gauge
+freehire_catalogue_figures_measured_timestamp_seconds 1786813607
 # HELP freehire_provider_last_success_timestamp_seconds Unix time an ingest provider's most recent board crawl succeeded.
 # TYPE freehire_provider_last_success_timestamp_seconds gauge
 freehire_provider_last_success_timestamp_seconds{provider="greenhouse"} 1786821000
@@ -149,12 +153,13 @@ func TestRenderMatchesThePublishedContract(t *testing.T) {
 func TestRenderOmitsCatalogueFreshnessWhenEmpty(t *testing.T) {
 	s := fullSnapshot()
 	s.newestJob = time.Time{}
+	s.figuresMeasured = time.Time{}
 
 	got := render(s)
 
 	// Zero would render as 1970, i.e. an infinitely stale catalogue. An empty
 	// catalogue is a fresh-install state, so the honest answer is no sample at all.
-	if strings.Contains(got, "freehire_catalogue_newest_job_timestamp_seconds") {
+	if strings.Contains(got, "freehire_catalogue_") {
 		t.Errorf("render() published catalogue freshness for an empty catalogue:\n%s", got)
 	}
 	// The rest of the families must still be there — an empty catalogue is not a
@@ -217,25 +222,26 @@ func TestRenderIsValidPrometheusTextFormat(t *testing.T) {
 	}
 
 	want := map[string]int{
-		"freehire_queue_depth":                             5,
-		"freehire_queue_dead_letters":                      4,
-		"freehire_queue_blocked":                           1,
-		"freehire_queue_oldest_age_seconds":                5,
-		"freehire_boards_total":                            4,
-		"freehire_catalogue_newest_job_timestamp_seconds":  1,
-		"freehire_provider_last_success_timestamp_seconds": 1,
-		"freehire_provider_first_listed_timestamp_seconds": 2,
-		"freehire_provider_boards":                         8,
-		"freehire_notify_pending_subscriptions":            2,
-		"freehire_notify_oldest_pending_age_seconds":       2,
-		"freehire_notify_digests_24h":                      1,
-		"freehire_notify_digest_recipients_24h":            1,
-		"freehire_notify_digests_max_per_user_24h":         1,
-		"freehire_notify_users_over_daily_cap_24h":         1,
-		"freehire_notify_profile_alerts_rewritten_1h":      1,
-		"freehire_employment_boilerplate":                  5,
-		"freehire_employment_boilerplate_sample_size":      1,
-		"freehire_employment_boilerplate_truncated":        1,
+		"freehire_queue_depth":                                  5,
+		"freehire_queue_dead_letters":                           4,
+		"freehire_queue_blocked":                                1,
+		"freehire_queue_oldest_age_seconds":                     5,
+		"freehire_boards_total":                                 4,
+		"freehire_catalogue_newest_job_timestamp_seconds":       1,
+		"freehire_catalogue_figures_measured_timestamp_seconds": 1,
+		"freehire_provider_last_success_timestamp_seconds":      1,
+		"freehire_provider_first_listed_timestamp_seconds":      2,
+		"freehire_provider_boards":                              8,
+		"freehire_notify_pending_subscriptions":                 2,
+		"freehire_notify_oldest_pending_age_seconds":            2,
+		"freehire_notify_digests_24h":                           1,
+		"freehire_notify_digest_recipients_24h":                 1,
+		"freehire_notify_digests_max_per_user_24h":              1,
+		"freehire_notify_users_over_daily_cap_24h":              1,
+		"freehire_notify_profile_alerts_rewritten_1h":           1,
+		"freehire_employment_boilerplate":                       5,
+		"freehire_employment_boilerplate_sample_size":           1,
+		"freehire_employment_boilerplate_truncated":             1,
 	}
 	for name, wantSamples := range want {
 		family, ok := families[name]
@@ -329,7 +335,7 @@ func TestRenderOmitsAnEmptyOptionalFamilyEntirely(t *testing.T) {
 
 	got := render(s)
 
-	for _, unwanted := range []string{"freehire_queue_blocked", "freehire_queue_dead_letters"} {
+	for _, unwanted := range []string{"freehire_queue_blocked", "freehire_queue_dead_letters", "freehire_catalogue_figures_measured_timestamp_seconds"} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("render() emitted %s with no samples\ngot:\n%s", unwanted, got)
 		}

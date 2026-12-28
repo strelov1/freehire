@@ -81,12 +81,12 @@
   const table = tableVariants();
 </script>
 
-<Seo title="{title}: features, prices and who each is for | freehire" description={rival.description} {canonical} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo
+  title="{title}: features, prices and who each is for | freehire"
+  description={rival.description}
+  {canonical}
+  {jsonLd}
+/>
 
 <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-6">
   <Breadcrumbs items={trail} class="mb-4" />

@@ -255,16 +255,16 @@ func (d *Document) Sanitize() {
 	d.Header.Email = llm.TrimTruncateRunes(d.Header.Email, maxEmailRunes)
 	d.Header.Phone = llm.TrimTruncateRunes(d.Header.Phone, maxPhoneRunes)
 	d.Header.Location = llm.TrimTruncateRunes(d.Header.Location, maxLocationRunes)
-	d.Header.Links = llm.Limit(llm.NonEmpty(mapStrings(d.Header.Links, maxShortRunes)), maxLinks)
+	d.Header.Links = llm.Limit(llm.NonEmpty(llm.MapStrings(d.Header.Links, maxShortRunes)), maxLinks)
 
 	d.Summary = llm.TrimTruncateRunes(d.Summary, maxSummaryRunes)
 
-	d.Experience = llm.Limit(mapEntries(d.Experience, sanitizeExperience), MaxExperience)
-	d.Education = llm.Limit(mapEntries(d.Education, sanitizeEducation), MaxEducation)
-	d.Skills = llm.Limit(mapEntries(d.Skills, sanitizeSkillGroup), MaxSkillGroups)
-	d.Languages = llm.Limit(mapEntries(d.Languages, sanitizeLanguage), MaxLanguages)
-	d.Projects = llm.Limit(mapEntries(d.Projects, sanitizeProject), MaxProjects)
-	d.Certifications = llm.Limit(mapEntries(d.Certifications, sanitizeCertification), MaxCertifications)
+	d.Experience = llm.Limit(llm.MapEntries(d.Experience, sanitizeExperience), MaxExperience)
+	d.Education = llm.Limit(llm.MapEntries(d.Education, sanitizeEducation), MaxEducation)
+	d.Skills = llm.Limit(llm.MapEntries(d.Skills, sanitizeSkillGroup), MaxSkillGroups)
+	d.Languages = llm.Limit(llm.MapEntries(d.Languages, sanitizeLanguage), MaxLanguages)
+	d.Projects = llm.Limit(llm.MapEntries(d.Projects, sanitizeProject), MaxProjects)
+	d.Certifications = llm.Limit(llm.MapEntries(d.Certifications, sanitizeCertification), MaxCertifications)
 }
 
 func sanitizeExperience(e ExperienceItem) (ExperienceItem, bool) {
@@ -274,8 +274,8 @@ func sanitizeExperience(e ExperienceItem) (ExperienceItem, bool) {
 	e.Start = perioddate.Sanitize(e.Start)
 	e.End = perioddate.Sanitize(e.End)
 	e.Summary = llm.TrimTruncateRunes(e.Summary, maxBulletRunes)
-	e.Bullets = llm.Limit(llm.NonEmpty(mapStrings(e.Bullets, maxBulletRunes)), MaxBullets)
-	e.Stack = llm.Limit(llm.NonEmpty(mapStrings(e.Stack, maxShortRunes)), maxSkillItems)
+	e.Bullets = llm.Limit(llm.NonEmpty(llm.MapStrings(e.Bullets, maxBulletRunes)), MaxBullets)
+	e.Stack = llm.Limit(llm.NonEmpty(llm.MapStrings(e.Stack, maxShortRunes)), maxSkillItems)
 	keep := e.Role != "" || e.Company != "" || e.Location != "" ||
 		e.Start != nil || e.End != nil || e.Summary != "" || len(e.Bullets) > 0
 	return e, keep
@@ -293,7 +293,7 @@ func sanitizeEducation(e EducationItem) (EducationItem, bool) {
 
 func sanitizeSkillGroup(g SkillGroup) (SkillGroup, bool) {
 	g.Group = llm.TrimTruncateRunes(g.Group, maxShortRunes)
-	g.Items = llm.Limit(llm.NonEmpty(mapStrings(g.Items, maxShortRunes)), maxSkillItems)
+	g.Items = llm.Limit(llm.NonEmpty(llm.MapStrings(g.Items, maxShortRunes)), maxSkillItems)
 	keep := g.Group != "" || len(g.Items) > 0
 	return g, keep
 }
@@ -307,7 +307,7 @@ func sanitizeLanguage(l Language) (Language, bool) {
 func sanitizeProject(p Project) (Project, bool) {
 	p.Name = llm.TrimTruncateRunes(p.Name, maxShortRunes)
 	p.Link = llm.TrimTruncateRunes(p.Link, maxShortRunes)
-	p.Bullets = llm.Limit(llm.NonEmpty(mapStrings(p.Bullets, maxBulletRunes)), MaxBullets)
+	p.Bullets = llm.Limit(llm.NonEmpty(llm.MapStrings(p.Bullets, maxBulletRunes)), MaxBullets)
 	return p, p.Name != "" || p.Link != "" || len(p.Bullets) > 0
 }
 
@@ -326,24 +326,4 @@ func mostRecent[T any](s []T, n int) []T {
 		return s[len(s)-n:]
 	}
 	return s
-}
-
-// mapEntries applies fn to each entry, keeping only those fn marks as non-empty.
-func mapEntries[T any](in []T, fn func(T) (T, bool)) []T {
-	var out []T
-	for _, v := range in {
-		if cleaned, keep := fn(v); keep {
-			out = append(out, cleaned)
-		}
-	}
-	return out
-}
-
-// mapStrings clips each string to max runes.
-func mapStrings(in []string, max int) []string {
-	out := make([]string, len(in))
-	for i, v := range in {
-		out[i] = llm.TrimTruncateRunes(v, max)
-	}
-	return out
 }

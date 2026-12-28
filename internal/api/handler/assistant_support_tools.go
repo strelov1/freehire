@@ -72,6 +72,9 @@ type accountHistoryEntry struct {
 // accountSummary is an allowlist: every field is named here on purpose, so a column added to
 // the plan or the ledger later reaches the model only by being added here.
 type accountSummary struct {
+	// Today is the day the other dates are read against: the model has no clock, and a charge
+	// taken "today" came after a cancellation only if that was on an earlier day.
+	Today         string `json:"today"`
 	Plan          string `json:"plan"`
 	ValidUntil    string `json:"valid_until,omitempty"`
 	PaymentSource string `json:"payment_source,omitempty"`
@@ -82,27 +85,60 @@ type accountSummary struct {
 	Allowances   []accountAllowance    `json:"allowances_today"`
 	SupportToday supportAllowance      `json:"support_messages_today"`
 	Recent       []accountHistoryEntry `json:"recent_activity"`
-	// Prices is what each plan costs today, so a charge the user names can be matched to a
-	// plan ("$29 is the API plan") instead of being handed over unexplained.
-	Prices []accountPrice `json:"current_prices,omitempty"`
+	// OwnPrices is what this account pays by card for each plan it holds, so a charge the user
+	// names can be matched to a plan instead of being handed over unexplained. Prices is what a
+	// new buyer pays today, which a subscriber who bought earlier does not.
+	OwnPrices []accountPrice `json:"own_prices,omitempty"`
+	Prices    []accountPrice `json:"current_prices,omitempty"`
 }
 
 type accountPrice struct {
 	Plan     string `json:"plan"`
 	Amount   string `json:"amount"`
 	Interval string `json:"interval"`
+	// CancelledOn is the day the user cancelled a plan they still hold.
+	CancelledOn string `json:"cancelled_on,omitempty"`
 }
 
-// accountPrices formats the provider's prices for the model; an amount in cents is the one
-// thing it would otherwise get wrong by a factor of a hundred.
 func accountPrices(prices []billing.PublicPrice) []accountPrice {
 	out := make([]accountPrice, 0, len(prices))
 	for _, p := range prices {
-		out = append(out, accountPrice{
-			Plan:     p.Tier,
-			Amount:   fmt.Sprintf("%d.%02d %s", p.AmountCents/100, p.AmountCents%100, strings.ToUpper(p.Currency)),
-			Interval: p.Interval,
-		})
+		out = append(out, accountPriceOf(p))
+	}
+	return out
+}
+
+// accountPriceOf formats one of the provider's prices for the model; an amount in cents is the
+// one thing it would otherwise get wrong by a factor of a hundred. Every currency we sell in has
+// hundredths; one that has none, like the yen, would need its own scale here.
+func accountPriceOf(p billing.PublicPrice) accountPrice {
+	return accountPrice{
+		Plan:     p.Tier,
+		Amount:   fmt.Sprintf("%d.%02d %s", p.AmountCents/100, p.AmountCents%100, strings.ToUpper(p.Currency)),
+		Interval: p.Interval,
+	}
+}
+
+// ownPrices is what this account pays by card. Nil when it pays nothing by card, and when the
+// provider cannot say: a charge is then handed to a person, and the rest of the account still
+// answers.
+func (h *assistantHandlers) ownPrices(ctx context.Context, userID int64) []accountPrice {
+	ctx, cancel := context.WithTimeout(ctx, applyTimeout)
+	defer cancel()
+	held, err := h.support.billing.HeldPrices(ctx, userID)
+	if err != nil {
+		if !billingAbsent(err) {
+			log.Printf("support: could not read what user %d pays: %v", userID, err)
+		}
+		return nil
+	}
+	out := make([]accountPrice, 0, len(held))
+	for _, p := range held {
+		price := accountPriceOf(p.PublicPrice)
+		if !p.CancelledAt.IsZero() {
+			price.CancelledOn = p.CancelledAt.Format("2006-01-02")
+		}
+		out = append(out, price)
 	}
 	return out
 }
@@ -126,7 +162,7 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 		Title:  "Read my plan and usage",
 		Effect: assistant.EffectReads,
 		Description: "Read the signed-in user's own plan: the tier, when it is valid until, how it was paid " +
-			"(card, app store or granted), their API plan if they hold one (a separate subscription from Pro), what each plan costs today, what is left of today's allowances, how many support messages are left today and their latest plan activity. " +
+			"(card, app store or granted), their API plan if they hold one (a separate subscription from Pro), what they pay by card for each plan they hold and when they cancelled it, what each plan costs a new buyer today, what is left of today's allowances, how many support messages are left today and their latest plan activity. " +
 			"Call it before saying anything about their plan, payment or limits. Takes no arguments.",
 		Schema: assistant.EmptySchema,
 		Run: func(ctx context.Context, userID int64, _ json.RawMessage) (any, error) {
@@ -149,8 +185,10 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 			if err != nil {
 				return nil, err
 			}
-			apiPlan := apiPlanFrom(ent, time.Now())
+			now := time.Now().UTC()
+			apiPlan := apiPlanFrom(ent, now)
 			out := accountSummary{
+				Today: now.Format("2006-01-02"),
 				SupportToday: supportAllowance{
 					Limit: support.Limit, Used: support.Used, Remaining: support.Remaining,
 					ResetsAt: support.ResetsAt.UTC().Format(time.RFC3339),
@@ -178,8 +216,9 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 			for _, e := range history {
 				out.Recent = append(out.Recent, accountHistoryEntry{Label: e.Label, Date: e.Day})
 			}
-			if h.support.prices != nil {
-				out.Prices = accountPrices(h.support.prices(ctx))
+			if h.support.billing != nil {
+				out.OwnPrices = h.ownPrices(ctx, userID)
+				out.Prices = accountPrices(h.support.billing.PublicPrices(ctx))
 			}
 			return out, nil
 		},

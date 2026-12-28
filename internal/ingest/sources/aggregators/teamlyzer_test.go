@@ -64,14 +64,6 @@ func newTeamlyzerFake(t *testing.T) *teamlyzerFake {
 	}
 }
 
-func jobsByID(jobs []kit.Job) map[string]kit.Job {
-	out := map[string]kit.Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestTeamlyzerListsAndStopsAtRepeatedPromotedPage(t *testing.T) {
 	f := newTeamlyzerFake(t)
 	postings, err := (teamlyzer{http: f}).list(context.Background())

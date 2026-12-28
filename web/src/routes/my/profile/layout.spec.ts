@@ -1,28 +1,41 @@
 import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfileLayout from './+layout.svelte';
 
-// The contact editors (CV summary, contacts, education) each PUT the WHOLE contact block,
-// built from the résumé store's copy. A section rendered before that copy arrives would
-// save a partial block over the stored one, wiping every field it did not carry — so the
-// layout must not open its gate until the résumé has loaded.
+// The contact editors (CV summary, contacts, education) fill their boxes from the résumé
+// store. A section rendered before it has loaded would show saved answers as missing — so the
+// layout must not open its gate until then.
 
-const { profileStore, resumeStore, auth } = vi.hoisted(() => ({
-  auth: { user: { tier: 'free' } as { tier?: string } | null },
-  profileStore: { loaded: true, profile: { skills: [] } as unknown, ensureLoaded: vi.fn(), createIfMissing: vi.fn() },
-  resumeStore: { meta: null, present: false, loaded: false, ensureLoaded: vi.fn() },
+const { profileStore, resumeStore, screeningStore, auth } = vi.hoisted(() => ({
+  auth: { user: { tier: 'free' } as { tier?: string } | null, reread: () => {} },
+  profileStore: {
+    loaded: true,
+    profile: { skills: [] } as unknown,
+    ensureLoaded: vi.fn(),
+    createIfMissing: vi.fn(),
+    refresh: vi.fn(),
+  },
+  resumeStore: { meta: null, present: false, loaded: false, ensureLoaded: vi.fn(), refresh: vi.fn() },
+  screeningStore: { loaded: false, ensureLoaded: vi.fn(), refresh: vi.fn() },
 }));
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/my/profile') } }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
-vi.mock('#lib/auth.svelte.js', () => ({
-  isAuthenticated: () => auth.user !== null,
-  currentUser: () => auth.user,
-}));
+vi.mock('#lib/auth.svelte.js', async () => {
+  const { createSubscriber } = await import('svelte/reactivity');
+  const follow = createSubscriber((update) => {
+    auth.reread = update;
+  });
+  const currentUser = () => {
+    follow();
+    return auth.user;
+  };
+  return { currentUser, isAuthenticated: () => currentUser() !== null };
+});
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore }));
 vi.mock('#lib/resume.svelte.js', () => ({ resumeStore }));
-vi.mock('#lib/screening.svelte.js', () => ({ screeningStore: { ensureLoaded: vi.fn() } }));
+vi.mock('#lib/screening.svelte.js', () => ({ screeningStore }));
 vi.mock('#lib/experienceBank.svelte.js', () => ({
   experienceBankStore: { ensureLoaded: vi.fn() },
 }));
@@ -41,14 +54,20 @@ async function settle() {
   for (let i = 0; i < 5; i++) await tick();
 }
 
+/** What the server answers with once it has made the profile. */
+function createProfile() {
+  profileStore.profile = { skills: [], specializations: [] };
+}
+
 beforeEach(() => {
   auth.user = { tier: 'free' };
   profileStore.loaded = true;
   profileStore.profile = { skills: [] };
-  profileStore.createIfMissing.mockReset().mockResolvedValue({ skills: [], specializations: [] });
+  profileStore.createIfMissing.mockReset().mockImplementation(async () => createProfile());
   profileStore.ensureLoaded.mockReset().mockResolvedValue(undefined);
   resumeStore.ensureLoaded.mockReset();
   resumeStore.loaded = false;
+  for (const store of [profileStore, resumeStore, screeningStore]) store.refresh.mockReset();
 });
 
 describe('profile layout gate', () => {
@@ -68,7 +87,7 @@ describe('profile layout gate', () => {
     resumeStore.loaded = true;
     resumeStore.ensureLoaded.mockResolvedValue(undefined);
     const save = deferred();
-    profileStore.createIfMissing.mockReturnValue(save.promise);
+    profileStore.createIfMissing.mockReturnValue(save.promise.then(createProfile));
     render(ProfileLayout, { props: { children } });
     await settle();
     expect(profileStore.createIfMissing).toHaveBeenCalledOnce();
@@ -110,6 +129,80 @@ describe('profile layout gate', () => {
     await settle();
     expect(screen.queryByText('section content')).toBeNull();
     expect(screen.getByText("Couldn't load your profile.")).toBeTruthy();
+  });
+
+  it('keeps the open section, and what its editors hold, when the session is read again', async () => {
+    resumeStore.loaded = true;
+    resumeStore.ensureLoaded.mockResolvedValue(undefined);
+    render(ProfileLayout, { props: { children } });
+    await settle();
+    const section = screen.getByText('section content');
+    auth.user = { tier: 'free' };
+    auth.reread();
+    await settle();
+    expect(screen.getByText('section content')).toBe(section);
+  });
+});
+
+describe('answers saved in another tab', () => {
+  const reads = () => [profileStore, resumeStore, screeningStore].map((store) => store.refresh.mock.calls.length);
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A store this tab has not read yet, as a first visit finds it. */
+  function unread(store: { loaded: boolean; ensureLoaded: typeof resumeStore.ensureLoaded }) {
+    store.loaded = false;
+    store.ensureLoaded.mockImplementation(async () => {
+      store.loaded = true;
+    });
+  }
+
+  it('re-reads what this tab held from before the visit, and only that', async () => {
+    // The feed reads the profile; the résumé is read here first.
+    unread(resumeStore);
+    render(ProfileLayout, { props: { children } });
+    await settle();
+    expect(screen.getByText('section content')).toBeTruthy();
+    expect(reads()).toEqual([1, 0, 0]);
+  });
+
+  it('re-reads everything when the reader comes back to the tab', async () => {
+    unread(profileStore);
+    unread(resumeStore);
+    render(ProfileLayout, { props: { children } });
+    await settle();
+    expect(reads()).toEqual([0, 0, 0]);
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reads()).toEqual([0, 0, 0]);
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reads()).toEqual([1, 1, 1]);
+  });
+
+  it.each([
+    { meanwhile: 'someone with no profile has signed in', loaded: true, created: 1 },
+    { meanwhile: 'the session has ended', loaded: false, created: 0 },
+  ])('makes a profile only for an account: $meanwhile', async ({ loaded, created }) => {
+    unread(resumeStore);
+    render(ProfileLayout, { props: { children } });
+    await settle();
+    profileStore.refresh.mockImplementationOnce(async () => Object.assign(profileStore, { loaded, profile: null }));
+    profileStore.ensureLoaded.mockClear();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(profileStore.ensureLoaded).toHaveBeenCalledTimes(created);
+    expect(profileStore.createIfMissing).toHaveBeenCalledTimes(created);
+    expect(screen.getByText('section content')).toBeTruthy();
+  });
+
+  it('leaves a section that has not opened to its own load', async () => {
+    resumeStore.ensureLoaded.mockReturnValue(deferred().promise);
+    render(ProfileLayout, { props: { children } });
+    await settle();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reads()).toEqual([0, 0, 0]);
   });
 });
 

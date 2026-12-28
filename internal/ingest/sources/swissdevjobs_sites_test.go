@@ -73,24 +73,6 @@ func (f *siteFake) adapter() swissdevjobs {
 	return swissdevjobs{site: f.site, get: f, limiter: noWait{}, maxNewPerRun: swissdevjobsMaxNewPerRun, deadlineMargin: swissdevjobsDeadlineMargin}
 }
 
-func TestDevITJobsSiteIdentity(t *testing.T) {
-	for key, mk := range map[string]func(swissdevjobsHTTP) Source{
-		"swissdevjobs":   NewSwissDevJobs,
-		"germantechjobs": NewGermanTechJobs,
-		"devitjobsuk":    NewDevITJobsUK,
-		"devitjobsnl":    NewDevITJobsNL,
-		"devitjobscom":   NewDevITJobsCom,
-	} {
-		s := mk(nil)
-		if s.Provider() != key {
-			t.Errorf("%s: provider = %q", key, s.Provider())
-		}
-		if _, ok := s.(interface{ Boardless() }); !ok {
-			t.Errorf("%s: not boardless", key)
-		}
-	}
-}
-
 func TestGermanTechJobsReadsEURFromItsOwnHost(t *testing.T) {
 	f := newSiteFake(t, germanTechJobsSite, "germantechjobs")
 	jobs, err := f.adapter().FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })

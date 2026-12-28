@@ -6,14 +6,15 @@ TBD - created by archiving change job-view-apply-counts. Update Purpose after ar
 ### Requirement: Job carries materialized engagement counters
 
 Each job SHALL carry two non-negative integer counters, `view_count` and
-`applied_count`, materialized on the `jobs` row (default `0`). `applied_count` is
+`applied_count`, both materialized (default `0`): `applied_count` on the `jobs` row,
+`view_count` in `job_view_counts`. `applied_count` is
 the number of **distinct signed-in users** who have marked the job applied.
 `view_count` is the number of **distinct daily visitors across all traffic**
 (anonymous web, signed-in web, and external API) who have opened the job, as
 maintained by the offline nginx-log aggregation worker (see
 `view-count-aggregation`). `POST /api/v1/jobs/:slug/view` SHALL NOT increment
 `view_count`; it records only the per-user interaction. Read paths SHALL serve
-both values directly from the `jobs` row without any per-request counting or join.
+both values from `jobs_read` without any per-request counting.
 
 #### Scenario: Counters default to zero
 

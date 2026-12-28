@@ -121,6 +121,30 @@ type FormTextPoster interface {
 	PostFormText(ctx context.Context, url string, values url.Values) (string, error)
 }
 
+// The pairs an adapter needs most often: one role reads the listing, the other the detail.
+type (
+	JSONGetPoster interface {
+		JSONGetter
+		JSONPoster
+	}
+	HTMLJSONGetter interface {
+		HTMLGetter
+		JSONGetter
+	}
+	HTMLTextGetter interface {
+		HTMLGetter
+		TextGetter
+	}
+	HTMLStreamGetter interface {
+		HTMLGetter
+		StreamGetter
+	}
+	TextHeaderPoster interface {
+		TextGetter
+		HeaderJSONPoster
+	}
+)
+
 // HTTPClient is the full transport surface, composing every capability role. The real
 // Client implements it; sources.All holds one and passes it to each adapter, which then
 // narrows it to the role(s) it actually uses.

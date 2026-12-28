@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // TestMarkJobAppliedAtUsesTheSuppliedDate asserts a dated recording carries the
@@ -24,7 +26,7 @@ func TestMarkJobAppliedAtUsesTheSuppliedDate(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "datedapply@example.test")
+	uid := testdb.VerifiedUser(t, pool, "datedapply@example.test")
 	jid := insertJob(t, pool, "dated-1")
 
 	when := time.Now().Add(-21 * 24 * time.Hour).UTC().Truncate(time.Second)
@@ -62,7 +64,7 @@ func TestMarkJobAppliedAtKeepsAnEarlierDate(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "datedkeep@example.test")
+	uid := testdb.VerifiedUser(t, pool, "datedkeep@example.test")
 	jid := insertJob(t, pool, "dated-2")
 
 	first := time.Now().Add(-30 * 24 * time.Hour).UTC().Truncate(time.Second)
@@ -100,7 +102,7 @@ func TestMarkJobAppliedUndatedIsUnchanged(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "undatedapply@example.test")
+	uid := testdb.VerifiedUser(t, pool, "undatedapply@example.test")
 	jid := insertJob(t, pool, "dated-3")
 
 	before := time.Now().Add(-time.Minute)

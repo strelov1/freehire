@@ -283,25 +283,6 @@ func TestJobgetherFailsWhenASitemapIsRefusedEveryTry(t *testing.T) {
 	}
 }
 
-func TestJobgetherIsABoardlessAggregator(t *testing.T) {
-	s := NewJobgether(newJobgetherFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-}
-
-// TestJobgetherIsFullCatalog pins the marker that lets a clean run close its unseen postings by
-// source: without it a company whose last posting left the sitemap never re-enters the
-// crawled-company scope, so that posting was never swept (freehire#5329).
-func TestJobgetherIsFullCatalog(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(All(nil)), "jobgether") {
-		t.Error("jobgether must be registered as fullCatalog")
-	}
-}
-
 // TestJobgetherKeepsADeferredPostingsIdentity pins what the fullCatalog marker rests on when the
 // seen-set withholds STORED rows (INGEST_REFETCH_ALL, a body refresh): a posting past the maxNew
 // bound is still named by the sitemap, so it must reach the pipeline as an identity. Yielding

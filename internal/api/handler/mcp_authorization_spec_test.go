@@ -52,7 +52,8 @@ func specServer(t *testing.T) (origin string, get func(url string) specResponse,
 	client := &http.Client{Timeout: 10 * time.Second}
 	for wellKnown, internal := range wellKnownProxies(t) {
 		app.Get(wellKnown, func(c *fiber.Ctx) error {
-			req, err := http.NewRequestWithContext(c.Context(), http.MethodGet, origin+internal, nil)
+			// Not c.Context(): fasthttp reuses it while net/http may still be reading it.
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin+internal, nil)
 			if err != nil {
 				return err
 			}

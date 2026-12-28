@@ -31,7 +31,7 @@ type teamFixture struct {
 func newTeamFixture(t *testing.T) teamFixture {
 	t.Helper()
 	pool := testdb.Pool(t)
-	f := teamFixture{pool: pool, repo: employer.NewQueriesRepository(db.New(pool), pool), holder: seedUser(t, pool, "hr@acme.test")}
+	f := teamFixture{pool: pool, repo: employer.NewQueriesRepository(db.New(pool), pool), holder: testdb.User(t, pool, "hr@acme.test")}
 	if _, err := pool.Exec(context.Background(), `
 		INSERT INTO company_accounts (user_id, company_slug, company_name, work_email, status, verified_at, email_confirmed_at)
 		VALUES ($1, 'acme', 'Acme', 'hr@acme.test', 'active', now(), now())`, f.holder); err != nil {
@@ -43,7 +43,7 @@ func newTeamFixture(t *testing.T) teamFixture {
 // member adds a user to the acme team under workEmail.
 func (f teamFixture) member(t *testing.T, email, workEmail string) int64 {
 	t.Helper()
-	id := seedUser(t, f.pool, email)
+	id := testdb.User(t, f.pool, email)
 	if _, err := f.pool.Exec(context.Background(), `
 		INSERT INTO company_account_members (user_id, company_slug, work_email, invited_by) VALUES ($1, 'acme', $2, $3)`,
 		id, workEmail, f.holder); err != nil {
@@ -86,7 +86,7 @@ func TestTeam_AMemberActsForTheCompany(t *testing.T) {
 	if _, _, err := f.repo.BySlug(ctx, f.holder, "member-vacancy"); err != nil {
 		t.Errorf("holder's BySlug of the member's vacancy: %v", err)
 	}
-	stranger := seedUser(t, f.pool, "x@globex.test")
+	stranger := testdb.User(t, f.pool, "x@globex.test")
 	if _, _, err := f.repo.BySlug(ctx, stranger, "member-vacancy"); !errors.Is(err, employer.ErrJobNotFound) {
 		t.Errorf("a stranger's BySlug err = %v, want ErrJobNotFound", err)
 	}
@@ -110,7 +110,7 @@ func TestTeam_AMemberDeletingTheirAccountHandsTheirVacanciesOver(t *testing.T) {
 	ctx := context.Background()
 	member := f.member(t, "dev.personal@example.test", "dev@acme.test")
 	f.job(t, "member-vacancy", member)
-	stranger := seedUser(t, f.pool, "x@globex.test")
+	stranger := testdb.User(t, f.pool, "x@globex.test")
 	f.job(t, "stranger-vacancy", stranger)
 
 	for _, id := range []int64{member, stranger} {
@@ -210,7 +210,7 @@ func TestTeam_AnInFlightVacancyWriteIsDetachedWithTheAccount(t *testing.T) {
 func TestTeam_AWriteByAUserWhoActsForNoCompanyIsRefused(t *testing.T) {
 	f := newTeamFixture(t)
 	ctx := context.Background()
-	nobody := seedUser(t, f.pool, "nobody@example.test")
+	nobody := testdb.User(t, f.pool, "nobody@example.test")
 	mod := moderation.New(moderation.NewQueriesRepository(db.New(f.pool), f.pool, enrich.Version))
 	_, _, err := mod.Create(ctx, nobody, moderation.CreateInput{
 		URL: "https://acme.test/jobs/9", Source: "employer", Title: "Go Engineer", Company: "Acme",

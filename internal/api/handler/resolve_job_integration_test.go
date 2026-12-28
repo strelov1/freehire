@@ -20,6 +20,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -156,11 +157,7 @@ func TestResolveJobEndpoint(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('importer@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "importer@example.test")
 	// A posting we already carry, reachable by its stored URL.
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, public_slug)

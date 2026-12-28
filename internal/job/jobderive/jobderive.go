@@ -6,6 +6,7 @@
 package jobderive
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -18,7 +19,6 @@ import (
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/job/jobfacts"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // Derive computes the slugs and dictionary facets for a job. Geography, skills, and the
@@ -79,7 +79,7 @@ func Derive(in Input) Derived {
 	if experience == nil {
 		experience = jobfacts.ExperienceYearsMin(in.Description)
 	}
-	experience = believableExperience(experience)
+	experience = vocab.BelievableYears(experience)
 	// Education and English precedence: structured source signal → description text
 	// parse. Both matchers read English prose only, so on a posting written in another
 	// language they are the weaker source by a wide margin, not merely the later one.
@@ -331,8 +331,8 @@ func deriveIsTech(category, title string, sourceHint bool) *bool {
 // regionsForCountries derives the region codes for a set of already-resolved country
 // codes via the same country→region grouping Parse itself consults (location.CountryToRegion),
 // so a structured country signal with no separate region statement still lands under its
-// region facet. A country outside the curated ~133-country set silently contributes no
-// region — the same never-guess contract the location dictionary follows.
+// region facet. A country outside the curated set silently contributes no region — the
+// same never-guess contract the location dictionary follows.
 func regionsForCountries(countries []string) []string {
 	countryToRegion := location.CountryToRegion()
 	set := make(map[string]struct{}, len(countries))
@@ -341,7 +341,7 @@ func regionsForCountries(countries []string) []string {
 			set[r] = struct{}{}
 		}
 	}
-	return stringset.Sorted(set)
+	return slices.Sorted(maps.Keys(set))
 }
 
 // lineOutranksCountries reports whether the location line states a scope at least as broad as
@@ -400,7 +400,7 @@ func unionSorted(a, b []string) []string {
 	for _, s := range b {
 		set[s] = struct{}{}
 	}
-	return stringset.Sorted(set)
+	return slices.Sorted(maps.Keys(set))
 }
 
 // geoUnpinned reports whether the location dictionary left a job's geography unpinned —
@@ -431,7 +431,7 @@ func unionSkills(source, dict []string) []string {
 	for _, s := range dict {
 		set[s] = struct{}{}
 	}
-	return stringset.Sorted(set)
+	return slices.Sorted(maps.Keys(set))
 }
 
 // lowerEducation is the stated education level unless the description names a lower one,
@@ -451,16 +451,6 @@ func lowerEducation(stated, described string) string {
 		return described
 	}
 	return stated
-}
-
-// believableExperience drops a years-of-experience figure outside the range a posting
-// is believed to be stating about the candidate, leaving the facet unstated rather than
-// clamped: a clamp would assert a requirement the posting never made.
-func believableExperience(n *int) *int {
-	if n == nil || (*n >= 0 && *n <= vocab.MaxExperienceYears) {
-		return n
-	}
-	return nil
 }
 
 // metrosForOverride makes the metros follow the structured geography override the way

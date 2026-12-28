@@ -119,10 +119,6 @@ type Owner struct {
 	Zone string
 }
 
-// Cancelled is what a cancellation did, for the caller to tell the other side: the booking
-// as it was, with Invited saying the worker will remove its calendar event.
-type Cancelled = Booking
-
 // Repository is the storage the service needs; QueriesRepository is the Postgres one.
 type Repository interface {
 	// Upsert turns the link on, keeping an existing seed. ok is false when the application
@@ -150,7 +146,7 @@ type Repository interface {
 	// same transaction. by is who did: CancelledByCandidate or CancelledByRecruiter, which
 	// decides whether the recruiter is told. ok is false when the booking is not the user's,
 	// already cancelled or begun; the service answers all three alike.
-	Cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, bool, error)
+	Cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Booking, bool, error)
 }
 
 // CancelledBy names who cancelled a booking. The recruiter is mailed a candidate's
@@ -219,7 +215,7 @@ func (s *Service) Enable(ctx context.Context, userID, applicationID int64, zone 
 	if _, err := s.plans.RequirePaid(ctx, userID); err != nil {
 		return "", err
 	}
-	if _, ok := ianaZone(zone); !ok {
+	if _, ok := availability.Zone(zone); !ok {
 		return "", ErrInvalidZone
 	}
 	seed := make([]byte, seedBytes)
@@ -296,7 +292,7 @@ func (s *Service) plan(ctx context.Context, l Link) ([]slots.Rule, *time.Locatio
 	if zoneName == "" {
 		zoneName = l.Zone
 	}
-	zone, ok := ianaZone(zoneName)
+	zone, ok := availability.Zone(zoneName)
 	if !ok {
 		return nil, nil, params, fmt.Errorf("%w: booking link %d has timezone %q", slots.ErrNoOwnerZone, l.ID, zoneName)
 	}
@@ -432,45 +428,46 @@ func (s *Service) ManageToken(bookingID int64) string {
 // confirmation named. A booking that is not the caller's, already cancelled or already
 // begun is one answer, ErrNotFound, so a stranger learns nothing from it. A recruiter whose
 // token is wrong gets ErrForbidden only after the link and the booking resolved, so a wrong
-// token is never mistaken for a dead link.
-func (s *Service) Cancel(ctx context.Context, in CancelInput) (Cancelled, error) {
+// token is never mistaken for a dead link. It returns the booking as it was, with Invited
+// saying the worker will remove its calendar event.
+func (s *Service) Cancel(ctx context.Context, in CancelInput) (Booking, error) {
 	if in.InterviewID != 0 {
 		bookingID, ok, err := s.repo.BookingByInterview(ctx, in.UserID, in.InterviewID)
 		if err != nil {
-			return Cancelled{}, err
+			return Booking{}, err
 		}
 		if !ok {
-			return Cancelled{}, ErrNotFound
+			return Booking{}, ErrNotFound
 		}
 		return s.cancel(ctx, in.UserID, bookingID, CancelledByCandidate)
 	}
 	l, err := s.live(ctx, in.Token)
 	if err != nil {
-		return Cancelled{}, err
+		return Booking{}, err
 	}
 	_, ok, err := s.repo.Booking(ctx, l.ID, in.BookingID)
 	if err != nil {
-		return Cancelled{}, err
+		return Booking{}, err
 	}
 	if !ok {
 		// The link is live but names no such booking: 404, as the candidate's path answers
 		// an unknown interview. Nothing is learnt from it: the link is public, and the
 		// manage token is keyed on the server's secret, not on the booking's existence.
-		return Cancelled{}, ErrNotFound
+		return Booking{}, ErrNotFound
 	}
 	if !hmac.Equal([]byte(in.ManageToken), []byte(s.ManageToken(in.BookingID))) {
-		return Cancelled{}, ErrForbidden
+		return Booking{}, ErrForbidden
 	}
 	return s.cancel(ctx, l.UserID, in.BookingID, CancelledByRecruiter)
 }
 
-func (s *Service) cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, error) {
+func (s *Service) cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Booking, error) {
 	c, ok, err := s.repo.Cancel(ctx, userID, bookingID, by)
 	if err != nil {
-		return Cancelled{}, err
+		return Booking{}, err
 	}
 	if !ok {
-		return Cancelled{}, ErrNotFound
+		return Booking{}, ErrNotFound
 	}
 	return c, nil
 }
@@ -492,16 +489,3 @@ func validRecruiter(name, email string) (string, string, error) {
 // hasControl reports a control character (NUL among them), which Postgres text refuses or
 // a header would split on.
 func hasControl(s string) bool { return strings.IndexFunc(s, unicode.IsControl) >= 0 }
-
-// ianaZone loads an IANA zone name, refusing what time.LoadLocation accepts but is not a
-// place ("Local" is the SERVER's zone; "EST" and "Factory" are nowhere), as buddy's does.
-func ianaZone(name string) (*time.Location, bool) {
-	if name != "UTC" && !strings.Contains(name, "/") {
-		return nil, false
-	}
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		return nil, false
-	}
-	return loc, true
-}

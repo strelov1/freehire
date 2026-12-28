@@ -50,7 +50,7 @@ const (
 // rateLimitedTeamtailorGetter paces both request kinds, pages (HTML) and the jobs.rss feed
 // (XML), through one limiter so the feed shares the platform's budget.
 type rateLimitedTeamtailorGetter struct {
-	inner   teamtailorHTTP
+	inner   sitemapBoardHTTP
 	limiter waiter
 }
 
@@ -63,7 +63,7 @@ func (g rateLimitedTeamtailorGetter) GetXML(ctx context.Context, url string, v a
 }
 
 // pacedTeamtailorGetter wraps c with a fresh limiter at teamtailor's rate.
-func pacedTeamtailorGetter(c teamtailorHTTP) teamtailorHTTP {
+func pacedTeamtailorGetter(c sitemapBoardHTTP) sitemapBoardHTTP {
 	return rateLimitedTeamtailorGetter{
 		inner:   c,
 		limiter: rate.NewLimiter(rate.Every(teamtailorRequestInterval), teamtailorRequestBurst),
@@ -119,21 +119,21 @@ const (
 
 // pacedHomerun routes both of Homerun's request kinds through one shared limiter.
 type pacedHomerun struct {
-	homerunGetter
+	sitemapBoardHTTP
 	limiter waiter
 }
 
 func (g pacedHomerun) GetXML(ctx context.Context, url string, v any) error {
-	return gate{limiter: g.limiter}.call(ctx, func() error { return g.homerunGetter.GetXML(ctx, url, v) })
+	return gate{limiter: g.limiter}.call(ctx, func() error { return g.sitemapBoardHTTP.GetXML(ctx, url, v) })
 }
 
 func (g pacedHomerun) GetHTML(ctx context.Context, url string) (*html.Node, error) {
-	return gated(ctx, gate{limiter: g.limiter}, func() (*html.Node, error) { return g.homerunGetter.GetHTML(ctx, url) })
+	return gated(ctx, gate{limiter: g.limiter}, func() (*html.Node, error) { return g.sitemapBoardHTTP.GetHTML(ctx, url) })
 }
 
 // pacedHomerunGetter wraps a getter with a fresh limiter shared across one registry build.
-func pacedHomerunGetter(c homerunGetter) homerunGetter {
-	return pacedHomerun{homerunGetter: c, limiter: rate.NewLimiter(rate.Every(homerunRequestInterval), homerunRequestBurst)}
+func pacedHomerunGetter(c sitemapBoardHTTP) sitemapBoardHTTP {
+	return pacedHomerun{sitemapBoardHTTP: c, limiter: rate.NewLimiter(rate.Every(homerunRequestInterval), homerunRequestBurst)}
 }
 
 // api.higherme.com sits behind an AWS load-balancer WAF with a rate-based rule that 403s the whole

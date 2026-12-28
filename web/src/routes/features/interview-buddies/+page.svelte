@@ -15,12 +15,8 @@
   title="Interview buddies — find people interviewing where you are | freehire"
   description="An anonymous, free peer network for job seekers: see who is applying to the same companies and how far they got, and message the person who just had the interview you're preparing for. Members only, no crawlers."
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <BuddiesLandingView />

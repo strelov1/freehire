@@ -37,11 +37,7 @@ func (f *fakePushIntegrationTransport) Send(_ context.Context, token, _, _ strin
 
 func insertNotifyIntegrationUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	id := testdb.VerifiedUser(t, pool, email)
 	// Pin the hourly interval: the no-row default is daily at 09:00 local (migration
 	// 0246), which would make these delivery tests depend on the wall clock.
 	if _, err := pool.Exec(context.Background(),

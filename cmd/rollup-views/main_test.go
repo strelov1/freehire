@@ -1,7 +1,7 @@
 //go:build integration
 
 // Integration test for the nginx-log view-rollup worker. It aggregates real log
-// files into jobs.view_count / job_daily_views and tracks processed files by
+// files into job_daily_views / job_view_counts and tracks processed files by
 // content signature, all of which is SQL + filesystem behavior only verifiable against a
 // real Postgres. Run with: go test -tags=integration ./cmd/rollup-views/
 // Requires Docker (testcontainers spins up a throwaway Postgres with the migrations).
@@ -40,11 +40,12 @@ func seedJob(t *testing.T, pool *pgxpool.Pool, slug string) int64 {
 	return id
 }
 
+// viewCount is the figure a posting shows, wherever it is stored.
 func viewCount(t *testing.T, pool *pgxpool.Pool, id int64) int32 {
 	t.Helper()
 	var v int32
 	if err := pool.QueryRow(context.Background(),
-		"SELECT view_count FROM jobs WHERE id = $1", id).Scan(&v); err != nil {
+		"SELECT view_count FROM jobs_read WHERE id = $1", id).Scan(&v); err != nil {
 		t.Fatalf("read view_count: %v", err)
 	}
 	return v
@@ -58,10 +59,24 @@ func logLine(ip, path, ua, ts string) string {
 func writeLog(t *testing.T, name string, lines ...string) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+	addLog(t, dir, name, lines...)
+	return dir
+}
+
+// addLog writes a rotated log file into dir, gzipped if its name says so.
+func addLog(t *testing.T, dir, name string, lines ...string) {
+	t.Helper()
+	content := []byte(strings.Join(lines, "\n"))
+	if strings.HasSuffix(name, ".gz") {
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		_, _ = zw.Write(content)
+		_ = zw.Close()
+		content = buf.Bytes()
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return dir
 }
 
 func TestProcessAppliesAndIsIdempotent(t *testing.T) {
@@ -144,57 +159,70 @@ func TestProcessAppliesAndIsIdempotent(t *testing.T) {
 	}
 }
 
-// TestProcessSkipsGzippedCopyOfProcessedFile is the regression guard for the cursor
-// design: a file applied while uncompressed must not be re-applied once logrotate
-// gzips it (a new inode, same content). The content signature must recognize it.
-func TestProcessSkipsGzippedCopyOfProcessedFile(t *testing.T) {
+// A day that a run missed or failed on must not be lost: the next run finds it, however logrotate
+// has renamed and compressed its file since, and whatever was applied after it.
+func TestProcessAppliesEveryFileNoRunHas(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	j := seedJob(t, pool, "acme")
+	id := seedJob(t, pool, "acme")
 
-	const ts = "21/Jul/2026:12:00:00 +0000"
-	content := logLine("1.1.1.1", "/jobs/acme", "human", ts) + "\n" +
-		logLine("2.2.2.2", "/jobs/acme", "human2", ts)
+	visit := func(day int) string {
+		return logLine("1.1.1.1", "/jobs/acme", "human", fmt.Sprintf("%d/Jul/2026:12:00:00 +0000", day))
+	}
+	run := func(dir string, wantFiles int, wantViews int32) {
+		t.Helper()
+		files, err := viewlog.RotatedFiles(dir, "access.log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, _, err := process(ctx, pool, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n != wantFiles {
+			t.Errorf("applied %d files, want %d", n, wantFiles)
+		}
+		if v := viewCount(t, pool, id); v != wantViews {
+			t.Errorf("view_count = %d, want %d", v, wantViews)
+		}
+	}
 
-	// 1. Apply the uncompressed rotated file.
+	run(writeLog(t, "access.log.1", visit(21)), 1, 1)
+
+	// Two days on. Nothing ran on the 23rd, and the 20th was never applied at all.
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "access.log.1"), []byte(content), 0o644); err != nil {
+	addLog(t, dir, "access.log.1", visit(23))
+	addLog(t, dir, "access.log.2.gz", visit(22))
+	addLog(t, dir, "access.log.3.gz", visit(21))
+	addLog(t, dir, "access.log.4.gz", visit(20))
+	run(dir, 3, 4)
+	run(dir, 0, 4)
+}
+
+// A broken .gz stays beside the logs for two weeks, so it must not hold back the days around it.
+func TestProcessAppliesTheFilesAroundAnUnreadableOne(t *testing.T) {
+	pool := startPostgres(t)
+	id := seedJob(t, pool, "acme")
+
+	dir := writeLog(t, "access.log.1", logLine("1.1.1.1", "/jobs/acme", "human", "23/Jul/2026:12:00:00 +0000"))
+	if err := os.WriteFile(filepath.Join(dir, "access.log.2.gz"), []byte("not gzip"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	addLog(t, dir, "access.log.3.gz", logLine("1.1.1.1", "/jobs/acme", "human", "21/Jul/2026:12:00:00 +0000"))
 	files, err := viewlog.RotatedFiles(dir, "access.log")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := process(ctx, pool, files); err != nil {
-		t.Fatalf("first process: %v", err)
-	}
-	if v := viewCount(t, pool, j); v != 2 {
-		t.Fatalf("after uncompressed apply: view_count = %d, want 2", v)
-	}
 
-	// 2. logrotate compresses the same content into a new file (new inode). A
-	//    backfill run must recognize the content and skip it — no double-count.
-	gzDir := t.TempDir()
-	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
-	zw.Write([]byte(content))
-	zw.Close()
-	if err := os.WriteFile(filepath.Join(gzDir, "access.log.2.gz"), buf.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
+	nFiles, nViews, err := process(context.Background(), pool, files)
+	if err == nil || !strings.Contains(err.Error(), "access.log.2.gz") {
+		t.Errorf("err = %v, want the unreadable file named", err)
 	}
-	gzFiles, err := viewlog.RotatedFiles(gzDir, "access.log")
-	if err != nil {
-		t.Fatal(err)
+	if nFiles != 2 || nViews != 2 {
+		t.Errorf("got %d files / %d views, want 2 / 2", nFiles, nViews)
 	}
-	nFiles, _, err := process(ctx, pool, gzFiles)
-	if err != nil {
-		t.Fatalf("gzip process: %v", err)
-	}
-	if nFiles != 0 {
-		t.Errorf("gzip re-run nFiles = %d, want 0 (same content already processed)", nFiles)
-	}
-	if v := viewCount(t, pool, j); v != 2 {
-		t.Errorf("view_count after gzip re-run = %d, want 2 (no double-count across compression)", v)
+	if v := viewCount(t, pool, id); v != 2 {
+		t.Errorf("view_count = %d, want 2", v)
 	}
 }
 

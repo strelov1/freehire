@@ -160,47 +160,6 @@
       ]
     },
     {
-      "id": "component.pager",
-      "type": "component",
-      "name": "Pager",
-      "description": "Prev/next stepper over a bound page, in local state only — no URL, no links. A crawlable listing wants the app's own Pagination component instead.",
-      "source": {
-        "file": "../../src/pager.svelte"
-      },
-      "props": [
-        {
-          "name": "page",
-          "type": "number",
-          "bindable": true,
-          "default": 1
-        },
-        {
-          "name": "total",
-          "type": "number",
-          "required": true
-        },
-        {
-          "name": "perPage",
-          "type": "number",
-          "default": 20
-        },
-        {
-          "name": "class",
-          "type": "string"
-        },
-        {
-          "name": "children",
-          "type": "Snippet",
-          "description": "Rendered between the prev and next controls, in place of the default page count."
-        }
-      ],
-      "stories": [
-        {
-          "file": "../../src/pager.stories.ts"
-        }
-      ]
-    },
-    {
       "id": "component.form-field",
       "type": "component",
       "name": "FormField",

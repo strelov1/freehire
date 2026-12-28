@@ -95,7 +95,7 @@ func TestPostAutoApplyReview_PublishesReviewDecidedEvent(t *testing.T) {
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 	setTailoredCV(t, pool, userID, job, queueID)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "approved"})
 	defer resp.Body.Close()
@@ -123,7 +123,7 @@ func TestPostAutoApplyReview_PublishFailureDoesNotChangeTheResponse(t *testing.T
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 	setTailoredCV(t, pool, userID, job, queueID)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/review", cookie,
 		autoApplyReviewRequest{Decision: "declined"})
 	defer resp.Body.Close()

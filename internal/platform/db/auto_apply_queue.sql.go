@@ -186,7 +186,7 @@ SELECT d.user_id, d.job_id, d.id, 'submitted' FROM deleted d
 `
 
 // Retire an attempt that submitted successfully. jobtracking's MarkJobApplied (called in
-// the same transaction, alongside LockJobForApply) is the durable record; the queue entry
+// the same transaction, alongside LockJob) is the durable record; the queue entry
 // has nothing left to say. Mirrors DeleteApplyFormEntry.
 //
 // Records the attempt's `submitted` event in the same statement (migration 0196): the
@@ -225,29 +225,6 @@ func (q *Queries) EnqueueAutoApply(ctx context.Context, arg EnqueueAutoApplyPara
 	var id int64
 	err := row.Scan(&id)
 	return id, err
-}
-
-const getApplicationStage = `-- name: GetApplicationStage :one
-SELECT stage
-FROM applications
-WHERE user_id = $1 AND job_id = $2
-`
-
-type GetApplicationStageParams struct {
-	UserID int64       `json:"user_id"`
-	JobID  pgtype.Int8 `json:"job_id"`
-}
-
-// The caller's own current stage for a job, or pgx.ErrNoRows when no application row
-// exists yet — the check behind "put the job on the board at stage preparing when auto-apply
-// starts, but never move a job already on the board" (auto-apply-review-tracking): a NULL
-// stage on an existing row and no row at all are both "not on the board" and both call for
-// the same preparing default: the difference does not matter to the caller.
-func (q *Queries) GetApplicationStage(ctx context.Context, arg GetApplicationStageParams) (pgtype.Text, error) {
-	row := q.db.QueryRow(ctx, getApplicationStage, arg.UserID, arg.JobID)
-	var stage pgtype.Text
-	err := row.Scan(&stage)
-	return stage, err
 }
 
 const getAutoApplyQueueEntryByID = `-- name: GetAutoApplyQueueEntryByID :one

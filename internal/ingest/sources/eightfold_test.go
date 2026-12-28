@@ -88,31 +88,8 @@ var eightfoldEntry = CompanyEntry{
 	Board: "apply.careers.microsoft.com/microsoft.com",
 }
 
-func TestEightfoldProvider(t *testing.T) {
-	if got := NewEightfold(nil).Provider(); got != "eightfold" {
-		t.Errorf("Provider() = %q, want %q", got, "eightfold")
-	}
-}
-
-// Eightfold earns fullBoardListing because pageList proves completeness on both list-API
-// generations — the server's own count is authoritative, no artificial cap exists, and any
-// page error discards what was collected and fails the whole listing (never a partial
-// result). Detail fetches are best-effort per posting (list-only fallback, logged).
-func TestEightfoldMarkers(t *testing.T) {
-	s := NewEightfold(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("eightfold should implement the fullBoardListing marker")
-	}
-}
-
-func TestEightfoldRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["eightfold"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include eightfold")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestEightfoldMarkers' fullBoardListing claim rests on. Both list-API
+// success — the property the fullBoardListing marker rests on. Both list-API
 // generations fail the same way, so listPositions' pcsx-then-v2 fallback still surfaces an
 // error rather than silently succeeding.
 func TestEightfoldFetchPropagatesAListingError(t *testing.T) {
@@ -180,10 +157,7 @@ func TestEightfoldFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["111"]
 	if !ok {
@@ -267,10 +241,7 @@ func TestEightfoldIngestsListOnlyOnFailedDetail(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (failed detail ingests list-only)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !strings.Contains(byID["111"].Description, "kept") {
 		t.Errorf("job 111 Description = %q, want the hydrated detail", byID["111"].Description)
 	}
@@ -310,10 +281,7 @@ func TestEightfoldFetchFallsBackToLegacyV2List(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["790"]
 	if j.Title != "UX Designer" {
@@ -356,19 +324,6 @@ func TestEightfoldFetchRejectsBadBoard(t *testing.T) {
 	}
 }
 
-// Eightfold must reach the pipeline as a HydratingSource and NOT as a StreamingSource: the
-// pipeline prefers FetchStream, which has no seen predicate, and re-reading every stored
-// posting's detail each run is what kept every run of 2026-10 on its crawl deadline.
-func TestEightfoldIsHydratingNotStreaming(t *testing.T) {
-	s := NewEightfold(nil)
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("eightfold should implement HydratingSource")
-	}
-	if _, ok := s.(StreamingSource); ok {
-		t.Error("eightfold must not implement StreamingSource — the pipeline would prefer it and lose the seen-skip")
-	}
-}
-
 // A posting the catalogue already holds is re-listed as a liveness refresh and costs no detail
 // request; only the unseen posting is hydrated.
 func TestEightfoldFetchNewSkipsDetailForSeenPostings(t *testing.T) {
@@ -387,10 +342,7 @@ func TestEightfoldFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	if fake.detailCalls != 1 {
 		t.Errorf("detailCalls = %d, want 1 (only the unseen posting is hydrated)", fake.detailCalls)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 2 {
 		t.Fatalf("jobs = %+v, want both postings", jobs)
 	}

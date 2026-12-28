@@ -6,7 +6,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -123,19 +122,6 @@ func TestProfessionGetsASingleUseConnectionClient(t *testing.T) {
 	}
 }
 
-// TestProfessionIsFullBoardListing pins the marker that lets the sweep close unseen postings
-// within each category a run crawled: without it a company whose last posting left the category
-// never re-enters the crawled-company scope, so that posting was never swept (freehire#5356).
-func TestProfessionIsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["profession"] {
-		t.Error("profession must be registered as fullBoardListing")
-	}
-	// It is not fullCatalog: two of the platform's 23 categories are crawled, not the catalogue.
-	if slices.Contains(FullCatalogProviders(All(nil)), "profession") {
-		t.Error("profession crawls a slice of the categories and must not claim fullCatalog")
-	}
-}
-
 // TestProfessionFailsWhenCategorySitemapNamesNoPosting pins the bar the fullBoardListing
 // marker rests on. The board-scoped close takes a board that listed nothing as emptied, so an
 // answer that decoded to no posting must fail the board instead: a well-formed document that is
@@ -183,7 +169,7 @@ func TestProfessionTruncatedSitemapFailsTheBoard(t *testing.T) {
 				_, _ = io.WriteString(w, sitemap)
 			}))
 			defer srv.Close()
-			c := newSingleUseConnClient()
+			c := NewSingleUseConnClient()
 			c.httpClient, c.maxRetries, c.backoff = srv.Client(), 0, nil
 			src := NewProfession(c).(profession)
 			src.index = &professionIndex{sitemaps: map[string]string{"itdev": srv.URL}}

@@ -14,52 +14,25 @@
 package main
 
 import (
-	"archive/zip"
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
+	"maps"
 	"math"
-	"net/http"
 	"os"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/tools/internal/geonames"
 )
 
 const (
-	geonamesURL  = "https://download.geonames.org/export/dump/cities1000.zip"
-	geonamesFile = "cities1000.txt"
-	metrosPath   = "../internal/dict/location/metros.tsv"
-	outputPath   = "../web/src/lib/data/metroPoints.json"
-
-	// statingPopulation matches gen-metros: only places that large are in metros.tsv.
-	statingPopulation = 15000
+	metrosPath = "../internal/dict/location/metros.tsv"
+	outputPath = "../web/src/lib/data/metroPoints.json"
 )
-
-// GeoNames geoname-table column indices.
-const (
-	colName       = 1
-	colLat        = 4
-	colLon        = 5
-	colCountry    = 8
-	colAdmin1     = 10
-	colPopulation = 14
-	minColumns    = 15
-)
-
-// caAdmin1 maps GeoNames' numeric Canadian admin1 codes to the postal codes metros.tsv
-// keys on (same table as gen-metros). US admin1 codes are already postal.
-var caAdmin1 = map[string]string{
-	"01": "AB", "02": "BC", "03": "MB", "04": "NB", "05": "NL", "07": "NS",
-	"08": "ON", "09": "PE", "10": "QC", "11": "SK", "12": "YT", "13": "NT", "14": "NU",
-}
 
 // place is one GeoNames row that belongs to a metro.
 type place struct {
@@ -81,7 +54,7 @@ func run() error {
 		return err
 	}
 	membership := readMembership(tsv)
-	gn, err := fetchMember(geonamesURL, geonamesFile)
+	gn, err := geonames.FetchMember(geonames.CitiesURL, geonames.CitiesFile)
 	if err != nil {
 		return err
 	}
@@ -139,31 +112,12 @@ func collectMembers(txt []byte, membership map[string][]string) (map[string][]pl
 	sc := bufio.NewScanner(bytes.NewReader(txt))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
-		f := strings.Split(sc.Text(), "\t")
-		if len(f) < minColumns || f[colCountry] == "" {
+		p, ok := geonames.ParsePlace(sc.Text())
+		if !ok {
 			continue
 		}
-		pop, _ := strconv.ParseInt(f[colPopulation], 10, 64)
-		if pop < statingPopulation {
-			continue
-		}
-		lat, err1 := strconv.ParseFloat(f[colLat], 64)
-		lon, err2 := strconv.ParseFloat(f[colLon], 64)
-		if err1 != nil || err2 != nil {
-			continue
-		}
-		cc := strings.ToLower(f[colCountry])
-		admin1 := ""
-		switch cc {
-		case "us":
-			admin1 = f[colAdmin1]
-		case "ca":
-			admin1 = caAdmin1[f[colAdmin1]]
-		}
-		// Same comma rule as gen-metros, so the keys line up.
-		name, _, _ := strings.Cut(f[colName], ",")
-		name = strings.TrimSpace(name)
-		metros := membership[key(name, cc, admin1)]
+		name, cc := p.Name, p.Country
+		metros := membership[key(name, cc, p.Admin1)]
 		if len(metros) != 1 {
 			continue
 		}
@@ -172,7 +126,7 @@ func collectMembers(txt []byte, membership map[string][]string) (map[string][]pl
 		if cc == "in" {
 			name = metroName(location.MetroLabel(name+" (IN)", cc))
 		}
-		out[metros[0]] = append(out[metros[0]], place{name: name, lat: lat, lon: lon, pop: pop})
+		out[metros[0]] = append(out[metros[0]], place{name: name, lat: p.Lat, lon: p.Lon, pop: p.Pop})
 	}
 	return out, sc.Err()
 }
@@ -232,11 +186,7 @@ func centroid(ps []place) [2]float64 {
 // writeJSON writes metro → [lon, lat] rounded to 3 decimals (about 100 m), sorted by key
 // so the diff is stable.
 func writeJSON(path string, points map[string][2]float64) error {
-	keys := make([]string, 0, len(points))
-	for k := range points {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(points))
 	var b strings.Builder
 	b.WriteString("{\n")
 	for i, k := range keys {
@@ -257,40 +207,4 @@ func writeJSON(path string, points map[string][2]float64) error {
 
 func round3(v float64) string {
 	return strconv.FormatFloat(math.Round(v*1000)/1000, 'f', -1, 64)
-}
-
-func fetchMember(url, member string) ([]byte, error) {
-	client := &http.Client{Timeout: 5 * time.Minute}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
-	}
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range zr.File {
-		if f.Name != member {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		defer rc.Close()
-		return io.ReadAll(rc)
-	}
-	return nil, fmt.Errorf("%s not found in archive", member)
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -21,11 +22,7 @@ func classifiedProviderKeys() []string {
 
 // providerKeys returns the keys of a crawl or classification registry.
 func providerKeys(registry map[string]sources.Source) []string {
-	keys := make([]string, 0, len(registry))
-	for k := range registry {
-		keys = append(keys, k)
-	}
-	return keys
+	return slices.Collect(maps.Keys(registry))
 }
 
 // filterSources narrows a source list to sourceFilter for a debug run (-source=X);

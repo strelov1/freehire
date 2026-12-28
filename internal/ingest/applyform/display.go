@@ -198,3 +198,27 @@ func (f Form) ForDisplay() Display {
 
 	return d
 }
+
+// RequiredFieldNames lists what a candidate must supply for the application to be accepted:
+// the standard controls every application demands (name, contact details, CV) plus the
+// employer's own questions the platform will not submit without.
+//
+// It goes through ForDisplay rather than filtering Field values itself: that reader already
+// drops hidden fields (a real Greenhouse form requires "Longitude"), text blocks, consent
+// boilerplate and the equal-opportunity survey (they say nothing about THIS employer), flattens
+// HTML labels, and names a multi-control question once. A second copy of those rules would drift.
+//
+// Basics are listed unconditionally: they are what every application demands, so their
+// per-control Required flag is not the question.
+func (f Form) RequiredFieldNames() []string {
+	display := f.ForDisplay()
+
+	var names []string
+	names = append(names, display.Basics...)
+	for _, question := range display.Questions {
+		if question.Required {
+			names = append(names, question.Text)
+		}
+	}
+	return names
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -32,16 +33,6 @@ func notificationsIntegrationApp(queries *db.Queries, iss *auth.Issuer) *fiber.A
 	app.Post("/api/v1/me/notifications/:id/read", auth.RequireAuth(iss, testVersions), newContract(contractHandlers{authHandlers: h}))
 	app.Post("/api/v1/me/notifications/read-all", auth.RequireAuth(iss, testVersions), newContract(contractHandlers{authHandlers: h}))
 	return app
-}
-
-func seedNotificationsUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	return id
 }
 
 // seedNotificationRows inserts n unread notifications for the user, oldest
@@ -80,7 +71,7 @@ func TestNotificationsEndToEnd_ListAndCounts(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
 	iss := auth.NewIssuer("test-secret", time.Hour)
-	userID := seedNotificationsUser(t, pool, "notif-list@example.test")
+	userID := testdb.VerifiedUser(t, pool, "notif-list@example.test")
 	ids := seedNotificationRows(t, pool, userID, 3)
 	// Mark the oldest (first inserted) read directly, so unread_count should be 2.
 	if _, err := pool.Exec(context.Background(),
@@ -126,8 +117,8 @@ func TestNotificationsEndToEnd_MarkRead(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
 	iss := auth.NewIssuer("test-secret", time.Hour)
-	aliceID := seedNotificationsUser(t, pool, "notif-alice@example.test")
-	bobID := seedNotificationsUser(t, pool, "notif-bob@example.test")
+	aliceID := testdb.VerifiedUser(t, pool, "notif-alice@example.test")
+	bobID := testdb.VerifiedUser(t, pool, "notif-bob@example.test")
 	ids := seedNotificationRows(t, pool, aliceID, 1)
 
 	app := notificationsIntegrationApp(queries, iss)
@@ -198,8 +189,8 @@ func TestNotificationsEndToEnd_GetOne(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
 	iss := auth.NewIssuer("test-secret", time.Hour)
-	aliceID := seedNotificationsUser(t, pool, "notif-get-alice@example.test")
-	bobID := seedNotificationsUser(t, pool, "notif-get-bob@example.test")
+	aliceID := testdb.VerifiedUser(t, pool, "notif-get-alice@example.test")
+	bobID := testdb.VerifiedUser(t, pool, "notif-get-bob@example.test")
 
 	var digestID int64
 	const jobsJSON = `[{"title":"Backend Engineer","company":"Acme","slug":"acme-backend-engineer"},{"title":"SRE","company":"Acme","slug":"acme-sre"}]`
@@ -268,7 +259,7 @@ func TestNotificationsEndToEnd_MarkAllRead(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
 	iss := auth.NewIssuer("test-secret", time.Hour)
-	userID := seedNotificationsUser(t, pool, "notif-markall@example.test")
+	userID := testdb.VerifiedUser(t, pool, "notif-markall@example.test")
 	seedNotificationRows(t, pool, userID, 3)
 
 	app := notificationsIntegrationApp(queries, iss)

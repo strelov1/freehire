@@ -20,24 +20,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-func recruiteePosting(externalID, title string) job.Job {
-	j, err := job.New(job.Draft{
-		Input: jobderive.Input{
-			Source:      "recruitee",
-			ExternalID:  externalID,
-			Title:       title,
-			Company:     "Acme",
-			Location:    "Warsaw, Poland",
-			Description: "<p>We are looking for a backend engineer to build services.</p>",
-		},
-		URL: "https://acme.recruitee.com/o/" + externalID,
-	})
-	if err != nil {
-		panic(err)
-	}
-	return j
-}
-
 func storedForm(t *testing.T, pool *pgxpool.Pool, jobID int64) (string, applyform.Form) {
 	t.Helper()
 	var provider string
@@ -163,24 +145,6 @@ func TestSave_WithoutAFormStoresNone(t *testing.T) {
 	}
 }
 
-func greenhousePosting(externalID, title string) job.Job {
-	j, err := job.New(job.Draft{
-		Input: jobderive.Input{
-			Source:      "greenhouse",
-			ExternalID:  externalID,
-			Title:       title,
-			Company:     "Stripe",
-			Location:    "Remote",
-			Description: "<p>We are looking for a backend engineer to build payment services.</p>",
-		},
-		URL: "https://job-boards.greenhouse.io/stripe/jobs/" + externalID,
-	})
-	if err != nil {
-		panic(err)
-	}
-	return j
-}
-
 func capturesFor(t *testing.T, pool *pgxpool.Pool, source, externalID string) int {
 	t.Helper()
 	var n int
@@ -264,4 +228,12 @@ func TestSave_NeverQueuesAProviderWithoutAFetcher(t *testing.T) {
 	if n := capturesFor(t, pool, "workday", "tenant:R00001"); n != 0 {
 		t.Errorf("queued %d captures for a provider with no fetcher, want 0", n)
 	}
+}
+
+func recruiteePosting(externalID, title string) job.Job {
+	return crawledPosting("recruitee", externalID, title, "Acme", "Warsaw, Poland", "https://acme.recruitee.com/o/")
+}
+
+func greenhousePosting(externalID, title string) job.Job {
+	return crawledPosting("greenhouse", externalID, title, "Stripe", "Remote", "https://job-boards.greenhouse.io/stripe/jobs/")
 }

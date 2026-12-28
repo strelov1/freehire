@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"strings"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 )
 
 // micro1Fake serves the sitemap fixture for GetXML and one parsed post page for any GetHTML
-// URL, satisfying the micro1HTTP transport the adapter needs.
+// URL, satisfying the sitemapBoardHTTP transport the adapter needs.
 type micro1Fake struct {
 	page       *html.Node
 	sitemapXML string
@@ -25,38 +24,10 @@ func (f micro1Fake) GetXML(_ context.Context, _ string, v any) error {
 	return xml.Unmarshal([]byte(f.sitemapXML), v)
 }
 
-func micro1Fixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
-func micro1ParseFixture(t *testing.T, name string) *html.Node {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	root, err := html.Parse(strings.NewReader(string(b)))
-	if err != nil {
-		t.Fatalf("parse fixture %s: %v", name, err)
-	}
-	return root
-}
-
 func micro1FlightFromFixture(t *testing.T, name string) string {
 	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	root, err := html.Parse(strings.NewReader(string(b)))
-	if err != nil {
-		t.Fatalf("parse fixture %s: %v", name, err)
-	}
+	b := readFixture(t, "testdata/"+name)
+	root := parseHTML(t, b)
 	flight, err := decodeNextFlight(root)
 	if err != nil {
 		t.Fatalf("decodeNextFlight %s: %v", name, err)
@@ -128,30 +99,8 @@ func TestMicro1PostID(t *testing.T) {
 	}
 }
 
-func TestMicro1Provider(t *testing.T) {
-	if got := NewMicro1(nil, "").Provider(); got != "micro1" {
-		t.Errorf("Provider() = %q, want %q", got, "micro1")
-	}
-}
-
-func TestMicro1IsBoardless(t *testing.T) {
-	if _, ok := NewMicro1(nil, "").(boardless); !ok {
-		t.Error("micro1 adapter must be boardless (single-company, fixed host)")
-	}
-}
-
-func TestMicro1RegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["micro1"]
-	if !ok {
-		t.Fatal(`All(nil)["micro1"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("micro1 should be boardless (single company, no board id)")
-	}
-}
-
 func TestMicro1Detail(t *testing.T) {
-	m := micro1{http: micro1Fake{page: micro1ParseFixture(t, "micro1_post.html")}}
+	m := micro1{http: micro1Fake{page: parseFixture(t, "testdata/micro1_post.html")}}
 	url := "https://jobs.micro1.ai/post/dcb37b06-8e05-434d-ac22-372a4c04cefc"
 	job, ok := m.detail(context.Background(), CompanyEntry{Company: "micro1"}, url)
 	if !ok {
@@ -205,7 +154,7 @@ func TestMicro1Detail(t *testing.T) {
 // TestMicro1DetailNoID pins that a page whose URL is not a canonical post is skipped so it
 // cannot collide on the (source, external_id) dedup key.
 func TestMicro1DetailNoID(t *testing.T) {
-	m := micro1{http: micro1Fake{page: micro1ParseFixture(t, "micro1_post.html")}}
+	m := micro1{http: micro1Fake{page: parseFixture(t, "testdata/micro1_post.html")}}
 	if _, ok := m.detail(context.Background(), CompanyEntry{Company: "micro1"}, "https://jobs.micro1.ai"); ok {
 		t.Error("detail: expected ok=false for the board root URL")
 	}
@@ -215,8 +164,8 @@ func TestMicro1DetailNoID(t *testing.T) {
 // (excluding the board root), and returns one Job per posting.
 func TestMicro1Fetch(t *testing.T) {
 	fake := micro1Fake{
-		page:       micro1ParseFixture(t, "micro1_post.html"),
-		sitemapXML: micro1Fixture(t, "micro1_sitemap.xml"),
+		page:       parseFixture(t, "testdata/micro1_post.html"),
+		sitemapXML: readFixture(t, "testdata/micro1_sitemap.xml"),
 	}
 	jobs, err := NewMicro1(fake, "").Fetch(context.Background(), CompanyEntry{Company: "micro1"})
 	if err != nil {

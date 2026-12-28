@@ -87,10 +87,7 @@ func TestBumeranHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want two hydrated and one refreshed (hidden employers dropped): %+v", len(jobs), jobs)
 	}

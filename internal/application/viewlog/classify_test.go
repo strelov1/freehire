@@ -25,6 +25,18 @@ func TestClassify(t *testing.T) {
 			wantKind: KindAPI,
 		},
 		{
+			name:     "api read through the signed-in door",
+			rec:      Record{Method: "GET", Path: "/api/v1/me/api/jobs/acme-eng-123", Status: 200},
+			wantOK:   true,
+			wantSlug: "acme-eng-123",
+			wantKind: KindAPI,
+		},
+		{
+			name:   "sub-resource through the signed-in door is not a view",
+			rec:    Record{Method: "GET", Path: "/api/v1/me/api/jobs/acme-eng-123/match", Status: 200},
+			wantOK: false,
+		},
+		{
 			name:     "page open with query string strips query",
 			rec:      Record{Method: "GET", Path: "/jobs/acme-eng-123?utm_source=x", Status: 200},
 			wantOK:   true,

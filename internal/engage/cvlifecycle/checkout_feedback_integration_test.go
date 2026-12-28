@@ -38,7 +38,7 @@ func TestCheckoutFeedbackUsesStripeBeforeClaiming(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	expired := plainUser(t, pool, "past-checkout-window")
+	expired := testdb.VerifiedUser(t, pool, "past-checkout-window@example.test")
 	record(expired, "cs_past_window", 73*time.Hour)
 	record(held, "cs_holdout", 25*time.Hour)
 	record(id, "cs_old", 73*time.Hour)
@@ -59,11 +59,11 @@ func TestCheckoutFeedbackUsesStripeBeforeClaiming(t *testing.T) {
 		{"UPDATE users SET banned_at = now(), ban_reason = 'test' WHERE id = $1",
 			"UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = $1"},
 	} {
-		exec(t, pool, change.set, id)
+		testdb.Exec(t, pool, change.set, id)
 		if _, err := q.ClaimCheckoutFeedbackSend(ctx, claim); !errors.Is(err, pgx.ErrNoRows) {
 			t.Fatalf("claim after %q: %v", change.set, err)
 		}
-		exec(t, pool, change.reset, id)
+		testdb.Exec(t, pool, change.reset, id)
 	}
 	changedEmail := claim
 	changedEmail.Email = "old@example.test"
@@ -76,7 +76,7 @@ func TestCheckoutFeedbackUsesStripeBeforeClaiming(t *testing.T) {
 		t.Fatalf("claim after a new checkout: %v", err)
 	}
 
-	exec(t, pool, "UPDATE checkout_feedback_sessions SET stripe_session_id = $2, created_at = now() - interval '25 hours' WHERE user_id = $1", id, claim.StripeSessionID)
+	testdb.Exec(t, pool, "UPDATE checkout_feedback_sessions SET stripe_session_id = $2, created_at = now() - interval '25 hours' WHERE user_id = $1", id, claim.StripeSessionID)
 
 	converted := true
 	verifier := checkoutVerifierFunc(func(_ context.Context, userID int64, session string) (bool, error) {

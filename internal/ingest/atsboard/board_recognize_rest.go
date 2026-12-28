@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
 )
 
 // recognizePathPattern reads a URL on a host whose entry uses modePathPattern.
@@ -313,7 +315,7 @@ func recognizePath(u *url.URL, host, src, mode, apex string) (source, board, can
 	if board == "" {
 		return "", "", "", false
 	}
-	if mode == modePathNumeric && !allDigits(board) {
+	if mode == modePathNumeric && !normalize.AllDigits(board) {
 		return "", "", "", false
 	}
 	u.RawQuery = ""

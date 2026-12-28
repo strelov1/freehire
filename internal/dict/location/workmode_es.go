@@ -2,10 +2,10 @@ package location
 
 import (
 	"strings"
-	"unicode"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"golang.org/x/text/unicode/norm"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // spanishWorkModePhrases is the Spanish counterpart of dutchWorkModePhrases, built from
@@ -145,12 +145,12 @@ var spanishWorkModeTriggers = []string{"remot", "teletrabajo", "presencial", "ho
 // spanishWorkMode derives a work mode from Spanish arrangement prose, "" when none of
 // spanishWorkModePhrases is stated. lower is the description already lowercased.
 func spanishWorkMode(desc, lower string) string {
-	if !containsAny(lower, spanishWorkModeTriggers) {
+	if !stringset.ContainsAny(lower, spanishWorkModeTriggers) {
 		return ""
 	}
 	// "Modalidad de trabajo : híbrida": a space before the colon is common enough in
 	// Argentine postings to fold away.
-	text := strings.ReplaceAll(dropAccents(foldMarkup(desc)), " :", ":")
+	text := strings.ReplaceAll(normalize.DropMarks(foldMarkup(desc)), " :", ":")
 	// A partial share or weekly office visits make whatever model the text also names
 	// hybrid: "Modalidad de trabajo: remoto, 40% presencial", "remota con flexibilidad
 	// horaria y 2 asistencias semanales en CABA".
@@ -183,16 +183,3 @@ func spanishSplitWeek(text string) bool {
 }
 
 var splitWeek = regexp.MustCompile(`\b[1-9]\d? ?% (?:presencial|presencialidad|remoto|remota|en remoto|home office|teletrabajo)\b|\basistencias semanales\b`)
-
-// dropAccents removes the combining marks from text, so "híbrida" reads "hibrida" and
-// "días" reads "dias".
-func dropAccents(text string) string {
-	var b strings.Builder
-	b.Grow(len(text))
-	for _, r := range norm.NFD.String(text) {
-		if !unicode.Is(unicode.Mn, r) {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}

@@ -16,7 +16,9 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -131,6 +133,56 @@ func TestCoveredRefreshLeavesTheJobsTuplesAlone(t *testing.T) {
 	var fresh int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM job_activity WHERE last_seen_at > now() - interval '1 minute'`).Scan(&fresh); err != nil || fresh != len(ids) {
 		t.Errorf("refreshed activity rows = %d (err %v), want %d", fresh, err, len(ids))
+	}
+}
+
+// A listing may go on naming a posting for weeks after its deadline closed it, and every crawl then
+// runs the full touch: only a touch that changes the row writes a new version of it.
+func TestTouchOfAnExpiredPostingWritesNoNewVersion(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	job, err := ingestUpsert(ctx, q, ingestParams("acme:over", "Over"))
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	daysAgo := func(n int) pgtype.Date {
+		return pgtype.Date{Time: time.Now().UTC().AddDate(0, 0, -n), Valid: true}
+	}
+	// touch returns the version the touch left behind; its row lock stamps xmax, which is no version.
+	touch := func(deadline pgtype.Date) tupleFootprint {
+		t.Helper()
+		if _, err := touchObserved(ctx, q, TouchJobParams{Source: "greenhouse", ExternalID: "acme:over", ApplicationDeadline: deadline}); err != nil {
+			t.Fatalf("TouchJob: %v", err)
+		}
+		if !isClosed(t, pool, job.ID) {
+			t.Fatal("the expired posting is open")
+		}
+		f := jobsFootprint(t, pool, job.ID)
+		f.Xmax = ""
+		return f
+	}
+
+	yesterday := daysAgo(1)
+	closed := touch(yesterday)
+	if got := touch(pgtype.Date{}); got != closed {
+		t.Errorf("a touch with no deadline rewrote the row: %+v -> %+v", closed, got)
+	}
+	if got := touch(yesterday); got != closed {
+		t.Errorf("a touch with the stored deadline rewrote the row: %+v -> %+v", closed, got)
+	}
+	if got := touch(daysAgo(2)); got == closed {
+		t.Error("a touch with another deadline was not written")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET closed_reason = 'unseen' WHERE id = $1`, job.ID); err != nil {
+		t.Fatalf("set close reason: %v", err)
+	}
+	touch(pgtype.Date{})
+	var reason string
+	if err := pool.QueryRow(ctx, `SELECT closed_reason FROM jobs WHERE id = $1`, job.ID).Scan(&reason); err != nil || reason != "expired" {
+		t.Errorf("close reason = %q (err %v), want expired", reason, err)
 	}
 }
 

@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // jobleadsHTTP is the transport surface jobleads needs: a Chrome-fingerprint JSON POST for
@@ -36,14 +39,12 @@ type jobleadsHTTP interface {
 // rather than filing it under a period the platform does not state.
 type jobleads struct {
 	http jobleadsHTTP
-	// maxNewPerBoard bounds how many new postings one board hydrates per run; non-positive
-	// takes jobleadsMaxNewPerBoard.
+	// maxNewPerBoard bounds how many new postings one board hydrates per run.
 	maxNewPerBoard int
 	// details caches a fetched description by feed id for the adapter's life (one registry
 	// build, i.e. one ingest run). The keyword windows of one country overlap heavily and the
 	// pipeline stores a row per board (ids are board-namespaced), so every board that lists a
-	// new posting still yields it, but only the first one pays the detail request. nil (a
-	// literal jobleads{}) disables the cache.
+	// new posting still yields it, but only the first one pays the detail request.
 	details *sync.Map
 }
 
@@ -71,7 +72,9 @@ const (
 )
 
 // NewJobleads builds the JobLeads adapter over the given transport.
-func NewJobleads(c jobleadsHTTP) Source { return jobleads{http: c, details: &sync.Map{}} }
+func NewJobleads(c jobleadsHTTP) Source {
+	return jobleads{http: c, maxNewPerBoard: jobleadsMaxNewPerBoard, details: &sync.Map{}}
+}
 
 func (jobleads) Provider() string { return "jobleads" }
 
@@ -184,10 +187,6 @@ func (s jobleads) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // extractable hash is kept list-only without even the request (see jobleadsDetailID). At most
 // maxNewPerBoard new postings are taken per run; the rest wait for a later one.
 func (s jobleads) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
-	budget := s.maxNewPerBoard
-	if budget <= 0 {
-		budget = jobleadsMaxNewPerBoard
-	}
 	var jobs []Job
 	hydrated, deferred := 0, 0
 	err := s.walk(ctx, e, func(p jobleadsPosting) bool {
@@ -201,16 +200,14 @@ func (s jobleads) FetchNew(ctx context.Context, e CompanyEntry, seen func(extern
 			return true
 		}
 		// Another board already fetched it: free, so outside the budget.
-		if s.details != nil {
-			if d, ok := s.details.Load(p.ID); ok {
-				base.Description = d.(string)
-				jobs = append(jobs, base)
-				return true
-			}
+		if d, ok := s.details.Load(p.ID); ok {
+			base.Description = d.(string)
+			jobs = append(jobs, base)
+			return true
 		}
 		// A deferred posting still counts as found, so the walk goes on to refresh the seen
 		// postings further down the window.
-		if hydrated == budget {
+		if hydrated == s.maxNewPerBoard {
 			deferred++
 			return true
 		}
@@ -221,9 +218,7 @@ func (s jobleads) FetchNew(ctx context.Context, e CompanyEntry, seen func(extern
 				log.Printf("jobleads: detail %s failed; ingesting list-only: %v", p.ID, err)
 			} else {
 				base.Description = d.description()
-				if s.details != nil {
-					s.details.Store(p.ID, base.Description)
-				}
+				s.details.Store(p.ID, base.Description)
 			}
 		}
 		jobs = append(jobs, base)
@@ -231,7 +226,7 @@ func (s jobleads) FetchNew(ctx context.Context, e CompanyEntry, seen func(extern
 	})
 	if deferred > 0 {
 		log.Printf("jobleads: board %q: hydration budget %d reached; %d new postings deferred to a later run",
-			e.Board, budget, deferred)
+			e.Board, s.maxNewPerBoard, deferred)
 	}
 	return jobs, err
 }
@@ -277,21 +272,9 @@ func (s jobleads) fetchDetail(ctx context.Context, detailID string) (jobleadsDet
 // char, so a fixed-length cut truncates and the feed id must never be used (see fetchDetail). A
 // run too short to be a hash answers "" and the caller skips the detail call rather than burning
 // a 404.
-func jobleadsDetailID(jobLink string) string {
-	s := strings.TrimSuffix(jobLink, "/")
-	i := len(s)
-	for i > 0 && strings.ContainsRune(jobleadsHexDigits, rune(s[i-1])) {
-		i--
-	}
-	run := s[i:]
-	if len(run) < 32 {
-		return ""
-	}
-	return run
-}
+func jobleadsDetailID(jobLink string) string { return firstSubmatch(jobleadsHash, jobLink) }
 
-// jobleadsHexDigits is the alphabet jobleadsDetailID trims a slug's trailing run against.
-const jobleadsHexDigits = "0123456789abcdef"
+var jobleadsHash = regexp.MustCompile(`([0-9a-f]{32,})/?$`)
 
 // toJob maps a feed posting to a Job, returning ok=false for an unusable posting (no id,
 // no company — which would break the slug — or no link). The url is the posting's own page
@@ -301,11 +284,6 @@ func (p jobleadsPosting) toJob() (Job, bool) {
 		return Job{}, false
 	}
 	workMode := jobleadsWorkMode(p.JobLocationType)
-	var postedAt *time.Time
-	if p.ValidFrom > 0 {
-		t := time.Unix(p.ValidFrom, 0)
-		postedAt = &t
-	}
 	return Job{
 		ExternalID: p.ID,
 		URL:        jobleadsBaseURL + p.JobLink,
@@ -314,7 +292,7 @@ func (p jobleadsPosting) toJob() (Job, bool) {
 		Location:   jobleadsLocation(p.CityName, p.RegionName),
 		Remote:     workMode == "remote",
 		WorkMode:   workMode,
-		PostedAt:   postedAt,
+		PostedAt:   parseEpochSeconds(p.ValidFrom),
 		Countries:  countryFromCode(p.Alpha2Country),
 	}, true
 }
@@ -359,22 +337,12 @@ type jobleadsDetail struct {
 // description assembles the stored body from the public sections: the HTML jobSummary
 // plus the plain-text lists, in the order the site itself renders them, sanitized as one.
 func (d jobleadsDetail) description() string {
-	var parts []string
-	if d.JobSummary != "" {
-		parts = append(parts, d.JobSummary)
-	}
-	if len(d.Responsibilities) > 0 {
-		parts = append(parts, strings.Join(d.Responsibilities, "\n"))
-	}
-	if len(d.Qualifications) > 0 {
-		parts = append(parts, strings.Join(d.Qualifications, "\n"))
-	}
-	if len(d.Benefits) > 0 {
-		parts = append(parts, strings.Join(d.Benefits, "\n"))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
+	parts := slices.DeleteFunc([]string{
+		d.JobSummary,
+		strings.Join(d.Responsibilities, "\n"),
+		strings.Join(d.Qualifications, "\n"),
+		strings.Join(d.Benefits, "\n"),
+	}, func(s string) bool { return s == "" })
 	return sanitizeHTML(strings.Join(parts, "\n\n"))
 }
 

@@ -19,6 +19,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/community"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -85,10 +86,7 @@ func TestCommunityFeedResolvesSubjects(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('feed@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	user := testdb.User(t, pool, "feed@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ('acme', 'Acme Inc.', 1)`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
@@ -177,10 +175,7 @@ func TestCommunityListingsCursorOnlyOnFullPage(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('cursor@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	user := testdb.User(t, pool, "cursor@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ('acme', 'Acme Inc.', 1)`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}

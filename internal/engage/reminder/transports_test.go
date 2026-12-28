@@ -184,8 +184,8 @@ func TestEmailNotifier_PausedTransportSoftSkips(t *testing.T) {
 	msg := ReminderMessage{UserID: testUserID, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}
 
 	err := n.Send(context.Background(), "email", "u@x.com", []ReminderMessage{msg})
-	if !errors.Is(err, ErrChannelNotConfigured) {
-		t.Errorf("Send = %v, want a soft-skip (ErrChannelNotConfigured)", err)
+	if !errors.Is(err, notify.ErrChannelNotConfigured) {
+		t.Errorf("Send = %v, want a soft-skip (notify.ErrChannelNotConfigured)", err)
 	}
 }
 
@@ -193,10 +193,15 @@ func TestEmailNotifier_PausedTransportSoftSkips(t *testing.T) {
 // freehire page.
 func TestReminderLinks_PageOnlyJobKeepsItsPage(t *testing.T) {
 	m := ReminderMessage{Slug: "native-acme", StaysOnSite: true}
-	if got, want := newTelegramCopy("https://freehire.me").jobURL(m), "https://freehire.me/jobs/native-acme?utm_source=telegram-bot"; got != want {
-		t.Errorf("telegram jobURL = %q, want %q", got, want)
+	telegram := newTelegramCopy("https://freehire.me").render([]ReminderMessage{m})
+	if want := `"https://freehire.me/jobs/native-acme?utm_source=telegram-bot"`; !strings.Contains(telegram, want) {
+		t.Errorf("telegram message = %q, want the link %s", telegram, want)
 	}
-	if got, want := newEmailCopy("https://freehire.me").jobURL(m), "https://freehire.me/jobs/native-acme?utm_source=email&utm_medium=email"; got != want {
-		t.Errorf("email jobURL = %q, want %q", got, want)
+	_, _, email, err := newEmailCopy("https://freehire.me").render([]ReminderMessage{m}, "https://freehire.me/u")
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if want := "https://freehire.me/jobs/native-acme?utm_source=email&utm_medium=email\n"; !strings.Contains(email, want) {
+		t.Errorf("email text = %q, want the link %q", email, want)
 	}
 }

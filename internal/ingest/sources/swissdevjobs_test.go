@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -31,10 +30,7 @@ func (f *swissdevjobsFake) GetJSON(_ context.Context, u string, v any) error {
 	if u != swissdevjobsListURL {
 		return &StatusError{Code: 404}
 	}
-	b, err := os.ReadFile("testdata/swissdevjobs/jobsLight.json")
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/swissdevjobs/jobsLight.json"))
 	return json.Unmarshal(b, v)
 }
 
@@ -57,12 +53,9 @@ const (
 )
 
 func newSwissdevjobsFake(t *testing.T) *swissdevjobsFake {
-	b, err := os.ReadFile("testdata/swissdevjobs/posting.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := readFixture(t, "testdata/swissdevjobs/posting.html")
 	return &swissdevjobsFake{t: t, pages: map[string]string{
-		swissdevjobsBase + "/jobs/isolutions-Senior-Software-Engineer-NET--Angular": string(b),
+		swissdevjobsBase + "/jobs/isolutions-Senior-Software-Engineer-NET--Angular": b,
 	}}
 }
 
@@ -77,10 +70,7 @@ func TestSwissDevJobsHydratesNewRefreshesSeenAndGatesCovered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]Job{}
-	for _, j := range jobs {
-		got[j.ExternalID] = j
-	}
+	got := jobsByID(jobs)
 	if !got[sdjRemote].SeenRefresh {
 		t.Errorf("seen posting = %+v; want a refresh", got[sdjRemote])
 	}

@@ -21,18 +21,11 @@ import (
 // which itself 308s to /404 forever, so the request fails on the redirect limit rather than
 // on a status code (jobspageNotFound).
 type jobspage struct {
-	http jobspageGetter
-}
-
-// jobspageGetter is the transport the adapter needs: the listing is read as text for its
-// __NEXT_DATA__ script, a posting page as an HTML tree for its JobPosting block.
-type jobspageGetter interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter // text for the listing's __NEXT_DATA__ script, HTML for a posting's JobPosting block
 }
 
 // NewJobspage builds the Jobspage adapter over the given HTTP client.
-func NewJobspage(c jobspageGetter) Source { return jobspage{http: c} }
+func NewJobspage(c HTMLTextGetter) Source { return jobspage{http: c} }
 
 func (jobspage) Provider() string { return "jobspage" }
 

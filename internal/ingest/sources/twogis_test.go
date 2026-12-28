@@ -51,12 +51,6 @@ func twogisOnsiteDetailHTML(title, cat, id, city string) string {
 </script></body></html>`
 }
 
-func TestTwoGISProvider(t *testing.T) {
-	if got := NewTwoGIS(nil).Provider(); got != "2gis" {
-		t.Errorf("Provider() = %q, want %q", got, "2gis")
-	}
-}
-
 func TestTwoGISJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://job.2gis.ru/vacancies/testing/406":       "406",
@@ -91,10 +85,7 @@ func TestTwoGISFetchListingThenDetailAndMaps(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	remote, ok := byID["406"]
 	if !ok {

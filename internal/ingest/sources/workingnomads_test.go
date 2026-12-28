@@ -2,34 +2,8 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"testing"
 )
-
-func TestWorkingNomadsProvider(t *testing.T) {
-	if got := NewWorkingNomads(nil).Provider(); got != "workingnomads" {
-		t.Errorf("Provider() = %q, want workingnomads", got)
-	}
-}
-
-func TestWorkingNomadsIsBoardlessAggregator(t *testing.T) {
-	s := NewWorkingNomads(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("workingnomads should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("workingnomads should implement the aggregator marker")
-	}
-}
-
-func TestWorkingNomadsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["workingnomads"]; !ok {
-		t.Error("All() should register provider workingnomads")
-	}
-	if !slices.Contains(FilterableProviders(), "workingnomads") {
-		t.Error("FilterableProviders() should include workingnomads")
-	}
-}
 
 func TestWorkingNomadsFetchMaps(t *testing.T) {
 	feed := `[

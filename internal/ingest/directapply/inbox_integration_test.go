@@ -34,10 +34,7 @@ func newInboxFixture(t *testing.T) inboxFixture {
 	pool := testdb.Pool(t)
 	f := inboxFixture{pool: pool, repo: directapply.NewQueriesRepository(db.New(pool))}
 	user := func(email string) int64 {
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatalf("seed user %s: %v", email, err)
-		}
+		id := testdb.VerifiedUser(t, pool, email)
 		return id
 	}
 	f.employer, f.other, f.candidate = user("hr@acme.test"), user("hr@globex.test"), user("c@example.test")

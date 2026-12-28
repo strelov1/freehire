@@ -66,7 +66,7 @@ type Result struct {
 // Store is the persistence port.
 type Store interface {
 	EnqueuePending(ctx context.Context) (int64, error)
-	ClaimBatch(ctx context.Context, leaseSeconds, batchSize int) ([]Claimed, error)
+	Claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error)
 	Applications(ctx context.Context, userID int64) ([]Application, error)
 	ThreadLinks(ctx context.Context, userID int64) (map[string]int64, error)
 	CurrentStage(ctx context.Context, userID, jobID int64) (string, error)
@@ -97,31 +97,15 @@ type Learner interface {
 
 // Runner drains the outbox.
 type Runner struct {
-	store        Store
-	classifier   Classifier
-	learner      Learner
-	model        string
-	cfg          thresholds
-	leaseSeconds int
-	batchSize    int
-	maxAttempts  int
-	// upstreamGraceDays bounds the failures the message did not cause, by the entry's
-	// queue age. See messageAtFault.
-	upstreamGraceDays int
+	store      Store
+	classifier Classifier
+	learner    Learner
+	model      string
 }
 
-// New builds a Runner with the default lease/batch/threshold tuning.
+// New builds a Runner.
 func New(store Store, classifier Classifier, model string) *Runner {
-	return &Runner{
-		store:             store,
-		classifier:        classifier,
-		model:             model,
-		cfg:               defaultThresholds,
-		leaseSeconds:      defaultLeaseSeconds,
-		batchSize:         defaultBatchSize,
-		maxAttempts:       defaultMaxAttempts,
-		upstreamGraceDays: defaultUpstreamGraceDays,
-	}
+	return &Runner{store: store, classifier: classifier, model: model}
 }
 
 // WithLearner wires the self-learning ATS-domain feedback loop, returning the
@@ -140,17 +124,6 @@ type Stats struct {
 	DeadLettered int
 }
 
-// claimAdapter adapts Store to outbox.Claimer: Store.ClaimBatch takes its two size
-// arguments in the opposite order (leaseSeconds, batchSize) from outbox.Claimer's
-// Claim(ctx, batch, leaseSeconds).
-type claimAdapter struct {
-	store Store
-}
-
-func (c claimAdapter) Claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
-	return c.store.ClaimBatch(ctx, leaseSeconds, batch)
-}
-
 // Run enqueues every unclassified email, then drains the outbox wave by wave
 // until it is empty.
 func (r *Runner) Run(ctx context.Context) (Stats, error) {
@@ -160,9 +133,9 @@ func (r *Runner) Run(ctx context.Context) (Stats, error) {
 	// A wave is mostly one user's mail, so its application list is shared (see appCache
 	// for why thread links are not). Created once per Run, not per wave.
 	cache := appCache{store: r.store, byUser: map[int64][]Application{}}
-	result, err := outbox.RunPool(ctx, claimAdapter{store: r.store}, outbox.RunOptions{
-		BatchSize:    r.batchSize,
-		LeaseSeconds: r.leaseSeconds,
+	result, err := outbox.RunPool(ctx, r.store, outbox.RunOptions{
+		BatchSize:    defaultBatchSize,
+		LeaseSeconds: defaultLeaseSeconds,
 		// Strictly sequential: appCache.byUser is an unsynchronized map, and a later
 		// message in a thread must see the same wave's earlier link.
 		Concurrency: 1,
@@ -175,8 +148,8 @@ func (r *Runner) Run(ctx context.Context) (Stats, error) {
 		// of any length costs nothing permanently.
 		deadLettered, ferr := r.store.Fail(ctx, c.OutboxID, err.Error(), outbox.FailurePolicy{
 			AtFault:           messageAtFault(err),
-			MaxAttempts:       r.maxAttempts,
-			UpstreamGraceDays: r.upstreamGraceDays,
+			MaxAttempts:       defaultMaxAttempts,
+			UpstreamGraceDays: defaultUpstreamGraceDays,
 		})
 		if ferr != nil {
 			// Dead-letter state is unknown, so it counts as failed; the lease expires either way.
@@ -237,7 +210,7 @@ func (r *Runner) process(ctx context.Context, cache appCache, c Claimed) error {
 	// Only spend LLM disambiguation on the ambiguous/unmatched tail; classify either
 	// way for the status. resolveLink uses the same predicate (see autoLinks).
 	var candidates []mailclassify.Candidate
-	if !r.cfg.autoLinks(m) {
+	if !defaultThresholds.autoLinks(m) {
 		candidates = classifyCandidates(apps)
 	}
 	cls, err := r.classifier.Classify(ctx, mailclassify.Input{
@@ -247,14 +220,14 @@ func (r *Runner) process(ctx context.Context, cache appCache, c Claimed) error {
 		return err
 	}
 
-	job, suggested, source, conf := resolveLink(m, cls, r.cfg)
+	job, suggested, source, conf := resolveLink(m, cls, defaultThresholds)
 	advanceTo := ""
 	if job != 0 {
 		cur, err := r.store.CurrentStage(ctx, c.UserID, job)
 		if err != nil {
 			return err
 		}
-		advanceTo = stageAdvance(job, cur, cls, r.cfg)
+		advanceTo = stageAdvance(job, cur, cls, defaultThresholds)
 	}
 
 	model := r.model
@@ -298,7 +271,7 @@ func (r *Runner) learn(ctx context.Context, fromAddr string, cls mailclassify.Cl
 		if err := r.learner.Miss(ctx, fromAddr); err != nil {
 			log.Printf("maillink: miss %q: %v", fromAddr, err)
 		}
-	case cls.Signal != "" && cls.Confidence >= r.cfg.stage:
+	case cls.Signal != "" && cls.Confidence >= defaultThresholds.stage:
 		if err := r.learner.Learn(ctx, fromAddr); err != nil {
 			log.Printf("maillink: learn %q: %v", fromAddr, err)
 		}

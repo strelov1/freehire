@@ -39,21 +39,15 @@ const (
 // the API tenant is the host's first label (here "ringcentral"). The listing endpoint
 // is POST-only and carries no description, so it pages the postings and fetches each
 // posting's detail (bounded-concurrency) to assemble the description.
-// workdayHTTP is the transport workday needs: a POST-only JSON listing plus JSON detail.
-type workdayHTTP interface {
-	JSONGetter
-	JSONPoster
-}
-
 type workday struct {
-	http workdayHTTP
+	http JSONGetPoster
 	// retryBase is the first backoff delay for a retried request — a field, not a package var,
 	// so tests disable sleeping without touching shared state.
 	retryBase time.Duration
 }
 
 // NewWorkday builds the Workday adapter over the given HTTP client.
-func NewWorkday(c workdayHTTP) Source { return workday{http: c, retryBase: workdayRetryBase} }
+func NewWorkday(c JSONGetPoster) Source { return workday{http: c, retryBase: workdayRetryBase} }
 
 func (workday) Provider() string { return "workday" }
 
@@ -317,7 +311,7 @@ func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p w
 		Title:       title,
 		Company:     e.Company,
 		Location:    location,
-		Description: sanitizeHTML(info.JobDescription),
+		Description: sanitizeHTML(RestoreWorkdayLineBreaks(info.JobDescription)),
 		Remote:      remote,
 		WorkMode:    workMode,
 		Countries:   countryFromCode(info.JobRequisitionLocation.Country.Alpha2Code),
@@ -413,9 +407,23 @@ func workdayRetryable(err error) bool {
 	return isRefusedOrTransient(err) && !errors.As(err, &typeErr)
 }
 
-// workdayEmploymentType maps Workday's timeType ("Full time" / "Part time") onto the
-// freehire employment-type vocabulary, returning "" for any other/absent value so the
-// description parser decides instead — structured signal only, never a guess.
+// WorkdayDoubleEscapedNewline is how Workday's CXS API writes a line break in jobDescription:
+// encoded twice, so it is correct HTML for the literal text "&#xa;" rather than a break. It is
+// the only token a Workday body double-escapes; "&amp;" and "&amp;lt;" are single-level escapes a
+// reader means and stay as they are.
+const WorkdayDoubleEscapedNewline = "&amp;#xa;"
+
+// RestoreWorkdayLineBreaks restores the line breaks Workday encoded twice, as the <br> each
+// stands for: a bare newline is only whitespace in HTML and would glue the lines back together.
+// A body without the token is returned unchanged, so cmd/backfill-descriptions can re-run over
+// rows it already fixed.
+func RestoreWorkdayLineBreaks(body string) string {
+	return strings.ReplaceAll(body, WorkdayDoubleEscapedNewline, "<br>")
+}
+
+// workdayEmploymentType maps Workday's timeType ("Full time" / "Part time"; Oracle's JobSchedule
+// reads the same) onto the freehire employment-type vocabulary, returning "" for any other/absent
+// value so the description parser decides instead — structured signal only, never a guess.
 func workdayEmploymentType(timeType string) string {
 	switch strings.TrimSpace(strings.ToLower(timeType)) {
 	case "full time":

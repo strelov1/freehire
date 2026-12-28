@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestClearJobProgress(t *testing.T) {
@@ -18,7 +20,7 @@ func TestClearJobProgress(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "clearprogress@example.test")
+	uid := testdb.VerifiedUser(t, pool, "clearprogress@example.test")
 	jid := insertJob(t, pool, "clear-1")
 
 	// Set up the full pipeline state: saved, applied, stage=interview, notes set.
@@ -59,7 +61,7 @@ func TestUntrackJob(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "untrack@example.test")
+	uid := testdb.VerifiedUser(t, pool, "untrack@example.test")
 	jid := insertJob(t, pool, "untrack-1")
 
 	// Set up the full state: view, save, apply, track.
@@ -106,7 +108,7 @@ func TestTrackJobAndStageSeeding(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "tracker@example.test")
+	uid := testdb.VerifiedUser(t, pool, "tracker@example.test")
 	jid := insertJob(t, pool, "track-1")
 
 	t.Run("track stage-only creates the row and leaves notes null", func(t *testing.T) {

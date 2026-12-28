@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -60,10 +59,7 @@ func (f *torreFake) read(url string) ([]byte, error) {
 	if !ok {
 		return nil, &StatusError{Method: "GET", Code: 404, URL: url}
 	}
-	b, err := os.ReadFile("testdata/torre/" + name)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/torre/"+name))
 	return b, nil
 }
 
@@ -89,10 +85,7 @@ func torreFetch(t *testing.T, f *torreFake) map[string]Job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
+	out := jobsByID(jobs)
 	return out
 }
 

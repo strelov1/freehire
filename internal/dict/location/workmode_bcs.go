@@ -1,6 +1,11 @@
 package location
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/stringset"
+)
 
 // bcsWorkModePhrases is the Croatian, Serbian and Bosnian counterpart of
 // spanishWorkModePhrases, built from open postings placed in hr/rs/ba/me.
@@ -13,7 +18,7 @@ import "strings"
 // udaljeni rad", "svi radimo od kuće"). A remote phrase can contain a hybrid one, so the
 // order is remote, hybrid, onsite.
 //
-// Every phrase is matched against the folded text (foldMarkup, then dropAccents: "kuće"
+// Every phrase is matched against the folded text (foldMarkup, then normalize.DropMarks: "kuće"
 // reads "kuce", "načina" reads "nacina"; "đ" stays), so each is written that way, and
 // must start and end on a word boundary.
 //
@@ -87,10 +92,10 @@ var bcsWorkModeTriggers = []string{"od ku", "daljin", "remote", "hibrid", "ured"
 // "" when none of bcsWorkModePhrases is stated. lower is the description already
 // lowercased.
 func bcsWorkMode(desc, lower string) string {
-	if !containsAny(lower, bcsWorkModeTriggers) {
+	if !stringset.ContainsAny(lower, bcsWorkModeTriggers) {
 		return ""
 	}
-	text := strings.ReplaceAll(dropAccents(foldMarkup(desc)), " :", ":")
+	text := strings.ReplaceAll(normalize.DropMarks(foldMarkup(desc)), " :", ":")
 	for _, wm := range bcsWorkModePhrases {
 		for _, p := range wm.phrases {
 			if guardedPhraseMatches(text, p, wm.mode, bcsGuards) {

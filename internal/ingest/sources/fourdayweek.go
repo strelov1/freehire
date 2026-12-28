@@ -16,13 +16,7 @@ import (
 // under "Disallow: /api/" and is enforced. v2 carries the description and the canonical URL
 // inline, so there is no per-posting HTML fetch.
 type fourDayWeek struct {
-	http fourDayWeekHTTP
-}
-
-// fourDayWeekHTTP is the slice of the HTTP client the adapter needs. Only the JSON list now:
-// v2 inlines the body, so there is no detail page to fetch.
-type fourDayWeekHTTP interface {
-	JSONGetter
+	http JSONGetter
 }
 
 const (
@@ -38,7 +32,7 @@ const (
 )
 
 // NewFourDayWeek builds the 4dayweek adapter over the given HTTP client.
-func NewFourDayWeek(c fourDayWeekHTTP) Source { return fourDayWeek{http: c} }
+func NewFourDayWeek(c JSONGetter) Source { return fourDayWeek{http: c} }
 
 func (fourDayWeek) Provider() string { return "4dayweek" }
 
@@ -84,13 +78,7 @@ func (s fourDayWeek) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs := make([]Job, 0, len(postings))
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, fourDayWeekPosting.toJob), nil
 }
 
 // crawl pages the list feed and returns every raw posting — the list walk behind Fetch.

@@ -406,10 +406,9 @@ type request struct {
 func (c *Client) do(ctx context.Context, r request) error {
 	var lastErr error
 	delay := c.retryDelay
-	// refusalTried records that the fallback egress has had its one turn. A refusal means the
-	// platform is declining THIS IP, so a second IP is worth one try; more would drain the shared
+	// A refusal means the platform is declining THIS IP, so a second IP is worth one try: client
+	// moves to the fallback egress once, and a refusal there is final. More would drain the shared
 	// proxy budget from providers that have no direct path.
-	refusalTried := false
 	client := c.httpClient
 	var host string
 	if u, err := url.Parse(r.url); err == nil {
@@ -522,10 +521,10 @@ func (c *Client) do(ctx context.Context, r request) error {
 				// Both egresses refusing is not a transient failure of either — it is the
 				// platform declining the request, and further attempts only spend a shared
 				// proxy budget that the IP-blocked providers have no alternative to.
-				if refusalTried {
+				if !direct {
 					return lastErr
 				}
-				c.switchToRefusalEgress(&client, &refusalTried)
+				client = c.refusalClient
 				delay = 0 // a fresh IP has no penalty to wait out
 			}
 			continue // rate limited — transient
@@ -543,7 +542,8 @@ func (c *Client) do(ctx context.Context, r request) error {
 			// shape an edge uses to turn away an address it has judged, which is the one refusal
 			// a different egress can fix. So it retries once through the fallback when there is
 			// one, and otherwise returns immediately, holding nothing.
-			if (resp.StatusCode == http.StatusForbidden || challenge) && c.switchToRefusalEgress(&client, &refusalTried) {
+			if (resp.StatusCode == http.StatusForbidden || challenge) && direct && c.refusalClient != nil {
+				client = c.refusalClient
 				delay = 0
 				continue
 			}
@@ -563,19 +563,6 @@ func redirectTarget(resp *http.Response) string {
 		return ""
 	}
 	return to.String()
-}
-
-// switchToRefusalEgress points client at the fallback transport for the remaining attempts,
-// once. It reports whether the switch happened, so the caller can drop the backoff it was
-// about to serve: the wait exists to let the refusing IP cool down, and the fallback is a
-// different IP that owes nothing.
-func (c *Client) switchToRefusalEgress(client **http.Client, tried *bool) bool {
-	if c.refusalClient == nil || *tried {
-		return false
-	}
-	*tried = true
-	*client = c.refusalClient
-	return true
 }
 
 // retryAfter is how long to wait before retrying a 429, honoring the response's

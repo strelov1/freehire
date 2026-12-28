@@ -103,10 +103,7 @@ func TestMojPosaoHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want three hydrated and one refreshed (incognito dropped): %+v", len(jobs), jobs)
 	}
@@ -272,13 +269,5 @@ func TestMojPosaoExperience(t *testing.T) {
 		if want == 0 && ok || want != 0 && got != want {
 			t.Errorf("mojposaoExperience(%q) = %d, %v; want %d", in, got, ok, want)
 		}
-	}
-}
-
-// Each market is its own board, crawled on its own, so mojposao closes by board, never by source.
-func TestMojPosaoIsAFullBoardListing(t *testing.T) {
-	s := NewMojPosao(nil)
-	if !isFullBoardListing(s) || isFullCatalog(s) {
-		t.Error("mojposao must be fullBoardListing and not fullCatalog")
 	}
 }

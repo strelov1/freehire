@@ -26,7 +26,7 @@ func (f *fakeWatchlist) Slugs(_ context.Context, userID int64) ([]string, error)
 
 // watchlistApp mounts /jobs/search with both personal company lookups. userID 0 is an
 // anonymous caller; a nil lookup is left unwired.
-func watchlistApp(s searcher, userID int64, watch watchlistLookup, former formerEmployerLookup) *fiber.App {
+func watchlistApp(s searcher, userID int64, watch slugLookup, former slugLookup) *fiber.App {
 	h := &searchHandlers{search: s, watchlist: watch, formerEmployers: former}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Get("/api/v1/jobs/search", func(c *fiber.Ctx) error {
@@ -43,9 +43,12 @@ func TestWatchlist_SignedInNarrowsToTheWatchedCompanies(t *testing.T) {
 	lookup := &fakeWatchlist{slugs: []string{"acme", "globex"}}
 	app := watchlistApp(fake, 7, lookup, nil)
 
-	status, body := doGet(t, app, "/api/v1/jobs/search?watchlist=true&seniority=senior")
+	status, body, cacheControl := doGetCacheControl(t, app, "/api/v1/jobs/search?watchlist=true&seniority=senior")
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
+	}
+	if cacheControl != "private, no-store" {
+		t.Errorf("Cache-Control = %q, want private — the answer is one person's watchlist", cacheControl)
 	}
 	if lookup.userID != 7 {
 		t.Errorf("looked up user %d, want the caller (7)", lookup.userID)
@@ -83,9 +86,12 @@ func TestWatchlist_AnonymousIsReportedAsIgnored(t *testing.T) {
 	lookup := &fakeWatchlist{slugs: []string{"acme"}}
 	app := watchlistApp(fake, 0, lookup, nil)
 
-	status, body := doGet(t, app, "/api/v1/jobs/search?watchlist=true")
+	status, body, cacheControl := doGetCacheControl(t, app, "/api/v1/jobs/search?watchlist=true")
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200 — a shared link must not break for a signed-out visitor", status)
+	}
+	if cacheControl != "" {
+		t.Errorf("Cache-Control = %q, want none — the filter was not read, so the answer is not personal", cacheControl)
 	}
 	if lookup.called || fake.got.Filter != nil {
 		t.Errorf("an anonymous request read a watchlist (filter %#v)", fake.got.Filter)

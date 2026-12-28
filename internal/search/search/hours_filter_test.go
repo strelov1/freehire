@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/platform/json"
+
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/search/facetidx"
 )
@@ -69,7 +71,11 @@ func TestHoursPerWeekFilter_MatchesOverlappingRanges(t *testing.T) {
 	for source, h := range postings {
 		id++
 		doc := JobDocument{ID: id, Job: jobview.Job{Source: source, HoursPerWeekMin: h[0], HoursPerWeekMax: h[1]}}
-		if err := b.Add(doc); err != nil {
+		raw, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatalf("marshal %s: %v", source, err)
+		}
+		if err := b.Add(raw); err != nil {
 			t.Fatalf("add %s: %v", source, err)
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/externalid"
@@ -87,6 +88,9 @@ func (i *Inserter) Insert(ctx context.Context, in InsertInput, wantStatus Status
 	// below — a harvested UKG board once arrived with a trailing space and so did not
 	// collide with the same board already listed.
 	in.Board = strings.TrimSpace(in.Board)
+	// Stored as the board's postings will carry it (job.New decodes theirs): RenameBoardJobs finds
+	// them by this name.
+	in.Company = normalize.DecodeText(in.Company)
 
 	// A platform that can vouch for a board id (Oracle: the site must be one the tenant lists)
 	// canonicalises it first, so the spelling compared below is the one a crawl will store. A
@@ -288,7 +292,7 @@ func (r *QueriesRepository) Entry(ctx context.Context, provider, board string) (
 
 // EntryForRegion retains the exact catalogue identity for ATS API residencies.
 func (r *QueriesRepository) EntryForRegion(ctx context.Context, provider, board, region string) (sources.CompanyEntry, bool, error) {
-	row, err := r.q.GetBoardForResolveInRegion(ctx, db.GetBoardForResolveInRegionParams{Provider: provider, Board: board, Region: region})
+	row, err := r.q.GetBoardForResolve(ctx, db.GetBoardForResolveParams{Provider: provider, Board: board, Region: pgconv.TextValid(region)})
 	return r.resolvedBoardEntry(ctx, provider, board, &region, row, err)
 }
 

@@ -71,7 +71,7 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]autoapp
 // twice" requirement), and a retired entry with no application loses the fact that a
 // submission happened.
 //
-// LockJobForApply then MarkJobApplied is the same locked shape as
+// LockJob then MarkJobApplied is the same locked shape as
 // jobtracking.QueriesRepository.MarkApplied, reused so the applied_count/ledger guarantee has
 // one implementation. EventSource is appevent.SourceAutoApply, not SourceSystem, so
 // internal/engage/nudge can query a successful auto-apply submission as a stated fact.
@@ -83,7 +83,7 @@ func (s *dbStore) Submit(ctx context.Context, c autoapply.Claimed) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := s.q.WithTx(tx)
-	if err := qtx.LockJobForApply(ctx, c.JobID); err != nil {
+	if err := qtx.LockJob(ctx, c.JobID); err != nil {
 		return fmt.Errorf("lock job %d: %w", c.JobID, err)
 	}
 	if _, err := qtx.MarkJobApplied(ctx, db.MarkJobAppliedParams{

@@ -5,7 +5,6 @@
 // never renders blank — the SPA never re-validates, it only formats.
 
 import type { Enrichment, Job } from './types';
-import type { Card as JobCard } from './generated/contracts';
 import { ENGAGEMENT_LABELS } from './generated/contracts';
 import { countryLabel } from './facets';
 import {
@@ -136,7 +135,7 @@ export function regionLabel(job: Pick<Job, 'regions'>): string | null {
  */
 export function cardTags(job: Job): string[] {
   const e = job.enrichment;
-  return tagRow({
+  return cardTagsFromCard({
     work_mode: job.work_mode,
     regions: job.regions,
     employment_type: e?.employment_type,
@@ -150,11 +149,12 @@ export function cardTags(job: Job): string[] {
  * keeps two of them inside `enrichment`. One row builder, two shapes of input, so a tracked
  * application and a catalogue result cannot describe the same job differently.
  */
-export function cardTagsFromCard(card: JobCard): string[] {
-  return tagRow(card);
-}
-
-function tagRow(f: { work_mode?: string; regions?: string[]; employment_type?: string; seniority?: string }): string[] {
+export function cardTagsFromCard(f: {
+  work_mode?: string;
+  regions?: string[];
+  employment_type?: string;
+  seniority?: string;
+}): string[] {
   const tags: string[] = [];
 
   const arrangement = workArrangement({ work_mode: f.work_mode ?? '' });

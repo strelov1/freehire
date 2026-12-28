@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/slots"
 )
 
@@ -205,7 +206,7 @@ func (s *MockService) OpenSlots(ctx context.Context, viewerID int64, hostHandle 
 // hostSlots runs the engine over a host's schedule and busy time. Busy is read a day wider
 // than the window on both sides, as mentorship's slotsFor does.
 func (s *MockService) hostSlots(ctx context.Context, hostID int64, settings MockSettings, from, to time.Time, viewerZone string) (slots.SlotResult, error) {
-	zone, ok := ianaZone(settings.Timezone)
+	zone, ok := availability.Zone(settings.Timezone)
 	if !ok {
 		return slots.SlotResult{}, fmt.Errorf("%w: member %d has timezone %q", slots.ErrNoOwnerZone, hostID, settings.Timezone)
 	}
@@ -269,7 +270,7 @@ func (s *MockService) Book(ctx context.Context, in BookInput) (Mock, error) {
 		return Mock{}, ErrSlotUnavailable
 	}
 	guestZone := "UTC"
-	if _, ok := ianaZone(in.GuestZone); ok {
+	if _, ok := availability.Zone(in.GuestZone); ok {
 		guestZone = in.GuestZone
 	}
 	mock, err := s.repo.CreateMock(ctx, NewMock{

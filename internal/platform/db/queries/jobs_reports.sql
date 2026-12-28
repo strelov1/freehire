@@ -1,5 +1,5 @@
--- name: SkillGapReportBounds :one
--- The id span cmd/report-skill-gaps walks. Same MIN/MAX-over-the-primary-key shape as
+-- name: JobIDBounds :one
+-- The id span the report commands (cmd/report-*) walk. Same MIN/MAX-over-the-primary-key shape as
 -- RequirementsDerivedBackfillBounds — two index probes, deliberately unfiltered.
 SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
        COALESCE(MAX(id), 0)::bigint AS max_id
@@ -43,12 +43,6 @@ WHERE j.id >= sqlc.arg(from_id) AND j.id < sqlc.arg(to_id)
 ORDER BY j.id
 LIMIT sqlc.arg(row_limit);
 
--- name: ClassifyDriftReportBounds :one
--- The id span cmd/report-classify-drift walks. Same shape as SkillGapReportBounds.
-SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
-       COALESCE(MAX(id), 0)::bigint AS max_id
-FROM jobs;
-
 -- name: ListTitlesForClassifyDrift :many
 -- One chunk of the classify-drift report: every distinct title among enriched jobs in
 -- an id range, with how many jobs in THIS CHUNK carried it and one representative
@@ -88,13 +82,6 @@ WHERE id >= sqlc.arg(from_id) AND id < sqlc.arg(to_id)
   AND enriched_at IS NOT NULL
 GROUP BY title;
 
--- name: UnclassifiedTitleReportBounds :one
--- The id span cmd/report-unclassified-titles walks. Same shape as
--- ClassifyDriftReportBounds.
-SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
-       COALESCE(MAX(id), 0)::bigint AS max_id
-FROM jobs;
-
 -- name: ListTitlesForUnclassifiedReport :many
 -- One chunk of the unclassified-title report: every distinct title among PUBLISHABLE
 -- postings in an id range, with how many postings in THIS CHUNK carried it.
@@ -127,12 +114,6 @@ WHERE id >= sqlc.arg(from_id) AND id < sqlc.arg(to_id)
   AND duplicate_of IS NULL
   AND NOT is_private
 GROUP BY title;
-
--- name: GeoGapReportBounds :one
--- The id span cmd/report-geo-gaps walks. Same shape as ClassifyDriftReportBounds.
-SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
-       COALESCE(MAX(id), 0)::bigint AS max_id
-FROM jobs;
 
 -- name: ListLocationsForGeoGap :many
 -- One chunk of the geo-gap report: every distinct (location string, LLM country list)

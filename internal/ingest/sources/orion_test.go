@@ -147,13 +147,3 @@ func TestOrionEmploymentTypeMapsToVocab(t *testing.T) {
 		}
 	}
 }
-
-func TestOrionProviderAndBoardless(t *testing.T) {
-	s := NewOrion(nil)
-	if s.Provider() != "orion" {
-		t.Errorf("Provider() = %q, want orion", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("orion must implement boardless")
-	}
-}

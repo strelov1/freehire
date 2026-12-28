@@ -1,6 +1,7 @@
 package search
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
@@ -42,10 +43,10 @@ func TestPostedTSIsFilterableNotSortable(t *testing.T) {
 	// filterable attribute. Sorting still uses the string posted_at, so posted_ts
 	// is deliberately NOT added to the sortable attributes.
 	s := facetSettings()
-	if !contains(s.FilterableAttributes, "posted_ts") {
+	if !slices.Contains(s.FilterableAttributes, "posted_ts") {
 		t.Errorf("posted_ts must be filterable, got %v", s.FilterableAttributes)
 	}
-	if contains(s.SortableAttributes, "posted_ts") {
+	if slices.Contains(s.SortableAttributes, "posted_ts") {
 		t.Errorf("posted_ts must not be sortable (sort uses posted_at), got %v", s.SortableAttributes)
 	}
 }
@@ -55,7 +56,7 @@ func TestRolesIsNoLongerFilterable(t *testing.T) {
 	// something nothing queries, and leaving it declared is how a retired facet comes
 	// back by accident — a filter written against it would simply start working.
 	s := facetSettings()
-	if contains(s.FilterableAttributes, "roles") {
+	if slices.Contains(s.FilterableAttributes, "roles") {
 		t.Errorf("roles is still filterable, got %v", s.FilterableAttributes)
 	}
 }
@@ -65,7 +66,7 @@ func TestAIArchetypeIsFilterable(t *testing.T) {
 	// (derived at index time by aiarchetype), so it must be declared filterable
 	// for `ai_archetype=` to take effect.
 	s := facetSettings()
-	if !contains(s.FilterableAttributes, "ai_archetype") {
+	if !slices.Contains(s.FilterableAttributes, "ai_archetype") {
 		t.Errorf("ai_archetype must be filterable for the ai_archetype facet, got %v", s.FilterableAttributes)
 	}
 	if StringFacets["ai_archetype"] != "ai_archetype" {
@@ -77,7 +78,7 @@ func TestIsTechIsFilterableFacet(t *testing.T) {
 	// is_tech is served top-level (jobview) and filtered on the bare attribute, so it
 	// must be declared filterable for `is_tech=` to take effect and its facet counts.
 	s := facetSettings()
-	if !contains(s.FilterableAttributes, "is_tech") {
+	if !slices.Contains(s.FilterableAttributes, "is_tech") {
 		t.Errorf("is_tech must be filterable for the tech/non-tech facet, got %v", s.FilterableAttributes)
 	}
 	if StringFacets["is_tech"] != "is_tech" {
@@ -89,18 +90,9 @@ func TestIDIsFilterable(t *testing.T) {
 	// The swipe deck excludes the caller's already-judged jobs via an
 	// `id NOT IN [...]` filter, which requires id to be a filterable attribute.
 	s := facetSettings()
-	if !contains(s.FilterableAttributes, "id") {
+	if !slices.Contains(s.FilterableAttributes, "id") {
 		t.Errorf("id must be filterable for the swipe-deck exclusion, got %v", s.FilterableAttributes)
 	}
-}
-
-func contains(xs []string, want string) bool {
-	for _, x := range xs {
-		if x == want {
-			return true
-		}
-	}
-	return false
 }
 
 func TestFacetSettingsSkipsExpensiveProximityIndexing(t *testing.T) {
@@ -135,14 +127,14 @@ func TestViewCountIsSortable(t *testing.T) {
 	// package maps any Meili error to a 500, so the wrong order breaks search rather
 	// than ignoring a parameter.
 	s := facetSettings()
-	if !contains(s.SortableAttributes, "view_count") {
+	if !slices.Contains(s.SortableAttributes, "view_count") {
 		t.Errorf("view_count must be sortable for the most-viewed ordering, got %v", s.SortableAttributes)
 	}
 	// The other orderings must survive the addition. A settings patch replaces this
 	// list wholesale, so dropping posted_at here would break the feed's DEFAULT
 	// ordering rather than just this one sort.
 	for _, want := range []string{"posted_at", "created_at"} {
-		if !contains(s.SortableAttributes, want) {
+		if !slices.Contains(s.SortableAttributes, want) {
 			t.Errorf("%s must stay sortable, got %v", want, s.SortableAttributes)
 		}
 	}
@@ -150,7 +142,7 @@ func TestViewCountIsSortable(t *testing.T) {
 
 func TestMetrosIsFilterable(t *testing.T) {
 	s := facetSettings()
-	if !contains(s.FilterableAttributes, "metros") {
+	if !slices.Contains(s.FilterableAttributes, "metros") {
 		t.Errorf("metros must be filterable for the metros facet, got %v", s.FilterableAttributes)
 	}
 }

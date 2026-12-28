@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"strings"
 	"sync"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
 )
 
 // brazilianStateCodes are the two-letter codes of Brazil's 26 states and federal district,
@@ -171,7 +173,7 @@ func withdrawCountry(c string, countrySet, regionSet map[string]struct{}) {
 // sameName reports whether a city's display name spells tok, accents aside: "Concórdia"
 // for "concordia", but not "Conceição do Mato Dentro" for "conceição".
 func sameName(name, tok string) bool {
-	return dropAccents(strings.ToLower(name)) == dropAccents(tok)
+	return normalize.DropMarks(strings.ToLower(name)) == normalize.DropMarks(tok)
 }
 
 // tokenLocation is the one location of a multi-location line a comma-token belongs to.

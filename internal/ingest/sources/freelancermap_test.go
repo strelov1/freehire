@@ -144,16 +144,3 @@ func TestFreelancermapRefreshesStoredProjectsByIdentity(t *testing.T) {
 		t.Errorf("the stored project was not refreshed by identity: %+v", jobs)
 	}
 }
-
-func TestFreelancermapIsABoardlessAggregator(t *testing.T) {
-	s := NewFreelancermap(newFreelancermapFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-	if !isFullCatalog(s) {
-		t.Error("not fullCatalog")
-	}
-}

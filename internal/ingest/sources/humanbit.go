@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
@@ -131,7 +130,7 @@ func (h humanbit) detail(ctx context.Context, e CompanyEntry, company, id string
 		Remote:         j.Remote || isRemote(j.Title+" "+j.Location),
 		WorkMode:       workMode,
 		EmploymentType: humanbitEmploymentType(j.EmploymentType),
-		Skills:         humanbitSkills(j.Skills),
+		Skills:         minedSkills(j.Skills),
 		PostedAt:       parseRFC3339(j.CreatedAt),
 	}, true
 }
@@ -153,11 +152,4 @@ func humanbitEmploymentType(types []string) string {
 		}
 	}
 	return ""
-}
-
-// humanbitSkills canonicalizes HumanBit's skill strings through the skilltag dictionary. Entries
-// are compound phrases ("Cost Accounting"), like micro1Skills, so they are joined into one blob
-// and mined via Parse rather than matched whole.
-func humanbitSkills(skills []string) []string {
-	return skilltag.Parse(strings.Join(skills, "\n"), skilltag.WithSkillList())
 }

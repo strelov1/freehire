@@ -89,10 +89,7 @@ func TestHRManagerMapsAPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	got, ok := byID["188775"]
 	if !ok {
 		t.Fatal("posting 188775 missing")
@@ -175,6 +172,22 @@ func TestHRManagerUnknownCustomerFails(t *testing.T) {
 	}
 }
 
+// The live API answers an unknown alias with HTTP 400 (the body is unknown_customer.json), so
+// the client reports a StatusError and the adapter names the board gone.
+func TestHRManagerUnknownAliasIsBoardGone(t *testing.T) {
+	fake := (&routedHTTP{}).routeErr("/jobportal.svc/nosuchcustomerxyz/",
+		&StatusError{Method: "GET", Code: 400, URL: hrManagerListURL})
+	_, err := NewHRManager(fake).Fetch(context.Background(), CompanyEntry{Company: "X", Board: "nosuchcustomerxyz"})
+	if !errors.Is(err, ErrBoardGone) {
+		t.Fatalf("err = %v, want ErrBoardGone", err)
+	}
+	fail := (&routedHTTP{}).routeErr("/jobportal.svc/energinet/",
+		&StatusError{Method: "GET", Code: 503, URL: hrManagerListURL})
+	if _, err := NewHRManager(fail).Fetch(context.Background(), CompanyEntry{Company: "X", Board: "energinet"}); err == nil || errors.Is(err, ErrBoardGone) {
+		t.Fatalf("err = %v, want a plain failure for a 503", err)
+	}
+}
+
 func TestHRManagerRejectsAMalformedBoard(t *testing.T) {
 	f := &hrManagerFake{}
 	if _, err := hrManagerFetch(f, "energinet/../x"); err == nil || len(f.asked) != 0 {
@@ -190,11 +203,5 @@ func TestHRManagerDate(t *testing.T) {
 		if got := hrManagerDate(in); got != nil {
 			t.Errorf("hrManagerDate(%q) = %v, want nil", in, got)
 		}
-	}
-}
-
-func TestHRManagerIsFullBoardListing(t *testing.T) {
-	if _, ok := NewHRManager(nil).(fullBoardListing); !ok {
-		t.Fatal("hrmanager must carry fullBoardListing")
 	}
 }

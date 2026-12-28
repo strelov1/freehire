@@ -26,20 +26,14 @@ import (
 // page, whose server-rendered Apollo cache holds the posting as the web app reads it: the
 // adapter hydrates only postings the catalogue lacks and refreshes the rest by identity.
 type xing struct {
-	http    xingHTTP
+	// The gzip sitemaps are read as a raw stream: they are served as application/gzip files, not
+	// with a Content-Encoding the transport would undo.
+	http    HTMLStreamGetter
 	limiter waiter
 	// freshPerRun and backlogPerRun bound one run's detail requests; see xingFreshPerRun.
 	freshPerRun   int
 	backlogPerRun int
 	now           func() time.Time
-}
-
-// xingHTTP is the transport the adapter needs: the gzip sitemaps as a raw stream (they are
-// served as application/gzip files, not with a Content-Encoding the transport would undo) and
-// each posting page as HTML.
-type xingHTTP interface {
-	StreamGetter
-	HTMLGetter
 }
 
 const (
@@ -78,7 +72,7 @@ const (
 )
 
 // NewXing builds the adapter over the given client.
-func NewXing(c xingHTTP) Source {
+func NewXing(c HTMLStreamGetter) Source {
 	return xing{
 		http:          c,
 		limiter:       rate.NewLimiter(rate.Every(xingRequestInterval), 1),
@@ -307,10 +301,7 @@ func xingDetail(root *html.Node, p xingPosting) (Job, bool) {
 		return Job{}, false
 	}
 	title := strings.TrimSpace(j.Title)
-	company := strings.TrimSpace(j.Company.NameOverride)
-	if company == "" {
-		company = state.companyName(j.Company.Company.Ref)
-	}
+	company := firstNonEmpty(strings.TrimSpace(j.Company.NameOverride), state.companyName(j.Company.Company.Ref))
 	body := j.Description.html()
 	if title == "" || company == "" || body == "" {
 		return Job{}, false
@@ -330,7 +321,7 @@ func xingDetail(root *html.Node, p xingPosting) (Job, bool) {
 		WorkMode:       workMode,
 		Remote:         workMode == "remote",
 		PostedAt:       NotFuture(parseRFC3339(j.Activated)),
-		EmploymentType: xingEmploymentType(j.Employ.refID()),
+		EmploymentType: schemaEmploymentType(j.Employ.refID()),
 		Countries:      countriesFromCodes(codes),
 		IsTechHint:     j.Discipline.refID() == xingITDiscipline,
 	}
@@ -436,21 +427,6 @@ func xingWorkMode(opts []string) string {
 		}
 	}
 	return mode
-}
-
-// xingEmploymentType maps the employment type the cache names.
-func xingEmploymentType(t string) string {
-	switch t {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "INTERN":
-		return "internship"
-	case "CONTRACTOR", "TEMPORARY":
-		return "contract"
-	}
-	return ""
 }
 
 // xingMinYearlySalary is the smallest figure read as a yearly salary. XING states no period: its

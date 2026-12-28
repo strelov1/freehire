@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestMockSlotsAreListedInTheViewersZone(t *testing.T) {
@@ -93,7 +94,7 @@ func TestSlotListingRefusesStrangersAndBlocks(t *testing.T) {
 	host, hostHandle := joined(t, pool, svc, "host@example.test")
 	blocker, _ := joined(t, pool, svc, "blocker@example.test")
 	blocked, _ := joined(t, pool, svc, "blocked@example.test")
-	outsider := seedUser(t, pool, "outsider@example.test")
+	outsider := testdb.User(t, pool, "outsider@example.test")
 	openAllWeek(t, mocks, host, "UTC")
 	now := time.Now()
 

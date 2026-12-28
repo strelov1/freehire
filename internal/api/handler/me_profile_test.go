@@ -2,8 +2,6 @@ package handler
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -114,28 +112,9 @@ func profileApp(t *testing.T, repo *fakeProfileRepo) (*fiber.App, string) {
 	return app, token
 }
 
-func doProfile(t *testing.T, app *fiber.App, method, body, token string) *http.Response {
-	t.Helper()
-	var r *http.Request
-	if body == "" {
-		r = httptest.NewRequestWithContext(context.Background(), method, "/api/v1/me/profile", nil)
-	} else {
-		r = httptest.NewRequestWithContext(context.Background(), method, "/api/v1/me/profile", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
-	}
-	resp, err := app.Test(r)
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	return resp
-}
-
 func TestPutProfile_Unauthenticated(t *testing.T) {
 	app, _ := profileApp(t, &fakeProfileRepo{})
-	resp := doProfile(t, app, fiber.MethodPut, `{"specializations":["backend"],"skills":["go"]}`, "")
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", "", `{"specializations":["backend"],"skills":["go"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", resp.StatusCode)
@@ -163,7 +142,7 @@ func TestPutProfile_ValidationErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &fakeProfileRepo{}
 			app, token := profileApp(t, repo)
-			resp := doProfile(t, app, fiber.MethodPut, tc.body, token)
+			resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, tc.body)
 			defer resp.Body.Close()
 			if resp.StatusCode != tc.want {
 				t.Errorf("status = %d, want %d", resp.StatusCode, tc.want)
@@ -178,7 +157,7 @@ func TestPutProfile_ValidationErrors(t *testing.T) {
 func TestPutProfile_ReturnsSpecializationsArray(t *testing.T) {
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend", "devops"}, Skills: []string{"go"}}
 	app, token := profileApp(t, &fakeProfileRepo{upsertRet: ret})
-	resp := doProfile(t, app, fiber.MethodPut, `{"specializations":["backend","devops"],"skills":["go"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, `{"specializations":["backend","devops"],"skills":["go"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -208,7 +187,7 @@ func TestPutProfile_AcceptsSpecializationsUpToTheCap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	resp := doProfile(t, app, fiber.MethodPut, string(body), token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, string(body))
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -223,8 +202,8 @@ func TestPutProfile_NormalizesExcludedSkillsAndDropsOverlap(t *testing.T) {
 	app, token := profileApp(t, repo)
 	// "php" is wanted and also listed as excluded → the service drops it from the
 	// excluded set; "WordPress" is normalized to "wordpress".
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go","php"],"excluded_skills":["php","WordPress"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go","php"],"excluded_skills":["php","WordPress"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -237,8 +216,8 @@ func TestPutProfile_NormalizesExcludedSkillsAndDropsOverlap(t *testing.T) {
 func TestPutProfile_EchoesExcludedSkills(t *testing.T) {
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}, ExcludedSkills: []string{"wordpress"}}
 	app, token := profileApp(t, &fakeProfileRepo{upsertRet: ret})
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go"],"excluded_skills":["wordpress"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go"],"excluded_skills":["wordpress"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -258,8 +237,8 @@ func TestPutProfile_SavesExcludedSourcesAndReportsLegacyCompaniesIgnored(t *test
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}, ExcludedSources: []string{"greenhouse"}, ExcludedCompanies: []string{"acme"}}
 	repo := &fakeProfileRepo{upsertRet: ret}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go"],"excluded_sources":["Greenhouse"],"excluded_companies":["Acme"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go"],"excluded_sources":["Greenhouse"],"excluded_companies":["Acme"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -298,7 +277,7 @@ func TestPutProfile_RejectsTooManyExcludedSources(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	resp := doProfile(t, app, fiber.MethodPut, string(body), token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, string(body))
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -313,8 +292,8 @@ func TestPutProfile_ParsesAndEchoesLocationPreferences(t *testing.T) {
 	repo := &fakeProfileRepo{}
 	// Echo back whatever the service upserts, so the response reflects the stored block.
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go"],"location_preferences":`+loc+`}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go"],"location_preferences":`+loc+`}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -338,8 +317,8 @@ func TestPutProfile_ParsesAndEchoesLocationPreferences(t *testing.T) {
 func TestPutProfile_RejectsInvalidLocationBlock(t *testing.T) {
 	repo := &fakeProfileRepo{}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go"],"location_preferences":{"work_modes":["freelance"]}}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go"],"location_preferences":{"work_modes":["freelance"]}}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -353,7 +332,7 @@ func TestGetProfile_EchoesStoredLocationPreferences(t *testing.T) {
 	stored := json.RawMessage(`{"work_modes":["remote"],"remote":{"regions":["latam"]}}`)
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}, LocationPreferences: stored}
 	app, token := profileApp(t, &fakeProfileRepo{getRet: ret})
-	resp := doProfile(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -375,7 +354,7 @@ func TestGetProfile_EchoesStoredLocationPreferences(t *testing.T) {
 
 func TestGetProfile_NullWhenNone(t *testing.T) {
 	app, token := profileApp(t, &fakeProfileRepo{getErr: userprofile.ErrNotFound})
-	resp := doProfile(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -392,7 +371,7 @@ func TestGetProfile_NullWhenNone(t *testing.T) {
 func TestGetProfile_ReturnsProfile(t *testing.T) {
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}}
 	app, token := profileApp(t, &fakeProfileRepo{getRet: ret})
-	resp := doProfile(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -412,8 +391,8 @@ func TestPutProfile_SavesAndEchoesSeniorities(t *testing.T) {
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}, Seniorities: []string{"middle", "senior"}}
 	repo := &fakeProfileRepo{upsertRet: ret}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go"],"seniorities":["middle","senior"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go"],"seniorities":["middle","senior"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -435,8 +414,8 @@ func TestPutProfile_SavesAndEchoesSeniorities(t *testing.T) {
 func TestPutProfile_RejectsUnknownSeniority(t *testing.T) {
 	repo := &fakeProfileRepo{}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut,
-		`{"specializations":["backend"],"skills":["go"],"seniorities":["wizard"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token,
+		`{"specializations":["backend"],"skills":["go"],"seniorities":["wizard"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -449,7 +428,7 @@ func TestPutProfile_RejectsUnknownSeniority(t *testing.T) {
 func TestPutProfile_OmittedSeniorityDefaultsToEmpty(t *testing.T) {
 	repo := &fakeProfileRepo{upsertRet: userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}}}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut, `{"specializations":["backend"],"skills":["go"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, `{"specializations":["backend"],"skills":["go"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -465,7 +444,7 @@ func TestPutProfile_OmittedSeniorityDefaultsToEmpty(t *testing.T) {
 func TestDeleteProfile_Idempotent(t *testing.T) {
 	// No stored profile: the fake's Delete returns nil, and the handler still answers 204.
 	app, token := profileApp(t, &fakeProfileRepo{})
-	resp := doProfile(t, app, fiber.MethodDelete, "", token)
+	resp := do(t, app, fiber.MethodDelete, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusNoContent {
 		t.Errorf("status = %d, want 204", resp.StatusCode)
@@ -482,7 +461,7 @@ func TestPutProfile_AcceptsIncompleteProfile(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			repo := &fakeProfileRepo{}
 			app, token := profileApp(t, repo)
-			resp := doProfile(t, app, fiber.MethodPut, body, token)
+			resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, body)
 			defer resp.Body.Close()
 			if resp.StatusCode != fiber.StatusOK {
 				t.Fatalf("status = %d, want 200 for incomplete profile", resp.StatusCode)
@@ -497,7 +476,7 @@ func TestPutProfile_AcceptsIncompleteProfile(t *testing.T) {
 func TestPutProfile_JobLanguages(t *testing.T) {
 	repo := &fakeProfileRepo{upsertRet: userprofile.Profile{JobLanguages: []string{"en", "ru"}}}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut, `{"specializations":[],"skills":[],"job_languages":[" EN ","ru","en"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, `{"specializations":[],"skills":[],"job_languages":[" EN ","ru","en"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d", resp.StatusCode)
@@ -521,7 +500,7 @@ func TestPutProfile_JobLanguages(t *testing.T) {
 func TestPutProfile_RejectsMalformedJobLanguage(t *testing.T) {
 	repo := &fakeProfileRepo{}
 	app, token := profileApp(t, repo)
-	resp := doProfile(t, app, fiber.MethodPut, `{"specializations":[],"skills":[],"job_languages":["English"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/profile", token, `{"specializations":[],"skills":[],"job_languages":["English"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest || repo.upserted.UserID != 0 {
 		t.Fatalf("status = %d, persisted = %v", resp.StatusCode, repo.upserted)
@@ -552,7 +531,7 @@ func TestGetProfile_PassesAnOldStoredLocationShapeThrough(t *testing.T) {
 	stored := `{"work_modes":"remote","legacy_radius_km":50}`
 	ret := userprofile.Profile{UserID: 1, Specializations: []string{"backend"}, Skills: []string{"go"}, LocationPreferences: json.RawMessage(stored)}
 	app, token := profileApp(t, &fakeProfileRepo{getRet: ret})
-	resp := doProfile(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)

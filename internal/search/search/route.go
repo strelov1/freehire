@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"sort"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -172,9 +172,14 @@ func (c *Client) countMeiliOnly(query, kind string) {
 // routeMode is the mode for one request: meili unless an engine is set, the mode asks
 // for it, and there is no query text. Read once per request, so a flip mid-request
 // cannot send it down a mixed path.
-func (c *Client) routeMode(query string) FacetMode {
+func (c *Client) routeMode(query string, filter any) FacetMode {
 	r := c.router
 	if r == nil || r.mode == nil || strings.TrimSpace(query) != "" {
+		return FacetModeMeili
+	}
+	// SearchDB options can contain profile data. Keep them out of facetd,
+	// including shadow calls and their fallback diagnostics.
+	if SearchDBEnabled() && hasSearchDBOptions(filter) {
 		return FacetModeMeili
 	}
 	if m := r.mode(); m == FacetModeShadow || m == FacetModeFacetd {
@@ -334,17 +339,7 @@ func diffRaw(m, e rawFacets) string {
 }
 
 func sortedKeys[V any](a, b map[string]V) []string {
-	set := map[string]struct{}{}
-	for k := range a {
-		set[k] = struct{}{}
-	}
-	for k := range b {
-		set[k] = struct{}{}
-	}
-	keys := make([]string, 0, len(set))
-	for k := range set {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+	keys := slices.AppendSeq(slices.Collect(maps.Keys(a)), maps.Keys(b))
+	slices.Sort(keys)
+	return slices.Compact(keys)
 }

@@ -95,7 +95,7 @@ func newInboxHandlers(queries *db.Queries, pool *pgxpool.Pool, gmailConnector *g
 	return &inboxHandlers{
 		queries:        queries,
 		pool:           pool,
-		inbox:          inbox.New(queries, trackingApplications{tracking}, inbox.WithIngester(inbox.NewQueriesIngester(pool, queries))),
+		inbox:          inbox.New(queries, trackingApplications{tracking}, inbox.NewQueriesIngester(pool, queries)),
 		timeline:       apptimeline.New(queries),
 		gmailConnector: gmailConnector,
 		gmailCipher:    gmailCipher,

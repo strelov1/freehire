@@ -10,10 +10,12 @@ func TestCountryToRegionIsOneRegionPerCountry(t *testing.T) {
 
 	validRegion := make(map[string]bool)
 	occurrences := make(map[string]int)
-	for region, codes := range regionCountries {
-		validRegion[region] = true
-		for _, code := range codes {
-			occurrences[code]++
+	for _, table := range []map[string][]string{regionCountries, nameOnlyCountries} {
+		for region, codes := range table {
+			validRegion[region] = true
+			for _, code := range codes {
+				occurrences[code]++
+			}
 		}
 	}
 

@@ -21,6 +21,7 @@ import (
 // Rows withheld from the set, so the crawl re-reads them:
 //   - no description, until pipeline.HydrationRetryWindow old (retries a lost detail fetch);
 //   - stored deadline passed within pipeline.DeadlineRecheckWindow (picks up an employer's extension);
+//   - stored deadline passed longer ago, on the posting's own day of the week (picks up a vacancy republished under its old id); see sweeppolicy.ExpiredReread;
 //   - stale BODY, so an employer's later edit reaches the catalogue. Disabled unless BODY_REFRESH_DAYS is set and bounded by a slice; see sweeppolicy.BodyRefreshFor. The disabled form travels through the same parameters, not a second query;
 //   - every row when refetchAll is set: the repair path for an adapter fix that changes what the LISTING yields, which otherwise never reaches stored rows because a re-listed posting rewrites no content. It reuses the ordinary write.
 func (s *dbStore) ExistingExternalIDs(ctx context.Context, source, board string) (map[string]bool, error) {
@@ -48,6 +49,9 @@ func (s *dbStore) ExistingExternalIDs(ctx context.Context, source, board string)
 		BodyRefreshSlices:   s.seen.bodies.Slices,
 		BodyRefreshSlot:     s.seen.bodies.Slot,
 		DeadlineRecheckFrom: deadlineFrom,
+		ExpiredRereadCutoff: pgconv.Instant(s.seen.expired.Cutoff),
+		ExpiredRereadSlices: s.seen.expired.Slices,
+		ExpiredRereadSlot:   s.seen.expired.Slot,
 	})
 	if err != nil {
 		return nil, err
@@ -68,6 +72,9 @@ func (s *dbStore) providerSeenSet(ctx context.Context, source string, cutoff, bo
 		BodyRefreshSlices:   s.seen.bodies.Slices,
 		BodyRefreshSlot:     s.seen.bodies.Slot,
 		DeadlineRecheckFrom: deadlineFrom,
+		ExpiredRereadCutoff: pgconv.Instant(s.seen.expired.Cutoff),
+		ExpiredRereadSlices: s.seen.expired.Slices,
+		ExpiredRereadSlot:   s.seen.expired.Slot,
 	})
 	if err != nil {
 		return nil, err

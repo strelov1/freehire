@@ -30,3 +30,22 @@ WITH recorded AS (
     ON CONFLICT (job_id) DO NOTHING
 )
 SELECT public_slug::text FROM removed;
+
+-- name: RemoveJob :one
+-- Hides one posting for good the way RemoveJobPaid does, with no payment behind it: a moderator
+-- found it is a scam (internal/engage/report). Returns the posting's slug, also when it was
+-- already gone, so that repeating the call retries an edge purge that failed.
+WITH removed AS (
+    UPDATE jobs
+    SET closed_at     = COALESCE(closed_at, now()),
+        closed_reason = 'employer_deleted',
+        updated_at    = now()
+    WHERE jobs.id = sqlc.arg(id)
+      AND jobs.closed_reason <> 'employer_deleted'
+    RETURNING jobs.id
+), queued AS (
+    INSERT INTO search_delete_outbox (job_id)
+    SELECT id FROM removed
+    ON CONFLICT (job_id) DO NOTHING
+)
+SELECT jobs.public_slug FROM jobs WHERE jobs.id = sqlc.arg(id);

@@ -7,11 +7,12 @@ vi.mock('$app/env/private', () => ({ API_INTERNAL_URL: undefined, SSR_API_TIMEOU
 const { load } = await import('../routes/jobs/+page.server');
 type LoadEvent = Parameters<typeof load>[0];
 
-function event(query: string, fetchImpl: typeof fetch): LoadEvent {
+function event(query: string, fetchImpl: typeof fetch, init?: { search?: string; headers?: HeadersInit }): LoadEvent {
   const url = new URL('https://freehire.test/jobs');
-  url.searchParams.set('q', query);
+  if (init?.search) url.search = init.search;
+  else url.searchParams.set('q', query);
   const setHeaders: LoadEvent['setHeaders'] = vi.fn();
-  return { url, fetch: fetchImpl, request: new Request(url), setHeaders } as LoadEvent;
+  return { url, fetch: fetchImpl, request: new Request(url, { headers: init?.headers }), setHeaders } as LoadEvent;
 }
 
 describe('jobs page search validation', () => {
@@ -63,5 +64,28 @@ describe('jobs page search validation', () => {
       filterParams: 'q=go+OR+rust',
       pageNumber: 1,
     });
+  });
+});
+
+describe('jobs page session forwarding', () => {
+  async function cookieSentFor(search: string, headers: HeadersInit) {
+    let cookie: string | null = null;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      cookie = new Headers(input instanceof Request ? input.headers : init?.headers).get('cookie');
+      return Response.json({ data: [], meta: { total: 0 } });
+    };
+    await load(event('', fetchImpl, { search, headers }));
+    return cookie;
+  }
+
+  it.each(['sort=match', 'sort=match&min_skill_match=70', 'hide_seen=true'])(
+    'forwards the session cookie for %s',
+    async (search) => {
+      expect(await cookieSentFor(search, { cookie: 'session=abc' })).toBe('session=abc');
+    },
+  );
+
+  it('keeps the session off a request that reads nothing personal', async () => {
+    expect(await cookieSentFor('sort=posted_at', { cookie: 'session=abc' })).toBeNull();
   });
 });

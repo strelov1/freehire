@@ -20,18 +20,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-// plainUser inserts a verified free account with no CV at all.
-func plainUser(t *testing.T, pool *pgxpool.Pool, label string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`,
-		fmt.Sprintf("%s@example.test", label)).Scan(&id); err != nil {
-		t.Fatalf("insert user %s: %v", label, err)
-	}
-	return id
-}
-
 // plainMailable is mailable for accounts without a CV: one outside and one inside the holdout.
 func plainMailable(t *testing.T, pool *pgxpool.Pool, prefix string) (mailed, held int64) {
 	t.Helper()
@@ -39,7 +27,7 @@ func plainMailable(t *testing.T, pool *pgxpool.Pool, prefix string) (mailed, hel
 		if i > 200 {
 			t.Fatal("no holdout/non-holdout pair in 200 accounts")
 		}
-		id := plainUser(t, pool, fmt.Sprintf("%s-%d", prefix, i))
+		id := testdb.VerifiedUser(t, pool, fmt.Sprintf("%s-%d@example.test", prefix, i))
 		if isHoldout(t, pool, id) {
 			if held == 0 {
 				held = id
@@ -71,7 +59,7 @@ func hit(t *testing.T, pool *pgxpool.Pool, userID int64, feature string, jobID i
 		job = jobID
 	}
 	at := time.Now().Add(-ago)
-	exec(t, pool, `INSERT INTO paywall_hits (user_id, feature, job_id, day, created_at) VALUES ($1, $2, $3, $4::timestamptz::date, $4)`,
+	testdb.Exec(t, pool, `INSERT INTO paywall_hits (user_id, feature, job_id, day, created_at) VALUES ($1, $2, $3, $4::timestamptz::date, $4)`,
 		userID, feature, job, at)
 }
 
@@ -163,7 +151,7 @@ func TestPaywall_APrivatePostingIsNamedOnlyToItsCreator(t *testing.T) {
 	creator, _ := plainMailable(t, pool, "privowner")
 	stranger, _ := plainMailable(t, pool, "privstranger")
 	job := seedJob(t, pool, "private-go-dev", "Go Developer", "Secret Co")
-	exec(t, pool, `UPDATE jobs SET is_private = true, created_by = $1 WHERE id = $2`, creator, job)
+	testdb.Exec(t, pool, `UPDATE jobs SET is_private = true, created_by = $1 WHERE id = $2`, creator, job)
 	hit(t, pool, creator, "tailor", job, 2*time.Hour)
 	hit(t, pool, stranger, "tailor", job, 2*time.Hour)
 
@@ -190,7 +178,7 @@ func TestPaywall_OncePerAccountNotOncePerHitOrFeature(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A new UTC day each time, so only the ledger can hold the letter back.
-		exec(t, pool, `DELETE FROM mail_day_claims WHERE user_id = $1`, id)
+		testdb.Exec(t, pool, `DELETE FROM mail_day_claims WHERE user_id = $1`, id)
 	}
 	if got := sentSteps(t, pool, id); fmt.Sprint(got) != "[4]" {
 		t.Fatalf("steps = %v, want the paywall letter once", got)
@@ -208,15 +196,15 @@ func TestPaywall_NeverToThePaidTheHoldoutTheUnsubscribedOrAnUnverifiedAddress(t 
 	setups := map[string]func(id int64){
 		"holdout": nil,
 		"paid": func(id int64) {
-			exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '5 days' WHERE id = $1`, id)
+			testdb.Exec(t, pool, `UPDATE users SET pro_until_stripe = now() + interval '5 days' WHERE id = $1`, id)
 		},
 		"granted": func(id int64) {
-			exec(t, pool, `UPDATE users SET ultra_until_granted = now() + interval '5 days' WHERE id = $1`, id)
+			testdb.Exec(t, pool, `UPDATE users SET ultra_until_granted = now() + interval '5 days' WHERE id = $1`, id)
 		},
 		"unsubscribed": func(id int64) {
-			exec(t, pool, `INSERT INTO notification_settings (user_id, news_email_enabled) VALUES ($1, false)`, id)
+			testdb.Exec(t, pool, `INSERT INTO notification_settings (user_id, news_email_enabled) VALUES ($1, false)`, id)
 		},
-		"unverified": func(id int64) { exec(t, pool, `UPDATE users SET email_verified = false WHERE id = $1`, id) },
+		"unverified": func(id int64) { testdb.Exec(t, pool, `UPDATE users SET email_verified = false WHERE id = $1`, id) },
 	}
 	ids := map[string]int64{"holdout": held}
 	for name, setup := range setups {
@@ -234,7 +222,7 @@ func TestPaywall_NeverToThePaidTheHoldoutTheUnsubscribedOrAnUnverifiedAddress(t 
 			if err := claimPaywall(q, ids[name]); err != nil {
 				t.Fatalf("%s: the account was eligible before the change: %v", name, err)
 			}
-			exec(t, pool, `DELETE FROM cv_lifecycle_sends WHERE user_id = $1`, ids[name])
+			testdb.Exec(t, pool, `DELETE FROM cv_lifecycle_sends WHERE user_id = $1`, ids[name])
 			setup(ids[name])
 		}
 		if _, listed := dueIDs(t, q)[ids[name]]; listed {
@@ -277,7 +265,7 @@ func TestPaywall_WinsTheDayOverACVLetterThenTheCVLetterFollows(t *testing.T) {
 		t.Fatalf("steps = %v, want only the paywall letter on the shared day", got)
 	}
 
-	exec(t, pool, `UPDATE mail_day_claims SET day = mail_today() - 1 WHERE user_id = $1`, id)
+	testdb.Exec(t, pool, `UPDATE mail_day_claims SET day = mail_today() - 1 WHERE user_id = $1`, id)
 	if _, err := r.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +291,7 @@ func TestPaywall_AnotherSendersDayKeepsItPendingThenItGoesOut(t *testing.T) {
 		t.Fatal("the paywall letter went out on another sender's day")
 	}
 
-	exec(t, pool, `UPDATE mail_day_claims SET day = mail_today() - 1 WHERE user_id = $1`, id)
+	testdb.Exec(t, pool, `UPDATE mail_day_claims SET day = mail_today() - 1 WHERE user_id = $1`, id)
 	if _, err := r.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}

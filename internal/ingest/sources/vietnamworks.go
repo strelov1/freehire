@@ -7,7 +7,6 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -157,16 +156,6 @@ func (v vietnamworks) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var fresh []vietnamworksRow
-	for _, r := range rows {
-		id := strconv.FormatInt(r.JobID, 10)
-		if seen(id) {
-			jobs = append(jobs, Job{ExternalID: id, URL: r.URL, Title: r.Title, Company: r.Company, SeenRefresh: true})
-		} else {
-			fresh = append(fresh, r)
-		}
-	}
 	now := time.Now
 	if v.now != nil {
 		now = v.now
@@ -175,26 +164,14 @@ func (v vietnamworks) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	if budget <= 0 {
 		budget = vietnamworksMaxNewPerRun
 	}
-	backlog := min(vietnamworksBacklogLane, budget)
-	queue := hydrationLanes(fresh, budget-backlog, backlog, now())
-	if deferred := len(fresh) - len(queue); deferred > 0 {
-		log.Printf("vietnamworks: hydrating %d of %d new postings; %d deferred to a later run", len(queue), len(fresh), deferred)
-	}
-	var answered atomic.Int64
-	hydrated := fetchDetails(queue, vietnamworksWorkers, func(r vietnamworksRow) (Job, bool) {
-		job, ok, err := v.detail(ctx, r)
-		if err != nil {
-			log.Printf("vietnamworks: posting %d failed; deferring: %v", r.JobID, err)
-			return unreadableDetail(strconv.FormatInt(r.JobID, 10), r.URL, r.Company), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A successful detail or a confirmed closure counts as an answer.
-	if len(queue) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("vietnamworks: attempted to read %d postings and none answered", len(queue))
-	}
-	return append(jobs, hydrated...), nil
+	return hydrateNew(ctx, hydration{Provider: "vietnamworks", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: budget, Backlog: vietnamworksBacklogLane, Now: now(),
+		Workers: vietnamworksWorkers, MarkUnreadable: true}, rows, seen, DetailGate{}, nil,
+		func(r vietnamworksRow) Job {
+			return Job{ExternalID: strconv.FormatInt(r.JobID, 10), URL: r.URL, Title: r.Title, Company: r.Company}
+		},
+		func(r vietnamworksRow) any { return r.JobID },
+		v.detail)
 }
 
 // listing reads every search page and returns the postings worth hydrating, one per id. The
@@ -358,7 +335,7 @@ func (r vietnamworksRow) job(description string) Job {
 		Location:            distinctJoin(append(cities, "Vietnam"), ", ", func(s string) string { return s }),
 		Description:         description,
 		PostedAt:            NotFuture(parseRFC3339(r.ApprovedOn)),
-		ApplicationDeadline: vietnamworksDeadline(r.ExpiredOn),
+		ApplicationDeadline: glintsDeadline(r.ExpiredOn),
 		Countries:           countryFromCode("VN"),
 		IsTechHint:          r.Group.ID == vietnamworksITGroup,
 	}
@@ -376,18 +353,4 @@ func (r vietnamworksRow) job(description string) Job {
 		job.SalaryCurrency, job.SalaryPeriod = r.SalaryCurr, "month"
 	}
 	return job
-}
-
-// vietnamworksDeadline reads the posting's expiry as the calendar day the site states it in
-// (Vietnam time, 23:59:59), as a UTC day. It is not passed through NotFuture, which is for a
-// posted_at and would drop every deadline more than two days away.
-func vietnamworksDeadline(s string) *time.Time {
-	if len(s) < len("2006-01-02") {
-		return nil
-	}
-	t, err := time.Parse("2006-01-02", s[:len("2006-01-02")])
-	if err != nil {
-		return nil
-	}
-	return &t
 }

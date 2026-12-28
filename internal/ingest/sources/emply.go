@@ -183,10 +183,7 @@ func emplyJob(host, company string, v emplyVacancy) (Job, bool) {
 		return Job{}, false
 	}
 	tr := v.translation()
-	title := strings.Join(strings.Fields(tr.Title), " ")
-	if title == "" {
-		title = strings.Join(strings.Fields(v.Title), " ")
-	}
+	title := firstNonEmpty(strings.Join(strings.Fields(tr.Title), " "), strings.Join(strings.Fields(v.Title), " "))
 	if title == "" {
 		return Job{}, false
 	}
@@ -194,10 +191,7 @@ func emplyJob(host, company string, v emplyVacancy) (Job, bool) {
 	if jobURL == "" {
 		// The ad page is keyed by the short id alone (any slug resolves); the trailing
 		// language segment opens the page in the language that was read.
-		slug := v.TitleAsURL
-		if slug == "" {
-			slug = "ad"
-		}
+		slug := firstNonEmpty(v.TitleAsURL, "ad")
 		jobURL = "https://" + host + "/ad/" + url.PathEscape(slug) + "/" + url.PathEscape(v.ShortID)
 		if lang, _, _ := strings.Cut(tr.LanguageKey, "-"); lang != "" {
 			jobURL += "/" + strings.ToLower(lang)

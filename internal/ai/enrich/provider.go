@@ -27,7 +27,7 @@ type JobInput struct {
 }
 
 // GeoPinned reports whether the dictionary resolved a country, or a region other than
-// "global". Mirrors jobview.geoPinned; duplicated because the two layers are independent.
+// "global".
 func GeoPinned(countries, regions []string) bool {
 	if len(countries) > 0 {
 		return true

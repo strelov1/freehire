@@ -19,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/application/agentview"
 	"github.com/strelov1/freehire/internal/application/jobtracking"
@@ -46,7 +47,7 @@ func TestMCPAuthenticatedEndpoint(t *testing.T) {
 func testMCPEndToEnd(t *testing.T, endpoint string) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "mcp-account-1@example.test")
+	userID := testdb.VerifiedUser(t, pool, "mcp-account-1@example.test")
 	seedOAuthTestClient(t, queries, "client-mcp-1", []string{"http://127.0.0.1:9999/callback"})
 
 	version, err := queries.GetUserTokenVersion(context.Background(), userID)
@@ -216,7 +217,7 @@ func testMCPByAPIKey(t *testing.T, endpoint string) {
 	ctx := context.Background()
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "mcp-account-key@example.test")
+	userID := testdb.VerifiedUser(t, pool, "mcp-account-key@example.test")
 	if err := queries.SetUserEmailVerified(ctx, userID); err != nil {
 		t.Fatalf("SetUserEmailVerified: %v", err)
 	}

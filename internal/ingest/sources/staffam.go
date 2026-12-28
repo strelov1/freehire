@@ -46,7 +46,7 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 
 	paths := make(map[string]struct{})
 	walk(root, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && n.Data == "a" && hasClass(n, "jc-cover") {
+		if n.Type == html.ElementNode && n.Data == "a" && HasClass(n, "jc-cover") {
 			path := Attr(n, "href")
 			if staffAMPostingPath.MatchString(path) {
 				paths[path] = struct{}{}

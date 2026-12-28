@@ -56,7 +56,7 @@ func (h *searchHandlers) AgentSearchJobs(ctx context.Context, _ apigen.AgentSear
 	meta := apigen.AgentJobSearchMeta{
 		Total: res.Total, Limit: int64(out.limit), Offset: int64(out.offset),
 		IgnoredParams: contractIgnoredParams(ignored),
-		IgnoredValues: contractIgnoredValues(ignoredJobValues(vals)),
+		IgnoredValues: contractIgnoredValues(search.IgnoredValues(vals)),
 	}
 	if res.TotalIsLowerBound {
 		meta.TotalIsLowerBound = apigen.NewOptBool(true)

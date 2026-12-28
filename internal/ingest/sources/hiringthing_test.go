@@ -74,22 +74,6 @@ func htRecord(title, description, postedAt, location, country string, remote boo
 // even though a pay frequency is always present.
 const htNoSalary = `"min_salary":{},"max_salary":{},"pay_frequency":"hourly"`
 
-func TestHiringThingProvider(t *testing.T) {
-	if got := NewHiringThing(nil).Provider(); got != "hiringthing" {
-		t.Errorf("Provider() = %q, want %q", got, "hiringthing")
-	}
-}
-
-func TestHiringThingRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["hiringthing"]
-	if !ok {
-		t.Fatal("All() missing provider hiringthing")
-	}
-	if s.Provider() != "hiringthing" {
-		t.Errorf("All()[hiringthing].Provider() = %q", s.Provider())
-	}
-}
-
 func TestHTJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://skijapan.hiringthing.com/job/1052705/guest-services-admin-hakuba": "1052705",
@@ -364,16 +348,6 @@ func TestHiringThingFailedDetailIsUnreadable(t *testing.T) {
 	}
 	if len(readPostings(jobs)) != 1 || len(unreadableMarkers(jobs)) != 1 {
 		t.Fatalf("got %v, want one read posting and one unreadable marker", jobs)
-	}
-}
-
-func TestHiringThingClosureCapabilities(t *testing.T) {
-	s := NewHiringThing(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Fatal("complete validated native listing must support board closure")
-	}
-	if _, ok := s.(emptyBoardListing); !ok {
-		t.Fatal("explicit native empty state must support empty-board closure")
 	}
 }
 

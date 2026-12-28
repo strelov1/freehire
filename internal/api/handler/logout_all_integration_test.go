@@ -17,6 +17,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // logoutAllApp mounts the revocation endpoint plus one protected probe, both against the
@@ -47,11 +48,7 @@ func TestLogoutAllRevokesEverySession(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('logoutall@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "logoutall@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}

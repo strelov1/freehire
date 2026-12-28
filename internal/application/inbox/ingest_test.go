@@ -36,7 +36,7 @@ func TestIngestRules(t *testing.T) {
 
 	t.Run("a good batch reaches the writer once", func(t *testing.T) {
 		w := &fakeIngester{result: inbox.IngestResult{Inserted: 2}}
-		svc := inbox.New(nil, nil, inbox.WithIngester(w))
+		svc := inbox.New(nil, nil, w)
 
 		got, err := svc.Ingest(ctx, 42, []inbox.IncomingMessage{one("a"), one("b")})
 		if err != nil {
@@ -52,7 +52,7 @@ func TestIngestRules(t *testing.T) {
 
 	t.Run("an empty batch is refused", func(t *testing.T) {
 		w := &fakeIngester{}
-		svc := inbox.New(nil, nil, inbox.WithIngester(w))
+		svc := inbox.New(nil, nil, w)
 
 		var refused *inbox.BatchError
 		if _, err := svc.Ingest(ctx, 42, nil); !errors.As(err, &refused) {
@@ -70,7 +70,7 @@ func TestIngestRules(t *testing.T) {
 			msgs[i] = one(strings.Repeat("x", i+1))
 		}
 		w := &fakeIngester{}
-		svc := inbox.New(nil, nil, inbox.WithIngester(w))
+		svc := inbox.New(nil, nil, w)
 
 		var refused *inbox.BatchError
 		if _, err := svc.Ingest(ctx, 42, msgs); !errors.As(err, &refused) {
@@ -86,7 +86,7 @@ func TestIngestRules(t *testing.T) {
 		for i := range msgs {
 			msgs[i] = one(strings.Repeat("x", i+1))
 		}
-		svc := inbox.New(nil, nil, inbox.WithIngester(&fakeIngester{}))
+		svc := inbox.New(nil, nil, &fakeIngester{})
 		if _, err := svc.Ingest(ctx, 42, msgs); err != nil {
 			t.Fatalf("a batch AT the ceiling must be accepted: %v", err)
 		}
@@ -96,7 +96,7 @@ func TestIngestRules(t *testing.T) {
 		// The bad message is LAST on purpose: validation runs before any write, so the
 		// earlier ones cannot be stored under a refusal.
 		w := &fakeIngester{}
-		svc := inbox.New(nil, nil, inbox.WithIngester(w))
+		svc := inbox.New(nil, nil, w)
 
 		var refused *inbox.BatchError
 		_, err := svc.Ingest(ctx, 42, []inbox.IncomingMessage{one("a"), {Subject: "no id"}})
@@ -108,13 +108,6 @@ func TestIngestRules(t *testing.T) {
 		}
 		if len(w.batches) != 0 {
 			t.Error("the good message must not be stored when a later one is invalid")
-		}
-	})
-
-	t.Run("no writer wired reports itself unavailable", func(t *testing.T) {
-		svc := inbox.New(nil, nil)
-		if _, err := svc.Ingest(ctx, 42, []inbox.IncomingMessage{one("a")}); !errors.Is(err, inbox.ErrUnavailable) {
-			t.Errorf("err = %v, want ErrUnavailable", err)
 		}
 	})
 }

@@ -232,9 +232,7 @@ func TestRenamePlaceholderBoardJobsSurvivesAnInFlightClaim(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("RenamePlaceholderBoardJobs: %v", err)
 	}
-	if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed[0].ID}); err != nil {
-		t.Fatal(err)
-	}
+	completeSearchEntry(t, q, claimed[0].ID, job.ID)
 	var n int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM search_outbox WHERE job_id = $1", job.ID).Scan(&n); err != nil {
 		t.Fatal(err)

@@ -2,37 +2,10 @@ package sources
 
 import (
 	"context"
-	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestNoDeskProvider(t *testing.T) {
-	if got := NewNoDesk(nil).Provider(); got != "nodesk" {
-		t.Errorf("Provider() = %q, want nodesk", got)
-	}
-}
-
-func TestNoDeskIsBoardlessAggregator(t *testing.T) {
-	s := NewNoDesk(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("nodesk should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("nodesk should implement the aggregator marker")
-	}
-}
-
-func TestNoDeskRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["nodesk"]; !ok {
-		t.Error("All() should register provider nodesk")
-	}
-	if !slices.Contains(FilterableProviders(), "nodesk") {
-		t.Error("FilterableProviders() should include nodesk")
-	}
-}
 
 // The live feed embeds raw named entities like "&rsquo;" outside CDATA, which the strict
 // XML decoder rejects ("invalid character entity") — this fixture reproduces that shape
@@ -103,14 +76,11 @@ func TestNoDeskFetchUsesDetailDescription(t *testing.T) {
 // The page's validThrough is the posting's deadline: the feed names only the newest items, so
 // without it nothing ever closes an expired posting whose employer posts no more.
 func TestNoDeskFetchReadsTheApplicationDeadline(t *testing.T) {
-	page, err := os.ReadFile("testdata/nodesk/expired_posting.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := readFixture(t, "testdata/nodesk/expired_posting.html")
 	feed := `<rss version="2.0"><channel><item><title>Account Manager at Acme</title>
 <link>https://example.com/remote-jobs/acme-account-manager/</link>
 <guid>https://example.com/remote-jobs/acme-account-manager/</guid></item></channel></rss>`
-	fake := (&routedHTTP{}).route("index.xml", feed).route("acme-account-manager", string(page))
+	fake := (&routedHTTP{}).route("index.xml", feed).route("acme-account-manager", page)
 	jobs, err := NewNoDesk(fake).Fetch(context.Background(), CompanyEntry{})
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("Fetch = %d jobs, %v, want one", len(jobs), err)

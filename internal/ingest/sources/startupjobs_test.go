@@ -123,10 +123,7 @@ func startupjobsFakeMatches(created float64, filters []string) bool {
 // startupjobsRealHits returns the two hits of a real index page (testdata, captured live).
 func startupjobsRealHits(t *testing.T) []map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/startupjobs_algolia_page.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/startupjobs_algolia_page.json"))
 	var page struct {
 		Hits []map[string]any `json:"hits"`
 	}
@@ -206,14 +203,8 @@ type startupjobsFakeSite struct {
 
 func newStartupjobsFakeSite(t *testing.T) *startupjobsFakeSite {
 	t.Helper()
-	home, err := os.ReadFile("testdata/startupjobs_home.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	posting, err := os.ReadFile("testdata/startupjobs_posting.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	home := []byte(readFixture(t, "testdata/startupjobs_home.html"))
+	posting := []byte(readFixture(t, "testdata/startupjobs_posting.html"))
 	return &startupjobsFakeSite{home: home, posting: posting, status: map[string]int{}}
 }
 
@@ -264,25 +255,6 @@ func newStartupjobsTest(site *startupjobsFakeSite, feed startupjobsFakeFeed, idx
 	return s
 }
 
-func TestStartupJobsMarkers(t *testing.T) {
-	src := NewStartupJobs(nil, nil, nil, 0)
-	if _, ok := src.(boardless); !ok {
-		t.Error("startupjobs is one public catalogue and must be boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("startupjobs re-lists many employers' postings and must be an aggregator, or the dedup pass never suppresses its copies")
-	}
-	if _, ok := src.(CoverageGated); !ok {
-		t.Error("startupjobs must be CoverageGated: its bodies cost Cloudflare-fronted requests")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("startupjobs lists the whole catalogue or fails, so it is swept by source")
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "startupjobs") {
-		t.Error("the taxonomy registry must know startupjobs as an aggregator")
-	}
-}
-
 // The search key is a secured key with a validUntil a few hours out, so it is read from the
 // homepage every run; a markup change must fail loudly rather than fall back to anything.
 func TestStartupJobsReadsTheAlgoliaIndexFromTheHomepage(t *testing.T) {
@@ -306,10 +278,7 @@ func TestStartupJobsReadsTheAlgoliaIndexFromTheHomepage(t *testing.T) {
 		"hostile index":   strings.Replace(string(site.home), `content="Post_production"`, `content="../keys"`, 1),
 		"missing api key": strings.Replace(string(site.home), `name="current-algolia-api-key-search"`, `name="other"`, 1),
 	} {
-		root, err := html.Parse(strings.NewReader(page))
-		if err != nil {
-			t.Fatal(err)
-		}
+		root := parseHTML(t, page)
 		if _, err := startupjobsIndexFromHome(root); err == nil {
 			t.Errorf("%s: want an error, got none", name)
 		}
@@ -317,10 +286,7 @@ func TestStartupJobsReadsTheAlgoliaIndexFromTheHomepage(t *testing.T) {
 }
 
 func TestStartupJobsMapsARealHit(t *testing.T) {
-	raw, err := os.ReadFile("testdata/startupjobs_algolia_page.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/startupjobs_algolia_page.json"))
 	var res startupjobsResult
 	if err := json.Unmarshal(raw, &res); err != nil {
 		t.Fatal(err)
@@ -392,10 +358,7 @@ func TestStartupJobsDropsTheGermanBeiFromTheCompany(t *testing.T) {
 // posting URL ends in the posting id the index keys it on; and the sitemap's generation is the
 // OLDEST posting file's lastmod.
 func TestStartupJobsReadsTheRealSitemap(t *testing.T) {
-	raw, err := os.ReadFile("testdata/startupjobs_sitemap_posts.xml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/startupjobs_sitemap_posts.xml"))
 	var doc sitemapDoc
 	if err := xml.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)

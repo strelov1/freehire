@@ -13,7 +13,7 @@ func TestToText_StripsTags(t *testing.T) {
 	if containsAngle(got) {
 		t.Errorf("ToText left HTML tags: %q", got)
 	}
-	if !contains(got, "Hello") || !contains(got, "world") {
+	if !strings.Contains(got, "Hello") || !strings.Contains(got, "world") {
 		t.Errorf("ToText dropped content: %q", got)
 	}
 }
@@ -66,11 +66,11 @@ func TestToTextFull_PreservesContentBeyondRequestLimit(t *testing.T) {
 
 func TestToMarkdown_PreservesListStructure(t *testing.T) {
 	got := ToMarkdown("<ul><li>first</li><li>second</li></ul>")
-	if !contains(got, "first") || !contains(got, "second") {
+	if !strings.Contains(got, "first") || !strings.Contains(got, "second") {
 		t.Errorf("ToMarkdown dropped content: %q", got)
 	}
 	// A Markdown list marker for at least one item.
-	if !contains(got, "- first") && !contains(got, "* first") {
+	if !strings.Contains(got, "- first") && !strings.Contains(got, "* first") {
 		t.Errorf("ToMarkdown did not render a list marker: %q", got)
 	}
 	if containsAngle(got) {
@@ -105,16 +105,7 @@ func TestResultCache_EvictsLeastRecentlyUsedOverCapacity(t *testing.T) {
 	}
 }
 
-func containsAngle(s string) bool { return contains(s, "<") || contains(s, ">") }
-
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
-}
+func containsAngle(s string) bool { return strings.Contains(s, "<") || strings.Contains(s, ">") }
 
 func TestToTextFullDecodesEntitiesWithoutMarkup(t *testing.T) {
 	if got := ToTextFull("Canada &amp; US&#10;Benefits"); got != "Canada & US\nBenefits" {

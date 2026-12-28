@@ -11,16 +11,12 @@ import (
 	"github.com/strelov1/freehire/internal/platform/pgerr"
 )
 
-// Compile-time proof that QueriesRepository satisfies both the persistence contract and the
-// job-close seam.
-var (
-	_ Repository = (*QueriesRepository)(nil)
-	_ JobCloser  = (*QueriesRepository)(nil)
-)
+// Compile-time proof that QueriesRepository satisfies the persistence contract.
+var _ Repository = (*QueriesRepository)(nil)
 
-// QueriesRepository adapts *db.Queries to the Repository and JobCloser, mapping unique
-// violation on create to ErrDuplicateOpen, no row on get to not found, and no row on a
-// status-scoped mark to ErrAlreadyDecided.
+// QueriesRepository adapts *db.Queries to the Repository, mapping unique violation on
+// create to ErrDuplicateOpen, no row on get to not found, and no row on a status-scoped
+// mark to ErrAlreadyDecided. It also has the Close half of JobCloser.
 type QueriesRepository struct {
 	q *db.Queries
 }
@@ -93,7 +89,8 @@ func (r *QueriesRepository) ListPending(ctx context.Context) ([]ReportDetail, er
 // MarkResolved marks a pending report resolved, storing the note as the review reason.
 // The query is scoped to status='pending', so a concurrent second decision gets ErrAlreadyDecided.
 func (r *QueriesRepository) MarkResolved(ctx context.Context, id, reviewedBy int64, note string) (Report, error) {
-	rep, err := r.q.MarkReportResolved(ctx, db.MarkReportResolvedParams{
+	rep, err := r.q.MarkReportDecided(ctx, db.MarkReportDecidedParams{
+		Status:       "resolved",
 		ID:           id,
 		ReviewedBy:   reviewedBy,
 		ReviewReason: note,
@@ -109,7 +106,8 @@ func (r *QueriesRepository) MarkResolved(ctx context.Context, id, reviewedBy int
 
 // MarkDismissed marks a pending report dismissed (see MarkResolved for the status scope).
 func (r *QueriesRepository) MarkDismissed(ctx context.Context, id, reviewedBy int64, reviewReason string) (Report, error) {
-	rep, err := r.q.MarkReportDismissed(ctx, db.MarkReportDismissedParams{
+	rep, err := r.q.MarkReportDecided(ctx, db.MarkReportDecidedParams{
+		Status:       "dismissed",
 		ID:           id,
 		ReviewedBy:   reviewedBy,
 		ReviewReason: reviewReason,

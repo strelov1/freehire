@@ -20,7 +20,6 @@ import (
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/cv"
 	"github.com/strelov1/freehire/internal/candidate/cvedit"
-	"github.com/strelov1/freehire/internal/candidate/matchanalysis"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/job/jobview"
@@ -52,7 +51,7 @@ func (h *cvHandlers) TailorCV(ctx context.Context, req *apigen.CvTailorRequest) 
 	if err := jobVisibleToCaller(job, userID, true); err != nil {
 		return nil, err
 	}
-	analysis := h.optionalAnalysis(ctx, userID, job.ID)
+	analysis, _ := h.fit.Optional(ctx, userID, job.ID)
 	// Attach the hard-constraint blockers + score ceiling to the analysis the tailoring
 	// agent receives, so its Action strings ("do not claim X unless true") guard the
 	// tailored output against fabricating a credential/degree/authorization.
@@ -382,13 +381,6 @@ func (h *cvHandlers) GetCVTailorContext(ctx context.Context, params apigen.GetCV
 		return nil, err
 	}
 	return &apigen.GetCVTailorContextOK{Data: raw}, nil
-}
-
-// optionalAnalysis loads the cached fit analysis for (user, job), or nil when none is
-// cached or the blob is unreadable.
-func (h *cvHandlers) optionalAnalysis(ctx context.Context, userID, jobID int64) *matchanalysis.Analysis {
-	analysis, _ := h.fit.Optional(ctx, userID, jobID)
-	return analysis
 }
 
 // postingRequirements is what a posting asks for, in its own words: the model's enrichment

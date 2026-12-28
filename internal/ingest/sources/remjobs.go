@@ -27,7 +27,7 @@ func (remJobs) SweepGrace() time.Duration { return 14 * 24 * time.Hour }
 
 func (s remJobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	var jobs []Job
-	seen := make(map[string]bool)
+	listed := make(map[string]int) // the posting's index in jobs
 	for _, path := range []string{
 		"/jobs/remote",
 		"/jobs/remote/worldwide",
@@ -42,13 +42,15 @@ func (s remJobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 			return nil, fmt.Errorf("remjobs %s: %w", path, err)
 		}
 		page := parseRemJobs(root)
-		if len(page) == 0 {
-			return nil, fmt.Errorf("remjobs %s: no public vacancy cards", path)
+		if !slices.ContainsFunc(page, func(job Job) bool { return !job.Unreadable }) {
+			return nil, fmt.Errorf("remjobs %s: no readable vacancy cards", path)
 		}
 		for _, job := range page {
-			if !seen[job.ExternalID] {
+			if i, ok := listed[job.ExternalID]; !ok {
+				listed[job.ExternalID] = len(jobs)
 				jobs = append(jobs, job)
-				seen[job.ExternalID] = true
+			} else if jobs[i].Unreadable {
+				jobs[i] = job // the hubs overlap, and this one may show the card whole
 			}
 		}
 	}
@@ -69,9 +71,12 @@ func parseRemJobs(root *xhtml.Node) []Job {
 	return jobs
 }
 
+// parseRemJobsCard reads one vacancy card. One without a title, a company or a place is reported
+// unreadable, so a changed card layout fails the crawl instead of storing postings nobody finds by
+// country, and does not close the postings it still names.
 func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
-	var heading, link, location *xhtml.Node
-	var company string
+	var heading, link *xhtml.Node
+	var company, place string
 	var labels []string
 	var postedAt *time.Time
 	kit.Walk(card, func(node *xhtml.Node) bool {
@@ -86,8 +91,8 @@ func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
 				link = node
 			}
 		case "p":
-			if link != nil && company == "" {
-				company = kit.TextContent(node)
+			if link != nil && company == "" && node.FirstChild != nil {
+				company = kit.TextContent(node.FirstChild) // the industry may follow
 			}
 		case "span":
 			if slices.Contains(strings.Fields(kit.Attr(node, "class")), "bg-chip") {
@@ -96,33 +101,29 @@ func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
 				}
 			}
 		case "time":
-			if link != nil && node.Parent != nil {
+			if link != nil && node.Parent != nil && node.Parent.PrevSibling != nil {
 				postedAt = NotFuture(parseRFC3339OrDate(kit.Attr(node, "datetime")))
-				location = node.Parent
+				place = strings.TrimSpace(kit.Attr(node.Parent.PrevSibling, "title"))
 			}
 		}
 		return true
 	})
-	if link == nil || location == nil || company == "" {
+	if link == nil {
 		return Job{}, false
-	}
-	title := kit.TextContent(link)
-	if title == "" {
-		return Job{}, false
-	}
-	var place strings.Builder
-	for node := location.FirstChild; node != nil && node.Type == xhtml.TextNode; node = node.NextSibling {
-		place.WriteString(node.Data)
 	}
 	path := kit.Attr(link, "href")
-	workLocation := strings.TrimSpace(place.String())
-	preview := strings.Join(append([]string{title + " at " + company, workLocation}, labels...), " · ")
+	externalID := firstSubmatch(remJobsPostingPath, path)
+	title := kit.TextContent(link)
+	if title == "" || company == "" || place == "" {
+		return unreadableDetail(externalID, remJobsOrigin+path, company), true
+	}
+	preview := strings.Join(append([]string{title + " at " + company, place}, labels...), " · ")
 	return Job{
-		ExternalID:  firstSubmatch(remJobsPostingPath, path),
+		ExternalID:  externalID,
 		URL:         remJobsOrigin + path,
 		Title:       title,
 		Company:     company,
-		Location:    workLocation,
+		Location:    place,
 		Description: "<p>" + html.EscapeString(preview) + "</p>",
 		Remote:      true,
 		WorkMode:    "remote",

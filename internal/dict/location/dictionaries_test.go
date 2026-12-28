@@ -14,13 +14,15 @@ import (
 // letters). It guards against a future dictionary edit introducing a region the
 // search facet would expose but the enrichment path would Sanitize away.
 func TestDictionariesStayInVocabulary(t *testing.T) {
-	for region, codes := range regionCountries {
-		if !slices.Contains(vocab.RegionValues, region) {
-			t.Errorf("regionCountries key %q is not in vocab.RegionValues", region)
-		}
-		for _, code := range codes {
-			if !isAlpha2(code) {
-				t.Errorf("regionCountries[%q] has non-alpha2 country code %q", region, code)
+	for _, table := range []map[string][]string{regionCountries, nameOnlyCountries} {
+		for region, codes := range table {
+			if !slices.Contains(vocab.RegionValues, region) {
+				t.Errorf("region key %q is not in vocab.RegionValues", region)
+			}
+			for _, code := range codes {
+				if !isAlpha2(code) {
+					t.Errorf("region %q has non-alpha2 country code %q", region, code)
+				}
 			}
 		}
 	}

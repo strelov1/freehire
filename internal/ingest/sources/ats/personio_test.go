@@ -10,12 +10,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestPersonioProvider(t *testing.T) {
-	if got := NewPersonio(nil).Provider(); got != "personio" {
-		t.Errorf("Provider() = %q, want %q", got, "personio")
-	}
-}
-
 func TestPersonioFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {

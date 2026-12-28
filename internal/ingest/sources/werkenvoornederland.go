@@ -21,14 +21,9 @@ import (
 // The posting set is one sitemap, which names only each posting's URL, so every fact is bought
 // with the posting page: the adapter hydrates only the postings the catalogue lacks.
 type werkenVoorNederland struct {
-	http         werkenVoorNederlandHTTP
+	http         sitemapBoardHTTP
 	limiter      waiter
 	maxNewPerRun int
-}
-
-type werkenVoorNederlandHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const wvnSitemapURL = "https://www.werkenvoornederland.nl/sitemap-vacatures.xml"
@@ -45,7 +40,7 @@ const wvnDetailWorkers = 2
 const wvnMaxNewPerRun = 1200
 
 // NewWerkenVoorNederland builds the adapter over the given client.
-func NewWerkenVoorNederland(c werkenVoorNederlandHTTP) Source {
+func NewWerkenVoorNederland(c sitemapBoardHTTP) Source {
 	return werkenVoorNederland{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(wvnRequestInterval), 1),

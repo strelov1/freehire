@@ -1,10 +1,8 @@
 package llm
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"sync"
 
@@ -202,32 +200,20 @@ func (t *schemaInjector) RoundTrip(req *http.Request) (*http.Response, error) {
 		return next.RoundTrip(req)
 	}
 
-	// A RoundTripper must close the request body on every path.
-	defer req.Body.Close()
-
-	body, err := io.ReadAll(req.Body)
-	if err != nil {
-		return nil, fmt.Errorf("llm: read request body: %w", err)
-	}
-
-	patched, err := withResponseFormat(body, t.format)
-	if err != nil {
-		return nil, err
-	}
-
-	clone := req.Clone(req.Context())
-	clone.Body = io.NopCloser(bytes.NewReader(patched))
-	clone.ContentLength = int64(len(patched))
-	clone.GetBody = func() (io.ReadCloser, error) {
-		return io.NopCloser(bytes.NewReader(patched)), nil
-	}
-
-	return next.RoundTrip(clone)
+	return sendPatched(next, req, func(body []byte) (json.RawMessage, error) {
+		return withResponseFormat(body, t.format)
+	})
 }
 
 // withResponseFormat replaces the response_format member of a chat request, leaving the rest
 // as written. A body that is not a JSON object is returned unchanged.
 func withResponseFormat(body, format json.RawMessage) (json.RawMessage, error) {
+	return withMember(body, "response_format", format)
+}
+
+// withMember sets one member of a JSON object body. A body that is not a JSON object is
+// returned unchanged.
+func withMember(body json.RawMessage, name string, value json.RawMessage) (json.RawMessage, error) {
 	fields := map[string]json.RawMessage{}
 	if err := json.Unmarshal(body, &fields); err != nil {
 		return body, nil //nolint:nilerr // not a JSON object: not ours to rewrite
@@ -237,7 +223,7 @@ func withResponseFormat(body, format json.RawMessage) (json.RawMessage, error) {
 		return body, nil
 	}
 
-	fields["response_format"] = format
+	fields[name] = value
 
 	patched, err := json.Marshal(fields)
 	if err != nil {

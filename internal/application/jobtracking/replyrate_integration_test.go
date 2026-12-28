@@ -26,9 +26,7 @@ func applyObservably(t *testing.T, pool *pgxpool.Pool, q *db.Queries, userID int
 	ctx := context.Background()
 	if userID == 0 {
 		email := slug + "@example.test"
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&userID); err != nil {
-			t.Fatalf("seed user: %v", err)
-		}
+		userID = testdb.User(t, pool, email)
 		if _, err := pool.Exec(ctx, `INSERT INTO gmail_connections (user_id, email, refresh_token_enc, status)
 			VALUES ($1, $2, 'enc', 'connected')`, userID, email); err != nil {
 			t.Fatalf("connect mailbox: %v", err)

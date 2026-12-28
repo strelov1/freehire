@@ -20,13 +20,7 @@ import (
 // from the page's vacancy__item blocks. That request per posting makes the adapter a
 // HydratingSource.
 type lesta struct {
-	http lestaHTTP
-}
-
-// lestaHTTP is the transport lesta needs: a JSON listing plus HTML vacancy pages.
-type lestaHTTP interface {
-	JSONGetter
-	HTMLGetter
+	http HTMLJSONGetter
 }
 
 const (
@@ -37,7 +31,7 @@ const (
 )
 
 // NewLesta builds the Lesta Games adapter over the given HTTP client.
-func NewLesta(c lestaHTTP) Source { return lesta{http: c} }
+func NewLesta(c HTMLJSONGetter) Source { return lesta{http: c} }
 
 func (lesta) Provider() string { return "lesta" }
 

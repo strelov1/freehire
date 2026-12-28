@@ -36,33 +36,6 @@ func TestEveryStageBelongsToExactlyOneGroup(t *testing.T) {
 	}
 }
 
-// GroupOf is what every surface calls instead of restating the membership. An unknown stage
-// reports no group rather than a plausible one: a card the catalogue cannot place belongs
-// nowhere, and guessing `applied` would file it under "waiting for a reply" — a claim about an
-// employer we have no basis for.
-func TestGroupOf(t *testing.T) {
-	tests := []struct {
-		stage Stage
-		want  string
-	}{
-		{"applied", "applied"},
-		{"screening", "applied"},
-		{"responded", "applied"},
-		{"interview", "interview"},
-		{"offer", "offer"},
-		{"accepted", "closed"},
-		{"rejected", "closed"},
-		{"withdrawn", "closed"},
-		{"definitely-not-a-stage", ""},
-		{"", ""},
-	}
-	for _, tt := range tests {
-		if got := GroupOf(tt.stage); got != tt.want {
-			t.Errorf("GroupOf(%q) = %q, want %q", tt.stage, got, tt.want)
-		}
-	}
-}
-
 // Every stage needs the one text a person reads for it. A stage without a label would reach the
 // board as a raw identifier — `withdrawn` where `Withdrawn` belongs — so the table is checked
 // for completeness rather than trusted.

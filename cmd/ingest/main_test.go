@@ -79,6 +79,7 @@ func defaultSeenPolicy() seenPolicy {
 	return seenPolicy{
 		hydrationWindow: pipeline.HydrationRetryWindow,
 		bodies:          sweeppolicy.BodyRefresh{Slices: 1, Slot: sweeppolicy.BodyRefreshDisabledSlot},
+		expired:         sweeppolicy.ExpiredReread(time.Now()),
 	}
 }
 

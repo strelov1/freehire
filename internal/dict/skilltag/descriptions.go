@@ -22,16 +22,12 @@ var descriptionsTSV string
 
 var descriptions = mustLoadDescriptions(descriptionsTSV)
 
-// Description is the curated sentence for a canonical skill, or "" when no wave has described it
-// yet or the slug is not a skill. Both answer alike on purpose: surfaces render a described skill
-// differently (tooltip, glossary page), so the absence must be a testable value, never a
-// placeholder that could reach a reader.
-func Description(canonical string) string {
-	return descriptions[canonical]
-}
-
 // Descriptions is every described canonical, for the catalog cmd/gen-contracts emits and the
 // glossary index. A copy: callers must not be able to edit the process-wide dictionary.
+//
+// A canonical no wave has described has no entry: surfaces render a described skill
+// differently (tooltip, glossary page), so the absence must be a testable value, never a
+// placeholder that could reach a reader.
 func Descriptions() map[string]string {
 	return maps.Clone(descriptions)
 }

@@ -2,7 +2,8 @@ package main
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -69,21 +70,10 @@ func (w *writeTally) summary() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	seen := map[string]bool{}
-	providers := make([]string, 0, len(w.total))
-	for p := range w.total {
-		seen[p] = true
-		providers = append(providers, p)
-	}
-	for _, m := range []map[string]int{w.fenced, w.blocked} {
-		for p := range m {
-			if !seen[p] {
-				seen[p] = true
-				providers = append(providers, p)
-			}
-		}
-	}
-	sort.Strings(providers)
+	providers := slices.AppendSeq(slices.Collect(maps.Keys(w.total)), maps.Keys(w.fenced))
+	providers = slices.AppendSeq(providers, maps.Keys(w.blocked))
+	slices.Sort(providers)
+	providers = slices.Compact(providers)
 
 	parts := make([]string, 0, len(providers))
 	for _, p := range providers {

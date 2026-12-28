@@ -225,6 +225,19 @@ WHERE closed_at IS NULL AND NOT is_private
 ORDER BY created_at DESC, id DESC
 LIMIT 1;
 
+-- name: CatalogueFiguresMeasuredAt :one
+-- When cmd/rollup-stats last published the figures every public page quotes. A day's size is
+-- recorded only after the snapshot is stored, so the newest measured day dates the snapshot, and
+-- unlike the snapshot itself (Redis, 7 days) it does not expire.
+--
+-- The run stays green when only that stage fails, so its exit code cannot report this: on
+-- 2026-12-22..24 the figures stood still for three days until a person looked.
+--
+-- NULL before the first measurement. Reconstructed days carry the time they were filled in.
+SELECT max(computed_at)::timestamptz AS measured_at
+FROM catalog_size_daily
+WHERE NOT reconstructed;
+
 -- name: NotifyBacklogMetrics :many
 -- The subscription-digest backlog, split by whether the subscription can be delivered at
 -- all: how many active subscriptions have something undelivered, and how old the oldest

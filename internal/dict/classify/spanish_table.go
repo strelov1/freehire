@@ -339,7 +339,6 @@ var spanishCategoryTable = []aliasEntry{
 	{"autoelevador", "logistics"},
 	{"maquinista clase d", "logistics"}, // the Chilean forklift licence
 	{"maquinista con clase d", "logistics"},
-	{"maquinista apilador", "logistics"},
 
 	// Retail.
 	{"dependiente", "retail"},

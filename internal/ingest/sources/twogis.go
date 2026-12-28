@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -111,18 +110,7 @@ type twogisPosting struct {
 // location joins each jobLocation place as "City, Country" (falling back to whichever part is
 // present), deduped and separated by "; ", so a job open in several cities lists them all.
 func (p twogisPosting) location() string {
-	var out []string
-	seen := make(map[string]struct{})
-	for _, pl := range p.JobLocation {
-		s := joinNonEmpty(pl.Address.AddressLocality, pl.Address.AddressCountry)
-		if s == "" {
-			continue
-		}
-		if _, dup := seen[s]; dup {
-			continue
-		}
-		seen[s] = struct{}{}
-		out = append(out, s)
-	}
-	return strings.Join(out, "; ")
+	return distinctJoin(p.JobLocation, "; ", func(pl schemaPlace) string {
+		return joinNonEmpty(pl.Address.AddressLocality, pl.Address.AddressCountry)
+	})
 }

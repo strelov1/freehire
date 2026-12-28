@@ -8,21 +8,6 @@ import (
 	"testing"
 )
 
-func TestBeehireProvider(t *testing.T) {
-	if got := NewBeehire(nil).Provider(); got != "beehire" {
-		t.Errorf("Provider() = %q, want beehire", got)
-	}
-}
-
-func TestBeehireRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["beehire"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include beehire")
-	}
-	if !EmptyBoardListingProviders(All(nil))["beehire"] {
-		t.Error("EmptyBoardListingProviders(All(nil)) should include beehire")
-	}
-}
-
 func TestBeehireFetchListsPostings(t *testing.T) {
 	fake := (&routedHTTP{}).route("/users/getPublicCampaigns/actemium", `{
 		"campaigns": [{

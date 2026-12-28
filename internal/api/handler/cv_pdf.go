@@ -31,7 +31,7 @@ func newOwnedCVPDF(queries *db.Queries, store *cv.Store, renderer cv.Renderer, p
 		store:    store,
 		renderer: renderer,
 		photos:   photos,
-		tracer: tracerlink.NewMinter(tracerlink.NewRepository(
+		tracer: tracerlink.NewMinter(tracerlink.RepositoryFunc(
 			func(ctx context.Context, cvID uuid.UUID, userID int64, token, sourcePath, destURL, destHash string) (string, error) {
 				return queries.UpsertTracerLink(ctx, db.UpsertTracerLinkParams{
 					CvID: cvID, UserID: userID, Token: token, SourcePath: sourcePath,

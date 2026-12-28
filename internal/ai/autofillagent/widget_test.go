@@ -3,6 +3,7 @@ package autofillagent_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/autofillagent"
@@ -152,7 +153,7 @@ func TestRunDrivesAWidgetTheProfileAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if !contains(rep.Filled, "Country") {
+	if !slices.Contains(rep.Filled, "Country") {
 		t.Fatalf("filled = %v, want the widget", rep.Filled)
 	}
 	// The widget was driven, not written at: the option list was read before a
@@ -186,10 +187,10 @@ func TestRunDoesNotCountAnUnverifiedWidgetWriteAsFilled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if contains(rep.Filled, "Country") {
+	if slices.Contains(rep.Filled, "Country") {
 		t.Fatal("a widget that committed the wrong value was reported as filled")
 	}
-	if !contains(rep.Deferred, "Country") {
+	if !slices.Contains(rep.Deferred, "Country") {
 		t.Fatalf("deferred = %v, want the widget whose write did not verify", rep.Deferred)
 	}
 }
@@ -212,7 +213,7 @@ func TestRunReportsAWidgetThatWillNotOpen(t *testing.T) {
 	if len(tools.selected) != 0 {
 		t.Fatalf("selected %v into a widget that never opened", tools.selected)
 	}
-	if !contains(rep.Deferred, "Country") {
+	if !slices.Contains(rep.Deferred, "Country") {
 		t.Fatalf("deferred = %v, want the undrivable widget", rep.Deferred)
 	}
 }
@@ -235,7 +236,7 @@ func TestRunLeavesAWidgetTheProfileDoesNotAnswer(t *testing.T) {
 		t.Fatalf("selected %v for a question the profile does not answer", tools.selected)
 	}
 	// Left for the user to answer, not reported as a widget we cannot drive.
-	if !contains(rep.Unmapped, "Do you require sponsorship?") {
+	if !slices.Contains(rep.Unmapped, "Do you require sponsorship?") {
 		t.Fatalf("unmapped = %v, want the unanswered question", rep.Unmapped)
 	}
 }
@@ -260,7 +261,7 @@ func TestRunDropsAChosenOptionThatTheProfileDoesNotSupport(t *testing.T) {
 	if len(tools.selected) != 0 {
 		t.Fatalf("selected %v, a claim the profile does not make", tools.selected)
 	}
-	if !contains(rep.Unmapped, "Visa status") {
+	if !slices.Contains(rep.Unmapped, "Visa status") {
 		t.Fatalf("unmapped = %v, want the ungrounded question", rep.Unmapped)
 	}
 }
@@ -287,7 +288,7 @@ func TestRunDoesNotGroundAShortOptionInAnUnrelatedProfileWord(t *testing.T) {
 	if len(tools.selected) != 0 {
 		t.Fatalf("selected %v — \"No\" is not answered by living in Norway", tools.selected)
 	}
-	if !contains(rep.Unmapped, "Are you authorized to work?") {
+	if !slices.Contains(rep.Unmapped, "Are you authorized to work?") {
 		t.Fatalf("unmapped = %v, want the question handed back", rep.Unmapped)
 	}
 }
@@ -311,7 +312,7 @@ func TestRunNeverSelectsAnOptionTheWidgetDoesNotOffer(t *testing.T) {
 	if len(tools.selected) != 0 {
 		t.Fatalf("selected %v, which the widget never offered", tools.selected)
 	}
-	if contains(rep.Filled, "Country") {
+	if slices.Contains(rep.Filled, "Country") {
 		t.Fatal("a widget nothing was written into was reported as filled")
 	}
 }
@@ -338,7 +339,7 @@ func TestRunLeavesWidgetsTheePlanDidNotTargetAlone(t *testing.T) {
 			t.Fatal("opened a widget the plan never targeted — 27 widgets would be 27 needless round trips")
 		}
 	}
-	if !contains(rep.Deferred, "Degree") && !contains(rep.Unmapped, "Degree") {
+	if !slices.Contains(rep.Deferred, "Degree") && !slices.Contains(rep.Unmapped, "Degree") {
 		t.Fatalf("Degree fell out of the report entirely: %+v", rep)
 	}
 }
@@ -390,13 +391,13 @@ func TestRunReturnsThePartialReportWhenAWidgetFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("Run succeeded despite the widget failure")
 	}
-	if !contains(rep.Filled, "Email") {
+	if !slices.Contains(rep.Filled, "Email") {
 		t.Errorf("Filled = %v, want the already-written Email field kept despite the later failure", rep.Filled)
 	}
-	if !contains(rep.Filled, "Country") {
+	if !slices.Contains(rep.Filled, "Country") {
 		t.Errorf("Filled = %v, want the widget driven before the failure kept", rep.Filled)
 	}
-	if contains(rep.Filled, "Degree") {
+	if slices.Contains(rep.Filled, "Degree") {
 		t.Errorf("Filled = %v, the widget whose tool call failed must not be reported as filled", rep.Filled)
 	}
 }

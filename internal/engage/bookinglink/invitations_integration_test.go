@@ -17,10 +17,8 @@ func TestBookingsQueueAnInvitationOnlyAfterCalendarOptIn(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Pool(t)
 	q := db.New(pool)
-	var userID, appID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('candidate@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	var appID int64
+	userID := testdb.User(t, pool, "candidate@example.test")
 	if err := pool.QueryRow(ctx, `INSERT INTO applications (user_id, company_slug, role_title, applied_at)
 		VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`, userID).Scan(&appID); err != nil {
 		t.Fatal(err)

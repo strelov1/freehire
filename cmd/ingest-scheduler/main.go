@@ -22,6 +22,15 @@ import (
 	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
+// Where a launched run finds its binary, working directory and environment. ingestBinary points
+// at the active blue/green release.
+const (
+	ingestBinary = "/opt/freehire/src/hire-current/ingest"
+	workingDir   = "/opt/freehire/src/hire-current"
+	envFile      = "/opt/freehire/.env"
+	runAs        = "freehire"
+)
+
 func main() {
 	worker.Main(run)
 }
@@ -50,14 +59,13 @@ func run() int {
 	defer release()
 
 	cfg := config.LoadIngestScheduler()
-	launcher := ingestsched.NewSystemdLauncher(cfg.IngestBinary, cfg.WorkingDir, cfg.EnvFile, cfg.RunAs)
+	launcher := ingestsched.NewSystemdLauncher(ingestBinary, workingDir, envFile, runAs)
 	launcher.Slice = cfg.Slice
 	scheduler := ingestsched.Scheduler{
 		Repo:     ingestsched.NewQueriesRepository(db.New(pool)),
 		Launcher: launcher,
 		Cap:      cfg.Cap,
 		HeavyCap: cfg.HeavyCap,
-		Grace:    cfg.Grace,
 		Apply:    cfg.Apply,
 		// The launched crawls are the `ingest` binary, so that job's switch decides.
 		Paused: func(ctx context.Context) bool {

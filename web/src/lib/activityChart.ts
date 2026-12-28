@@ -102,3 +102,22 @@ export function pickTickIndices(count: number): number[] {
   for (let i = 0; i < MAX_TICKS; i++) seen.add(Math.round(i * step));
   return [...seen].sort((a, b) => a - b);
 }
+
+/** Short axis label of a `YYYY-MM-DD` period, e.g. "Jun 1". */
+export function shortDate(period: string): string {
+  return new Date(period + 'T00:00:00Z').toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** Full tooltip date, e.g. "1 Jun 2026". */
+export function fullDate(period: string): string {
+  return new Date(period + 'T00:00:00Z').toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}

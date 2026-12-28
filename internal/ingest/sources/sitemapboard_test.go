@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/xml"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -31,10 +30,7 @@ func (f *sitemapBoardFake) read(url string) ([]byte, error) {
 	if !ok {
 		return nil, &StatusError{Method: "GET", Code: 404, URL: url}
 	}
-	b, err := os.ReadFile("testdata/" + f.dir + "/" + name)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/"+f.dir+"/"+name))
 	return b, nil
 }
 
@@ -111,10 +107,7 @@ func TestSitemapBoardPlacesReadsEachPlacesAddressShapeOnItsOwn(t *testing.T) {
 }
 
 func TestSitemapBoardPostingKeepsAPostingWhoseSalaryIsABareNumber(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<script type="application/ld+json">{"@type":"JobPosting","title":"Data Engineer","hiringOrganization":{"name":"Acme"},"baseSalary":150000}</script>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, `<script type="application/ld+json">{"@type":"JobPosting","title":"Data Engineer","hiringOrganization":{"name":"Acme"},"baseSalary":150000}</script>`)
 	var p sitemapBoardPosting
 	if !ldJobPosting(root, &p) || p.Title != "Data Engineer" {
 		t.Fatalf("posting with a numeric baseSalary was dropped: %+v", p)
@@ -125,10 +118,7 @@ func TestSitemapBoardPostingKeepsAPostingWhoseSalaryIsABareNumber(t *testing.T) 
 }
 
 func TestSitemapBoardPostingKeepsAPostingWhoseApplicantLocationIsABareString(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<script type="application/ld+json">{"@type":"JobPosting","title":"Data Engineer","hiringOrganization":{"name":"Acme"},"applicantLocationRequirements":"USA"}</script>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, `<script type="application/ld+json">{"@type":"JobPosting","title":"Data Engineer","hiringOrganization":{"name":"Acme"},"applicantLocationRequirements":"USA"}</script>`)
 	var p sitemapBoardPosting
 	if !ldJobPosting(root, &p) || p.Title != "Data Engineer" {
 		t.Fatalf("posting with a string applicantLocationRequirements was dropped: %+v", p)
@@ -142,10 +132,7 @@ func TestLDJobPostingKeepsNoFieldsFromARejectedBlock(t *testing.T) {
 		"no baseSalary":      `{"@type":"JobPosting","title":"Data Engineer"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			root, err := html.Parse(strings.NewReader(rejected + `<script type="application/ld+json">` + accepted + `</script>`))
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := parseHTML(t, rejected+`<script type="application/ld+json">`+accepted+`</script>`)
 			var p sitemapBoardPosting
 			if !ldJobPosting(root, &p) || p.Title != "Data Engineer" {
 				t.Fatalf("accepted block not decoded: %+v", p)

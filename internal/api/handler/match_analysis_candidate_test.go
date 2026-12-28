@@ -62,17 +62,11 @@ func TestCandidateProfileSurvivesAFailingBank(t *testing.T) {
 	}
 }
 
-// A handler with neither a bank nor the queries to build one has nothing to say. But the
-// nil FIELD alone must not mean that: a handler holding queries reaches the bank anyway,
-// because "not wired" and "this candidate has no experience" are different statements and
-// collapsing them would deny someone their fit analysis over an assembly detail.
+// A handler with neither a bank nor the queries to build one has nothing to say.
 func TestCandidateProfileWithNothingToReadFrom(t *testing.T) {
 	h := &matchHandlers{}
 
 	if got := h.candidateProfile(context.Background(), 7); len(got.Experience) != 0 {
 		t.Errorf("experience = %+v, want none when there is no bank and no queries", got.Experience)
-	}
-	if h.candidateBank() != nil {
-		t.Error("a handler with no queries produced a bank")
 	}
 }

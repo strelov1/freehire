@@ -21,23 +21,17 @@ import (
 // JobPosting markup, which stays on closed pages. The visible text cannot tell either: the page
 // ships BOTH the "Accepting Applications" and "Closed" spans and CSS picks one off that attribute.
 type onstrider struct {
-	http onstriderHTTP
+	http sitemapBoardHTTP
 	// referral is the Strider referral handle (ONSTRIDER_REFERRAL_HANDLE, see registry.go) that
 	// outbound links are attributed to. Empty means unattributed: URL stays the canonical page.
 	referral string
-}
-
-// onstriderHTTP is the transport onstrider needs: the XML sitemap plus HTML detail pages.
-type onstriderHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const onstriderSitemapURL = "https://www.onstrider.com/sitemap.xml"
 
 // NewOnstrider builds the onstrider adapter over the given HTTP client, attributing outbound
 // links to the given Strider referral handle (empty = unattributed, see onstrider.referral).
-func NewOnstrider(c onstriderHTTP, referral string) Source {
+func NewOnstrider(c sitemapBoardHTTP, referral string) Source {
 	if !onstriderReferralHandlePattern.MatchString(referral) {
 		referral = "" // absent or malformed: crawl unattributed rather than emit a broken link
 	}
@@ -50,21 +44,10 @@ func (onstrider) Provider() string { return "onstrider" }
 func (onstrider) Boardless() {}
 
 func (s onstrider) Fetch(ctx context.Context, ce CompanyEntry) ([]Job, error) {
-	var sitemap struct {
-		URLs []struct {
-			Loc string `xml:"loc"`
-		} `xml:"url"`
-	}
-	if err := s.http.GetXML(ctx, onstriderSitemapURL, &sitemap); err != nil {
-		return nil, fmt.Errorf("onstrider: sitemap: %w", err)
-	}
-
 	// The sitemap also carries blog, marketing, localized and preview duplicate URLs.
-	var urls []string
-	for _, u := range sitemap.URLs {
-		if onstriderVacancyURL(u.Loc) {
-			urls = append(urls, u.Loc)
-		}
+	urls, err := sitemapJobLocs(ctx, s.http, onstriderSitemapURL, onstriderVacancyURLPattern.FindString)
+	if err != nil {
+		return nil, fmt.Errorf("onstrider: sitemap: %w", err)
 	}
 
 	jobs := fetchDetails(urls, defaultDetailWorkers, func(u string) (Job, bool) {
@@ -107,7 +90,7 @@ func (s onstrider) detail(ctx context.Context, ce CompanyEntry, jobURL string) (
 		Description:    sanitizeHTML(p.Description),
 		Remote:         remote,
 		WorkMode:       workModeFromRemote(remote),
-		EmploymentType: schemaEmploymentType(p.firstEmploymentType()),
+		EmploymentType: schemaEmploymentType(schemaFirstEmploymentType(p.EmploymentType)),
 		PostedAt:       parseDate(p.DatePosted),
 	}, true
 }
@@ -115,9 +98,6 @@ func (s onstrider) detail(ctx context.Context, ce CompanyEntry, jobURL string) (
 // onstriderVacancyURLPattern matches https://www.onstrider.com/jobs/<slug>-<8hex>. Anchoring /jobs/
 // after the host excludes the /pt/, /en/ and preview duplicates; the 8-hex id excludes the listing root.
 var onstriderVacancyURLPattern = regexp.MustCompile(`^https?://www\.onstrider\.com/jobs/[a-z0-9-]+-[0-9a-f]{8}/?$`)
-
-// onstriderVacancyURL reports whether u is a canonical vacancy URL.
-func onstriderVacancyURL(u string) bool { return onstriderVacancyURLPattern.MatchString(u) }
 
 // onstriderPositionOpen reports whether the vacancy page states the position is still taking
 // applications, reading the hero's data-position-open attribute ("1" open, "0" closed). The
@@ -127,20 +107,14 @@ func onstriderVacancyURL(u string) bool { return onstriderVacancyURLPattern.Matc
 // admitting unknown-status vacancies fills the catalogue with dead links. Fetch fails the board
 // when none map, so a site-wide template change stops loudly.
 func onstriderPositionOpen(root *html.Node) bool {
-	open, done := false, false
+	open := ""
 	walk(root, func(n *html.Node) bool {
-		if done {
-			return false
+		if open == "" {
+			open = Attr(n, "data-position-open")
 		}
-		if n.Type == html.ElementNode {
-			if v := Attr(n, "data-position-open"); v != "" {
-				open, done = v == "1", true
-				return false
-			}
-		}
-		return true
+		return open == ""
 	})
-	return open
+	return open == "1"
 }
 
 // onstriderReferralHandlePattern is the shape a referral handle may take. It is interpolated into
@@ -149,17 +123,14 @@ var onstriderReferralHandlePattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // applyURL wraps a vacancy URL in Strider's share-link shape: /r/<handle> on the app host with
 // the destination base64-encoded in ?job=. Only that route records the referral; the plain
-// ?referral=<handle> form sets no attribution cookie. An unset handle (or an unparseable URL)
-// leaves the canonical URL alone.
+// ?referral=<handle> form sets no attribution cookie. An unset handle leaves the
+// canonical URL alone.
 func (s onstrider) applyURL(jobURL string) string {
 	if s.referral == "" {
 		return jobURL
 	}
-	_, slug, ok := strings.Cut(jobURL, "/jobs/")
+	_, slug, _ := strings.Cut(jobURL, "/jobs/")
 	slug = strings.TrimSuffix(slug, "/")
-	if !ok || slug == "" || strings.Contains(slug, "/") {
-		return jobURL
-	}
 	dest := base64.StdEncoding.EncodeToString([]byte(slug + "?referral=" + s.referral))
 	return "https://app.onstrider.com/r/" + s.referral + "?job=" + dest
 }
@@ -172,7 +143,7 @@ type onstriderPosting struct {
 	DatePosted      string `json:"datePosted"`
 	JobLocationType string `json:"jobLocationType"`
 	// EmploymentType is raw because schema.org permits a string or an array; a fixed []string
-	// would fail on the scalar and ldJobPosting would drop the posting. See firstEmploymentType.
+	// would fail on the scalar and ldJobPosting would drop the posting. See schemaFirstEmploymentType.
 	EmploymentType json.RawMessage `json:"employmentType"`
 	Identifier     struct {
 		Value string `json:"value"`
@@ -207,22 +178,4 @@ var onstriderCountryNames = map[string]string{
 	"EC": "Ecuador", "GT": "Guatemala", "HN": "Honduras", "MX": "Mexico",
 	"NI": "Nicaragua", "PA": "Panama", "PE": "Peru", "PR": "Puerto Rico",
 	"PY": "Paraguay", "SV": "El Salvador", "UY": "Uruguay", "VE": "Venezuela",
-}
-
-// firstEmploymentType returns the first schema.org employmentType, accepting a JSON array or a
-// bare string. It returns "" when the field is absent or unparseable.
-func (p onstriderPosting) firstEmploymentType() string {
-	if len(p.EmploymentType) == 0 {
-		return ""
-	}
-	var arr []string
-	if json.Unmarshal(p.EmploymentType, &arr) == nil {
-		if len(arr) > 0 {
-			return arr[0]
-		}
-		return ""
-	}
-	var one string
-	_ = json.Unmarshal(p.EmploymentType, &one)
-	return one
 }

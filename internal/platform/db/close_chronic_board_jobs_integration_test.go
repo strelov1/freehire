@@ -92,9 +92,7 @@ func TestCloseBoardGoneJobsRequiresRepeatedEvidenceAndProviderHealth(t *testing.
 		t.Fatalf("upsert sibling job: %v", err)
 	}
 
-	rows, err := q.ListBoardGoneBoards(ctx, ListBoardGoneBoardsParams{
-		AgeWindow: pgtype.Interval{Days: 7, Valid: true}, MaxBoards: 10,
-	})
+	rows, err := q.ListBoardGoneBoards(ctx, pgtype.Interval{Days: 7, Valid: true})
 	if err != nil {
 		t.Fatalf("list confirmed gone boards: %v", err)
 	}

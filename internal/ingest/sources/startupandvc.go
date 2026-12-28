@@ -147,7 +147,7 @@ func startupandvcDate(s string) *time.Time { return parseLayout("Jan 2, 2006", s
 // /jobs/view/<id>/), and the session-scoped tracking goes stale. Trade-off: an ATS link keeping
 // its id in the query (?gh_jid=…) loses it.
 func startupandvcApplyURL(root *html.Node) string {
-	href := elementAttr(root, "a", "button-large", "href")
+	href := ElementAttr(root, "a", "button-large", "href")
 	if href == "" {
 		return ""
 	}

@@ -29,3 +29,17 @@ func TestSlug(t *testing.T) {
 		})
 	}
 }
+
+func TestTitleCaseSlug(t *testing.T) {
+	for in, want := range map[string]string{
+		"data-engineering": "Data Engineering",
+		"élan-vital":       "Élan Vital",
+		"iOS-dev":          "IOS Dev",
+		"a--b":             "A  B",
+		"":                 "",
+	} {
+		if got := TitleCaseSlug(in); got != want {
+			t.Errorf("TitleCaseSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

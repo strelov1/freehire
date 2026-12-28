@@ -107,14 +107,6 @@ func newTestPracuj(f *pracujFake) pracuj {
 	}
 }
 
-func pracujByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestPracujFetchNewHydratesNewPostings(t *testing.T) {
 	f := &pracujFake{}
 	jobs, err := newTestPracuj(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
@@ -125,7 +117,7 @@ func TestPracujFetchNewHydratesNewPostings(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2: %+v", len(jobs), jobs)
 	}
-	byID := pracujByID(jobs)
+	byID := jobsByID(jobs)
 
 	it, ok := byID["70220000-56be-0050-3009-08df2855eb64"]
 	if !ok {
@@ -204,7 +196,7 @@ func TestPracujGateSkipsCoveredEmployers(t *testing.T) {
 			t.Errorf("bought the covered employer's page %s", u)
 		}
 	}
-	covered := pracujByID(jobs)["70220000-56be-0050-3009-08df2855eb64"]
+	covered := jobsByID(jobs)["70220000-56be-0050-3009-08df2855eb64"]
 	if covered.Description != "" || covered.Company != "RGB Drożdżalski sp.j." {
 		t.Errorf("covered posting = %+v, want the body-less listing job", covered)
 	}

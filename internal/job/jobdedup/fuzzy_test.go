@@ -123,7 +123,7 @@ func TestBucketByRole_GroupsOnNormalizedTitle(t *testing.T) {
 
 	// All three are JUDGED. "Data Specialist" has nobody to compare against, and that is a
 	// verdict — "no cluster" — not a refusal: it is what releases a marker whose canon closed.
-	if got := sortedIDs(judged); !reflect.DeepEqual(got, []int64{1, 2, 3}) {
+	if got := slices.Sorted(slices.Values(judged)); !reflect.DeepEqual(got, []int64{1, 2, 3}) {
 		t.Errorf("judged = %v, want [1 2 3] — a singleton is decided, not skipped", got)
 	}
 }
@@ -143,7 +143,7 @@ func TestBucketByRole_JudgesSingletonsButRefusesOversizedBuckets(t *testing.T) {
 	if len(comparable) != 0 {
 		t.Errorf("got %d comparable buckets, want 0: %v", len(comparable), comparable)
 	}
-	if got := sortedIDs(judged); !reflect.DeepEqual(got, []int64{1}) {
+	if got := slices.Sorted(slices.Values(judged)); !reflect.DeepEqual(got, []int64{1}) {
 		t.Errorf("judged = %v, want only the singleton [1] — the oversized bucket keeps its markers", got)
 	}
 }
@@ -160,17 +160,9 @@ func TestBucketByRole_IgnoresTitlesThatNormalizeToNothing(t *testing.T) {
 	if len(comparable) != 0 {
 		t.Errorf("got %v, want no comparable buckets for unnormalizable titles", comparable)
 	}
-	if got := sortedIDs(judged); !reflect.DeepEqual(got, []int64{1, 2}) {
+	if got := slices.Sorted(slices.Values(judged)); !reflect.DeepEqual(got, []int64{1, 2}) {
 		t.Errorf("judged = %v, want [1 2] — unbucketable rows cannot cluster, which is a verdict", got)
 	}
-}
-
-// sortedIDs makes the judged set comparable: it is built by iterating a map, so its order is
-// not stable across runs.
-func sortedIDs(ids []int64) []int64 {
-	out := append([]int64(nil), ids...)
-	slices.Sort(out)
-	return out
 }
 
 // fakeFuzzyQuerier serves CanonicalForFuzzy from memory: rows are the candidate titles, bodies the descriptions.

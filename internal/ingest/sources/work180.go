@@ -333,28 +333,13 @@ func parseWORK180Posting(root *html.Node, l work180Listing) (Job, bool) {
 		Location:       p.JobLocation.location(),
 		Description:    description,
 		PostedAt:       parseRFC3339(p.DatePosted),
-		EmploymentType: work180EmploymentType(p.EmploymentType),
+		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
 	}
 	if IsTelecommute(p.JobLocationType) {
 		job.Remote = true
 		job.WorkMode = "remote"
 	}
 	return job, true
-}
-
-// work180EmploymentType maps the JobPosting's employmentType (a list, or a bare string) onto the
-// vocabulary: the first value that maps, "" when none does.
-func work180EmploymentType(raw json.RawMessage) string {
-	many, err := oneOrMany[string](raw)
-	if err != nil {
-		return ""
-	}
-	for _, t := range many {
-		if v := schemaEmploymentType(t); v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 // work180RSCJob finds the posting's own record in the page's React Server Components payload. The

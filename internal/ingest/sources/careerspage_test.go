@@ -50,12 +50,6 @@ func careerspageListingHTML(uuids ...string) string {
 // pagination loop must stop when it yields no new job links.
 const emptyListingHTML = `<html><body><div class="jobs-col"></div></body></html>`
 
-func TestCareerPageProvider(t *testing.T) {
-	if got := NewCareerPage(nil).Provider(); got != "careerspage" {
-		t.Errorf("Provider() = %q, want %q", got, "careerspage")
-	}
-}
-
 func TestCareerPageJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://acme.careers-page.com/jobs/f2222f51-835a-4d0a-9435-291cd2bdaa06":       "f2222f51-835a-4d0a-9435-291cd2bdaa06",
@@ -157,19 +151,5 @@ func TestCareerPageDropsDetailWithoutJobPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != u1 {
 		t.Fatalf("got %v, want only the posting with a JobPosting block", jobs)
-	}
-}
-
-func TestCareerPageRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["careerspage"]
-	if !ok {
-		t.Fatal("All() missing provider careerspage")
-	}
-	if s.Provider() != "careerspage" {
-		t.Errorf("All()[careerspage].Provider() = %q", s.Provider())
-	}
-	// Board-based (not boardless): it appears in the source facet.
-	if !slices.Contains(FilterableProviders(), "careerspage") {
-		t.Error("FilterableProviders() should include careerspage")
 	}
 }

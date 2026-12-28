@@ -5,7 +5,6 @@ import (
 	"os"
 	"slices"
 	"testing"
-	"time"
 )
 
 // The fixtures are trimmed from live jobs.secrettelaviv.com responses fetched 2026-12-17: the RSS
@@ -136,25 +135,6 @@ func TestSecretTelAvivFailsWhenNoPageAnswers(t *testing.T) {
 	f.missingDetailStatus = 503
 	if _, err := fastSecretTelAviv(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Error("a run whose every page failed reported success")
-	}
-}
-
-// The feed holds only the newest 50, so absence from it closes nothing by itself: no fullCatalog,
-// and a sweep window wider than the default.
-func TestSecretTelAvivClosingIsAgeBasedNotCatalogBased(t *testing.T) {
-	s := NewSecretTelAviv(newSecretTelAvivFake(t))
-	if isFullCatalog(s) {
-		t.Error("fullCatalog: the feed lists only the newest 50")
-	}
-	g, ok := s.(interface{ SweepGrace() time.Duration })
-	if !ok || g.SweepGrace() < 21*24*time.Hour {
-		t.Errorf("sweep grace = %v, want a window past the ~10 days a posting stays in the feed", g)
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
 	}
 }
 

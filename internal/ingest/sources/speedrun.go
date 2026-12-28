@@ -109,7 +109,7 @@ func (s speedrun) detail(ctx context.Context, e CompanyEntry, id string) (Job, b
 		Description:    speedrunDescription(j.CompSummary, j.DescriptionText),
 		Remote:         j.Remote || isRemote(location),
 		WorkMode:       workMode,
-		EmploymentType: speedrunEmploymentType(j.EmploymentType),
+		EmploymentType: pascalEmploymentType(j.EmploymentType),
 		PostedAt:       parseRFC3339OrDate(j.PublishedAt),
 	}, true
 	// Seniority and Category stay unset on purpose: the API's function/seniority labels are
@@ -128,21 +128,4 @@ func speedrunDescription(compSummary, text string) string {
 	}
 	b.WriteString(plainTextToHTML(text))
 	return sanitizeHTML(b.String())
-}
-
-// speedrunEmploymentType maps the network's employmentType enum onto the freehire vocabulary,
-// returning "" for an unknown/absent value so the description parser decides.
-func speedrunEmploymentType(t string) string {
-	switch t {
-	case "FullTime":
-		return "full_time"
-	case "PartTime":
-		return "part_time"
-	case "Contract", "Temporary":
-		return "contract"
-	case "Intern", "Internship":
-		return "internship"
-	default:
-		return ""
-	}
 }

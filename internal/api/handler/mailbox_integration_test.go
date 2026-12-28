@@ -17,16 +17,14 @@ import (
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestHostedMailboxEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('mbx@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "mbx@example.test")
 	// A Gmail message so we can prove release purges only hosted mail.
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO emails (user_id, source, external_id, subject, body_text, received_at)
@@ -123,10 +121,7 @@ func TestGetMailbox_LegacyRowWithNoUsernameYet(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('legacy-status@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "legacy-status@example.test")
 	// A mailboxes row with no corresponding users.username — the pre-backfill state.
 	if _, err := pool.Exec(ctx, `INSERT INTO mailboxes (user_id, address) VALUES ($1, 'legacy@inbox.freehire.test')`, uid); err != nil {
 		t.Fatalf("seed legacy mailbox: %v", err)

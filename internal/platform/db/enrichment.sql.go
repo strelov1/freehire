@@ -193,7 +193,7 @@ type DeleteIneligibleEnrichmentOutboxRow struct {
 // non-canonical repost, or gone. That query's inner join plus its closed/duplicate filter
 // correctly skips them — a dead or hidden posting should not spend LLM budget — but until
 // this existed nothing deleted them either, and they accumulated. The same gap
-// DeleteIneligibleSearchOutbox closed for search_outbox, on the queue beside it.
+// ReapIneligibleSearchOutboxAfter closed for search_outbox, on the queue beside it.
 //
 // Measured on prod 2026-08-19, before the first run: of 1,118,601 entries, 486,178 sat
 // behind a closed job, 216,283 behind a duplicate, and 19 behind no job at all. Only
@@ -233,7 +233,7 @@ type DeleteIneligibleEnrichmentOutboxRow struct {
 //
 // Serializing it would mean locking jobs rows from a housekeeping statement — contending with
 // ingest on the hottest table in the schema to prevent an hour's delay on a job that is not
-// yet enriched anyway. DeleteIneligibleSearchOutbox carries the identical race for the identical
+// yet enriched anyway. ReapIneligibleSearchOutboxAfter carries the identical race for the identical
 // reason.
 // A live claim is never reaped. The reap runs beside the drain, so a job that became
 // eligible mid-scan can be claimed (claimed_at set) before this DELETE reaches its row;

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/slots"
 )
 
@@ -91,7 +92,7 @@ func (s *MockService) Hosts(ctx context.Context, viewerID int64, topic, viewerZo
 
 	hostIDs := make([]int64, 0, len(candidates))
 	for _, c := range candidates {
-		hostZone, ok := ianaZone(c.Timezone)
+		hostZone, ok := availability.Zone(c.Timezone)
 		if !ok {
 			log.Printf("buddy: mock hosts: member %d has timezone %q", c.UserID, c.Timezone)
 			continue

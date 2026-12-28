@@ -20,16 +20,11 @@ import (
 // That avoids the results pager, a Web Forms postback. The sitemap carries no title and no
 // body, so this is a HydratingSource over the vacancy page.
 type eploy struct {
-	http eployHTTP
-}
-
-type eployHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 // NewEploy builds the Eploy adapter over the shared client.
-func NewEploy(c eployHTTP) Source { return eploy{http: c} }
+func NewEploy(c sitemapBoardHTTP) Source { return eploy{http: c} }
 
 func (eploy) Provider() string { return "eploy" }
 

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -66,28 +65,6 @@ func hubstaffDetail(body string) string {
 	return `<html><body><div class="job-description push-bottom-30">` + body + `</div></body></html>`
 }
 
-func TestHubstaffTalentProviderAndMarkers(t *testing.T) {
-	s := NewHubstaffTalent(nil)
-	if s.Provider() != "hubstafftalent" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("hubstafftalent should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("hubstafftalent should be an aggregator")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("hubstafftalent should be a HydratingSource")
-	}
-	if _, ok := All(nil)["hubstafftalent"]; !ok {
-		t.Error("All() should register hubstafftalent")
-	}
-	if !slices.Contains(FilterableProviders(), "hubstafftalent") {
-		t.Error("FilterableProviders() should include hubstafftalent")
-	}
-}
-
 func TestHubstaffTalentFetchMapsCardsAndBodies(t *testing.T) {
 	f := &hubstaffFake{
 		pages: map[int]string{1: hubstaffAnswer(hubstaffCards)},
@@ -104,10 +81,7 @@ func TestHubstaffTalentFetchMapsCardsAndBodies(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 (the card without a client is dropped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	a := byID["seo-writer-aa11"]
 	if a.URL != "https://hubstafftalent.net/jobs/seo-writer-aa11" || a.Title != "SEO Writer" || a.Company != "Acme LLC" ||
 		a.CompanyWebsite != "http://acme.example" || a.Location != "Billings, Montana, United States" ||

@@ -70,27 +70,41 @@ geography/facet reference endpoints (e.g. company subindustries).
 - **WHEN** a search for `Springfield` returns entries from more than one country
 - **THEN** each result's `country` distinguishes the otherwise-identical `value`s
 
-### Requirement: The profile's base-city control is a single-value city search picker
+### Requirement: The profile's base control is a single-value place picker
 
-The profile edit UI's "where you're based" city control SHALL let the user search and
-pick a city via city search rather than type free text, narrowed by the base country
-when one is selected. Picking a city SHALL replace any previously picked city rather
-than adding to a set — `base.city` remains a single value. The value sent on save SHALL
-be the picked result's `value` (the bare canonical name), unchanged from what
-`search-profiles`' save contract already accepts.
+The profile edit UI's "where you're based" control SHALL be one field that suggests
+countries by name and cities via city search, each city shown with its country and those in
+the user's base country first. Choosing a place SHALL replace the whole saved base: a city
+sets `base.city` (the bare canonical name) and `base.country`, a country sets
+`base.country` alone.
 
-#### Scenario: Picking a city sets the base city
+Typing SHALL NOT change the saved base. The base changes when a suggestion is picked, when
+Enter is pressed or the field is left on text that names a place in full ("Lisbon",
+"Lisbon, Portugal", "Portugal"), even before the search has answered, and when the field is
+left empty, which clears it. A field left on any other text SHALL go back to the saved base,
+so what it shows is what is saved.
 
-- **WHEN** a signed-in user with base country `br` searches the city control for `Flor`
-  and picks `Florianópolis`
-- **THEN** the control shows `Florianópolis` as the selected city and saving stores it
-  as `base.city`
+#### Scenario: Picking a city sets the base
 
-#### Scenario: The country narrows the city search
+- **WHEN** a signed-in user searches the control for `Flor` and picks `Florianópolis, Brazil`
+- **THEN** the control shows `Florianópolis, Brazil`, and saving stores `Florianópolis` as
+  `base.city` and `br` as `base.country`
 
-- **WHEN** a signed-in user has selected base country `br` and searches the city control
-  for `San`
-- **THEN** the suggested cities are restricted to Brazil
+#### Scenario: A country alone can be stated
+
+- **WHEN** a signed-in user types `Portugal`
+- **THEN** the country is suggested ahead of any city, and choosing it stores `pt` as
+  `base.country` with no city
+
+#### Scenario: The country in the text narrows the city search
+
+- **WHEN** a signed-in user types `Lisbon, Portugal` and leaves the field
+- **THEN** the search is for `Lisbon` in Portugal, and that city is saved
+
+#### Scenario: Half-typed text keeps the saved base
+
+- **WHEN** a signed-in user with a saved base types a few letters and leaves the field
+- **THEN** the saved base is unchanged and the field shows it again
 
 #### Scenario: Picking a new city replaces the old one
 

@@ -28,15 +28,6 @@ SET ops = $3, title = $4, note = $5, updated_at = now()
 WHERE id = $1 AND user_id = $2
 RETURNING *;
 
--- name: NewestCVRevision :one
--- The revision a follow-on edit might be folded into. Only the newest is a candidate:
--- coalescing into anything older would reorder the log.
-SELECT *
-FROM cv_revisions
-WHERE cv_id = $1 AND user_id = $2
-ORDER BY created_at DESC
-LIMIT 1;
-
 -- name: GetCVRevision :one
 -- One revision of one CV — what undo reads to find the inverse it must apply. Scoped by BOTH
 -- the owner and the CV: a revision id names an entry in one history, and reading it through a

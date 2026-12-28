@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/pushnotify"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -41,13 +42,8 @@ func TestPushTokensEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var aliceID, bobID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('alice-pt@example.test', true) RETURNING id`).Scan(&aliceID); err != nil {
-		t.Fatalf("seed alice: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('bob-pt@example.test', true) RETURNING id`).Scan(&bobID); err != nil {
-		t.Fatalf("seed bob: %v", err)
-	}
+	aliceID := testdb.VerifiedUser(t, pool, "alice-pt@example.test")
+	bobID := testdb.VerifiedUser(t, pool, "bob-pt@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	aliceCookie, _ := iss.Issue(aliceID, testTokenVersion)

@@ -1,6 +1,7 @@
 package applyform
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -368,5 +369,23 @@ func TestForDisplayDropsLeverConsentBoilerplate(t *testing.T) {
 	}
 	if len(d.Questions) != 1 {
 		t.Errorf("questions = %v, want the employer's own only", questionTexts(d))
+	}
+}
+
+func TestRequiredFieldNames(t *testing.T) {
+	form := Form{
+		Provider: "greenhouse",
+		Fields: []Field{
+			{ID: "first_name", Label: "First Name", Type: TypeText, Required: true},
+			{ID: "email", Label: "Email", Type: TypeText},
+			{ID: "question_1", Label: "Why did you apply?", Type: TypeTextarea, Required: true},
+			{ID: "question_2", Label: "LinkedIn profile", Type: TypeText},
+			{ID: "longitude", Label: "Longitude", Type: TypeHidden, Required: true},
+		},
+	}
+	// The basics are listed whether or not the platform marks them; a hidden control never is.
+	want := []string{"First Name", "Email", "Why did you apply?"}
+	if got := form.RequiredFieldNames(); !slices.Equal(got, want) {
+		t.Errorf("RequiredFieldNames = %q, want %q", got, want)
 	}
 }

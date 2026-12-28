@@ -312,6 +312,63 @@ func TestIntegration_ClosingAJobHidesItsDocument(t *testing.T) {
 	}
 }
 
+// afterHandover runs next once the wave that holds job is with the engine and not waited for yet.
+type afterHandover struct {
+	searchIndexer
+	job  int64
+	next func()
+}
+
+func (ix afterHandover) IndexBatch(ctx context.Context, jobs []db.Job) (searchdrain.Wait, error) {
+	wait, err := ix.searchIndexer.IndexBatch(ctx, jobs)
+	if slices.ContainsFunc(jobs, func(j db.Job) bool { return j.ID == ix.job }) {
+		ix.next()
+	}
+	return wait, err
+}
+
+// A posting that closes while its own document is on the way to the engine is hidden in the same
+// run: the drain reads the removal after that document and hands it over behind it.
+func TestIntegration_DrainHidesAJobThatClosesWhileItsWaveIsIndexed(t *testing.T) {
+	ctx := context.Background()
+	meiliURL, key := startMeili(t)
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+
+	client := search.NewClient(meiliURL, key)
+	if err := client.EnsureIndex(ctx); err != nil {
+		t.Fatalf("EnsureIndex: %v", err)
+	}
+	closingID := seedJob(t, pool, "closing", "Platform Engineer", "acme", "fp-closing", []string{"Lisbon"}, nil)
+	stayingID := seedJob(t, pool, "staying", "Data Engineer", "acme", "fp-staying", []string{"Lisbon"}, nil)
+	enqueue(t, pool, closingID)
+	enqueue(t, pool, stayingID)
+
+	indexer := afterHandover{searchIndexer: searchIndexer{client: client, q: q}, job: closingID, next: func() {
+		if _, err := q.CloseJobByID(ctx, closingID); err != nil {
+			t.Fatalf("close: %v", err)
+		}
+	}}
+	indexed, deleted, err := searchdrain.Drain(ctx,
+		searchdrain.Runner{Store: newDBStore(pool), Indexer: indexer},
+		searchdrain.DeletionRunner{Store: newDeletionStore(pool), Deleter: facetDeleter{client: client, q: q}},
+		searchdrain.RunOptions{BatchSize: 1, LeaseSeconds: 180, MaxAttempts: 3})
+	if err != nil || indexed.Indexed != 2 || deleted.Deleted != 1 {
+		t.Fatalf("Drain: indexed %+v, deleted %+v, err %v; want 2 and 1", indexed, deleted, err)
+	}
+
+	if found, _ := meiliDoc(t, meiliURL, key, closingID); !found {
+		t.Fatalf("job %d never reached the index, so this test proves nothing", closingID)
+	}
+	result, err := client.Search(ctx, search.SearchParams{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Hits) != 1 || result.Hits[0].ID != stayingID {
+		t.Errorf("search finds %+v, want only the open job %d", result.Hits, stayingID)
+	}
+}
+
 // A crawled posting its source has not shown for longer than search.UnseenWindow never
 // enters the index, while a fresh posting in the same wave does — the drain asks the same
 // search.Withheld the full rebuild does.
@@ -411,7 +468,7 @@ func TestIntegration_RecloseAfterSkippedRemovalKeepsNewRemoval(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No client is needed: an open canonical job must never reach Meilisearch deletion.
-	if err := (facetDeleter{q: q}).DeleteBatch(ctx, []int64{jobID}); err != nil {
+	if err := removeWave(ctx, facetDeleter{q: q}, jobID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := q.CloseJobByID(ctx, jobID); err != nil {

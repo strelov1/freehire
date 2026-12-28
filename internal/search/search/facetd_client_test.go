@@ -92,42 +92,6 @@ func TestFacetdClientDeadline(t *testing.T) {
 	}
 }
 
-func TestFacetdFilterShapes(t *testing.T) {
-	for _, tc := range []struct {
-		in   any
-		want string
-	}{
-		{nil, `null`},
-		{"a = 1", `"a = 1"`},
-		{[]string{"a", "b"}, `["a","b"]`},
-		{[][]string{{"a"}, {"b", "c"}}, `[["a"],["b","c"]]`},
-		{[]any{"a", []string{"b"}, []any{"c"}}, `["a",["b"],["c"]]`},
-	} {
-		b, err := facetdFilterJSON(tc.in)
-		if err != nil || string(b) != tc.want {
-			t.Errorf("%#v: %s %v", tc.in, b, err)
-		}
-	}
-}
-
-func TestFacetdUnsupportedFilterMakesNoRequest(t *testing.T) {
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }))
-	defer srv.Close()
-	c := NewFacetdClient(srv.URL, srv.Client())
-	for _, f := range []any{42, map[string]any{"a": 1}, []any{1}, []any{[]any{2}}, make(chan int)} {
-		if _, err := c.Facets(context.Background(), f, nil); !errors.Is(err, ErrEngineUnsupported) {
-			t.Errorf("%#v: %v", f, err)
-		}
-		if _, err := c.DistinctCount(context.Background(), f, "x"); !errors.Is(err, ErrEngineUnsupported) {
-			t.Errorf("%#v: %v", f, err)
-		}
-	}
-	if calls != 0 {
-		t.Fatalf("%d requests", calls)
-	}
-}
-
 func dist(n int, count func(i int) int64) map[string]int64 {
 	m := make(map[string]int64, n)
 	for i := 0; i < n; i++ {

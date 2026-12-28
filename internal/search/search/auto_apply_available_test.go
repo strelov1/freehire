@@ -7,11 +7,10 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// The provider allow-list itself now lives in jobview (see
-// jobview.AutoApplyProviders and its own TestAutoApplyProviders_ExactExpectedSet)
-// since FromJob serves the signal on the public wire shape via the embedded
-// jobview.Job, not as a document-only field. These tests cover FromJob's own
-// wiring: that the value jobview computed reaches the document JSON unchanged.
+// The provider allow-list is jobview.AutoApplyProviders: FromJob serves the signal on the
+// public wire shape via the embedded jobview.Job, not as a document-only field. These tests
+// cover FromJob's own wiring: that the value jobview computed reaches the document JSON
+// unchanged.
 func TestFromJob_AutoApplyAvailable(t *testing.T) {
 	for _, provider := range []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "teamtailor", "manatal"} {
 		doc, err := FromJob(db.Job{ID: 1, PublicSlug: "s", Source: provider}, "")

@@ -35,18 +35,6 @@ func vkDetailHTML(body string) string {
 		`</div></body></html>`
 }
 
-func TestVKProvider(t *testing.T) {
-	if got := NewVK(nil).Provider(); got != "vk" {
-		t.Errorf("Provider() = %q, want %q", got, "vk")
-	}
-}
-
-func TestVKIsBoardless(t *testing.T) {
-	if _, ok := NewVK(nil).(boardless); !ok {
-		t.Error("vk should implement the boardless marker")
-	}
-}
-
 func TestVKFetchPaginatesScrapesAndMaps(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("offset=0", vkListPage(
@@ -67,10 +55,7 @@ func TestVKFetchPaginatesScrapesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one per page via next)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j1, ok := byID["100"]
 	if !ok {

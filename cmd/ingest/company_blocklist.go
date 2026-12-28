@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/strelov1/freehire/internal/ingest/pipeline"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -35,4 +36,10 @@ func loadCompanyBlocklist(ctx context.Context, q *db.Queries) (*companyBlocklist
 
 func (b *companyBlocklist) blocks(slug, source string) bool {
 	return b != nil && (b.all[slug] || b.perSource[[2]string{slug, source}])
+}
+
+var _ pipeline.CompanyBlocker = (*dbStore)(nil)
+
+func (s *dbStore) BlocksCompany(source, companySlug string) bool {
+	return s.blocked.blocks(companySlug, source)
 }

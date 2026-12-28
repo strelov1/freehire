@@ -121,9 +121,7 @@ func NewLongTimeoutClient() *Client {
 // whose server mishandles a connection it has already answered on (see
 // safehttp.NewTransportWithoutKeepAlive). Exposed for host tools such as harvest-boards'
 // Profession prober. Otherwise identical to NewClient.
-func NewSingleUseConnClient() *Client { return newSingleUseConnClient() }
-
-func newSingleUseConnClient() *Client {
+func NewSingleUseConnClient() *Client {
 	c := newClientWithProxy(nil)
 	c.httpClient = safehttp.NewClientWithoutKeepAlive(15 * time.Second)
 	c.streamClient = safehttp.NewClientWithoutKeepAlive(streamTimeout)
@@ -221,15 +219,11 @@ func newCrawlerUAClient() *Client {
 	return c
 }
 
-// NewCookieClient exposes newCookieClient to host tools (e.g. harvest-boards' Taleo
-// prober, which reuses the session-bound Taleo adapter to validate a board).
-func NewCookieClient() *Client { return newCookieClient() }
-
-// newCookieClient builds an HTTP client that persists cookies across calls, for the one
+// NewCookieClient builds an HTTP client that persists cookies across calls, for the one
 // adapter (Taleo) whose session-bound API needs the JSESSIONID a careersection GET sets to
 // carry into the searchjobs POST. The jar is host-scoped, so a single client segregates
 // cookies across tenants without per-tenant sessions. cookiejar.New(nil) never errors.
-func newCookieClient() *Client {
+func NewCookieClient() *Client {
 	c := NewClient()
 	jar, _ := cookiejar.New(nil)
 	c.httpClient.Jar = jar

@@ -62,12 +62,8 @@ type SimilarRow struct {
 // nothing still appear, after everyone with a positive score. limit is clamped to
 // 1..MaxSimilarLimit (zero means the default) and a negative offset reads as 0.
 func (s *Service) Similar(ctx context.Context, userID int64, limit, offset int) ([]SimilarMember, error) {
-	m, ok, err := s.repo.Member(ctx, userID)
-	if err != nil {
+	if err := s.requireActive(ctx, userID); err != nil {
 		return nil, err
-	}
-	if !ok || !m.Active {
-		return nil, ErrNotMember
 	}
 	rows, err := s.repo.Similar(ctx, userID, clampLimit(limit), max(offset, 0))
 	if err != nil {

@@ -241,7 +241,7 @@ type fetcher func(ctx context.Context, url string) (string, error)
 // request. Each survivor costs two: its posting (ATS-native id) and its profile (website). A candidate
 // with no website is dropped, since resolve has nothing to follow; one whose posting fetch fails keeps
 // its place without an id.
-func discover(ctx context.Context, fetch fetcher, queries []query, existing map[string]bool) ([]candidate, stats, error) {
+func discover(ctx context.Context, fetch fetcher, queries []query, existing map[string]bool) ([]candidate, stats) {
 	var (
 		out  []candidate
 		st   stats
@@ -269,7 +269,7 @@ func discover(ctx context.Context, fetch fetcher, queries []query, existing map[
 			}
 		}
 	}
-	return out, st, nil
+	return out, st
 }
 
 // searchCards pages one query, stopping at the first empty page. A page that fails to fetch is

@@ -19,6 +19,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth/mobileauth"
 	"github.com/strelov1/freehire/internal/identity/auth/oauth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // A banned account is refused by every OAuth sign-in leg, and a live account is not: each
@@ -48,10 +49,7 @@ func TestAccountBanOAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 	seed := func(email string, banned bool) int64 {
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatalf("seed %s: %v", email, err)
-		}
+		id := testdb.VerifiedUser(t, pool, email)
 		if banned {
 			if _, err := queries.BanUser(ctx, db.BanUserParams{ID: id, Reason: pgtype.Text{String: "spam", Valid: true}, ActorID: pgtype.Int8{Int64: actorID, Valid: true}}); err != nil {
 				t.Fatalf("ban %s: %v", email, err)

@@ -69,6 +69,13 @@ func (t *reasoningInjector) RoundTrip(req *http.Request) (*http.Response, error)
 		return next.RoundTrip(req)
 	}
 
+	return sendPatched(next, req, func(body []byte) (json.RawMessage, error) {
+		return withReasoningEffort(body, effort)
+	})
+}
+
+// sendPatched sends a clone of req whose body is patch applied to req's.
+func sendPatched(next http.RoundTripper, req *http.Request, patch func([]byte) (json.RawMessage, error)) (*http.Response, error) {
 	// A RoundTripper must close the request body on every path.
 	defer req.Body.Close()
 
@@ -77,7 +84,7 @@ func (t *reasoningInjector) RoundTrip(req *http.Request) (*http.Response, error)
 		return nil, fmt.Errorf("llm: read request body: %w", err)
 	}
 
-	patched, err := withReasoningEffort(body, effort)
+	patched, err := patch(body)
 	if err != nil {
 		return nil, err
 	}
@@ -95,26 +102,9 @@ func (t *reasoningInjector) RoundTrip(req *http.Request) (*http.Response, error)
 // withReasoningEffort sets the reasoning_effort member of a chat request, leaving the rest as
 // written. A body that is not a JSON object is returned unchanged.
 func withReasoningEffort(body json.RawMessage, effort ReasoningEffort) (json.RawMessage, error) {
-	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(body, &fields); err != nil {
-		return body, nil //nolint:nilerr // not a JSON object: not ours to rewrite
-	}
-	// A literal `null` unmarshals without error into a nil map, and the write below would
-	// panic, with no error path in a RoundTripper.
-	if fields == nil {
-		return body, nil
-	}
-
 	encoded, err := json.Marshal(string(effort))
 	if err != nil {
 		return nil, fmt.Errorf("llm: encode reasoning effort: %w", err)
 	}
-	fields["reasoning_effort"] = encoded
-
-	patched, err := json.Marshal(fields)
-	if err != nil {
-		return nil, fmt.Errorf("llm: encode patched request: %w", err)
-	}
-
-	return patched, nil
+	return withMember(body, "reasoning_effort", encoded)
 }

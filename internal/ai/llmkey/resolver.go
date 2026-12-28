@@ -85,11 +85,6 @@ func (r *Resolver) mint(ctx context.Context, userID int64) Credential {
 		log.Printf("llmkey: mint credential for user %d: %v", userID, err)
 		return Credential{}
 	}
-	// Mint already refuses a half credential; "" is the stored signal for "not minted", so
-	// writing it would strand the account.
-	if minted.Secret == "" || minted.ID == "" {
-		return Credential{}
-	}
 
 	claimed, err := r.q.ClaimUserLLMKey(ctx, db.ClaimUserLLMKeyParams{
 		ID:       userID,

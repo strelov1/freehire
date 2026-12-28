@@ -76,10 +76,7 @@ func TestTurijobsHydratesNewPostingsNewestFirst(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want the refreshed and the two hydrated postings", jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID["357140"]; !r.SeenRefresh {
 		t.Errorf("seen posting = %+v", r)
 	}

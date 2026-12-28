@@ -12,28 +12,24 @@ import (
 )
 
 type fakeStore struct {
-	appsReads       int
-	threadReads     int
-	apps            []Application
-	threadLinks     map[string]int64
-	stage           string
-	claimed         []Claimed
-	claimedOnce     bool
-	gotLeaseSeconds int
-	gotBatchSize    int
-	saved           []Result
-	savedOutbox     []int64
-	savedModel      []string
-	failCalls       int
-	failPolicies    []outbox.FailurePolicy
-	deadLetter      bool
-	failErr         error
+	appsReads    int
+	threadReads  int
+	apps         []Application
+	threadLinks  map[string]int64
+	stage        string
+	claimed      []Claimed
+	claimedOnce  bool
+	saved        []Result
+	savedOutbox  []int64
+	savedModel   []string
+	failCalls    int
+	failPolicies []outbox.FailurePolicy
+	deadLetter   bool
+	failErr      error
 }
 
 func (s *fakeStore) EnqueuePending(context.Context) (int64, error) { return 0, nil }
-func (s *fakeStore) ClaimBatch(_ context.Context, leaseSeconds, batchSize int) ([]Claimed, error) {
-	s.gotLeaseSeconds = leaseSeconds
-	s.gotBatchSize = batchSize
+func (s *fakeStore) Claim(_ context.Context, _, _ int) ([]Claimed, error) {
 	if s.claimedOnce {
 		return nil, nil
 	}
@@ -451,25 +447,6 @@ func TestRunnerAppliesThreadContinuityWithinTheSameWave(t *testing.T) {
 	}
 	if store.saved[1].JobID != 5 {
 		t.Errorf("message 2 = %+v, want linked to job 5 via same-wave thread continuity", store.saved[1])
-	}
-}
-
-// claimAdapter bridges Store.ClaimBatch's reversed argument order
-// (leaseSeconds, batchSize) to outbox.Claimer.Claim's (batch, leaseSeconds). Both are
-// plain ints, so a positional swap here would compile silently and pass any test that
-// doesn't check which value landed where.
-func TestClaimAdapterPassesBatchAndLeaseSecondsToCorrectPositions(t *testing.T) {
-	store := &fakeStore{}
-	adapter := claimAdapter{store: store}
-
-	if _, err := adapter.Claim(context.Background(), 7, 42); err != nil {
-		t.Fatalf("Claim: %v", err)
-	}
-	if store.gotBatchSize != 7 {
-		t.Errorf("Store.ClaimBatch's batchSize = %d, want 7", store.gotBatchSize)
-	}
-	if store.gotLeaseSeconds != 42 {
-		t.Errorf("Store.ClaimBatch's leaseSeconds = %d, want 42", store.gotLeaseSeconds)
 	}
 }
 

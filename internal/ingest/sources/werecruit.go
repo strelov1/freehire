@@ -21,17 +21,12 @@ import (
 // each posting's body comes from its own page (the listing's Url field), fanned out under the
 // shared bounded-concurrency fetchDetails helper (the Factorial shape: every detail every crawl,
 // boards are small), not a HydratingSource.
-type werecruitHTTP interface {
-	TextGetter
-	HTMLGetter
-}
-
 type werecruit struct {
-	http werecruitHTTP
+	http HTMLTextGetter
 }
 
 // NewWerecruit builds the werecruit adapter over the given HTTP client.
-func NewWerecruit(c werecruitHTTP) Source { return werecruit{http: c} }
+func NewWerecruit(c HTMLTextGetter) Source { return werecruit{http: c} }
 
 func (werecruit) Provider() string { return "werecruit" }
 

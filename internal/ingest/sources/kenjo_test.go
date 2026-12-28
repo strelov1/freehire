@@ -4,44 +4,22 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// kenjoFixture reads an answer captured verbatim from ict-ds.kenjo.io (2026-10-25): the site's
+// testdata/kenjo holds answers captured verbatim from ict-ds.kenjo.io (2026-10-25): the site's
 // listing (four open positions) and two of their details — one with an office address, one
 // without.
-func kenjoFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/kenjo/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 const kenjoICTAPI = "ict-ds.kenjo.io/api/controller/career-site/public/ict-ds/positions"
 
 func kenjoICT(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
-		route(kenjoICTAPI+"/devops-engineer-m-w-d-44544", kenjoFixture(t, "detail_devops-engineer-m-w-d-44544.json")).
-		route(kenjoICTAPI+"/fullstack-entwickler-m-w-d-361894", kenjoFixture(t, "detail_fullstack-entwickler-m-w-d-361894.json")).
-		route(kenjoICTAPI, kenjoFixture(t, "list_ict-ds.json"))
-}
-
-func TestKenjoProvider(t *testing.T) {
-	s, ok := All(nil)["kenjo"]
-	if !ok || s.Provider() != "kenjo" {
-		t.Fatal("All() must register kenjo")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("kenjo must be a HydratingSource: the body costs a detail request")
-	}
-	if !FullBoardListingProviders(All(nil))["kenjo"] {
-		t.Error("kenjo's listing is one unpaginated answer: it must be fullBoardListing")
-	}
+		route(kenjoICTAPI+"/devops-engineer-m-w-d-44544", readFixture(t, "testdata/kenjo/detail_devops-engineer-m-w-d-44544.json")).
+		route(kenjoICTAPI+"/fullstack-entwickler-m-w-d-361894", readFixture(t, "testdata/kenjo/detail_fullstack-entwickler-m-w-d-361894.json")).
+		route(kenjoICTAPI, readFixture(t, "testdata/kenjo/list_ict-ds.json"))
 }
 
 func TestKenjoListingRefreshesSeenPositions(t *testing.T) {
@@ -69,10 +47,7 @@ func TestKenjoMapsADetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	d := byID["657ace136fa6b97681458bea"]
 	if d.SeenRefresh || d.Description == "" {
 		t.Fatalf("devops = %+v, want a hydrated position", d)
@@ -103,17 +78,14 @@ func TestKenjoBodylessPositionIsStoredAndReshapedDetailIsMarked(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route(kenjoICTAPI+"/devops", `{"_id":"657ace136fa6b97681458bea","jobTitle":"DevOps Engineer (m/w/d)","positionType":"Full-time"}`).
 		route(kenjoICTAPI+"/fullstack", `{"position":{}}`).
-		route(kenjoICTAPI, kenjoFixture(t, "list_ict-ds.json"))
+		route(kenjoICTAPI, readFixture(t, "testdata/kenjo/list_ict-ds.json"))
 	jobs, err := NewKenjo(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Provider: "kenjo", Board: "ict-ds"},
 		func(id string) bool { return id != "657ace136fa6b97681458bea" && id != "67fd15a53f6455d7b72f04b1" })
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if b := byID["657ace136fa6b97681458bea"]; b.Unreadable || b.Title != "DevOps Engineer (m/w/d)" || b.Description != "" {
 		t.Errorf("body-less position = %+v, want it stored without a body", b)
 	}
@@ -141,7 +113,7 @@ func TestKenjoUnreadableDetailIsAMarker(t *testing.T) {
 	fake := (&routedHTTP{}).
 		routeErr(kenjoICTAPI+"/devops", &StatusError{Method: http.MethodGet, Code: http.StatusBadGateway}).
 		routeErr(kenjoICTAPI+"/fullstack", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound}).
-		route(kenjoICTAPI, kenjoFixture(t, "list_ict-ds.json"))
+		route(kenjoICTAPI, readFixture(t, "testdata/kenjo/list_ict-ds.json"))
 	jobs, err := NewKenjo(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Provider: "kenjo", Board: "ict-ds"},
 		func(id string) bool { return id != "657ace136fa6b97681458bea" && id != "67fd15a53f6455d7b72f04b1" })

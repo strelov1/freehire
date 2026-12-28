@@ -210,7 +210,7 @@ func (s startupmap) detail(ctx context.Context, p startupmapListingJob) (kit.Job
 		return kit.Job{}, false, err
 	}
 	var jobScript startupmapJobScript
-	rawJob := scriptByID(root, "__job__")
+	rawJob := kit.ScriptTextByID(root, "__job__")
 	if rawJob == "" || json.Unmarshal([]byte(rawJob), &jobScript) != nil {
 		return kit.Job{}, false, fmt.Errorf("startupmap: posting %s page carries no __job__ payload", p.JobsID)
 	}
@@ -218,7 +218,7 @@ func (s startupmap) detail(ctx context.Context, p startupmapListingJob) (kit.Job
 		return kit.Job{}, false, nil
 	}
 	var startupScript startupmapStartupScript
-	rawStartup := scriptByID(root, "__startup__")
+	rawStartup := kit.ScriptTextByID(root, "__startup__")
 	if rawStartup == "" || json.Unmarshal([]byte(rawStartup), &startupScript) != nil {
 		return kit.Job{}, false, fmt.Errorf("startupmap: posting %s page carries no __startup__ payload", p.JobsID)
 	}

@@ -5,7 +5,6 @@ import {
   filtersFromParams,
   activeFilterCount,
   appliesCountriesOnly,
-  COUNTRIES_ONLY_LABEL,
 } from './facetModel';
 import { savedSearchQuery } from './savedSearchQuery';
 
@@ -33,10 +32,6 @@ describe('countriesOnly', () => {
   it('counts as one active filter only where it applies', () => {
     expect(activeFilterCount({ ...withCountry(['ch']), countriesOnly: true })).toBe(2); // country + modifier
     expect(activeFilterCount({ ...emptyFilters(), countriesOnly: true })).toBe(0);
-  });
-
-  it('labels the filter without naming a selection it may not enforce', () => {
-    expect(COUNTRIES_ONLY_LABEL).toBe('Hide remote jobs open to many countries');
   });
 
   // The digest matcher replays the stored query, so the alert must mail the same set.

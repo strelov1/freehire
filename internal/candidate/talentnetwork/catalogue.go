@@ -79,9 +79,6 @@ type snapshot struct {
 // NewCatalogue builds a catalogue over store. now is injected so tests can move time
 // without sleeping.
 func NewCatalogue(store Store, ttl time.Duration, now func() time.Time) *Catalogue {
-	if now == nil {
-		now = time.Now
-	}
 	return &Catalogue{store: store, ttl: ttl, now: now}
 }
 

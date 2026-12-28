@@ -40,6 +40,12 @@ func Classify(rec Record) (Signal, bool) {
 	// count it as the same page view. The two are exclusive per view and the
 	// (visitor, slug, day) dedup collapses any overlap.
 	path = strings.TrimSuffix(path, "/__data.json")
+	// nginx logs the address the client asked for, and the signed-in door serves
+	// /api/v1/me/api/<rest> as /api/v1/<rest>: the same read. The browser extension opens every
+	// job through it.
+	if rest, ok := strings.CutPrefix(path, "/api/v1/me/api/"); ok {
+		path = "/api/v1/" + rest
+	}
 	if slug, ok := singleSegment(path, "/jobs/"); ok {
 		return Signal{Slug: slug, Kind: KindPage}, true
 	}

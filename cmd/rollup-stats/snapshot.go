@@ -20,265 +20,173 @@ func rebuildRollups(ctx context.Context, readerPool, primary *pgxpool.Pool) erro
 	asOf := pgconv.Instant(time.Now().UTC())
 	prevTs := pgconv.Instant(asOf.Time.AddDate(0, 0, -growthWindowDays))
 	priorTs := pgconv.Instant(prevTs.Time.AddDate(0, 0, -growthWindowDays))
-	minRoleSkillSample, err := worker.EnvInt32("ROLE_SKILL_MIN_SAMPLE", defaultMinRoleSkillSample)
+	rowsJobDailyStats, err := computeRows(ctx, "ComputeJobDailyStats",
+		func() ([]db.ComputeJobDailyStatsRow, error) { return reader.ComputeJobDailyStats(ctx, asOf) },
+		func(row db.ComputeJobDailyStatsRow) db.CopyJobDailyStatsParams {
+			return db.CopyJobDailyStatsParams(row)
+		})
 	if err != nil {
 		return err
 	}
-	var rowsJobDailyStats []db.CopyJobDailyStatsParams
-	{
-		log.Printf("analytics: starting ComputeJobDailyStats")
-		done := worker.Stage("ComputeJobDailyStats")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeJobDailyStats", func() ([]db.ComputeJobDailyStatsRow, error) {
-			return reader.ComputeJobDailyStats(ctx, asOf)
-		})
-		if err != nil {
-			return fmt.Errorf("ComputeJobDailyStats: %w", err)
-		}
-		done()
-		rowsJobDailyStats = make([]db.CopyJobDailyStatsParams, len(rows))
-		for i, row := range rows {
-			rowsJobDailyStats[i] = db.CopyJobDailyStatsParams(row)
-		}
-	}
-	var rowsInsightsRoleStatsGlobal []db.CopyInsightsRoleStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRoleStatsGlobal")
-		done := worker.Stage("ComputeInsightsRoleStatsGlobal")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRoleStatsGlobal", func() ([]db.ComputeInsightsRoleStatsGlobalRow, error) {
+	rowsInsightsRoleStatsGlobal, err := computeRows(ctx, "ComputeInsightsRoleStatsGlobal",
+		func() ([]db.ComputeInsightsRoleStatsGlobalRow, error) {
 			return reader.ComputeInsightsRoleStatsGlobal(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsRoleStatsGlobalRow) db.CopyInsightsRoleStatsParams {
+			return db.CopyInsightsRoleStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRoleStatsGlobal: %w", err)
-		}
-		done()
-		rowsInsightsRoleStatsGlobal = make([]db.CopyInsightsRoleStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRoleStatsGlobal[i] = db.CopyInsightsRoleStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsRoleStatsByCountry []db.CopyInsightsRoleStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRoleStatsByCountry")
-		done := worker.Stage("ComputeInsightsRoleStatsByCountry")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRoleStatsByCountry", func() ([]db.ComputeInsightsRoleStatsByCountryRow, error) {
+	rowsInsightsRoleStatsByCountry, err := computeRows(ctx, "ComputeInsightsRoleStatsByCountry",
+		func() ([]db.ComputeInsightsRoleStatsByCountryRow, error) {
 			return reader.ComputeInsightsRoleStatsByCountry(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsRoleStatsByCountryRow) db.CopyInsightsRoleStatsParams {
+			return db.CopyInsightsRoleStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRoleStatsByCountry: %w", err)
-		}
-		done()
-		rowsInsightsRoleStatsByCountry = make([]db.CopyInsightsRoleStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRoleStatsByCountry[i] = db.CopyInsightsRoleStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsRoleCountryStatsGlobal []db.CopyInsightsRoleCountryStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRoleCountryStatsGlobal")
-		done := worker.Stage("ComputeInsightsRoleCountryStatsGlobal")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRoleCountryStatsGlobal", func() ([]db.ComputeInsightsRoleCountryStatsGlobalRow, error) {
+	rowsInsightsRoleCountryStatsGlobal, err := computeRows(ctx, "ComputeInsightsRoleCountryStatsGlobal",
+		func() ([]db.ComputeInsightsRoleCountryStatsGlobalRow, error) {
 			return reader.ComputeInsightsRoleCountryStatsGlobal(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsRoleCountryStatsGlobalRow) db.CopyInsightsRoleCountryStatsParams {
+			return db.CopyInsightsRoleCountryStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRoleCountryStatsGlobal: %w", err)
-		}
-		done()
-		rowsInsightsRoleCountryStatsGlobal = make([]db.CopyInsightsRoleCountryStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRoleCountryStatsGlobal[i] = db.CopyInsightsRoleCountryStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsRoleCountryStatsByCountry []db.CopyInsightsRoleCountryStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRoleCountryStatsByCountry")
-		done := worker.Stage("ComputeInsightsRoleCountryStatsByCountry")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRoleCountryStatsByCountry", func() ([]db.ComputeInsightsRoleCountryStatsByCountryRow, error) {
+	rowsInsightsRoleCountryStatsByCountry, err := computeRows(ctx, "ComputeInsightsRoleCountryStatsByCountry",
+		func() ([]db.ComputeInsightsRoleCountryStatsByCountryRow, error) {
 			return reader.ComputeInsightsRoleCountryStatsByCountry(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsRoleCountryStatsByCountryRow) db.CopyInsightsRoleCountryStatsParams {
+			return db.CopyInsightsRoleCountryStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRoleCountryStatsByCountry: %w", err)
-		}
-		done()
-		rowsInsightsRoleCountryStatsByCountry = make([]db.CopyInsightsRoleCountryStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRoleCountryStatsByCountry[i] = db.CopyInsightsRoleCountryStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsRolePulse []db.CopyInsightsRolePulseParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRolePulse")
-		done := worker.Stage("ComputeInsightsRolePulse")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRolePulse", func() ([]db.ComputeInsightsRolePulseRow, error) {
+	rowsInsightsRolePulse, err := computeRows(ctx, "ComputeInsightsRolePulse",
+		func() ([]db.ComputeInsightsRolePulseRow, error) {
 			return reader.ComputeInsightsRolePulse(ctx, db.ComputeInsightsRolePulseParams{AsOf: asOf, PriorStart: priorTs, WindowStart: prevTs})
+		},
+		func(row db.ComputeInsightsRolePulseRow) db.CopyInsightsRolePulseParams {
+			return db.CopyInsightsRolePulseParams{
+				Category:            row.Category,
+				ViewsThrough:        row.ViewsThrough,
+				Views:               row.Views,
+				ViewsPrev:           row.ViewsPrev,
+				ExposureDays:        row.ExposureDays,
+				ExposureDaysPrev:    row.ExposureDaysPrev,
+				Closed:              row.Closed,
+				ClosedPrev:          row.ClosedPrev,
+				MedianCloseDays:     pgtype.Float4{Float32: row.MedianCloseDays, Valid: row.MedianCloseDaysValid},
+				MedianCloseDaysPrev: pgtype.Float4{Float32: row.MedianCloseDaysPrev, Valid: row.MedianCloseDaysPrevValid},
+				Inflow:              row.Inflow,
+			}
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRolePulse: %w", err)
-		}
-		done()
-		rowsInsightsRolePulse = make([]db.CopyInsightsRolePulseParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRolePulse[i] = db.CopyInsightsRolePulseParams{Category: row.Category, ViewsThrough: row.ViewsThrough, Views: row.Views, ViewsPrev: row.ViewsPrev, ExposureDays: row.ExposureDays, ExposureDaysPrev: row.ExposureDaysPrev, Closed: row.Closed, ClosedPrev: row.ClosedPrev, MedianCloseDays: pgtype.Float4{Float32: row.MedianCloseDays, Valid: row.MedianCloseDaysValid}, MedianCloseDaysPrev: pgtype.Float4{Float32: row.MedianCloseDaysPrev, Valid: row.MedianCloseDaysPrevValid}, Inflow: row.Inflow}
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsRoleSkillStats []db.CopyInsightsRoleSkillStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRoleSkillStats")
-		done := worker.Stage("ComputeInsightsRoleSkillStats")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRoleSkillStats", func() ([]db.ComputeInsightsRoleSkillStatsRow, error) {
-			return reader.ComputeInsightsRoleSkillStats(ctx, minRoleSkillSample)
+	rowsInsightsRoleSkillStats, err := computeRows(ctx, "ComputeInsightsRoleSkillStats",
+		func() ([]db.ComputeInsightsRoleSkillStatsRow, error) {
+			return reader.ComputeInsightsRoleSkillStats(ctx, defaultMinRoleSkillSample)
+		},
+		func(row db.ComputeInsightsRoleSkillStatsRow) db.CopyInsightsRoleSkillStatsParams {
+			return db.CopyInsightsRoleSkillStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRoleSkillStats: %w", err)
-		}
-		done()
-		rowsInsightsRoleSkillStats = make([]db.CopyInsightsRoleSkillStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRoleSkillStats[i] = db.CopyInsightsRoleSkillStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsRoleSkillSample []db.CopyInsightsRoleSkillSampleParams
-	{
-		log.Printf("analytics: starting ComputeInsightsRoleSkillSample")
-		done := worker.Stage("ComputeInsightsRoleSkillSample")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsRoleSkillSample", func() ([]db.ComputeInsightsRoleSkillSampleRow, error) {
+	rowsInsightsRoleSkillSample, err := computeRows(ctx, "ComputeInsightsRoleSkillSample",
+		func() ([]db.ComputeInsightsRoleSkillSampleRow, error) {
 			return reader.ComputeInsightsRoleSkillSample(ctx)
+		},
+		func(row db.ComputeInsightsRoleSkillSampleRow) db.CopyInsightsRoleSkillSampleParams {
+			return db.CopyInsightsRoleSkillSampleParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsRoleSkillSample: %w", err)
-		}
-		done()
-		rowsInsightsRoleSkillSample = make([]db.CopyInsightsRoleSkillSampleParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsRoleSkillSample[i] = db.CopyInsightsRoleSkillSampleParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSkillStatsGlobal []db.CopyInsightsSkillStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSkillStatsGlobal")
-		done := worker.Stage("ComputeInsightsSkillStatsGlobal")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSkillStatsGlobal", func() ([]db.ComputeInsightsSkillStatsGlobalRow, error) {
+	rowsInsightsSkillStatsGlobal, err := computeRows(ctx, "ComputeInsightsSkillStatsGlobal",
+		func() ([]db.ComputeInsightsSkillStatsGlobalRow, error) {
 			return reader.ComputeInsightsSkillStatsGlobal(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsSkillStatsGlobalRow) db.CopyInsightsSkillStatsParams {
+			return db.CopyInsightsSkillStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSkillStatsGlobal: %w", err)
-		}
-		done()
-		rowsInsightsSkillStatsGlobal = make([]db.CopyInsightsSkillStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSkillStatsGlobal[i] = db.CopyInsightsSkillStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSkillStatsByCategory []db.CopyInsightsSkillStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSkillStatsByCategory")
-		done := worker.Stage("ComputeInsightsSkillStatsByCategory")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSkillStatsByCategory", func() ([]db.ComputeInsightsSkillStatsByCategoryRow, error) {
+	rowsInsightsSkillStatsByCategory, err := computeRows(ctx, "ComputeInsightsSkillStatsByCategory",
+		func() ([]db.ComputeInsightsSkillStatsByCategoryRow, error) {
 			return reader.ComputeInsightsSkillStatsByCategory(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsSkillStatsByCategoryRow) db.CopyInsightsSkillStatsParams {
+			return db.CopyInsightsSkillStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSkillStatsByCategory: %w", err)
-		}
-		done()
-		rowsInsightsSkillStatsByCategory = make([]db.CopyInsightsSkillStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSkillStatsByCategory[i] = db.CopyInsightsSkillStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSkillStatsByCountry []db.CopyInsightsSkillStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSkillStatsByCountry")
-		done := worker.Stage("ComputeInsightsSkillStatsByCountry")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSkillStatsByCountry", func() ([]db.ComputeInsightsSkillStatsByCountryRow, error) {
+	rowsInsightsSkillStatsByCountry, err := computeRows(ctx, "ComputeInsightsSkillStatsByCountry",
+		func() ([]db.ComputeInsightsSkillStatsByCountryRow, error) {
 			return reader.ComputeInsightsSkillStatsByCountry(ctx, prevTs)
+		},
+		func(row db.ComputeInsightsSkillStatsByCountryRow) db.CopyInsightsSkillStatsParams {
+			return db.CopyInsightsSkillStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSkillStatsByCountry: %w", err)
-		}
-		done()
-		rowsInsightsSkillStatsByCountry = make([]db.CopyInsightsSkillStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSkillStatsByCountry[i] = db.CopyInsightsSkillStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSalaryStatsGlobal []db.CopyInsightsSalaryStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSalaryStatsGlobal")
-		done := worker.Stage("ComputeInsightsSalaryStatsGlobal")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSalaryStatsGlobal", func() ([]db.ComputeInsightsSalaryStatsGlobalRow, error) {
+	rowsInsightsSalaryStatsGlobal, err := computeRows(ctx, "ComputeInsightsSalaryStatsGlobal",
+		func() ([]db.ComputeInsightsSalaryStatsGlobalRow, error) {
 			return reader.ComputeInsightsSalaryStatsGlobal(ctx, minSalarySample)
+		},
+		func(row db.ComputeInsightsSalaryStatsGlobalRow) db.CopyInsightsSalaryStatsParams {
+			return db.CopyInsightsSalaryStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSalaryStatsGlobal: %w", err)
-		}
-		done()
-		rowsInsightsSalaryStatsGlobal = make([]db.CopyInsightsSalaryStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSalaryStatsGlobal[i] = db.CopyInsightsSalaryStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSalaryStatsByCountry []db.CopyInsightsSalaryStatsParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSalaryStatsByCountry")
-		done := worker.Stage("ComputeInsightsSalaryStatsByCountry")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSalaryStatsByCountry", func() ([]db.ComputeInsightsSalaryStatsByCountryRow, error) {
+	rowsInsightsSalaryStatsByCountry, err := computeRows(ctx, "ComputeInsightsSalaryStatsByCountry",
+		func() ([]db.ComputeInsightsSalaryStatsByCountryRow, error) {
 			return reader.ComputeInsightsSalaryStatsByCountry(ctx, minSalarySample)
+		},
+		func(row db.ComputeInsightsSalaryStatsByCountryRow) db.CopyInsightsSalaryStatsParams {
+			return db.CopyInsightsSalaryStatsParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSalaryStatsByCountry: %w", err)
-		}
-		done()
-		rowsInsightsSalaryStatsByCountry = make([]db.CopyInsightsSalaryStatsParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSalaryStatsByCountry[i] = db.CopyInsightsSalaryStatsParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSalaryMonthly []db.CopyInsightsSalaryMonthlyParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSalaryMonthly")
-		done := worker.Stage("ComputeInsightsSalaryMonthly")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSalaryMonthly", func() ([]db.ComputeInsightsSalaryMonthlyRow, error) {
+	rowsInsightsSalaryMonthly, err := computeRows(ctx, "ComputeInsightsSalaryMonthly",
+		func() ([]db.ComputeInsightsSalaryMonthlyRow, error) {
 			return reader.ComputeInsightsSalaryMonthly(ctx, db.ComputeInsightsSalaryMonthlyParams{AsOf: asOf, MinSample: minSalaryMonthSample})
+		},
+		func(row db.ComputeInsightsSalaryMonthlyRow) db.CopyInsightsSalaryMonthlyParams {
+			return db.CopyInsightsSalaryMonthlyParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSalaryMonthly: %w", err)
-		}
-		done()
-		rowsInsightsSalaryMonthly = make([]db.CopyInsightsSalaryMonthlyParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSalaryMonthly[i] = db.CopyInsightsSalaryMonthlyParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsSalaryMonthlyByCountry []db.CopyInsightsSalaryMonthlyParams
-	{
-		log.Printf("analytics: starting ComputeInsightsSalaryMonthlyByCountry")
-		done := worker.Stage("ComputeInsightsSalaryMonthlyByCountry")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsSalaryMonthlyByCountry", func() ([]db.ComputeInsightsSalaryMonthlyByCountryRow, error) {
+	rowsInsightsSalaryMonthlyByCountry, err := computeRows(ctx, "ComputeInsightsSalaryMonthlyByCountry",
+		func() ([]db.ComputeInsightsSalaryMonthlyByCountryRow, error) {
 			return reader.ComputeInsightsSalaryMonthlyByCountry(ctx, db.ComputeInsightsSalaryMonthlyByCountryParams{AsOf: asOf, MinSample: minSalaryMonthSample})
+		},
+		func(row db.ComputeInsightsSalaryMonthlyByCountryRow) db.CopyInsightsSalaryMonthlyParams {
+			return db.CopyInsightsSalaryMonthlyParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsSalaryMonthlyByCountry: %w", err)
-		}
-		done()
-		rowsInsightsSalaryMonthlyByCountry = make([]db.CopyInsightsSalaryMonthlyParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsSalaryMonthlyByCountry[i] = db.CopyInsightsSalaryMonthlyParams(row)
-		}
+	if err != nil {
+		return err
 	}
-	var rowsInsightsVelocityDaily []db.CopyInsightsVelocityDailyParams
-	{
-		log.Printf("analytics: starting ComputeInsightsVelocityDaily")
-		done := worker.Stage("ComputeInsightsVelocityDaily")
-		rows, err := worker.RetryStandbyConflict(ctx, "ComputeInsightsVelocityDaily", func() ([]db.ComputeInsightsVelocityDailyRow, error) {
-			return reader.ComputeInsightsVelocityDaily(ctx)
+	rowsInsightsVelocityDaily, err := computeRows(ctx, "ComputeInsightsVelocityDaily",
+		func() ([]db.ComputeInsightsVelocityDailyRow, error) { return reader.ComputeInsightsVelocityDaily(ctx) },
+		func(row db.ComputeInsightsVelocityDailyRow) db.CopyInsightsVelocityDailyParams {
+			return db.CopyInsightsVelocityDailyParams(row)
 		})
-		if err != nil {
-			return fmt.Errorf("ComputeInsightsVelocityDaily: %w", err)
-		}
-		done()
-		rowsInsightsVelocityDaily = make([]db.CopyInsightsVelocityDailyParams, len(rows))
-		for i, row := range rows {
-			rowsInsightsVelocityDaily[i] = db.CopyInsightsVelocityDailyParams(row)
-		}
+	if err != nil {
+		return err
 	}
 	tx, err := primary.Begin(ctx)
 	if err != nil {
@@ -377,4 +285,21 @@ func rebuildRollups(ctx context.Context, readerPool, primary *pgxpool.Pool) erro
 	}
 	log.Printf("rollup-stats: published analytics snapshot computed at %s", asOf.Time.Format(time.RFC3339))
 	return nil
+}
+
+// computeRows runs one snapshot query on the reader and converts its rows into what the primary
+// copies in.
+func computeRows[R, P any](ctx context.Context, name string, query func() ([]R, error), convert func(R) P) ([]P, error) {
+	log.Printf("analytics: starting %s", name)
+	done := worker.Stage(name)
+	rows, err := worker.RetryStandbyConflict(ctx, name, query)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	done()
+	out := make([]P, len(rows))
+	for i, row := range rows {
+		out[i] = convert(row)
+	}
+	return out, nil
 }

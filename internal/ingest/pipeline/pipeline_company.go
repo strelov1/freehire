@@ -42,64 +42,34 @@ func (r Runner) resolveCompanyAliases(ctx context.Context, e sources.CompanyEntr
 // resolveSlugAliases is resolveCompanyAliases over already-derived distinct slugs, so the
 // callers with already-derived company slugs share the same batched lookup.
 func (r Runner) resolveSlugAliases(ctx context.Context, e sources.CompanyEntry, slugs []string) companyCanonical {
-	if r.Aliases == nil {
-		return nil
+	canon, err := r.lookupSlugAliases(ctx, slugs)
+	if err != nil {
+		log.Printf("ingest: %s board %q (%s): company-alias lookup failed, postings keep their derived slugs: %v",
+			e.Provider, e.Board, e.Company, err)
 	}
-	if len(slugs) == 0 {
-		return nil
+	return canon
+}
+
+// lookupSlugAliases is the lookup behind resolveSlugAliases, for a caller that must not take a
+// failed one for "no alias". The result is nil when it failed or found nothing.
+func (r Runner) lookupSlugAliases(ctx context.Context, slugs []string) (companyCanonical, error) {
+	if r.Aliases == nil || len(slugs) == 0 {
+		return nil, nil
 	}
 	keys := make([]string, len(slugs))
 	for i, s := range slugs {
 		keys[i] = normalize.FoldSlug(s)
 	}
 	canonByKey, err := r.Aliases.CanonicalCompanies(ctx, keys)
-	if err != nil {
-		log.Printf("ingest: %s board %q (%s): company-alias lookup failed, postings keep their derived slugs: %v",
-			e.Provider, e.Board, e.Company, err)
-		return nil
-	}
-	if len(canonByKey) == 0 {
-		return nil
+	if err != nil || len(canonByKey) == 0 {
+		return nil, err
 	}
 	return func(derived string) CanonicalCompany {
 		if canonical, ok := canonByKey[normalize.FoldSlug(derived)]; ok {
 			return canonical
 		}
 		return CanonicalCompany{Slug: derived}
-	}
-}
-
-// streamCompanyCanonical is resolveCompanyAliases for a streaming board, which has no upfront
-// batch: it resolves one company as it is first seen and memoizes the answer. It is only
-// called from ingestStream's emit callback, already
-// serialized under that path's own mutex, so the cache needs no lock. fillCompanyDescription
-// also builds one for the single slug it resolves, on its own goroutine.
-func (r Runner) streamCompanyCanonical(ctx context.Context, e sources.CompanyEntry) companyCanonical {
-	if r.Aliases == nil {
-		return nil
-	}
-	cache := make(map[string]CanonicalCompany)
-	return func(derived string) CanonicalCompany {
-		if derived == "" {
-			return CanonicalCompany{Slug: derived}
-		}
-		if v, ok := cache[derived]; ok {
-			return v
-		}
-		key := normalize.FoldSlug(derived)
-		result, err := r.Aliases.CanonicalCompanies(ctx, []string{key})
-		if err != nil {
-			log.Printf("ingest: %s board %q (%s): company-alias lookup failed for %q, keeping the derived slug: %v",
-				e.Provider, e.Board, e.Company, derived, err)
-			return CanonicalCompany{Slug: derived} // not cached: a transient failure must not pin the wrong slug for the run
-		}
-		canonical := CanonicalCompany{Slug: derived}
-		if c, ok := result[key]; ok {
-			canonical = c
-		}
-		cache[derived] = canonical
-		return canonical
-	}
+	}, nil
 }
 
 // distinctCompanySlugs derives the company scope using the same normalization as stored jobs.

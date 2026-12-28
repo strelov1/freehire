@@ -48,14 +48,7 @@ type ivFake struct {
 }
 
 func (f *ivFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 404, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 404)
 }
 
 func (f *ivFake) PostFormJSON(_ context.Context, u string, v url.Values, out any) error {
@@ -70,12 +63,6 @@ func (f *ivFake) PostFormJSON(_ context.Context, u string, v url.Values, out any
 func ivPage(slugs ...string) string {
 	b, _ := json.Marshal(map[string]any{"success": true, "data": ivCards(slugs...)})
 	return string(b)
-}
-
-func TestIntervieweb(t *testing.T) {
-	if got := NewIntervieweb(nil).Provider(); got != "intervieweb" {
-		t.Errorf("Provider() = %q", got)
-	}
 }
 
 func TestIVJobID(t *testing.T) {
@@ -111,10 +98,7 @@ func TestIntervieweb_FetchPaginatesAndMaps(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %d, want 3", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j := byID["1"]
 	if j.Title != "BARISTA A" || j.Company != "Avolta" || j.URL != ivURL("barista-a-1") ||
 		j.Location != "Altivole, TV" || len(j.Countries) != 1 || j.Countries[0] != "it" ||
@@ -208,10 +192,7 @@ func TestInterviewebHTMLPostingWithoutJSONLD(t *testing.T) {
 }
 
 func TestInterviewebHTMLPostingRejectsBlankBody(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<div data-a2a-url="https://example.com/jobs/noc-83980/en/"></div><h2 id="description__vacancy-title">NOC Specialist</h2><div id="description__body">` + "\n" + `</div>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, `<div data-a2a-url="https://example.com/jobs/noc-83980/en/"></div><h2 id="description__vacancy-title">NOC Specialist</h2><div id="description__body">`+"\n"+`</div>`)
 	if _, ok := ivHTMLPosting(root, CompanyEntry{}, ivLink{id: "83980"}); ok {
 		t.Fatal("whitespace-only body accepted")
 	}

@@ -27,16 +27,6 @@ func startPostgres(t *testing.T) *pgxpool.Pool {
 	return testdb.Pool(t)
 }
 
-func insertExperienceIntegrationUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 func seedProfile(t *testing.T, pool *pgxpool.Pool, userID int64, skills []string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -62,7 +52,7 @@ func TestStoreAddAtom_SyncsSkillsIntoAnExistingProfile(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := insertExperienceIntegrationUser(t, pool, "bank-sync-existing@example.test")
+	userID := testdb.User(t, pool, "bank-sync-existing@example.test")
 	seedProfile(t, pool, userID, []string{"go"})
 
 	profileSvc := userprofile.New(userprofile.NewQueriesRepository(queries))
@@ -101,7 +91,7 @@ func TestStoreAddAtom_LeavesNoProfileBehindForAUserWithNone(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := insertExperienceIntegrationUser(t, pool, "bank-sync-noprofile@example.test")
+	userID := testdb.User(t, pool, "bank-sync-noprofile@example.test")
 
 	profileSvc := userprofile.New(userprofile.NewQueriesRepository(queries))
 	bank := NewStore(NewQueriesRepository(queries)).SetProfileSkills(profileSvc)
@@ -131,7 +121,7 @@ func TestQueriesRepositoryMergeAtoms_RefusesAStaleUpdatedAt(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := insertExperienceIntegrationUser(t, pool, "merge-race@example.test")
+	userID := testdb.User(t, pool, "merge-race@example.test")
 	repo := NewQueriesRepository(queries)
 
 	// InsertAtomIfNew is the Repository's raw write — Sanitize is Store's job, and skipping
@@ -187,7 +177,7 @@ func TestQueriesRepositoryUpdateAtomKeepingProvenance_RunsAgainstPostgres(t *tes
 	pool := startPostgres(t)
 	ctx := context.Background()
 	queries := db.New(pool)
-	userID := insertExperienceIntegrationUser(t, pool, "rewrite-keeps-provenance@example.test")
+	userID := testdb.User(t, pool, "rewrite-keeps-provenance@example.test")
 
 	s := NewStore(NewQueriesRepository(queries))
 
@@ -231,7 +221,7 @@ func TestStoreUpdateAtom_RefusesAClaimTheOwnerAlreadyBanked(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	s := NewStore(NewQueriesRepository(db.New(pool)))
-	userID := insertExperienceIntegrationUser(t, pool, "update-onto-banked-claim@example.test")
+	userID := testdb.User(t, pool, "update-onto-banked-claim@example.test")
 
 	if _, err := s.AddAtom(ctx, userID, Atom{Claim: "Cut p99 latency from 20s to 1s"}, AuthorCandidate); err != nil {
 		t.Fatalf("AddAtom(first): %v", err)

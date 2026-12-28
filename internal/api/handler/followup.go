@@ -15,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/candidate/matchanalysis"
 	"github.com/strelov1/freehire/internal/job/silence"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // GetApplicationFollowUp assembles a follow-up draft for a silent application.
@@ -39,7 +40,7 @@ func (h *inboxHandlers) GetApplicationFollowUp(ctx context.Context, params apige
 	if app.LastActivityAt.Valid {
 		days = silence.Days(time.Now(), app.LastActivityAt.Time)
 	}
-	if silence.StateFor(pgStr(app.Stage), days, app.HasPendingSuggestion) != silence.Silent {
+	if silence.StateFor(pgconv.TextString(app.Stage), days, app.HasPendingSuggestion) != silence.Silent {
 		return nil, fiber.NewError(fiber.StatusConflict, "this application is not waiting on a reply")
 	}
 
@@ -48,7 +49,7 @@ func (h *inboxHandlers) GetApplicationFollowUp(ctx context.Context, params apige
 		Role:          job.Title,
 		Company:       job.Company,
 		DaysSilent:    days,
-		Stage:         userjob.Stage(pgStr(app.Stage)),
+		Stage:         userjob.Stage(pgconv.TextString(app.Stage)),
 		Strength:      h.cachedStrength(ctx, userID, job.ID),
 		RecipientName: name,
 	})

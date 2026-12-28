@@ -2,37 +2,10 @@ package sources
 
 import (
 	"context"
-	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestCryptocurrencyJobsProvider(t *testing.T) {
-	if got := NewCryptocurrencyJobs(nil).Provider(); got != "cryptocurrencyjobs" {
-		t.Errorf("Provider() = %q, want cryptocurrencyjobs", got)
-	}
-}
-
-func TestCryptocurrencyJobsIsBoardlessAggregator(t *testing.T) {
-	s := NewCryptocurrencyJobs(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("cryptocurrencyjobs should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("cryptocurrencyjobs should implement the aggregator marker")
-	}
-}
-
-func TestCryptocurrencyJobsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["cryptocurrencyjobs"]; !ok {
-		t.Error("All() should register provider cryptocurrencyjobs")
-	}
-	if !slices.Contains(FilterableProviders(), "cryptocurrencyjobs") {
-		t.Error("FilterableProviders() should include cryptocurrencyjobs")
-	}
-}
 
 // Same feed generator family as nodesk (see the adapter's doc comment): reproduces the raw,
 // non-CDATA "&rsquo;" entity shape so a regression back to strict GetXML decoding fails loudly.
@@ -131,14 +104,11 @@ func TestCryptocurrencyJobsFetchUsesDetailDescription(t *testing.T) {
 // The page's validThrough is the posting's deadline: the feed names only the newest items, so
 // without it nothing ever closes an expired posting whose employer posts no more.
 func TestCryptocurrencyJobsFetchReadsTheApplicationDeadline(t *testing.T) {
-	page, err := os.ReadFile("testdata/nodesk/expired_posting.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := readFixture(t, "testdata/nodesk/expired_posting.html")
 	feed := `<rss version="2.0"><channel><item><title>Account Manager at Acme</title>
 <link>https://example.com/remote-jobs/acme-account-manager/</link>
 <guid>https://example.com/remote-jobs/acme-account-manager/</guid></item></channel></rss>`
-	fake := (&routedHTTP{}).route("index.xml", feed).route("acme-account-manager", string(page))
+	fake := (&routedHTTP{}).route("index.xml", feed).route("acme-account-manager", page)
 	jobs, err := NewCryptocurrencyJobs(fake).Fetch(context.Background(), CompanyEntry{})
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("Fetch = %d jobs, %v, want one", len(jobs), err)

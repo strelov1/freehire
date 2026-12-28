@@ -6,7 +6,6 @@ import (
 	"html"
 	"strings"
 
-	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -130,9 +129,7 @@ func darwinboxJob(base, company string, p darwinboxPosting) Job {
 	} else {
 		j.Remote = isRemote(loc) || isRemote(j.Title)
 	}
-	if c := location.NormalizeCountry(p.Country); c != "" {
-		j.Countries = []string{c}
-	}
+	j.Countries = countryFromCode(p.Country)
 	return j
 }
 

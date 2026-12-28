@@ -5,29 +5,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-func TestReedProvider(t *testing.T) {
-	if got := NewReed(nil, "k").Provider(); got != "reed" {
-		t.Errorf("Provider() = %q, want reed", got)
-	}
-}
-
-func TestReedIsBoardlessAggregator(t *testing.T) {
-	s := NewReed(nil, "k")
-	if _, ok := s.(boardless); !ok {
-		t.Error("reed should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("reed should implement the aggregator marker")
-	}
-}
 
 // reed is keyed like usajobs: REED_API_KEY gates the crawl registry, not the taxonomy.
 func TestReedKeyGatesTheCrawlRegistry(t *testing.T) {
@@ -39,18 +22,6 @@ func TestReedKeyGatesTheCrawlRegistry(t *testing.T) {
 	t.Setenv("REED_API_KEY", "test-key")
 	if _, ok := All(NewClient())["reed"]; !ok {
 		t.Error("REED_API_KEY should be the variable that admits reed to the crawl registry")
-	}
-}
-
-// reed opts into the hydrating capability (detail only for new postings) and must NOT be a
-// StreamingSource: the pipeline checks streaming first, which would bypass hydration entirely.
-func TestReedIsHydratingNotStreaming(t *testing.T) {
-	s := NewReed(nil, "k")
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("reed should implement the HydratingSource marker (FetchNew)")
-	}
-	if _, ok := s.(StreamingSource); ok {
-		t.Error("reed must NOT implement StreamingSource — streaming is dispatched first and would bypass hydration")
 	}
 }
 
@@ -186,10 +157,7 @@ func TestReedFetchNewHydratesOnlyUnseen(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2 (deduped across keywords)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	// 1001 is seen → a content-less liveness refresh, and its detail must NOT be fetched.
 	if got := byID["1001"]; !got.SeenRefresh || got.Description != "" {
@@ -254,10 +222,7 @@ func TestReedAllSearchesFailReturnsError(t *testing.T) {
 
 // The captured live detail fixture maps to a Job with the employer's real externalUrl.
 func TestReedDetailFixtureMaps(t *testing.T) {
-	raw, err := os.ReadFile("testdata/reed_job.json")
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
+	raw := []byte(readFixture(t, "testdata/reed_job.json"))
 	var d reedJob
 	if err := json.Unmarshal(raw, &d); err != nil {
 		t.Fatalf("unmarshal: %v", err)

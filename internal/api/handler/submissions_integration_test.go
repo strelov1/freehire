@@ -22,6 +22,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
@@ -41,14 +42,8 @@ func TestSubmissionsEndToEnd(t *testing.T) {
 		`INSERT INTO users (email, role) VALUES ('mod@example.test', 'moderator') RETURNING id`).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u1@example.test') RETURNING id`).Scan(&user1ID); err != nil {
-		t.Fatalf("seed user1: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u2@example.test') RETURNING id`).Scan(&user2ID); err != nil {
-		t.Fatalf("seed user2: %v", err)
-	}
+	user1ID = testdb.User(t, pool, "u1@example.test")
+	user2ID = testdb.User(t, pool, "u2@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	modCookie, _ := iss.Issue(modID, testTokenVersion)
@@ -380,10 +375,7 @@ func TestSubmissionStructuredFacetsEndToEnd(t *testing.T) {
 		`INSERT INTO users (email, role) VALUES ('mod2@example.test', 'moderator') RETURNING id`).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('recruiter@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID = testdb.User(t, pool, "recruiter@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	modCookie, _ := iss.Issue(modID, testTokenVersion)

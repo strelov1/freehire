@@ -24,10 +24,7 @@ func seedCampaign(t *testing.T, pool *pgxpool.Pool, cpc, budget int, status Stat
 	if _, err := pool.Exec(ctx, `TRUNCATE sponsored_campaigns, search_outbox, jobs, users RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('buyer@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "buyer@example.test")
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
 		 VALUES ('test', 'j1', 'https://example.test/j1', 'Engineer', 'co', 'co', 'j1') RETURNING id`).Scan(&jobID); err != nil {

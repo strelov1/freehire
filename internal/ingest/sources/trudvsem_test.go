@@ -82,10 +82,7 @@ func TestTrudvsemFetchMaps(t *testing.T) {
 	if len(fake.gotRegions) == 0 || fake.gotRegions[0] != "7700000000000" {
 		t.Errorf("region path = %v, want first 7700000000000", fake.gotRegions)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["AA-1"]
 	if !ok {
 		t.Fatalf("AA-1 not mapped")
@@ -206,12 +203,6 @@ func TestTrudvsemFailsOnMidWalkError(t *testing.T) {
 	}
 }
 
-func TestTrudvsemClaimsFullBoardListing(t *testing.T) {
-	if _, ok := NewTrudvsem(nil).(fullBoardListing); !ok {
-		t.Fatal("trudvsem must claim fullBoardListing: Fetch walks every region to its end")
-	}
-}
-
 // trudvsemPastCeiling is a region 50 postings past the API's 100-page ceiling: the unwindowed
 // listing's 100 full pages, and the modifiedTo bound the adapter must ask for next — the
 // oldest date_modify those pages carry (posting #9999), plus the overlap.
@@ -313,18 +304,6 @@ func trudvsemPage(n, base, total int) string {
 			`","job-name":"T","region":{"name":"Нижегородская область"},"company":{"name":"Co"},"creation-date":"2026-07-15"}}`
 	}
 	return `{"status":"200","meta":{"total":` + strconv.Itoa(total) + `},"results":{"vacancies":[` + strings.Join(items, ",") + `]}}`
-}
-
-func TestTrudvsemProviderRegistered(t *testing.T) {
-	if got := NewTrudvsem(nil).Provider(); got != "trudvsem" {
-		t.Errorf("Provider() = %q, want trudvsem", got)
-	}
-	if _, ok := All(nil)["trudvsem"]; !ok {
-		t.Error("All() should register provider trudvsem")
-	}
-	if !slices.Contains(FilterableProviders(), "trudvsem") {
-		t.Error("FilterableProviders() should include trudvsem")
-	}
 }
 
 // The employer's own bounds are read from the numbers, never the text: the text reads

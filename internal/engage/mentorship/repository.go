@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/slots"
@@ -31,16 +30,14 @@ const (
 // QueriesRepository is the production Repository over sqlc-generated *db.Queries.
 //
 // Almost every write is a single statement, so the guards live in the SQL and are
-// translated into this package's sentinels. The exception is replacing the recurring week
-// (delete plus inserts), which is why the pool is held alongside the queries.
+// translated into this package's sentinels.
 type QueriesRepository struct {
-	q    *db.Queries
-	pool *pgxpool.Pool
+	q *db.Queries
 }
 
 // NewQueriesRepository constructs a QueriesRepository.
-func NewQueriesRepository(q *db.Queries, pool *pgxpool.Pool) *QueriesRepository {
-	return &QueriesRepository{q: q, pool: pool}
+func NewQueriesRepository(q *db.Queries) *QueriesRepository {
+	return &QueriesRepository{q: q}
 }
 
 // CreateProfile inserts a profile, translating each constraint the database can refuse it

@@ -3,7 +3,7 @@
 Parses nginx access-log lines into per-job view counts, **off the request path**.
 The read path (`GET /jobs/:slug`, `GET /api/v1/jobs/:slug`) writes no counter; the
 `cmd/rollup-views` worker feeds this package a day's log offline and applies the
-result to `jobs.view_count` + `job_daily_views`. This keeps the read cheap and
+result to `job_daily_views` + `job_view_counts`. This keeps the read cheap and
 cacheable, and — because the log carries the real client IP/UA (lost at the
 SSR→backend boundary) — lets us filter bots and cover anonymous + API uniformly.
 
@@ -17,7 +17,9 @@ SSR→backend boundary) — lets us filter bots and cover anonymous + API unifor
 - `Classify(Record) (Signal, ok)` — a 2xx GET of `/jobs/<slug>` or its SvelteKit SPA
   data request `/jobs/<slug>/__data.json` (`KindPage`), or `/api/v1/jobs/<slug>`
   (`KindAPI`) → the slug; everything else ignored (a slug is one path segment, so
-  lists and sub-resources like `/similar`, `/fit` don't count).
+  lists and sub-resources like `/similar`, `/fit` don't count). The signed-in door,
+  `/api/v1/me/api/jobs/<slug>`, is the same `KindAPI` read: nginx logs the address the
+  client asked for, and the browser extension opens every job there.
 - **A non-empty `Sec-Purpose` is never a view.** The app sets
   `data-sveltekit-preload-data="hover"`, so moving the pointer across a listing
   fetches `/jobs/<slug>/__data.json` for every card it passes — each of which
@@ -43,12 +45,13 @@ parses as nothing silently counts nothing.
   `Page` exists because the API signal carries no bot filtering and this host's
   traffic is mostly crawlers: it is the only one of the two safe to rank a public
   list on (`internal/engage/socialdigest`).
-  `jobs.view_count` also accrues agent views from `internal/application/agentview`;
+  A posting's `view_count` also accrues agent views from `internal/application/agentview`;
   this package's `uniques` does not.
-- `RotatedFiles(dir, base)` / `LogFile.Open()` — lists rotated files (skips the live
-  `access.log`) and opens gzip transparently. `LogFile` is just a path; the worker's
-  cursor key across numeric-suffix rotation is an FNV-64 hash over the file's
-  decompressed content, computed by the worker itself.
+- `RotatedFiles(dir, base)` / `LogFile.Open()` — lists the files logrotate numbered, newest
+  first, and opens gzip transparently. The live `access.log` is skipped, and so is a copy
+  kept beside the logs (`access.log.20261105-kept.gz`): its day may be applied already under
+  its own number. `LogFile` is just a path; what tells the worker a file is applied, across
+  rename and gzip, is an FNV-64 hash over its decompressed content, computed by the worker.
 
 ## Conventions
 
@@ -57,13 +60,19 @@ parses as nothing silently counts nothing.
   bots only inflate a transparency number; over-aggressive matching would drop real people.
 - **Semantics live here, not in SQL.** The worker's queries are additive plumbing;
   what counts as a view and how it dedups is defined in this package.
-- **The worker commits a file in chunks, never whole.** Every applied row bumps
-  `jobs.view_count`, which holds that jobs row's lock until commit; one transaction per
-  file held ~1M rows for 45 minutes (nginx) plus ~1.4M for 71 (agent views) on
-  2026-10-31 and stalled every ingest write behind them. Because the apply is additive, a
-  chunk is only safe beside `view_log_cursors`: each chunk moves the file's resume key
-  (ascending `(job_id, day)`) in its own transaction, compare-and-swap, and
-  `processed_view_logs` still marks the file finished.
+- **The worker never writes `jobs`.** Until 2026-12 each row also bumped `jobs.view_count`: a
+  random write to a 56 GB table with 30 indexes, 5.4 ms a row. A day of 8M rows outgrew 24
+  hours, and as every row held that jobs row's lock against ingest, a file had to be committed
+  in chunks, so readers met half-applied days. The totals live in `job_view_counts`
+  (migration 0358), and `jobs_read` serves the greater of that and the old column. It is
+  derived: a run that finds it empty fills it from `job_daily_views` first, so `TRUNCATE`
+  rebuilds it. Do that after a rollback too: the older version adds its days to
+  `job_daily_views` and the old column only.
+- **A file is applied whole**, in one transaction with its `processed_view_logs` mark, so a
+  day's nginx figures appear at once. The apply is additive: never run it outside that mark.
+- **Every run checks every file logrotate keeps**, newest first, so a day that a run missed or
+  failed on is made up by the next one within two weeks. A file that cannot be read fails the run
+  without holding back the others.
 - **Every reader of "how much a posting was LOOKED AT" uses `job_daily_views.page_uniques`,
   never `uniques`.** `uniques` fuses bot-filtered page opens with UNFILTERED API reads, and
   crawlers are most of this host's traffic, so a figure built on it reports what robots
@@ -74,7 +83,7 @@ parses as nothing silently counts nothing.
   `uniques` passes whichever column the query reads. `page_uniques` is every VISITOR, signed
   in or not, so it never sits beside signed-in counters without its label saying so.
   `job_daily_views.agent_uniques` counts postings served to agents (MCP, OJCP,
-  `/agent/jobs/search`, via `internal/application/agentview`); `jobs.view_count` =
+  `/agent/jobs/search`, via `internal/application/agentview`); `view_count` =
   `uniques` + `agent_uniques`, a total-reach figure mixing people, API reads and agents (the
   most-viewed sort and the job page show it as such). The only human-only figure is
   `page_uniques`.

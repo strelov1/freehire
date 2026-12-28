@@ -423,8 +423,9 @@ func TestExistingExternalIDsSlicesStaleRowsAcrossRuns(t *testing.T) {
 
 // The listing of a deadline-bearing source carries no deadline, so a row whose stored deadline
 // has just passed is withheld and its detail re-read — that is how an extension reaches it.
-// A row with no deadline, a future one, or one long past stays seen; the NULL case is the
-// regression to guard, since every other source stores no deadline at all.
+// A row with no deadline, a future one, or one long past (outside its day of the week, see the
+// next test) stays seen; the NULL case is the regression to guard, since every other source stores
+// no deadline at all.
 func TestExistingExternalIDsWithholdsRecentlyExpiredDeadlines(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
@@ -458,6 +459,8 @@ func TestExistingExternalIDsWithholdsRecentlyExpiredDeadlines(t *testing.T) {
 		BodyRefreshSlices:   offSlices,
 		BodyRefreshSlot:     offSlot,
 		DeadlineRecheckFrom: from,
+		ExpiredRereadSlices: offSlices,
+		ExpiredRereadSlot:   offSlot,
 	})
 	if err != nil {
 		t.Fatalf("ExistingExternalIDs: %v", err)
@@ -475,11 +478,85 @@ func TestExistingExternalIDsWithholdsRecentlyExpiredDeadlines(t *testing.T) {
 		BodyRefreshSlices:   offSlices,
 		BodyRefreshSlot:     offSlot,
 		DeadlineRecheckFrom: from,
+		ExpiredRereadSlices: offSlices,
+		ExpiredRereadSlot:   offSlot,
 	})
 	if err != nil {
 		t.Fatalf("ExistingExternalIDsByBoard: %v", err)
 	}
 	if got := seenBoardIDs(boardRows); !slices.Equal(got, want) {
 		t.Errorf("board seen = %v, want %v", got, want)
+	}
+}
+
+// An employer republishes a vacancy under its old id weeks after the deadline, and only the detail
+// states the new date. So a posting still listed past the recheck window is offered on its own day
+// of the week, until it has been read that day.
+func TestExistingExternalIDsOffersALongExpiredPostingOnItsDay(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	const ext = "acme:ancient"
+	if _, err := ingestUpsert(ctx, q, ingestParams(ext, "Engineer")); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	var itsDay int64
+	if err := pool.QueryRow(ctx, `UPDATE jobs SET application_deadline = now()::date - 30 WHERE external_id = $1
+		RETURNING abs(hashtext(external_id)::bigint) % 7`, ext).Scan(&itsDay); err != nil {
+		t.Fatalf("expire: %v", err)
+	}
+
+	offCutoff, offSlices, offSlot := bodyRefreshOff()
+	from := pgtype.Date{Time: time.Now().UTC().AddDate(0, 0, -14), Valid: true}
+	dayAgo := pgtype.Timestamptz{Time: time.Now().Add(-24 * time.Hour), Valid: true}
+	for _, tc := range []struct {
+		name, readAgo string
+		slot          int64
+		want          []string
+	}{
+		{"its day", "8 days", itsDay, nil},
+		{"another day", "8 days", (itsDay + 1) % 7, []string{ext}},
+		{"its day, already read", "1 hour", itsDay, []string{ext}},
+	} {
+		if _, err := pool.Exec(ctx, `UPDATE job_activity SET hydrated_at = now() - $1::interval`, tc.readAgo); err != nil {
+			t.Fatalf("%s: stamp the read: %v", tc.name, err)
+		}
+		rows, err := q.ExistingExternalIDs(ctx, ExistingExternalIDsParams{
+			Source:              "greenhouse",
+			HydrationCutoff:     farFuture(),
+			BodyRefreshCutoff:   offCutoff,
+			BodyRefreshSlices:   offSlices,
+			BodyRefreshSlot:     offSlot,
+			DeadlineRecheckFrom: from,
+			ExpiredRereadCutoff: dayAgo,
+			ExpiredRereadSlices: 7,
+			ExpiredRereadSlot:   tc.slot,
+		})
+		if err != nil {
+			t.Fatalf("%s: ExistingExternalIDs: %v", tc.name, err)
+		}
+		if got := seenIDs(rows); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: provider seen = %v, want %v", tc.name, got, tc.want)
+		}
+		boardRows, err := q.ExistingExternalIDsByBoard(ctx, ExistingExternalIDsByBoardParams{
+			Source:              "greenhouse",
+			Board:               "acme",
+			HydrationCutoff:     farFuture(),
+			BodyRefreshCutoff:   offCutoff,
+			BodyRefreshSlices:   offSlices,
+			BodyRefreshSlot:     offSlot,
+			DeadlineRecheckFrom: from,
+			ExpiredRereadCutoff: dayAgo,
+			ExpiredRereadSlices: 7,
+			ExpiredRereadSlot:   tc.slot,
+		})
+		if err != nil {
+			t.Fatalf("%s: ExistingExternalIDsByBoard: %v", tc.name, err)
+		}
+		if got := seenBoardIDs(boardRows); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: board seen = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

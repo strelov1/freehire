@@ -21,6 +21,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -34,11 +35,7 @@ func TestListSavedSlugsEndpoint(t *testing.T) {
 
 	seedUser := func(t *testing.T, email string) int64 {
 		t.Helper()
-		var id int64
-		if err := pool.QueryRow(ctx,
-			`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatalf("seed user %q: %v", email, err)
-		}
+		id := testdb.User(t, pool, email)
 		return id
 	}
 	seedJob := func(t *testing.T, ext string) int64 {

@@ -163,8 +163,8 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
-	var claimed int64
-	if err := pool.QueryRow(ctx, `SELECT id FROM search_outbox`).Scan(&claimed); err != nil {
+	var claimed, claimedJob int64
+	if err := pool.QueryRow(ctx, `SELECT id, job_id FROM search_outbox`).Scan(&claimed, &claimedJob); err != nil {
 		t.Fatal(err)
 	}
 	// A merge moves a posting to a tagged company and tells search nothing.
@@ -210,9 +210,7 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 		t.Errorf("queued for search: %v, want %v", got, want)
 	}
 	// The wave in flight completes the entry it claimed. The posting's new one must survive that.
-	if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed}); err != nil {
-		t.Fatal(err)
-	}
+	completeSearchEntry(t, q, claimed, claimedJob)
 	if got := names(queued); len(got) != 3 {
 		t.Errorf("queued once the claimed entry is completed: %v, want all three", got)
 	}

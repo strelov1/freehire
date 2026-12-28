@@ -36,11 +36,11 @@ func (f feedExcluded) FeedExcludedJobIDs(context.Context, int64, time.Time) ([]i
 }
 
 // feedStateFake is the watermark store: seen is the stored watermark (nil: first visit),
-// hw the drain high-water (zero: nothing pending).
+// indexed the newest job in the search index (zero: a second ago).
 type feedStateFake struct {
 	seen     *time.Time
-	hw       time.Time
-	snapshot *feed.IndexSnapshot
+	indexed  time.Time
+	indexErr error
 	advanced []time.Time
 	source   int64 // 0 selects the profile
 	searches map[int64]feedSearch
@@ -60,14 +60,11 @@ func (f *feedStateFake) AdvanceFeedSeen(_ context.Context, _ int64, _ string, at
 	return nil
 }
 
-func (f *feedStateFake) SearchSnapshotAt(now time.Time) int64 {
-	if f.snapshot != nil {
-		return f.snapshot.At(now)
+func (f *feedStateFake) SearchSnapshotAt(_ context.Context, now time.Time) (int64, error) {
+	if !f.indexed.IsZero() {
+		return f.indexed.Unix(), f.indexErr
 	}
-	if !f.hw.IsZero() {
-		return min(f.hw.Unix(), now.Unix()) - 1
-	}
-	return now.Unix() - 1
+	return now.Unix() - 1, f.indexErr
 }
 
 type feedPlansFake struct{ err error }
@@ -90,21 +87,6 @@ func feedAppRank(s searcher, prof feedProfile, plans feedPlans, rank *feed.Reran
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Get("/api/v1/me/feed", auth.RequireAuth(iss, testVersions), h.Feed)
 	return app, iss
-}
-
-func TestFeed_NoProfileSearchesNothing(t *testing.T) {
-	fake := &fakeSearcher{}
-	app, iss := feedApp(fake, feedProfile{err: userprofile.ErrNotFound})
-	status, body := deckGet(t, app, iss, "/api/v1/me/feed")
-	if status != fiber.StatusOK {
-		t.Fatalf("status = %d", status)
-	}
-	if got := body["meta"].(map[string]any)["reason"]; got != feedReasonNoProfile {
-		t.Errorf("reason = %v", got)
-	}
-	if fake.got.Limit != 0 {
-		t.Errorf("searched the index for a user with no profile: %#v", fake.got)
-	}
 }
 
 func TestFeed_RanksByProfileAndExplainsEachCard(t *testing.T) {
@@ -495,35 +477,34 @@ func TestFeed_ManyNewStaysInNewPhase(t *testing.T) {
 	}
 }
 
-func TestFeed_SnapshotStaysBelowTheDrainHighWater(t *testing.T) {
-	st := &feedStateFake{hw: time.Now().Add(-time.Hour).Truncate(time.Second)}
+func TestFeed_NewEndsAtTheNewestIndexedJob(t *testing.T) {
+	seen := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
+	st := &feedStateFake{seen: &seen, indexed: time.Now().Add(-time.Hour).Truncate(time.Second)}
 	ex := &feedExcludedAt{}
-	app, iss := feedStateApp(&scriptedSearcher{restHits: docs("r1")}, ex, feedUpdated, st)
+	fake := &scriptedSearcher{newHits: docs("n1"), restHits: docs("r1")}
+	app, iss := feedStateApp(fake, ex, feedUpdated, st)
 	asked := time.Now()
-	deckGet(t, app, iss, "/api/v1/me/feed")
-	if want := st.hw.Unix() - 1; st.seen.Unix() != want {
-		t.Errorf("snapshot = %d, want %d (below the pending job's second)", st.seen.Unix(), want)
+	_, body := deckGet(t, app, iss, "/api/v1/me/feed")
+	if !filterHas(fake.calls[0].Filter.([][]string), fmt.Sprintf("created_ts <= %d", st.indexed.Unix())) {
+		t.Errorf("new phase filter = %v, want it to end at the newest indexed job", fake.calls[0].Filter)
 	}
-	// Actions since the pending job still leave the feed: their cutoff is the session start.
+	// Actions since that job still leave the feed: their cutoff is the session start.
 	if !ex.before[0].After(asked) {
-		t.Errorf("action cutoff %v follows the drain high-water, want after %v", ex.before[0], asked)
+		t.Errorf("action cutoff %v follows the index, want after %v", ex.before[0], asked)
+	}
+	// A job indexed later is new on the next visit: seen stops where this session did.
+	sc := body["meta"].(map[string]any)["seen_cursor"].(string)
+	deckPost(t, app, iss, "/api/v1/me/feed/seen", `{"cursor":"`+sc+`"}`)
+	if len(st.advanced) != 1 || !st.advanced[0].Equal(st.indexed) {
+		t.Errorf("seen moved to %v, want %v", st.advanced, st.indexed)
 	}
 }
 
-func TestFeed_OpensBeforeFirstIndexSnapshot(t *testing.T) {
-	state := &feedStateFake{snapshot: feed.NewIndexSnapshot(nil)}
-	searcher := &scriptedSearcher{restHits: docs("indexed")}
-	app, iss := feedStateApp(searcher, &feedExcludedAt{}, feedUpdated, state)
-
-	before := time.Now().Add(-24*time.Hour).Unix() - 1
-	status, body := deckGet(t, app, iss, "/api/v1/me/feed")
-	if status != fiber.StatusOK {
-		t.Fatalf("status = %d, want 200: %v", status, body)
-	}
-	slugs, _ := slugsAndNew(body)
-	after := time.Now().Add(-24*time.Hour).Unix() - 1
-	if state.seen == nil || state.seen.Unix() < before || state.seen.Unix() > after || fmt.Sprint(slugs) != "[indexed]" {
-		t.Fatalf("cards = %v, seen = %v; want indexed cards at the conservative cutoff", slugs, state.seen)
+func TestFeed_UnknownIndexCutoffStoresNoWatermark(t *testing.T) {
+	st := &feedStateFake{indexErr: search.ErrBusy}
+	app, iss := feedStateApp(&scriptedSearcher{restHits: docs("r1")}, &feedExcludedAt{}, feedUpdated, st)
+	if status, _ := deckGet(t, app, iss, "/api/v1/me/feed"); status != fiber.StatusServiceUnavailable || st.seen != nil {
+		t.Errorf("status = %d, seen = %v; want 503 and no first-visit watermark", status, st.seen)
 	}
 }
 

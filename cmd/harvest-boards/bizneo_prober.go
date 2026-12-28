@@ -71,11 +71,6 @@ func (bizneoProber) probe(ctx context.Context, c httpClient, board string) (stri
 	return strings.TrimSpace(metaProperty(root, "og:title")), total, nil
 }
 
-// discover enumerates candidate sites from Common Crawl's index of *.bizneo.cloud.
-func (bizneoProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.bizneo.cloud", recognizedBoard("bizneo"))
-}
-
 // bizneoNodeText is the concatenated text under n.
 func bizneoNodeText(n *html.Node) string {
 	var b strings.Builder

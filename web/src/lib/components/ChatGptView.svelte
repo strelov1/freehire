@@ -36,7 +36,7 @@
 
 <div class="gpt">
   <!-- Hero. Left: the pitch and the one-click install. Right: a chat mockup. -->
-  <section class="grid-bg relative -mx-4 px-4 pb-16 pt-12 sm:pt-16">
+  <section class="dot-grid relative -mx-4 px-4 pb-16 pt-12 sm:pt-16">
     <div class="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
       <div>
         <p class="reveal font-mono text-xs text-muted-foreground" style="--d:0ms">// freehire app for ChatGPT</p>
@@ -181,44 +181,3 @@
     </p>
   </section>
 </div>
-
-<style>
-  /* Dotted hero background, faded toward the edges with a radial mask — the same
-     device the homepage and CLI hero use, so the page reads as the same product.
-     Component styles are scoped, so this is duplicated rather than shared. */
-  .grid-bg::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image: radial-gradient(var(--muted-foreground) 1px, transparent 1.2px);
-    background-size: 22px 22px;
-    opacity: 0.16;
-    -webkit-mask-image: radial-gradient(ellipse 90% 75% at 25% 0%, #000 18%, transparent 80%);
-    mask-image: radial-gradient(ellipse 90% 75% at 25% 0%, #000 18%, transparent 80%);
-  }
-
-  /* One orchestrated page-load: each .reveal rises in, staggered by its --d. */
-  .reveal {
-    opacity: 0;
-    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-    animation-delay: var(--d, 0ms);
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .reveal {
-      animation: none;
-      opacity: 1;
-    }
-  }
-</style>

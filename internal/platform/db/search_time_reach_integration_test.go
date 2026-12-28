@@ -157,9 +157,8 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 		}
 	})
 
-	// The drain completes a wave by deleting its claimed entries BY ID. A re-seen posting whose
-	// entry a wave already holds must survive that, or the wave that is removing its document
-	// leaves nothing behind to restore it.
+	// A re-seen posting whose entry a wave already holds must survive the wave's completion, or the
+	// wave that is removing its document leaves nothing behind to restore it.
 	t.Run("a re-seen posting survives the completion of a wave holding its entry", func(t *testing.T) {
 		reset(t)
 		id := insertChunkTestJob(t, pool, "held", "acme")
@@ -176,9 +175,7 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("touch: %v", err)
 		}
-		if err := q.DeleteSearchOutboxEntries(ctx, []int64{heldEntry}); err != nil {
-			t.Fatalf("complete wave: %v", err)
-		}
+		completeSearchEntry(t, q, heldEntry, id)
 		if got := searchOutboxCount(t, pool, id); got != 1 {
 			t.Errorf("entries left after the wave completed = %d, want 1", got)
 		}
@@ -243,9 +240,7 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 			enqueueTimeCrossings(t, q, ts(since), ts(until))
 		}
 		run(-time.Hour, -time.Minute) // covers the crossing, meets the held entry
-		if err := q.DeleteSearchOutboxEntries(ctx, []int64{held}); err != nil {
-			t.Fatal(err)
-		}
+		completeSearchEntry(t, q, held, id)
 		if got := searchOutboxCount(t, pool, id); got != 0 {
 			t.Fatalf("entries left once the wave completed = %d, want 0: the first run must not have re-stamped the held entry", got)
 		}
@@ -260,17 +255,12 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 		id := insertChunkTestJob(t, pool, "viewed", "acme")
 		clearOutbox(t, pool)
 
-		day := pgtype.Date{Time: time.Now(), Valid: true}
-		q.ApplyDailyView(ctx, []ApplyDailyViewParams{{Day: day, JobID: id, TotalDelta: 2, PageDelta: 1}}).Exec(func(_ int, err error) {
-			if err != nil {
-				t.Fatalf("apply view: %v", err)
-			}
-		})
-		q.ApplyDailyAgentView(ctx, []ApplyDailyAgentViewParams{{Day: day, JobID: id, Delta: 3}}).Exec(func(_ int, err error) {
-			if err != nil {
-				t.Fatalf("apply agent view: %v", err)
-			}
-		})
+		if err := q.ApplyViews(ctx, ApplyViewsParams{
+			Days: []pgtype.Date{{Time: time.Now(), Valid: true}}, JobIds: []int64{id},
+			Uniques: []int32{2}, PageUniques: []int32{1}, AgentUniques: []int32{3},
+		}); err != nil {
+			t.Fatalf("apply views: %v", err)
+		}
 		// cmd/rollup-views writes view_count to the index itself; queuing it flooded the drain.
 		if got := searchOutboxCount(t, pool, id); got != 0 {
 			t.Errorf("job queued %d after views, want 0", got)

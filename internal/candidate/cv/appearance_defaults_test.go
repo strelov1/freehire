@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func (f *fakeRepo) GetAppearanceDefaults(_ context.Context, userID int64) (db.CvAppearanceDefault, error) {
@@ -53,11 +54,11 @@ func TestStoreGetAppearanceDefaultsReturnsSaved(t *testing.T) {
 	s := NewStore(repo)
 	ctx := context.Background()
 
-	style, err := marshalStyle(Style{FontFamily: "inter", FontSize: 11, LineHeight: 0.5})
+	style, err := json.Marshal(Style{FontFamily: "inter", FontSize: 11, LineHeight: 0.5})
 	if err != nil {
 		t.Fatalf("marshal style: %v", err)
 	}
-	margins, err := marshalMargins(Margins{Top: 0.75, Right: 0.5, Bottom: 0.75, Left: 0.5})
+	margins, err := json.Marshal(Margins{Top: 0.75, Right: 0.5, Bottom: 0.75, Left: 0.5})
 	if err != nil {
 		t.Fatalf("marshal margins: %v", err)
 	}
@@ -92,8 +93,8 @@ func TestStoreGetAppearanceDefaultsHealsAStaleTemplate(t *testing.T) {
 	s := NewStore(repo)
 	ctx := context.Background()
 
-	style, _ := marshalStyle(Style{FontSize: 11})
-	margins, _ := marshalMargins(Margins{Top: 0.75, Right: 0.5, Bottom: 0.75, Left: 0.5})
+	style, _ := json.Marshal(Style{FontSize: 11})
+	margins, _ := json.Marshal(Margins{Top: 0.75, Right: 0.5, Bottom: 0.75, Left: 0.5})
 	if _, err := repo.UpsertAppearanceDefaults(ctx, 7, "retired-template", style, margins); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
@@ -118,8 +119,8 @@ func TestStoreGetAppearanceDefaultsIsPerUser(t *testing.T) {
 	s := NewStore(repo)
 	ctx := context.Background()
 
-	style, _ := marshalStyle(Style{FontSize: 12})
-	margins, _ := marshalMargins(DefaultMargins())
+	style, _ := json.Marshal(Style{FontSize: 12})
+	margins, _ := json.Marshal(DefaultMargins())
 	if _, err := repo.UpsertAppearanceDefaults(ctx, 1, "modern-sans", style, margins); err != nil {
 		t.Fatalf("seed: %v", err)
 	}

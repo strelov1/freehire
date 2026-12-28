@@ -31,4 +31,11 @@ describe('site navigation', () => {
       expect(Object.values(NAV)).toContain(link);
     }
   });
+
+  // /open is a data page, reachable from the footer and the menu. The homepage row is the
+  // shortcut to the catalogue, and it is not one of those.
+  it('has an Open entry targeting /open, kept out of the homepage row', () => {
+    expect(NAV.open).toMatchObject({ href: '/open', label: 'Open' });
+    expect(HEADER_LINKS).not.toContain(NAV.open);
+  });
 });

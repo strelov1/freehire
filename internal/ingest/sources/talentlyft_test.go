@@ -2,7 +2,7 @@ package sources
 
 import (
 	"context"
-	"slices"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -32,12 +32,6 @@ func talentlyftDetailHTML(title string) string {
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress",
 "addressLocality":"Donji Stupnik","addressCountry":"Croatia"}}}
 </script></body></html>`
-}
-
-func TestTalentLyftProvider(t *testing.T) {
-	if got := NewTalentLyft(nil).Provider(); got != "talentlyft" {
-		t.Errorf("Provider() = %q, want talentlyft", got)
-	}
 }
 
 func TestTalentLyftJobID(t *testing.T) {
@@ -124,15 +118,12 @@ func TestTalentLyftSitemapErrorIsBoardError(t *testing.T) {
 	}
 }
 
-func TestTalentLyftRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["talentlyft"]
-	if !ok {
-		t.Fatal("All() missing provider talentlyft")
-	}
-	if s.Provider() != "talentlyft" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "talentlyft") {
-		t.Error("FilterableProviders() should include talentlyft")
+func TestTalentLyftMissingSitemapIsBoardGone(t *testing.T) {
+	for code, gone := range map[int]bool{404: true, 503: false} {
+		fake := (&routedHTTP{}).routeErr("nosuch.talentlyft.com/sitemap.xml", &StatusError{Method: "GET", Code: code})
+		_, err := NewTalentLyft(fake).Fetch(context.Background(), CompanyEntry{Board: "nosuch"})
+		if err == nil || errors.Is(err, ErrBoardGone) != gone {
+			t.Errorf("status %d: err = %v, want ErrBoardGone %v", code, err, gone)
+		}
 	}
 }

@@ -14,18 +14,12 @@ import (
 // posting's URL. Each job page server-renders a schema.org JobPosting ld+json block plus the full
 // rich-text body in a "prose"-class DOM container; the ld+json description is only a short summary.
 
-// techtreeHTTP is the transport techtree needs: an XML sitemap plus HTML detail pages.
-type techtreeHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type techtree struct {
-	http techtreeHTTP
+	http sitemapBoardHTTP
 }
 
 // NewTechTree builds the TechTree adapter over the given HTTP client.
-func NewTechTree(c techtreeHTTP) Source { return techtree{http: c} }
+func NewTechTree(c sitemapBoardHTTP) Source { return techtree{http: c} }
 
 func (techtree) Provider() string { return "techtree" }
 

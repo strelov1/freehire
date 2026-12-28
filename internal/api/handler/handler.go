@@ -94,7 +94,6 @@ func Register(app *fiber.App, cfg Config) {
 	// Contributions detect the ATS board from the URL alone (network-free), with a network
 	// fallback (boardresolve) that finds an ATS embedded in a company careers page.
 	contributionSvc := contribution.New(contribution.NewQueriesRepository(queries), boardresolve.New())
-	reportsH := newReportHandlers(queries)
 	ghostReportsH := newGhostReportHandlers(queries)
 	savedSearchH := newSavedSearchHandlers(queries)
 	subscriptionH := newSubscriptionHandlers(queries)
@@ -160,6 +159,7 @@ func Register(app *fiber.App, cfg Config) {
 	billingSvc := billing.New(cfg.Billing, queries)
 	sponsoredH := wireSponsored(cfg.Pool, queries, billingSvc)
 	jobRemovalH := wireJobRemoval(queries, billingSvc)
+	reportsH := newReportHandlers(queries, jobRemovalH.svc)
 	// The store provider reads its own environment: it is enabled and credentialed
 	// independently of Stripe.
 	storeSvc := billing.NewRevenueCat(billing.RevenueCatConfigFromEnv(), queries)
@@ -214,9 +214,11 @@ func Register(app *fiber.App, cfg Config) {
 	}
 	// Account deletion reaches past the FK cascade: cfg.Blob is nil when storage is
 	// unconfigured and the revoker is nil when Gmail is, and neither may stop a member from
-	// leaving. The gateway credential is the third external system; attached below.
+	// leaving.
 	accountDeletion := accountdelete.New(accountdelete.NewQueriesRepository(queries), cfg.Blob, inboxH.revokeGmailGrant).
-		WithAppleGrants(authH.mobileAuth.ReleaseAppleGrantsForDeletion)
+		WithAppleGrants(authH.mobileAuth.ReleaseAppleGrantsForDeletion).
+		WithSubscriptions(billingSvc.EndSubscriptions).
+		WithGatewayKeys(llmKeys.Revoke)
 	authH.withAccountDeletion(accountDeletion, queries)
 	sb := newSearchBackends(cfg)
 	jobSearch, facets, companySearch := sb.jobs, sb.facets, sb.companies
@@ -247,7 +249,7 @@ func Register(app *fiber.App, cfg Config) {
 	timelineH := newTimelineHandlers(queries)
 	feedH := newFeedHandlers(
 		cfg.MeFeedEnabled, jobSearch, profileSvc, tracking, plans, cvStore,
-		feedStateDB{q: queries, snapshot: cfg.FeedIndexSnapshot},
+		feedStateDB{q: queries, search: jobSearch},
 		cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret),
 	)
 	resumeH := newResumeHandlers(resumeStore, structuredExtractor, facets, profileSvc, atsAnalyzer, queries)
@@ -269,7 +271,7 @@ func Register(app *fiber.App, cfg Config) {
 			// Its own per-call timeout: a turn's rounds are slower than a one-shot extraction, and
 			// a call cut short takes the whole run with it. Nil-safe like the fit analysis.
 			Agent: cfg.AssistantLLM.WithTimeout(assistantLLMTimeout), Keys: llmKeys,
-			MaxSteps: cfg.AssistantMaxSteps, MaxPrompt: cfg.AssistantMaxPrompt,
+			MaxPrompt: cfg.AssistantMaxPrompt,
 		},
 		assistantStore,
 		searchH,
@@ -285,7 +287,7 @@ func Register(app *fiber.App, cfg Config) {
 		screeningAnswersSvc,
 		plans,
 		letterDeps,
-		billingSvc.PublicPrices,
+		billingSvc,
 	)
 	resumeH.llm = llmBinding{client: cfg.LLM, keys: llmKeys}
 	matchH.llm = llmBinding{client: cfg.LLM, keys: llmKeys}
@@ -295,7 +297,6 @@ func Register(app *fiber.App, cfg Config) {
 	autofillH := newAutofillHandlers(cvStore, resumeStore, queries, screeningAnswersSvc, answerBank, a.browserTools, llmBinding{client: cfg.LLM, keys: llmKeys}, cfg.TypesafeAPIKey)
 	autofillH.profiles.WithProfileLocation(profileSvc)
 	usageH := newUsageHandlers(cfg.LLMKeys, llmKeys)
-	accountDeletion.WithGatewayKeys(llmKeys.Revoke)
 
 	mail := newAPIMail(cfg, queries, authH.accounts, reportsH)
 	mailClient := mail.client

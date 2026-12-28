@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+// fakeStore refuses its two terminal writes, Submit and DeadLetterUncertain, on an ended context,
+// the way the database driver does.
 type fakeStore struct {
 	waves [][]Claimed
 	calls int
@@ -41,6 +43,9 @@ func (f *fakeStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]Claim
 }
 
 func (f *fakeStore) Submit(ctx context.Context, c Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if f.submitErr != nil {
 		return f.submitErr
 	}
@@ -98,6 +103,9 @@ func (f *fakeStore) Withdraw(ctx context.Context, c Claimed, reason string) erro
 }
 
 func (f *fakeStore) DeadLetterUncertain(ctx context.Context, queueID int64, reason string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if f.failErr != nil {
 		return f.failErr
 	}
@@ -295,6 +303,98 @@ func TestRunDeadLettersImmediatelyOnAnUnconfirmedSubmission(t *testing.T) {
 	if !slices.Equal(store.uncertain, []int64{6}) || store.failAttempts[6] != 0 {
 		t.Errorf("uncertain=%v Fail calls=%d, want DeadLetterUncertain once and no ordinary Fail — a retry could submit twice",
 			store.uncertain, store.failAttempts[6])
+	}
+}
+
+// stoppingSidecar answers after the run was told to stop, as a submission in flight during a deploy
+// does.
+type stoppingSidecar struct {
+	fakeSidecar
+	stop context.CancelFunc
+}
+
+func (f *stoppingSidecar) Submit(ctx context.Context, c Claimed, answers map[string]string) (SidecarResult, error) {
+	f.stop()
+	return f.fakeSidecar.Submit(ctx, c, answers)
+}
+
+// A stop signal cancels the run's context while a submission may already be with the employer. The
+// write that ends the attempt must still land: a row left claimable is submitted again by the next
+// run.
+func TestRunEndsAnAttemptThatAStopSignalInterrupted(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		status    SubmitStatus
+		submitErr error
+		want      RunStats
+		submitted []int64
+		uncertain []int64
+	}{
+		{"unconfirmed", StatusUnconfirmed, nil, RunStats{DeadLettered: 1}, nil, []int64{8}},
+		{"applied", StatusApplied, nil, RunStats{Applied: 1}, []int64{8}, nil},
+		{"applied, record lost", StatusApplied, errors.New("db unavailable"), RunStats{DeadLettered: 1}, nil, []int64{8}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, stop := context.WithCancel(context.Background())
+			defer stop()
+			store := &fakeStore{waves: [][]Claimed{{{QueueID: 8, UserID: 10, JobID: 100}}}, submitErr: tc.submitErr}
+			sidecar := &stoppingSidecar{fakeSidecar{result: SidecarResult{Status: tc.status}}, stop}
+
+			stats, err := Run(ctx, store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stats != tc.want {
+				t.Errorf("stats = %+v, want %+v", stats, tc.want)
+			}
+			if !slices.Equal(store.submitted, tc.submitted) || !slices.Equal(store.uncertain, tc.uncertain) {
+				t.Errorf("submitted=%v uncertain=%v, want %v and %v", store.submitted, store.uncertain, tc.submitted, tc.uncertain)
+			}
+		})
+	}
+}
+
+// Running out of retries is what tells the candidate we stopped, and what makes the run alert, so
+// it must be reported apart from a failure that will be retried.
+func TestRunReportsAnExhaustedAttemptAsDeadLettered(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		sidecar *fakeSidecar
+	}{
+		{"ordinary failure", &fakeSidecar{err: errors.New("sidecar unreachable")}},
+		{"captcha refusal", &fakeSidecar{result: SidecarResult{Status: StatusCaptchaRefused, RetryBudget: 1}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{waves: [][]Claimed{{{QueueID: 9, UserID: 10, JobID: 100}}}}
+			lastAttempt := opts()
+			lastAttempt.MaxAttempts = 1
+
+			stats, err := Run(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, tc.sidecar, lastAttempt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := (RunStats{DeadLettered: 1}); stats != want {
+				t.Errorf("stats = %+v, want %+v", stats, want)
+			}
+		})
+	}
+}
+
+// A park whose write failed stays leased and is driven once more after the lease. It must not be
+// charged as a failure: enough of those dead-letter an attempt that only needs an answer.
+func TestRunDoesNotRetryAnAttemptWhoseParkWriteFailed(t *testing.T) {
+	store := &fakeStore{waves: [][]Claimed{{{QueueID: 11, UserID: 10, JobID: 100}}}, parkErr: errors.New("db unavailable")}
+	sidecar := &fakeSidecar{result: SidecarResult{Status: StatusParked, Reason: "1 required question unanswered"}}
+
+	stats, err := Run(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (RunStats{Blocked: 1}); stats != want {
+		t.Errorf("stats = %+v, want %+v", stats, want)
+	}
+	if len(store.failed) != 0 {
+		t.Errorf("Store.Fail calls = %v, want none", store.failed)
 	}
 }
 

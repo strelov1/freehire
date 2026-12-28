@@ -125,10 +125,17 @@ type stripeSubscriptionList struct {
 	Data []struct {
 		ID                string `json:"id"`
 		Status            string `json:"status"`
+		Currency          string `json:"currency"`
 		CurrentPeriodEnd  int64  `json:"current_period_end"`
 		CancelAt          int64  `json:"cancel_at"`
+		CanceledAt        int64  `json:"canceled_at"`
 		CancelAtPeriodEnd bool   `json:"cancel_at_period_end"`
-		Items             struct {
+		LatestInvoice     struct {
+			ID            string `json:"id"`
+			Status        string `json:"status"`
+			BillingReason string `json:"billing_reason"`
+		} `json:"latest_invoice"`
+		Items struct {
 			Data []struct {
 				ID               string `json:"id"`
 				CurrentPeriodEnd int64  `json:"current_period_end"`
@@ -149,8 +156,9 @@ func (c *client) subscriberState(ctx context.Context, customerID string) (subscr
 	form.Set("customer", customerID)
 	form.Set("status", "all")
 	form.Set("limit", "100")
-	// Without this the price is a bare id string.
-	form.Set("expand[]", "data.items.data.price")
+	// Without these the price and the invoice are bare id strings.
+	form.Add("expand[]", "data.items.data.price")
+	form.Add("expand[]", "data.latest_invoice")
 
 	var raw stripeSubscriptionList
 	if err := c.do(ctx, http.MethodGet, "/subscriptions?"+form.Encode(), nil, "", &raw); err != nil {
@@ -159,9 +167,15 @@ func (c *client) subscriberState(ctx context.Context, customerID string) (subscr
 
 	out := subscriber{Subscriptions: make([]subscription, 0, len(raw.Data))}
 	for _, s := range raw.Data {
-		sub := subscription{ID: s.ID, Status: s.Status}
+		sub := subscription{
+			ID: s.ID, Status: s.Status, Currency: s.Currency,
+			InvoiceID: s.LatestInvoice.ID, InvoiceStatus: s.LatestInvoice.Status, InvoiceReason: s.LatestInvoice.BillingReason,
+		}
 		if s.CancelAt > 0 {
 			sub.CancelAt = time.Unix(s.CancelAt, 0).UTC()
+		}
+		if s.CanceledAt > 0 {
+			sub.CancelledAt = time.Unix(s.CanceledAt, 0).UTC()
 		}
 
 		// The furthest item decides how long access lasts.

@@ -24,12 +24,8 @@
   title="List your job board — freehire for companies"
   description="Get your company's whole ATS board indexed by freehire, the free, open-source tech job aggregator. Add a supported board with one line, or contribute an adapter — we crawl it regularly and close roles you take down."
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <ForCompaniesView />

@@ -75,10 +75,7 @@ func TestDualooHydratesNewPostingsAndRefreshesSeen(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want the refreshed posting and the hydrated one (the 404 is gone)", jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID[seenID]; !r.SeenRefresh || r.URL != "https://jobs.dualoo.com/portal/cg0wbpxk/"+seenID+"/detail?lang=DE" {
 		t.Errorf("seen posting = %+v, want a SeenRefresh at its portal URL", r)
 	}
@@ -137,11 +134,69 @@ func TestDualooIndexFailureFailsTheCrawl(t *testing.T) {
 	}
 }
 
+// dualooPicturePage is a posting whose ad is an uploaded document, trimmed from a page fetched
+// 2026-12-26: a picture linking to it, preview facts in the head and no JobPosting.
+const dualooPicturePage = `<html><head><meta property="og:title" content="%s"><meta property="og:description" content="%s"></head>
+	<body><div class="row advertisementPdf mt-4"><a href="/media/a"><img src="/media/b"></a></div></body></html>`
+
+func TestDualooReadsPicturePosting(t *testing.T) {
+	p := dualooPosting{id: "x", url: "https://jobs.dualoo.com/link/x/detail?lang=DE", lastmod: "2026-11-12"}
+	for name, tc := range map[string]struct{ title, preview, company, location, body string }{
+		"German": {
+			"Verkaufsberater:in Stallbau 80-100%",
+			"Firma: Huber Kontech AG | Stellenantritt: ab sofort | Standort: 6018 Buttisholz | Arbeitsverhältnis: unbefristet",
+			"Huber Kontech AG", "Buttisholz",
+			"<ul><li>Stellenantritt: ab sofort</li><li>Standort: 6018 Buttisholz</li><li>Arbeitsverhältnis: unbefristet</li></ul>",
+		},
+		"French": {
+			"Secrétaire du Conseil de paroisse 10%",
+			"Entreprise: Paroisse réformée | Date de prise d&#39;emploi: janvier 2027 | Emplacement: 2503 Bienne | Contrat d&#39;emploi: illimité",
+			"Paroisse réformée", "Bienne",
+			"<ul><li>Date de prise d&#39;emploi: janvier 2027</li><li>Emplacement: 2503 Bienne</li><li>Contrat d&#39;emploi: illimité</li></ul>",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			page := &fakeHTTP{body: fmt.Sprintf(dualooPicturePage, tc.title, tc.preview)}
+			j, ok, err := (dualoo{pages: page, limiter: noWait{}}).detail(context.Background(), p)
+			if err != nil || !ok {
+				t.Fatalf("detail = %v, %v, want the posting", ok, err)
+			}
+			if j.Title != tc.title || j.Company != tc.company || j.Location != tc.location || j.Description != tc.body {
+				t.Errorf("got %q / %q / %q / %q", j.Title, j.Company, j.Location, j.Description)
+			}
+			if strings.Join(j.FallbackCountries, ",") != "ch" {
+				t.Errorf("fallback countries = %v, want [ch]", j.FallbackCountries)
+			}
+			if j.PostedAt == nil || j.PostedAt.Format(time.DateOnly) != p.lastmod {
+				t.Errorf("posted at = %v, want the sitemap's last change", j.PostedAt)
+			}
+		})
+	}
+}
+
+func TestDualooPostcodeCountry(t *testing.T) {
+	for _, tc := range []struct{ code, company, want string }{
+		{"6018", "Huber Kontech AG", "ch"},
+		{"9496", "OC Oerlikon Balzers AG", "li"},
+		{"3332", "swisspor Österreich GmbH & Co KG", "at"},
+		{"88045", "W+P Weber und Partner GmbH", ""},
+	} {
+		if got := strings.Join(dualooPostcodeCountry(tc.code, tc.company), ","); got != tc.want {
+			t.Errorf("dualooPostcodeCountry(%q, %q) = %q, want %q", tc.code, tc.company, got, tc.want)
+		}
+	}
+}
+
 func TestDualooNoPostingIsNoAnswer(t *testing.T) {
-	_, _, err := (dualoo{pages: emptyPageGetter{}, limiter: noWait{}}).detail(context.Background(),
-		dualooPosting{id: "x", url: "https://jobs.dualoo.com/link/x/detail"})
-	if !errors.Is(err, errNoPosting) {
-		t.Errorf("err = %v, want errNoPosting", err)
+	for name, page := range map[string]HTMLGetter{
+		"empty page":            emptyPageGetter{},
+		"picture without facts": &fakeHTTP{body: fmt.Sprintf(dualooPicturePage, "Koch", "")},
+	} {
+		_, _, err := (dualoo{pages: page, limiter: noWait{}}).detail(context.Background(),
+			dualooPosting{id: "x", url: "https://jobs.dualoo.com/link/x/detail"})
+		if !errors.Is(err, errNoPosting) {
+			t.Errorf("%s: err = %v, want errNoPosting", name, err)
+		}
 	}
 }
 
@@ -158,6 +213,8 @@ func TestDualooTestSitemap(t *testing.T) {
 		"/sitemap_25-1-26-dualoo-ag.xml":                true,
 		"/sitemap_test-language-prod.xml":               true,
 		"/sitemap_test-dualoo-ag1.xml":                  true,
+		"/sitemap_vorlagen-ag.xml":                      true,
+		"/sitemap_deg.xml":                              true,
 		"/sitemap_dualoo-ag.xml":                        false,
 		"/sitemap_testo-ag.xml":                         false,
 		"/sitemap_zuercher-lehrbetriebsverband-ict.xml": false,

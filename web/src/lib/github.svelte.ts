@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { localStore } from '#lib/browserStorage.js';
 
 // Live GitHub star count for the repo, rendered as a header badge. Fetched once
 // per session on first mount and cached in localStorage for a few hours — a
@@ -25,7 +26,7 @@ type Cached = { count: number; at: number };
 function readCache(): Cached | null {
   if (!browser) return null;
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStore()?.getItem(CACHE_KEY);
     if (!raw) return null;
     const v = JSON.parse(raw) as Cached;
     if (typeof v?.count === 'number' && typeof v?.at === 'number') return v;
@@ -38,7 +39,7 @@ function readCache(): Cached | null {
 function writeCache(v: Cached) {
   if (!browser) return;
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(v));
+    localStore()?.setItem(CACHE_KEY, JSON.stringify(v));
   } catch {
     // best-effort: private mode / quota
   }

@@ -26,9 +26,9 @@ type fakeStore struct {
 	// params captures what the runner asked for, so the tests can assert on the
 	// window and caps rather than trusting them.
 	welcomeParams        db.ListWelcomeCandidatesParams
-	advancedSearchParams db.ListAdvancedSearchCandidatesParams
+	advancedSearchParams db.ListGreetedCandidatesParams
 	noAlertParams        db.ListNoAlertCandidatesParams
-	extensionParams      db.ListExtensionCandidatesParams
+	extensionParams      db.ListGreetedCandidatesParams
 	tailorParams         db.ListTailorCandidatesParams
 	buddiesParams        db.ListBuddiesCandidatesParams
 }
@@ -46,11 +46,21 @@ func (s *fakeStore) ListWelcomeCandidates(_ context.Context, arg db.ListWelcomeC
 	return rows(s.welcome), s.listErr
 }
 
-func (s *fakeStore) ListAdvancedSearchCandidates(_ context.Context, arg db.ListAdvancedSearchCandidatesParams) ([]db.ListAdvancedSearchCandidatesRow, error) {
-	s.advancedSearchParams = arg
-	out := make([]db.ListAdvancedSearchCandidatesRow, 0, len(s.advancedSearch))
-	for _, id := range s.advancedSearch {
-		out = append(out, db.ListAdvancedSearchCandidatesRow{ID: id, Email: "user@example.test"})
+func (s *fakeStore) ListGreetedCandidates(_ context.Context, arg db.ListGreetedCandidatesParams) ([]db.ListGreetedCandidatesRow, error) {
+	var ids []int64
+	switch arg.Step {
+	case string(onboarding.StepAdvancedSearch):
+		s.advancedSearchParams, ids = arg, s.advancedSearch
+	case string(onboarding.StepExtension):
+		s.extensionParams, ids = arg, s.extension
+	case string(onboarding.StepOpenSource):
+		ids = s.openSource
+	default:
+		return nil, fmt.Errorf("unexpected greeted step %q", arg.Step)
+	}
+	out := make([]db.ListGreetedCandidatesRow, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, db.ListGreetedCandidatesRow{ID: id, Email: "user@example.test"})
 	}
 	return out, nil
 }
@@ -60,23 +70,6 @@ func (s *fakeStore) ListNoAlertCandidates(_ context.Context, arg db.ListNoAlertC
 	out := make([]db.ListNoAlertCandidatesRow, 0, len(s.noAlert))
 	for _, id := range s.noAlert {
 		out = append(out, db.ListNoAlertCandidatesRow{ID: id, Email: "user@example.test"})
-	}
-	return out, nil
-}
-
-func (s *fakeStore) ListExtensionCandidates(_ context.Context, arg db.ListExtensionCandidatesParams) ([]db.ListExtensionCandidatesRow, error) {
-	s.extensionParams = arg
-	out := make([]db.ListExtensionCandidatesRow, 0, len(s.extension))
-	for _, id := range s.extension {
-		out = append(out, db.ListExtensionCandidatesRow{ID: id, Email: "user@example.test"})
-	}
-	return out, nil
-}
-
-func (s *fakeStore) ListOpenSourceCandidates(_ context.Context, _ db.ListOpenSourceCandidatesParams) ([]db.ListOpenSourceCandidatesRow, error) {
-	out := make([]db.ListOpenSourceCandidatesRow, 0, len(s.openSource))
-	for _, id := range s.openSource {
-		out = append(out, db.ListOpenSourceCandidatesRow{ID: id, Email: "user@example.test"})
 	}
 	return out, nil
 }

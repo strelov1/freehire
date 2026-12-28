@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -61,6 +62,7 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 	// cannot prove a full listing — but its grace window absorbs that, so its finished boards
 	// close within themselves on that window (see sweepableBoards).
 	sliceBoardListing := sources.SliceBoardListingProviders(registry)
+	boardKeyed := sources.BoardKeyedProviders(registry)
 	// An emptyBoardListing provider's adapter answers an emptied board distinguishably from a
 	// failed fetch, so a finished board that listed nothing joins its board scope too.
 	emptyBoardListing := sources.EmptyBoardListingProviders(registry)
@@ -75,7 +77,9 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 		// Board evidence admits this provider to dispatch without granting the broader
 		// company/source scope: that still requires an ingested or refreshed posting.
 		if !truncated && sweeppolicy.ShouldSweep(runStats[provider]) {
-			bySource := sweeppolicy.SweepBySource(runStats[provider], fullCatalog[provider])
+			// A boardless slice (builtin) has no board scope below: its one slice is the source.
+			boardlessSlice := sliceBoardListing[provider] && hasGrace && !slices.Contains(boardKeyed, provider)
+			bySource := sweeppolicy.SweepBySource(runStats[provider], fullCatalog[provider] || boardlessSlice)
 			companySlugs := sweeppolicy.SweepableCompanies(crawled.slugs(provider), runStats[provider])
 			closed, skipped, err := sweepProvider(ctx, queries, provider, cutoff, companySlugs, runStats[provider].SkippedBoards, bySource)
 			if err != nil {

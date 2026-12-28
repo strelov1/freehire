@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -117,10 +116,7 @@ func newTestFranceTravail(f *francetravailFake) francetravail {
 }
 
 func TestFranceTravailMapsTheDocumentedOffer(t *testing.T) {
-	raw, err := os.ReadFile("testdata/francetravail/search.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/francetravail/search.json"))
 	var p francetravailPage
 	if err := json.Unmarshal(raw, &p); err != nil {
 		t.Fatal(err)
@@ -133,10 +129,7 @@ func TestFranceTravailMapsTheDocumentedOffer(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want two (the offer withholding its employer is dropped): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	d := byID["198XKLM"]
 	if d.Title != "Développeur / Développeuse web (H/F)" || d.Company != "ACME LOGICIELS" {
 		t.Errorf("title/company = %q / %q", d.Title, d.Company)

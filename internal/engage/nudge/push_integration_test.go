@@ -35,16 +35,6 @@ func (t *integrationPushTransport) Send(_ context.Context, token, _, _ string, _
 	return nil
 }
 
-func seedNudgeIntegrationUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 // seedClosedJob inserts a job that closed well outside the default
 // JobClosedWindowDays (7 days), so settlement does not create a new notification.
 func seedClosedJob(t *testing.T, pool *pgxpool.Pool, externalID string) int64 {
@@ -117,7 +107,7 @@ func TestPushNotifier_Integration_DeliversToARegisteredDevice(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "push-nudge-delivers@example.test")
+	userID := testdb.User(t, pool, "push-nudge-delivers@example.test")
 	jobID := seedClosedJob(t, pool, "push-nudge-delivers")
 	seedApplication(t, pool, userID, jobID, "applied")
 	seedNotificationSettings(t, pool, userID, []string{"push"})
@@ -148,7 +138,7 @@ func TestPushNotifier_Integration_CancelsWithNoRegisteredDevice(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "push-nudge-softskip@example.test")
+	userID := testdb.User(t, pool, "push-nudge-softskip@example.test")
 	jobID := seedClosedJob(t, pool, "push-nudge-softskip")
 	seedApplication(t, pool, userID, jobID, "applied")
 	seedNotificationSettings(t, pool, userID, []string{"push"})

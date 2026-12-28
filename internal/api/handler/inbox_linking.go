@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"log"
-	"time"
 
 	"github.com/strelov1/freehire/internal/application/userjob"
 
@@ -19,6 +18,7 @@ import (
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // GetTrackedApplication returns the caller's application for a job slug together
@@ -62,11 +62,11 @@ func (h *inboxHandlers) GetTrackedApplication(ctx context.Context, params apigen
 		emails = append(emails, apigen.InboxApplicationEmail{
 			ID: r.ID, Source: r.Source, Direction: optString(r.Direction),
 			ToAddrs: optString(r.ToAddrs), CcAddrs: optString(r.CcAddrs), FromAddr: r.FromAddr, FromName: r.FromName,
-			Subject: r.Subject, StatusSignal: optString(pgStr(r.StatusSignal)), LinkSource: optString(pgStr(r.LinkSource)),
+			Subject: r.Subject, StatusSignal: optString(pgconv.TextString(r.StatusSignal)), LinkSource: optString(pgconv.TextString(r.LinkSource)),
 			ReceivedAt: r.ReceivedAt.Time, Read: r.Read,
 		})
 		forSuggestion = append(forSuggestion, jobtracking.SuggestionEmail{
-			ID: r.ID, Signal: pgStr(r.StatusSignal), ReceivedAt: r.ReceivedAt.Time,
+			ID: r.ID, Signal: pgconv.TextString(r.StatusSignal), ReceivedAt: r.ReceivedAt.Time,
 		})
 	}
 
@@ -97,16 +97,16 @@ func (h *inboxHandlers) GetTrackedApplication(ctx context.Context, params apigen
 
 	detail := apigen.InboxApplicationDetail{
 		Job:          jobJSON,
-		ViewedAt:     nilDateTime(tsPtr(app.ViewedAt)),
-		SavedAt:      nilDateTime(tsPtr(app.SavedAt)),
-		AppliedAt:    nilDateTime(tsPtr(app.AppliedAt)),
-		Stage:        optString(pgStr(app.Stage)),
-		Notes:        optString(pgStr(app.Notes)),
-		FollowedUpAt: nilDateTime(tsPtr(app.FollowedUpAt)),
+		ViewedAt:     nilDateTime(pgconv.TimePtr(app.ViewedAt)),
+		SavedAt:      nilDateTime(pgconv.TimePtr(app.SavedAt)),
+		AppliedAt:    nilDateTime(pgconv.TimePtr(app.AppliedAt)),
+		Stage:        optString(pgconv.TextString(app.Stage)),
+		Notes:        optString(pgconv.TextString(app.Notes)),
+		FollowedUpAt: nilDateTime(pgconv.TimePtr(app.FollowedUpAt)),
 		Emails:       emails,
 		Events:       timelineWire(events),
 	}
-	if s := jobtracking.SuggestStage(userjob.Stage(pgStr(app.Stage)), forSuggestion, lastStageSet.Time); s != nil {
+	if s := jobtracking.SuggestStage(userjob.Stage(pgconv.TextString(app.Stage)), forSuggestion, lastStageSet.Time); s != nil {
 		detail.StageSuggestion = apigen.NewOptStageSuggestion(apigen.StageSuggestion{Stage: string(s.Stage), Signal: s.Signal, EmailID: s.EmailID})
 	}
 	if autoApply != nil {
@@ -260,12 +260,4 @@ func (h *inboxHandlers) renderMutation(ctx context.Context, rawID string, do fun
 		return apigen.InboxEmail{}, err
 	}
 	return bodyOf(msg), nil
-}
-
-// tsPtr unwraps a nullable timestamp to *time.Time (nil when NULL).
-func tsPtr(t pgtype.Timestamptz) *time.Time {
-	if t.Valid {
-		return &t.Time
-	}
-	return nil
 }

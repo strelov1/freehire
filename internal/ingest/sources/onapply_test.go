@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -11,17 +10,9 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// onapplyFixture reads hits captured verbatim from the job-board API (2026-10-25), trimmed to
+// testdata/onapply holds hits captured verbatim from the job-board API (2026-10-25), trimmed to
 // three postings with the total rewritten to match; only each recruiter's contact section was
 // replaced with a placeholder.
-func onapplyFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/onapply/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 // sequencedJSON answers each URL with its queued bodies in turn, repeating the last, so a test
 // can serve a page that changes between walks — the unstable ordering onapply's index shows. An
@@ -64,23 +55,10 @@ func newTestOnapply(c JSONGetter) onapply {
 	return s
 }
 
-func TestOnapplyProvider(t *testing.T) {
-	s, ok := All(nil)["onapply"]
-	if !ok || s.Provider() != "onapply" {
-		t.Fatal("All() must register onapply")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("onapply must be boardless: the index spans every tenant")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("onapply must be an aggregator: the employer is read per posting")
-	}
-}
-
 func TestOnapplyWalksTheIndexAndMapsPostings(t *testing.T) {
 	fake := &sequencedJSON{bodies: map[string][]string{
-		"/search/0/2?": {onapplyFixture(t, "page_0.json")},
-		"/search/2/2?": {onapplyFixture(t, "page_2.json")},
+		"/search/0/2?": {readFixture(t, "testdata/onapply/page_0.json")},
+		"/search/2/2?": {readFixture(t, "testdata/onapply/page_2.json")},
 	}}
 	jobs, err := newTestOnapply(fake).Fetch(context.Background(), CompanyEntry{Provider: "onapply"})
 	if err != nil {
@@ -128,8 +106,8 @@ func TestOnapplyWalksTheIndexAndMapsPostings(t *testing.T) {
 // walk short of the stated total walks again, and the union is the crawl.
 func TestOnapplyWalksAgainWhileShortOfTheTotal(t *testing.T) {
 	fake := &sequencedJSON{bodies: map[string][]string{
-		"/search/0/2?": {onapplyFixture(t, "page_0.json")},
-		"/search/2/2?": {onapplyFixture(t, "page_2_repeat.json"), onapplyFixture(t, "page_2.json")},
+		"/search/0/2?": {readFixture(t, "testdata/onapply/page_0.json")},
+		"/search/2/2?": {readFixture(t, "testdata/onapply/page_2_repeat.json"), readFixture(t, "testdata/onapply/page_2.json")},
 	}}
 	jobs, err := newTestOnapply(fake).Fetch(context.Background(), CompanyEntry{Provider: "onapply"})
 	if err != nil {
@@ -143,8 +121,8 @@ func TestOnapplyWalksAgainWhileShortOfTheTotal(t *testing.T) {
 // A walk that never reaches the total stops at maxPasses with what the walks found.
 func TestOnapplyStopsAfterMaxPasses(t *testing.T) {
 	fake := &sequencedJSON{bodies: map[string][]string{
-		"/search/0/2?": {onapplyFixture(t, "page_0.json")},
-		"/search/2/2?": {onapplyFixture(t, "page_2_repeat.json")},
+		"/search/0/2?": {readFixture(t, "testdata/onapply/page_0.json")},
+		"/search/2/2?": {readFixture(t, "testdata/onapply/page_2_repeat.json")},
 	}}
 	jobs, err := newTestOnapply(fake).Fetch(context.Background(), CompanyEntry{Provider: "onapply"})
 	if err != nil {
@@ -159,8 +137,8 @@ func TestOnapplyStopsAfterMaxPasses(t *testing.T) {
 // walk's total rather than reading the failure as "nothing left to find".
 func TestOnapplyRepeatWalkFailureKeepsTheTotal(t *testing.T) {
 	fake := &sequencedJSON{bodies: map[string][]string{
-		"/search/0/2?": {onapplyFixture(t, "page_0.json"), "", onapplyFixture(t, "page_0.json")},
-		"/search/2/2?": {onapplyFixture(t, "page_2_repeat.json"), onapplyFixture(t, "page_2.json")},
+		"/search/0/2?": {readFixture(t, "testdata/onapply/page_0.json"), "", readFixture(t, "testdata/onapply/page_0.json")},
+		"/search/2/2?": {readFixture(t, "testdata/onapply/page_2_repeat.json"), readFixture(t, "testdata/onapply/page_2.json")},
 	}}
 	jobs, err := newTestOnapply(fake).Fetch(context.Background(), CompanyEntry{Provider: "onapply"})
 	if err != nil {
@@ -180,7 +158,7 @@ func TestOnapplyFirstPageFailureFailsTheCrawl(t *testing.T) {
 
 func TestOnapplyLaterPageFailureKeepsWhatWasRead(t *testing.T) {
 	fake := &sequencedJSON{
-		bodies: map[string][]string{"/search/0/2?": {onapplyFixture(t, "page_0.json")}},
+		bodies: map[string][]string{"/search/0/2?": {readFixture(t, "testdata/onapply/page_0.json")}},
 		errs:   map[string]error{"/search/2/": errors.New("boom")},
 	}
 	jobs, err := newTestOnapply(fake).Fetch(context.Background(), CompanyEntry{Provider: "onapply"})

@@ -1,5 +1,5 @@
 // The survey's "What's in your way right now?" answers: what on freehire helps with each. Pure and Svelte-free, so each rule is
-// tested in plain Node. The vocabulary and its labels live in surveyOptions.ts.
+// tested in plain Node. The vocabulary is internal/dict/vocab.
 
 /** The icon a tip is drawn with; the component maps it to a glyph so this module stays
  *  free of Svelte. */
@@ -137,7 +137,7 @@ const TIP = {
   },
 } satisfies Record<string, ChallengeTip>;
 
-// Keyed by the survey's closed vocabulary (surveyOptions.ts); a test holds every answer to
+// Keyed by the survey's closed vocabulary (JOB_CHALLENGE_VALUES); a test holds every answer to
 // at least one tip.
 const TIPS: Record<string, ChallengeTip[]> = {
   recruiter_contact: [TIP.tailor, TIP.forms, TIP.referrals, TIP.tracking],

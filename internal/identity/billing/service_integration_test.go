@@ -43,16 +43,6 @@ func newService(t *testing.T, h http.HandlerFunc) (*Service, *pgxpool.Pool) {
 	return NewWithBase(ConfigFromEnv(), db.New(pool), srv.URL), pool
 }
 
-func insertUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user %s: %v", email, err)
-	}
-	return id
-}
-
 func proUntil(t *testing.T, pool *pgxpool.Pool, userID int64) *time.Time {
 	t.Helper()
 	var out *time.Time
@@ -118,7 +108,7 @@ func subscriptionsWith(ends string) http.HandlerFunc {
 func TestRecordIsIdempotent(t *testing.T) {
 	s, pool := newService(t, nil)
 	ctx := context.Background()
-	userID := insertUser(t, pool, "sub@example.com")
+	userID := testdb.User(t, pool, "sub@example.com")
 
 	ev := event("evt_1", "cus_1", fmt.Sprint(userID))
 
@@ -147,7 +137,7 @@ func TestRecordIsIdempotent(t *testing.T) {
 func TestRecordBindsTheCustomer(t *testing.T) {
 	s, pool := newService(t, nil)
 	ctx := context.Background()
-	userID := insertUser(t, pool, "bind@example.com")
+	userID := testdb.User(t, pool, "bind@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_bind", "cus_bind", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("record: %v", err)
@@ -188,7 +178,7 @@ func TestRecordBindsTheCustomer(t *testing.T) {
 func TestBindingIsWriteOnce(t *testing.T) {
 	s, pool := newService(t, nil)
 	ctx := context.Background()
-	userID := insertUser(t, pool, "writeonce@example.com")
+	userID := testdb.User(t, pool, "writeonce@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_first", "cus_theirs", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("first event: %v", err)
@@ -241,7 +231,7 @@ func TestRecordKeepsAnUnattributableEvent(t *testing.T) {
 func TestSyncDerivesProUntil(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith("2026-10-01T00:00:00Z"))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "pro@example.com")
+	userID := testdb.User(t, pool, "pro@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_pro", "cus_pro", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("record: %v", err)
@@ -273,7 +263,7 @@ func TestSyncDerivesProUntil(t *testing.T) {
 func TestSyncClearsALapsedSubscription(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith(""))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "lapsed@example.com")
+	userID := testdb.User(t, pool, "lapsed@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_lapsed", "cus_lapsed", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("record: %v", err)
@@ -302,7 +292,7 @@ func TestSyncClearsALapsedSubscription(t *testing.T) {
 func TestSyncLeavesEveryOtherSourceStanding(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith(""))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "other-sources@example.com")
+	userID := testdb.User(t, pool, "other-sources@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_other", "cus_other", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("record: %v", err)
@@ -339,7 +329,7 @@ func TestSyncLeavesEveryOtherSourceStanding(t *testing.T) {
 // customer to ask about, and inventing one would be worse than saying so.
 func TestSyncRefusesAnAccountThatNeverPaid(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith("2026-10-01T00:00:00Z"))
-	userID := insertUser(t, pool, "never@example.com")
+	userID := testdb.User(t, pool, "never@example.com")
 
 	if err := s.SyncUser(context.Background(), userID); err == nil {
 		t.Fatal("want an error for an account with no customer")
@@ -350,7 +340,7 @@ func TestSyncRefusesAnAccountThatNeverPaid(t *testing.T) {
 func TestApplyStampsTheEvent(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith("2026-10-01T00:00:00Z"))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "apply@example.com")
+	userID := testdb.User(t, pool, "apply@example.com")
 
 	ev := event("evt_apply", "cus_apply", fmt.Sprint(userID))
 	rowID, _, err := s.Record(ctx, ev)
@@ -381,8 +371,8 @@ func TestSubscribersNearExpiry(t *testing.T) {
 	s, pool := newService(t, nil)
 	ctx := context.Background()
 
-	subscriber := insertUser(t, pool, "near@example.com")
-	stranger := insertUser(t, pool, "stranger@example.com")
+	subscriber := testdb.User(t, pool, "near@example.com")
+	stranger := testdb.User(t, pool, "stranger@example.com")
 
 	for _, id := range []int64{subscriber, stranger} {
 		if _, err := pool.Exec(ctx,
@@ -410,7 +400,7 @@ func TestSubscribersNearExpiry(t *testing.T) {
 func TestARenewalWithNoWebhookIsRepaired(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith("2027-01-01T00:00:00Z"))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "renewed@example.com")
+	userID := testdb.User(t, pool, "renewed@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_old", "cus_renewed", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("record: %v", err)
@@ -447,7 +437,7 @@ func TestARenewalWithNoWebhookIsRepaired(t *testing.T) {
 func TestApplyResolvesFromTheStoredUserWhenNoBindingExists(t *testing.T) {
 	s, pool := newService(t, subscriptionsWith("2026-10-01T00:00:00Z"))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "unbound@example.com")
+	userID := testdb.User(t, pool, "unbound@example.com")
 
 	ev := event("evt_unbound", "cus_unbound", fmt.Sprint(userID))
 	rowID, _, err := s.Record(ctx, ev)
@@ -489,7 +479,7 @@ func TestApplyResolvesFromTheStoredUserWhenNoBindingExists(t *testing.T) {
 func TestDeletingAnAccountErasesItsBillingEvents(t *testing.T) {
 	s, pool := newService(t, nil)
 	ctx := context.Background()
-	userID := insertUser(t, pool, "gone@example.com")
+	userID := testdb.User(t, pool, "gone@example.com")
 
 	if _, _, err := s.Record(ctx, event("evt_gone", "cus_gone", fmt.Sprint(userID))); err != nil {
 		t.Fatalf("record: %v", err)

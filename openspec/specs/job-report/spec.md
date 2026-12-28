@@ -89,8 +89,8 @@ reporting the job again.
 
 The system SHALL let a `moderator` read all pending reports through `GET /api/v1/reports`,
 including the reporter's email and the reported job's slug and title so the moderator can
-judge the report. The endpoint MUST be authorized by role; a non-moderator MUST be
-rejected with `403`.
+judge the report. A job removed for good has no page, so its report carries no slug. The
+endpoint MUST be authorized by role; a non-moderator MUST be rejected with `403`.
 
 #### Scenario: Moderator lists pending reports
 
@@ -108,8 +108,13 @@ The system SHALL let a `moderator` resolve a pending report through
 `POST /api/v1/reports/:id/resolve`. The report MUST be marked `resolved`, recording the
 reviewing moderator. When the request asks to close the reported job, the system MUST close
 that job through the existing soft-close lifecycle (`closed_at`), so the job leaves the
-list/search surfaces while its detail page and history survive. Resolving a report that is
-not `pending` MUST be rejected with `409`.
+list/search surfaces while its detail page and history survive. When the request asks to
+remove the job, which is meant for a scam, the system MUST remove it for good instead: its
+page, its API entry and its link to the source are gone, and no crawl brings it back. When
+the cached page cannot be cleared, the request MUST fail and leave the report `pending`, so
+that the moderator can repeat it. The moderator decides which of the two it is, whatever
+reason the reporter gave. Resolving a report that is not `pending` MUST be rejected with
+`409`.
 
 The request MAY carry a moderator `note`, which MUST be stored on the report as its review
 reason. When the request asks to notify the reporter, the system MUST mail the reporter the
@@ -120,6 +125,11 @@ delivered. A mail failure MUST NOT unwind the decision.
 
 - **WHEN** a moderator `POST`s `/api/v1/reports/:id/resolve` with `{ "close_job": true }` for a pending report
 - **THEN** the system marks the report `resolved` with the moderator recorded, soft-closes the reported job, and responds `200`
+
+#### Scenario: Resolving and removing a scam
+
+- **WHEN** a moderator `POST`s `/api/v1/reports/:id/resolve` with `{ "remove_job": true }` for a pending report
+- **THEN** the system marks the report `resolved`, the job's page and API entry answer `404`, its outbound link answers `410`, and a notice to the reporter carries no link to the job
 
 #### Scenario: Resolving without closing the job
 

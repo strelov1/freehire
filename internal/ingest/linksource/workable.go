@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/externalid"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -74,27 +74,16 @@ func (w workable) Resolve(ctx context.Context, raw string) (sources.Job, bool, e
 			continue
 		}
 		return sources.Job{
-			ExternalID:  externalid.Namespace(account, j.Shortcode),
-			URL:         j.URL,
-			Title:       j.Title,
-			Company:     sources.HumanizeBoard(account), // the widget API carries no company name
-			Location:    joinNonEmpty(j.City, j.State, j.Country),
+			ExternalID: externalid.Namespace(account, j.Shortcode),
+			URL:        j.URL,
+			Title:      j.Title,
+			Company:    sources.HumanizeBoard(account), // the widget API carries no company name
+			// Workable splits location across city/state/country, any of which may be empty.
+			Location:    kit.JoinNonEmpty(j.City, j.State, j.Country),
 			Description: htmltext.Sanitize(j.Description),
 			Remote:      j.Telecommuting,
 			PostedAt:    sources.ParseDate(j.PublishedOn),
 		}, true, nil
 	}
 	return sources.Job{}, false, nil // shortcode not on the board — closed/removed
-}
-
-// joinNonEmpty joins the non-blank parts with ", " — Workable splits location across
-// city/state/country, any of which may be empty.
-func joinNonEmpty(parts ...string) string {
-	var kept []string
-	for _, p := range parts {
-		if strings.TrimSpace(p) != "" {
-			kept = append(kept, p)
-		}
-	}
-	return strings.Join(kept, ", ")
 }

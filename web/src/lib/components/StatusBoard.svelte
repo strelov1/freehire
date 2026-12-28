@@ -237,6 +237,7 @@
           <!-- eslint-disable svelte/no-navigation-without-resolve -->
           <a
             href="/api/v1/status"
+            data-sveltekit-reload
             class="font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             /status ↗

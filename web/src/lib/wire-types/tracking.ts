@@ -21,25 +21,17 @@ export type MyJob = Omit<components['schemas']['TrackedJob'], 'job'> & {
   job: JobCard | null;
 };
 
-/** One required question an auto-apply answer preview has no answer for yet.
- *  `will_draft_at_submission` distinguishes "the real submission will fill this in
- *  automatically" from "nothing can answer this". */
-export type AutoApplyPreviewPending = components['schemas']['AutoApplyPreviewPending'];
-
 /** What a tracked job's own drawer read (`TrackedApplication.auto_apply`) surfaces about
  *  its live auto-apply attempt (openspec/changes/archive/2026-09-05-auto-apply-review-tracking).
  *  `resolved_preview` is present only when `status` is `pending_review`; `unmapped` only
  *  when `status` is `blocked`. `queue_id` addresses the attempt for
- *  `api.reviewAutoApply(queue_id, decision)`; `may_have_reached_employer` is set on a
+ *  the review endpoint; `may_have_reached_employer` is set on a
  *  `failed` attempt the employer may already hold, which is never retried. */
 export type AutoApplyReviewInfo = components['schemas']['AutoApplyReviewInfo'];
 
 /** What a connected MCP agent may do beyond reading and tracking. */
 export type AgentPermissions = components['schemas']['AgentPermissions'];
 export type AutoApplySettings = components['schemas']['AutoApplySettings'];
-
-/** One answer the candidate has banked for a screening question. */
-export type BankedAnswer = components['schemas']['BankedAnswer'];
 
 /** A live automatic application or a submission from the last 30 days. */
 export type AutoApplyListItem = components['schemas']['AutoApplyListItem'];

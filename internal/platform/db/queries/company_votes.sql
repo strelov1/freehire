@@ -6,15 +6,9 @@
 
 -- name: LockCompanyForVote :exec
 -- Take the company row's lock so concurrent votes on the same company serialize
--- (see LockJobForVote for the drift this prevents). Called first in the vote
+-- (see LockJob for the drift this prevents). Called first in the vote
 -- transaction.
 SELECT 1 FROM companies WHERE slug = $1 FOR UPDATE;
-
--- name: CompanySlugExists :one
--- Whether a company with this slug exists — the cheap existence check the vote
--- path uses to return 404 before touching company_votes (whose FK would otherwise
--- surface a bad slug as an opaque error on insert, or a silent no-op on clear).
-SELECT EXISTS (SELECT 1 FROM companies WHERE slug = $1);
 
 -- name: GetCompanyVote :one
 -- The caller's current vote for a company (0 when none). Always returns one row.

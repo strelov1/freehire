@@ -32,6 +32,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // fit stage responses for the canned three-stage model.
@@ -122,11 +123,8 @@ func TestMatchAnalysisEndpoints(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID, jobID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('fit@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	var jobID int64
+	userID := testdb.User(t, pool, "fit@example.test")
 	makePro(t, pool, userID) // fit analysis is a paid feature
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, description, company_slug, public_slug, skills, content_hash)
@@ -265,10 +263,7 @@ func TestMatchAnalysisAllowance(t *testing.T) {
 
 	seedUser := func(t *testing.T, email string) (int64, string) {
 		t.Helper()
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatalf("seed user: %v", err)
-		}
+		id := testdb.User(t, pool, email)
 		makePro(t, pool, id) // fit analysis is a paid feature
 		tok, err := iss.Issue(id, testTokenVersion)
 		if err != nil {

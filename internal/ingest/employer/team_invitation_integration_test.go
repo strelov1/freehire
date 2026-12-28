@@ -14,6 +14,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/employer"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func (f teamFixture) invite(t *testing.T, email string, expires time.Time) []byte {
@@ -29,7 +30,7 @@ func (f teamFixture) invite(t *testing.T, email string, expires time.Time) []byt
 
 func (f teamFixture) verifiedUser(t *testing.T, email string) int64 {
 	t.Helper()
-	id := seedUser(t, f.pool, email)
+	id := testdb.User(t, f.pool, email)
 	if _, err := f.pool.Exec(context.Background(), "UPDATE users SET email_verified = true WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestTeam_InvitationsThatCannotBeAccepted(t *testing.T) {
 	if _, _, err := f.repo.Preview(ctx, expired); !errors.Is(err, employer.ErrInvitationInvalid) {
 		t.Errorf("Preview of an expired link err = %v", err)
 	}
-	if err := f.repo.Accept(ctx, seedUser(t, f.pool, "late@example.test"), expired); !errors.Is(err, employer.ErrInvitationInvalid) {
+	if err := f.repo.Accept(ctx, testdb.User(t, f.pool, "late@example.test"), expired); !errors.Is(err, employer.ErrInvitationInvalid) {
 		t.Errorf("Accept of an expired link err = %v", err)
 	}
 
@@ -62,7 +63,7 @@ func TestTeam_InvitationsThatCannotBeAccepted(t *testing.T) {
 	if _, err := f.pool.Exec(ctx, `UPDATE company_accounts SET status = 'revoked' WHERE company_slug = 'acme'`); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
-	if err := f.repo.Accept(ctx, seedUser(t, f.pool, "new@example.test"), live); !errors.Is(err, employer.ErrInvitationInvalid) {
+	if err := f.repo.Accept(ctx, testdb.User(t, f.pool, "new@example.test"), live); !errors.Is(err, employer.ErrInvitationInvalid) {
 		t.Errorf("Accept into a revoked account err = %v", err)
 	}
 }
@@ -70,7 +71,7 @@ func TestTeam_InvitationsThatCannotBeAccepted(t *testing.T) {
 func TestTeam_ExistingInvitationRetainsManagerAccess(t *testing.T) {
 	f := newTeamFixture(t)
 	ctx := context.Background()
-	user := seedUser(t, f.pool, "personal@example.test")
+	user := testdb.User(t, f.pool, "personal@example.test")
 	hash := sha256.Sum256([]byte("existing-invitation"))
 	if _, err := f.pool.Exec(ctx, `INSERT INTO company_account_invitations (company_slug, email, token_hash, invited_by, expires_at)
 		VALUES ('acme', 'legacy@acme.test', $1, $2, now() + interval '1 hour')`, hash[:], f.holder); err != nil {
@@ -244,7 +245,7 @@ func TestTeam_AnInvitationMakesAMember(t *testing.T) {
 	if err := f.repo.Accept(ctx, member, hash); err != nil {
 		t.Fatalf("Accept: %v", err)
 	}
-	if err := f.repo.Accept(ctx, seedUser(t, f.pool, "other@example.test"), hash); !errors.Is(err, employer.ErrInvitationInvalid) {
+	if err := f.repo.Accept(ctx, testdb.User(t, f.pool, "other@example.test"), hash); !errors.Is(err, employer.ErrInvitationInvalid) {
 		t.Errorf("second Accept of one link err = %v, want ErrInvitationInvalid", err)
 	}
 
@@ -273,7 +274,7 @@ func TestTeam_AnInvitationMakesAMember(t *testing.T) {
 	if _, _, err := f.repo.BySlug(ctx, f.holder, "member-vacancy"); err != nil {
 		t.Errorf("holder's BySlug of the member's vacancy: %v", err)
 	}
-	stranger := seedUser(t, f.pool, "x@globex.test")
+	stranger := testdb.User(t, f.pool, "x@globex.test")
 	if _, _, err := f.repo.BySlug(ctx, stranger, "member-vacancy"); !errors.Is(err, employer.ErrJobNotFound) {
 		t.Errorf("a stranger's BySlug err = %v, want ErrJobNotFound", err)
 	}

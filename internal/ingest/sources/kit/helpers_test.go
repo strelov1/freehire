@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestCountryFromCode(t *testing.T) {
@@ -101,7 +105,7 @@ func hydrateBase(p hydratePosting) Job { return Job{ExternalID: p.id, Company: p
 // while pages left for want of time do not.
 func TestHydrateNew(t *testing.T) {
 	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, Deadline: time.Minute}
-	postings := []hydratePosting{{"1", "Seen"}, {"2", "Covered"}, {"3", "New"}, {"4", "New"}, {"5", "Over budget"}}
+	postings := []hydratePosting{{"1", "Seen"}, {"2", "Covered"}, {"3", "New"}, {"4", "New"}, {"5", "Over budget"}, {"6", ""}}
 	var asked []string
 	gate := DetailGate{Covered: func(companies []string) map[string]bool {
 		asked = companies
@@ -122,8 +126,8 @@ func TestHydrateNew(t *testing.T) {
 	if strings.Join(read, ",") != "3,4" {
 		t.Errorf("read = %v, want only the two new postings inside the budget", read)
 	}
-	if len(asked) != 5 || asked[0] != "Seen" {
-		t.Errorf("gate asked about %v, want every listed company in listing order", asked)
+	if want := []string{"Seen", "Covered", "New", "New", "Over budget"}; !slices.Equal(asked, want) {
+		t.Errorf("gate asked about %q, want every company the listing names, in its order", asked)
 	}
 	if len(jobs) != 4 || !jobs[0].SeenRefresh || jobs[1].SeenRefresh || jobs[0].Description != "" || jobs[1].Description != "" || jobs[2].Description != "body" || jobs[3].Description != "body" {
 		t.Fatalf("jobs = %+v, want [seen, covered, 3, 4]: seen refreshes, covered stays body-less, the two read ones carry a body", jobs)
@@ -165,9 +169,10 @@ func TestHydrateNewNoneAnsweredVersusOutOfTime(t *testing.T) {
 }
 
 // DeferIdentities keeps every listed posting the run did not read as a Deferred marker, so a
-// fullCatalog source can refresh its stored row and close departed postings by source.
+// fullCatalog source can refresh its stored row and close departed postings by source. It wins
+// over MarkUnreadable, whose marker would withhold that close.
 func TestHydrateNewDeferIdentitiesMarksUnreadListings(t *testing.T) {
-	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, DeferIdentities: true}
+	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, DeferIdentities: true, MarkUnreadable: true}
 	jobs, err := HydrateNew(context.Background(), h, []hydratePosting{{"1", "Failed"}, {"2", "Read"}, {"3", "Past budget"}},
 		func(string) bool { return false }, DetailGate{}, nil, hydrateBase, func(p hydratePosting) any { return p.id },
 		func(_ context.Context, p hydratePosting) (Job, bool, error) {
@@ -180,6 +185,9 @@ func TestHydrateNewDeferIdentitiesMarksUnreadListings(t *testing.T) {
 		})
 	if err != nil || len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, err = %v, want read, failed and past-budget postings", jobs, err)
+	}
+	if jobs[0].ExternalID != "2" {
+		t.Errorf("jobs = %+v, want the posting it read before the markers", jobs)
 	}
 	for _, j := range jobs {
 		wantDeferred := j.ExternalID != "2"
@@ -228,5 +236,177 @@ func TestHydrateNewOrderSpendsTheBudgetOnTheHead(t *testing.T) {
 		})
 	if err != nil || strings.Join(read, ",") != "1,2" {
 		t.Fatalf("read = %v, err = %v; want the two oldest after ordering, in that order", read, err)
+	}
+}
+
+// Backlog spends its part of the budget on a window over the rest that moves every hour, so pages
+// that stay unseen at the head cannot starve the ones behind them. A posting outside both lanes is
+// deferred like any other past the budget: named once under DeferIdentities.
+func TestHydrateNewBacklogWindowMovesEveryHour(t *testing.T) {
+	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 3, Backlog: 2, Workers: 1, DeferIdentities: true}
+	postings := []hydratePosting{{"1", ""}, {"2", ""}, {"3", ""}, {"4", ""}, {"5", ""}, {"6", ""}}
+	run := func() (read []string) {
+		t.Helper()
+		jobs, err := HydrateNew(context.Background(), h, postings, func(string) bool { return false }, DetailGate{}, nil,
+			hydrateBase, func(p hydratePosting) any { return p.id },
+			func(_ context.Context, p hydratePosting) (Job, bool, error) {
+				read = append(read, p.id)
+				return hydrateBase(p), true, nil
+			})
+		if err != nil {
+			t.Fatalf("HydrateNew: %v", err)
+		}
+		all := slices.Clone(read)
+		for _, j := range jobs {
+			if j.Deferred {
+				all = append(all, j.ExternalID)
+			}
+		}
+		if slices.Sort(all); strings.Join(all, ",") != "1,2,3,4,5,6" {
+			t.Errorf("read or deferred %v, want every posting once", all)
+		}
+		return read
+	}
+	for hour, want := range []string{"1,2,3", "1,4,5", "1,6,2", "1,3,4"} {
+		h.Now = time.Unix(int64(hour)*3600, 0)
+		if read := run(); strings.Join(read, ",") != want {
+			t.Errorf("hour %d: read %v, want %s: the head, then the window", hour, read, want)
+		}
+	}
+	// Without Now the wall clock moves the window (the zero time would start it outside the list),
+	// and a backlog above the budget takes all of it.
+	h.Now = time.Time{}
+	for _, backlog := range []int{2, 10} {
+		h.Backlog = backlog
+		if read := run(); len(read) != 3 {
+			t.Errorf("backlog %d: read %v, want the budget of 3", backlog, read)
+		}
+	}
+}
+
+// MarkUnreadable keeps a posting whose page failed as an Unreadable marker; one the site reported
+// gone is still dropped.
+func TestHydrateNewMarkUnreadable(t *testing.T) {
+	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, MarkUnreadable: true}
+	jobs, err := HydrateNew(context.Background(), h, []hydratePosting{{"1", "Failed"}, {"2", "Gone"}, {"3", "Past budget"}},
+		func(string) bool { return false }, DetailGate{}, nil, hydrateBase, func(p hydratePosting) any { return p.id },
+		func(_ context.Context, p hydratePosting) (Job, bool, error) {
+			if p.id == "1" {
+				return Job{}, false, errors.New("timeout")
+			}
+			return Job{}, false, nil
+		})
+	if want := UnreadableDetail("1", "", "Failed"); err != nil || len(jobs) != 1 || !reflect.DeepEqual(jobs[0], want) {
+		t.Fatalf("jobs = %+v, err = %v; want only %+v", jobs, err, want)
+	}
+}
+
+func TestPascalEmploymentType(t *testing.T) {
+	cases := map[string]string{
+		"FullTime": "full_time", "PartTime": "part_time",
+		"Contract": "contract", "Temporary": "contract",
+		"Intern": "internship", "Internship": "internship",
+		"": "", "Volunteer": "",
+	}
+	for in, want := range cases {
+		if got := PascalEmploymentType(in); got != want {
+			t.Errorf("PascalEmploymentType(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSchemaEmploymentType(t *testing.T) {
+	cases := map[string]string{
+		"FULL_TIME": "full_time", "PART_TIME": "part_time",
+		"CONTRACTOR": "contract", "TEMPORARY": "contract",
+		"INTERN": "internship", "OTHER": "", "": "",
+	}
+	for in, want := range cases {
+		if got := SchemaEmploymentType(in); got != want {
+			t.Errorf("SchemaEmploymentType(%q) = %q, want %q", in, got, want)
+		}
+	}
+	// A list stands for its first value that maps.
+	for raw, want := range map[string]string{
+		`"FULL_TIME"`: "full_time", `["FULL_TIME","PART_TIME"]`: "full_time", `["OTHER","PART_TIME"]`: "part_time",
+		`["OTHER"]`: "", `null`: "", `42`: "",
+	} {
+		if got := SchemaEmploymentRaw(json.RawMessage(raw)); got != want {
+			t.Errorf("SchemaEmploymentRaw(%s) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestOneOrMany(t *testing.T) {
+	type area struct {
+		Name string `json:"name"`
+	}
+	// Both element kinds the adapters decode: an enum string, and a schema.org node. A row
+	// names the kind it applies to; the other kind is a type mismatch and must error.
+	tests := []struct {
+		name string
+		raw  string
+		strs []string // want for OneOrMany[string]; nil means a type mismatch
+		objs []area   // want for OneOrMany[area]; nil means a type mismatch
+	}{
+		{name: "one string", raw: `"FULL_TIME"`, strs: []string{"FULL_TIME"}},
+		{name: "array of strings", raw: `["FULL_TIME","TEMPORARY"]`, strs: []string{"FULL_TIME", "TEMPORARY"}},
+		{name: "one object", raw: `{"name":"US"}`, objs: []area{{Name: "US"}}},
+		{name: "array of objects", raw: `[{"name":"US"},{"name":"Canada"}]`, objs: []area{{Name: "US"}, {Name: "Canada"}}},
+		{name: "empty array", raw: `[]`, strs: []string{}, objs: []area{}},
+		// null is "nothing stated" and decodes to one zero value, as it did at every caller
+		// before the helper; a caller that must not keep it drops it itself (ptsecurity).
+		{name: "null", raw: `null`, strs: []string{""}, objs: []area{{}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := OneOrMany[string](json.RawMessage(tc.raw))
+			if tc.strs == nil {
+				if err == nil {
+					t.Errorf("OneOrMany[string](%s) = %q, want a type error", tc.raw, got)
+				}
+			} else if err != nil || !slices.Equal(got, tc.strs) {
+				t.Errorf("OneOrMany[string](%s) = %q, %v; want %q", tc.raw, got, err, tc.strs)
+			}
+			gotObj, err := OneOrMany[area](json.RawMessage(tc.raw))
+			if tc.objs == nil {
+				if err == nil {
+					t.Errorf("OneOrMany[area](%s) = %+v, want a type error", tc.raw, gotObj)
+				}
+			} else if err != nil || !slices.Equal(gotObj, tc.objs) {
+				t.Errorf("OneOrMany[area](%s) = %+v, %v; want %+v", tc.raw, gotObj, err, tc.objs)
+			}
+		})
+	}
+
+	// A body that is not JSON at all is an error too, never a zero value.
+	for _, raw := range []string{``, `nul`, `42`} {
+		if _, err := OneOrMany[string](json.RawMessage(raw)); err == nil {
+			t.Errorf("OneOrMany[string](%s) must error", raw)
+		}
+	}
+}
+
+// A class is one whole word of the attribute, and both lookups take the first match in the page.
+func TestElementLookups(t *testing.T) {
+	root, err := html.Parse(strings.NewReader(
+		`<div class="job-card"><p class="card">one</p><p class="card wide">two</p></div>` +
+			`<script>first</script><script id="data">{"a":1}</script><script id="data">{"a":2}</script>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for class, want := range map[string]string{"card": "one", "wide": "two", "job-card": "onetwo"} {
+		if n := FirstByClass(root, class); n == nil || TextContent(n) != want {
+			t.Errorf("FirstByClass(%q) = %v, want the element reading %q", class, n, want)
+		}
+	}
+	if n := FirstByClass(root, "job"); n != nil {
+		t.Errorf("FirstByClass(job) = %v, want nil: job-card is another class", n)
+	}
+	if got := ScriptTextByID(root, "data"); got != `{"a":1}` {
+		t.Errorf("ScriptTextByID(data) = %q", got)
+	}
+	if got := ScriptTextByID(root, "absent"); got != "" {
+		t.Errorf("ScriptTextByID(absent) = %q, want nothing", got)
 	}
 }

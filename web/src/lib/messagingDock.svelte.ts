@@ -15,6 +15,7 @@
 
 import { browser } from '$app/env';
 import { api } from '#lib/api.js';
+import { sessionStore } from '#lib/browserStorage.js';
 import { messageActionFor } from '#lib/buddies.js';
 import { BEFORE_EDGE_RELOAD } from '#lib/edgeChallenge.js';
 import {
@@ -40,7 +41,7 @@ const DISMISSED_KEY = 'hire.messaging-dock-dismissed';
 function readWindows(): DockWindow[] {
   if (!browser) return [];
   try {
-    return parseDockWindows(sessionStorage.getItem(WINDOWS_KEY));
+    return parseDockWindows(sessionStore()?.getItem(WINDOWS_KEY) ?? null);
   } catch {
     return [];
   }
@@ -49,7 +50,7 @@ function readWindows(): DockWindow[] {
 function readDismissed(): number | null {
   if (!browser) return null;
   try {
-    const n = Number(sessionStorage.getItem(DISMISSED_KEY) ?? NaN);
+    const n = Number(sessionStore()?.getItem(DISMISSED_KEY) ?? NaN);
     return Number.isInteger(n) && n >= 0 ? n : null;
   } catch {
     return null;
@@ -104,8 +105,8 @@ class MessagingDockStore extends UserResource<Conversation[]> {
 
   /** Re-read the list now. Rejects on a failure, so a caller with its own error state can
    *  show it; a poll can ignore it. */
-  override async refresh(): Promise<void> {
-    await this.reload();
+  override refresh(): Promise<boolean> {
+    return this.reload();
   }
 
   /** Whether this page has a dock at all, dismissed or not — what keeps the list polling,
@@ -184,8 +185,8 @@ class MessagingDockStore extends UserResource<Conversation[]> {
     this.#dismissedAt = at;
     if (!browser) return;
     try {
-      if (at === null) sessionStorage.removeItem(DISMISSED_KEY);
-      else sessionStorage.setItem(DISMISSED_KEY, String(at));
+      if (at === null) sessionStore()?.removeItem(DISMISSED_KEY);
+      else sessionStore()?.setItem(DISMISSED_KEY, String(at));
     } catch {
       /* storage unavailable: the dismissal lasts for this page load */
     }
@@ -195,8 +196,8 @@ class MessagingDockStore extends UserResource<Conversation[]> {
     this.#windows = windows;
     if (!browser) return;
     try {
-      if (windows.length) sessionStorage.setItem(WINDOWS_KEY, JSON.stringify(windows));
-      else sessionStorage.removeItem(WINDOWS_KEY);
+      if (windows.length) sessionStore()?.setItem(WINDOWS_KEY, JSON.stringify(windows));
+      else sessionStore()?.removeItem(WINDOWS_KEY);
     } catch {
       /* storage unavailable: the windows last for this page load */
     }

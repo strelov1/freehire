@@ -169,19 +169,8 @@ func (r *routedHTTP) GetText(_ context.Context, url string) (string, error) {
 	return "", fmt.Errorf("routedHTTP: no route for %s", url)
 }
 
-func (r *routedHTTP) GetLargeText(_ context.Context, url string) (string, error) {
-	r.mu.Lock()
-	r.calls++
-	r.mu.Unlock()
-	if err := r.routedErr(url); err != nil {
-		return "", err
-	}
-	for _, rt := range r.routes {
-		if strings.Contains(url, rt.match) {
-			return rt.body, nil
-		}
-	}
-	return "", fmt.Errorf("routedHTTP: no route for %s", url)
+func (r *routedHTTP) GetLargeText(ctx context.Context, url string) (string, error) {
+	return r.GetText(ctx, url)
 }
 
 func (r *routedHTTP) decode(url string, unmarshal func([]byte, any) error, v any) error {
@@ -214,30 +203,8 @@ func detailBody(id, title string) string {
 	}`, id, id, title)
 }
 
-func TestSmartRecruitersProvider(t *testing.T) {
-	if got := NewSmartRecruiters(nil).Provider(); got != "smartrecruiters" {
-		t.Errorf("Provider() = %q, want %q", got, "smartrecruiters")
-	}
-}
-
-// SmartRecruiters earns fullBoardListing because listPostings proves completeness:
-// totalFound is authoritative (pages until offset >= totalFound or an empty page), no
-// artificial cap exists, and any listing error aborts the whole Fetch.
-func TestSmartRecruitersMarkers(t *testing.T) {
-	s := NewSmartRecruiters(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("smartrecruiters should implement the fullBoardListing marker")
-	}
-}
-
-func TestSmartRecruitersRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["smartrecruiters"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include smartrecruiters")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestSmartRecruitersMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestSmartRecruitersFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewSmartRecruiters(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
@@ -311,10 +278,7 @@ func TestSmartRecruitersFetchPaginatesAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 3 across two pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["P1"]
 	if !ok {
 		t.Fatal("posting P1 missing")
@@ -537,10 +501,7 @@ func TestSmartRecruitersFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 2 {
 		t.Fatalf("got %d jobs, want 2: %+v", len(byID), jobs)
 	}

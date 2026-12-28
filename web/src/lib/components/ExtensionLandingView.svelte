@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FaqSection from './FaqSection.svelte';
   import ExtensionPanelPreview from './ExtensionPanelPreview.svelte';
   import { resolve } from '$app/paths';
   import { Button, NumberedGrid, ProviderIcon, SectionLabel } from '#lib/ui/index.js';
@@ -346,22 +347,7 @@
   </section>
 
   <!-- FAQ. Visible answers and the FAQPage JSON-LD share EXTENSION_FAQ. -->
-  <section class="border-t border-border py-16 sm:py-20">
-    <SectionLabel text="FAQ" />
-    <h2 class="mt-6 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions.</h2>
-    <!-- An odd entry count would leave the last row half empty, which in a hairline
-         grid reads as a slab of border colour. The last answer fills the row instead. -->
-    <dl
-      class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2"
-    >
-      {#each EXTENSION_FAQ as item (item.question)}
-        <div class="bg-background p-6 sm:p-7">
-          <dt class="text-lg font-semibold tracking-tight">{item.question}</dt>
-          <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">{item.answer}</dd>
-        </div>
-      {/each}
-    </dl>
-  </section>
+  <FaqSection items={EXTENSION_FAQ} title="Frequently asked questions." />
 
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">

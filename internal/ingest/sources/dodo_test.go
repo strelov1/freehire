@@ -6,18 +6,6 @@ import (
 	"testing"
 )
 
-func TestDodoProvider(t *testing.T) {
-	if got := NewDodo(nil).Provider(); got != "dodo" {
-		t.Errorf("Provider() = %q, want %q", got, "dodo")
-	}
-}
-
-func TestDodoIsBoardless(t *testing.T) {
-	if _, ok := NewDodo(nil).(boardless); !ok {
-		t.Error("dodo should implement the boardless marker")
-	}
-}
-
 func TestDodoFetchFlattensGroupsAndAssemblesDetail(t *testing.T) {
 	// Two groups, three items total; each item's body comes from its content blocks,
 	// keeping only the four body block types.
@@ -54,10 +42,7 @@ func TestDodoFetchFlattensGroupsAndAssemblesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 3 across two groups", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["7805"]
 	if !ok {

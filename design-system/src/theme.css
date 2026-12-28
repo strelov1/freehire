@@ -96,25 +96,6 @@ select:not([multiple], [size]) {
   }
 }
 
-/* A flex column that seats its content at the optical centre rather than the
-   geometric one: the free space splits 1:2 above and below, so a short modal on a
-   full-screen phone sheet sits in the upper third instead of reading as having
-   slid down. Content taller than the box takes all of it — both spacers shrink to
-   nothing — so it can never push content above the top edge. Pair with
-   `flex flex-col`; scope it to a breakpoint with a variant (`max-sm:optical-center`). */
-@utility optical-center {
-  &::before,
-  &::after {
-    content: "";
-  }
-  &::before {
-    flex: 1 1 0;
-  }
-  &::after {
-    flex: 2 1 0;
-  }
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -152,8 +133,6 @@ select:not([multiple], [size]) {
   --color-brand-strong: var(--brand-strong);
   --color-brand-muted: var(--brand-muted);
   --color-brand-ring: var(--brand-ring);
-  --color-linkedin: var(--linkedin);
-  --color-linkedin-strong: var(--linkedin-strong);
   /* Caution. Same four roles as brand: --warning is the solid fill,
      --warning-foreground what reads on it, --warning-strong the text and border
      tone for the page background (the fill is not legible there), and

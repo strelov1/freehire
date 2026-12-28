@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
@@ -30,7 +31,7 @@ func (s briefhq) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("briefhq: fetch %s: %w", e.Board, err)
 	}
 
-	nodes := LDJobPostings(root)
+	nodes := kit.LDJobPostings(root)
 	jobs := make([]Job, 0, len(nodes))
 	for _, raw := range nodes {
 		var p briefhqPosting

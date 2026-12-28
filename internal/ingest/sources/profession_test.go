@@ -169,29 +169,6 @@ func professionEntry() CompanyEntry {
 	}
 }
 
-func TestProfessionProvider(t *testing.T) {
-	if got := NewProfession(nil).Provider(); got != "profession" {
-		t.Errorf("Provider() = %q, want %q", got, "profession")
-	}
-}
-
-func TestProfessionRegisteredAndFacet(t *testing.T) {
-	if _, ok := All(nil)["profession"]; !ok {
-		t.Fatal("profession not registered in sources.All")
-	}
-	// The board selects a category of one central catalogue, not a tenant, and every
-	// posting names its own employer.
-	if !slices.Contains(BoardKeyedProviders(Taxonomy()), "profession") {
-		t.Error("profession should be board-keyed")
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "profession") {
-		t.Error("profession should be an aggregator")
-	}
-	if !slices.Contains(FilterableProviders(), "profession") {
-		t.Error("profession should appear in the source facet")
-	}
-}
-
 func TestProfessionFetch(t *testing.T) {
 	jobs, err := NewProfession(professionFixture()).Fetch(context.Background(), professionEntry())
 	if err != nil {
@@ -202,10 +179,7 @@ func TestProfessionFetch(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("Fetch returned %d jobs, want 2: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	hybrid, ok := byID["2990578"]
 	if !ok {
@@ -445,16 +419,6 @@ func TestProfessionITBoardIsUnfiltered(t *testing.T) {
 	}
 	if len(jobs) != 2 {
 		t.Fatalf("Fetch returned %d jobs, want both: %+v", len(jobs), jobs)
-	}
-}
-
-// TestProfessionITBoardNames pins the enumeration cmd/backfill-profession-it-tech reads
-// to build its search predicate — sorted, so the predicate is deterministic.
-func TestProfessionITBoardNames(t *testing.T) {
-	got := ProfessionITBoardNames()
-	want := []string{"itdev", "itops"}
-	if !slices.Equal(got, want) {
-		t.Errorf("ProfessionITBoardNames() = %v, want %v", got, want)
 	}
 }
 

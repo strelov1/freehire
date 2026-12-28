@@ -20,8 +20,7 @@ here one PR at a time (#4586).
   (`ashbygraphql`, a per-posting fallback, carries neither): each listing returns the board's
   whole posting array, and an answer without that array fails `Fetch` (`kit.ErrListingAbsent`).
   A new member earns both on the same evidence or says in a comment which it lacks and why.
-  `TestMovedATSAdaptersKeepTheirMarkers` and `empty_board_listing_test.go` in `sources` hold
-  the registry to it.
+  `TestProviderMarkers` and `empty_board_listing_test.go` in `sources` hold the registry to it.
 - **Capability markers are exported methods** (`func (greenhouse) FullBoardListing() {}`). The
   marker interfaces are in `sources/markers.go`; read their doc comments before granting one.
 - **The platform-keyed adapters are read in one request**: `pinpoint`'s listing carries every

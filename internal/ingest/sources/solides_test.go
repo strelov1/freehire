@@ -7,12 +7,6 @@ import (
 	"testing"
 )
 
-func TestSolidesProvider(t *testing.T) {
-	if got := NewSolides(nil).Provider(); got != "solides" {
-		t.Errorf("Provider() = %q, want %q", got, "solides")
-	}
-}
-
 func TestSolidesFetchMapsFieldsAndPaginates(t *testing.T) {
 	// Page 1 declares totalPages=2, so the walk continues to page 2. The first job
 	// exercises every mapping; the closed job (currentState != "em_andamento") is
@@ -52,10 +46,7 @@ func TestSolidesFetchMapsFieldsAndPaginates(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one closed job dropped across two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	be, ok := byID["2001"]
 	if !ok {

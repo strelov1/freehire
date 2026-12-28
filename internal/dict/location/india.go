@@ -2,8 +2,8 @@ package location
 
 import (
 	"strings"
-	"unicode"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/text/unicode/norm"
 )
@@ -20,13 +20,7 @@ func foldIndianName(name string) string {
 	if isASCII(name) {
 		return name
 	}
-	var b strings.Builder
-	for _, r := range norm.NFD.String(name) {
-		if !unicode.Is(unicode.Mn, r) {
-			b.WriteRune(r)
-		}
-	}
-	return norm.NFC.String(b.String())
+	return norm.NFC.String(normalize.DropMarks(name))
 }
 
 func isASCII(s string) bool {

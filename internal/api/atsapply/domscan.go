@@ -9,6 +9,9 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/ingest/applyform"
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 // DOMField is one control found in a rendered application form's DOM, the source of truth for
@@ -75,7 +78,7 @@ func scanControls(form *html.Node, by addressing) []DOMField {
 			//
 			// The whole subtree is skipped: every control below a hidden wrapper is widget
 			// plumbing.
-			if attr(n, "aria-hidden") == "true" {
+			if kit.Attr(n, "aria-hidden") == "true" {
 				return
 			}
 			switch n.Data {
@@ -101,13 +104,13 @@ func scanControls(form *html.Node, by addressing) []DOMField {
 }
 
 func scanInput(n *html.Node, by addressing, order *[]string, groups map[string]*DOMField) {
-	typ := attr(n, "type")
+	typ := kit.Attr(n, "type")
 	if typ == "hidden" {
 		// Platform-filled, never a candidate answer — see the package doc.
 		return
 	}
-	id := attr(n, "id")
-	name := attr(n, "name")
+	id := kit.Attr(n, "id")
+	name := kit.Attr(n, "name")
 
 	if typ == "checkbox" || typ == "radio" {
 		// A group is keyed by the name its members share, so byName needs no special case.
@@ -125,8 +128,8 @@ func scanInput(n *html.Node, by addressing, order *[]string, groups map[string]*
 			groups[key] = g
 			*order = append(*order, key)
 		}
-		g.Options = append(g.Options, attr(n, "value"))
-		if hasAttr(n, "required") {
+		g.Options = append(g.Options, kit.Attr(n, "value"))
+		if applyform.HasAttr(n, "required") {
 			g.Required = true
 		}
 		return
@@ -143,18 +146,18 @@ func scanInput(n *html.Node, by addressing, order *[]string, groups map[string]*
 	if _, ok := groups[key]; ok {
 		return // a real duplicate of an already-keyed field — stay idempotent
 	}
-	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: hasAttr(n, "required")}
+	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: applyform.HasAttr(n, "required")}
 	*order = append(*order, key)
 }
 
 func scanSimple(n *html.Node, kind string, by addressing, order *[]string, groups map[string]*DOMField) {
-	id := attr(n, "id")
-	name := attr(n, "name")
+	id := kit.Attr(n, "id")
+	name := kit.Attr(n, "name")
 	key, addressable := identify(id, name, by, order)
 	if !addressable {
 		return
 	}
-	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: hasAttr(n, "required")}
+	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: applyform.HasAttr(n, "required")}
 	*order = append(*order, key)
 }
 
@@ -196,7 +199,7 @@ func fallbackKey(id, name string, order *[]string) string {
 
 // findByID returns the first descendant element with the given id, or nil.
 func findByID(n *html.Node, id string) *html.Node {
-	if n.Type == html.ElementNode && attr(n, "id") == id {
+	if n.Type == html.ElementNode && kit.Attr(n, "id") == id {
 		return n
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -205,22 +208,4 @@ func findByID(n *html.Node, id string) *html.Node {
 		}
 	}
 	return nil
-}
-
-func attr(n *html.Node, key string) string {
-	for _, a := range n.Attr {
-		if a.Key == key {
-			return a.Val
-		}
-	}
-	return ""
-}
-
-func hasAttr(n *html.Node, key string) bool {
-	for _, a := range n.Attr {
-		if a.Key == key {
-			return true
-		}
-	}
-	return false
 }

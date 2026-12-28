@@ -124,20 +124,6 @@ func TestSharedClassifierWouldCloseALiveHHPage(t *testing.T) {
 	}
 }
 
-func TestHHVacancyID(t *testing.T) {
-	cases := map[string]string{"96:136011204": "136011204", "136011204": "136011204", ":136011204": "136011204"}
-	for in, want := range cases {
-		if got, ok := hhVacancyID(in); !ok || got != want {
-			t.Errorf("hhVacancyID(%q) = %q, %v; want %q", in, got, ok, want)
-		}
-	}
-	for _, in := range []string{"", "96:", "96:abc", "96:1/2"} {
-		if got, ok := hhVacancyID(in); ok {
-			t.Errorf("hhVacancyID(%q) = %q, ok; want rejected", in, got)
-		}
-	}
-}
-
 // fastHHPass is hhPass against a stub, without the one-second spacing.
 func fastHHPass(client *http.Client, pageTemplate string) pacedPass {
 	p := hhPass(client, pageTemplate)

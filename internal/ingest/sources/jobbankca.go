@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -130,43 +128,12 @@ func (s jobbankca) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []string
-	for _, id := range ids {
-		if seen(id) {
-			jobs = append(jobs, Job{ExternalID: id, URL: jobbankcaPostingLink(id), SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, id)
-	}
-	sortJobBankIDsNewestFirst(unseen)
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, 1, func(id string) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, id)
-		if err != nil {
-			log.Printf("jobbankca: posting %s failed; deferring: %v", id, err)
-			return unreadableDetail(id, jobbankcaPostingLink(id), ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone; postings left for want of time are not failures.
-	if requested := int64(len(picked)) - outOfTime.Load(); requested > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobbankca: requested %d posting pages and none answered", requested)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("jobbankca: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("jobbankca: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobbankca", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: 1, Deadline: s.deadlineMargin, MarkUnreadable: true}, ids, seen, DetailGate{}, sortJobBankIDsNewestFirst,
+		func(id string) Job { return Job{ExternalID: id, URL: jobbankcaPostingLink(id)} },
+		func(id string) any { return id },
+		s.detail)
 }
 
 func jobbankcaPostingLink(id string) string { return fmt.Sprintf(jobbankcaPostingURL, id) }
@@ -225,7 +192,7 @@ func (s jobbankca) listingPage(ctx context.Context, page int) ([]string, error) 
 	}
 	var ids []string
 	walk(root, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && n.Data == "a" && hasClass(n, "resultJobItem") {
+		if n.Type == html.ElementNode && n.Data == "a" && HasClass(n, "resultJobItem") {
 			if m := jobbankcaPostingID.FindStringSubmatch(Attr(n, "href")); m != nil {
 				ids = append(ids, m[1])
 			}
@@ -236,20 +203,11 @@ func (s jobbankca) listingPage(ctx context.Context, page int) ([]string, error) 
 	return ids, nil
 }
 
-// hasClass reports whether the element's class list names class.
-func hasClass(n *html.Node, class string) bool {
-	for _, c := range strings.Fields(Attr(n, "class")) {
-		if c == class {
-			return true
-		}
-	}
-	return false
-}
-
 // get fetches one page at the pace, asking again when the answer is a refusal or a failure.
+// Through the rotating proxy a refusal is one bad exit, not a verdict on the posting.
 func (s jobbankca) get(ctx context.Context, url string) (*html.Node, error) {
 	var root *html.Node
-	err := retryWhile(ctx, jobbankcaRetries, s.retryBackoff, jobbankcaRefused, func() error {
+	err := retryWhile(ctx, jobbankcaRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -258,13 +216,6 @@ func (s jobbankca) get(ctx context.Context, url string) (*html.Node, error) {
 		return err
 	})
 	return root, err
-}
-
-// jobbankcaRefused reports an answer worth asking again: a refusal, a rate limit or a server
-// failure. Through the rotating proxy a refusal is one bad exit, not a verdict on the posting.
-func jobbankcaRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // detail reads one posting page. ok=false with a nil error is the site's answer that the
@@ -446,7 +397,7 @@ func jobbankcaVisibleText(n *html.Node) string {
 			b.WriteString(n.Data)
 			return
 		}
-		if n.Type == html.ElementNode && hasClass(n, "wb-inv") {
+		if n.Type == html.ElementNode && HasClass(n, "wb-inv") {
 			return
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {

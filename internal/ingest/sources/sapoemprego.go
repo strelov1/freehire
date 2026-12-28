@@ -3,12 +3,10 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/html"
@@ -27,7 +25,7 @@ import (
 // every fact is bought with the posting page's schema.org JobPosting: the adapter hydrates only
 // postings the catalogue lacks and refreshes the rest by identity.
 type sapoemprego struct {
-	http    sapoempregoHTTP
+	http    sitemapBoardHTTP
 	limiter waiter
 	// freshPerRun and backlogPerRun bound one run's posting pages; see sapoempregoFreshPerRun.
 	freshPerRun   int
@@ -37,12 +35,6 @@ type sapoemprego struct {
 	// stores nothing at all. Pages still unread when the margin is reached wait for a later run.
 	deadlineMargin time.Duration
 	now            func() time.Time
-}
-
-// sapoempregoHTTP is the transport the adapter needs: the sitemap as XML and each posting page.
-type sapoempregoHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -78,7 +70,7 @@ const sapoempregoHidden = "anónima"
 const sapoempregoTechIndustry = "informática e tecnologias"
 
 // NewSapoEmprego builds the adapter over the given client.
-func NewSapoEmprego(c sapoempregoHTTP) Source {
+func NewSapoEmprego(c sitemapBoardHTTP) Source {
 	return sapoemprego{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(sapoempregoRequestInterval), 1),
@@ -140,42 +132,12 @@ func (s sapoemprego) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ext
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []sapoempregoPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, sapoempregoDetailWorkers, func(p sapoempregoPosting) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("sapoemprego: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone; postings left for want of time are not failures.
-	if int64(len(picked)) > outOfTime.Load() && answered.Load() == 0 {
-		return nil, fmt.Errorf("sapoemprego: requested %d posting pages and none answered", int64(len(picked))-outOfTime.Load())
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("sapoemprego: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("sapoemprego: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "sapoemprego", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: sapoempregoDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p sapoempregoPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p sapoempregoPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads the offers sitemap and returns its postings, most recently touched first. The
@@ -305,7 +267,7 @@ func sapoempregoJob(ld sapoempregoLD, sum sapoempregoSummary, p sapoempregoPosti
 	j.PostedAt = parseDate(strings.TrimSpace(ld.DatePosted))
 	j.WorkMode = sapoempregoWorkMode(ld.JobLocationType, sum.workhome)
 	j.Remote = j.WorkMode == "remote"
-	j.EmploymentType = sapoempregoEmploymentType(ld.EmploymentType)
+	j.EmploymentType = schemaEmploymentType(ld.EmploymentType)
 	j.IsTechHint = strings.EqualFold(strings.TrimSpace(ld.Industry), sapoempregoTechIndustry)
 	if m := sapoempregoSalary.FindStringSubmatch(sum.salary); m != nil {
 		lo, errLo := strconv.Atoi(strings.ReplaceAll(m[1], ".", ""))
@@ -333,22 +295,6 @@ func sapoempregoWorkMode(locationType, workhome string) string {
 		return "hybrid"
 	case "presencial":
 		return "onsite"
-	}
-	return ""
-}
-
-// sapoempregoEmploymentType reads the JobPosting's employmentType (FULL_TIME or PART_TIME on
-// every posting).
-func sapoempregoEmploymentType(ldType string) string {
-	switch strings.ToUpper(strings.TrimSpace(ldType)) {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "INTERN", "INTERNSHIP":
-		return "internship"
-	case "CONTRACTOR", "TEMPORARY":
-		return "contract"
 	}
 	return ""
 }

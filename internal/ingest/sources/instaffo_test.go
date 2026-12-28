@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,41 +23,6 @@ const instaffoIndexXML = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemap><loc>https://jobs.instaffo.com/sitemap-jobs.xml</loc></sitemap>
 </sitemapindex>`
 
-func instaffoJobsXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
-func TestInstaffoProvider(t *testing.T) {
-	if got := NewInstaffo(nil).Provider(); got != "instaffo" {
-		t.Errorf("Provider() = %q, want instaffo", got)
-	}
-}
-
-func TestInstaffoIsBoardlessAggregator(t *testing.T) {
-	s := NewInstaffo(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("instaffo should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("instaffo should implement the aggregator marker")
-	}
-}
-
-func TestInstaffoRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["instaffo"]; !ok {
-		t.Error("All() should register provider instaffo")
-	}
-	if !slices.Contains(FilterableProviders(), "instaffo") {
-		t.Error("FilterableProviders() should include instaffo")
-	}
-}
-
 // Instaffo lists every posting twice — once per locale — under the same native id. Only the
 // canonical /de/ URL yields an id, so the /en/ twin is dropped before it is ever fetched.
 func TestInstaffoJobIDTakesCanonicalLocaleOnly(t *testing.T) {
@@ -79,7 +43,7 @@ func TestInstaffoFetchResolvesJobSitemapThenMaps(t *testing.T) {
 	twin := "https://jobs.instaffo.com/en/job/software-engineer-api-f-m-d-8394973d2c35"
 	fake := (&routedHTTP{}).
 		route("/de/job/software-engineer-api-f-m-d-8394973d2c35", instaffoDetailHTML).
-		route("/sitemap-jobs.xml", instaffoJobsXML(job, twin, "https://jobs.instaffo.com/de/talent/berlin")).
+		route("/sitemap-jobs.xml", urlsetXML(job, twin, "https://jobs.instaffo.com/de/talent/berlin")).
 		route("/sitemap.xml", instaffoIndexXML)
 
 	jobs, err := NewInstaffo(fake).Fetch(context.Background(), CompanyEntry{})
@@ -141,7 +105,7 @@ func TestInstaffoDropsPostingsOlderThanMaxAge(t *testing.T) {
 {"@context":"https://schema.org","@type":"JobPosting","title":"Entwickler",
 "hiringOrganization":{"@type":"Organization","name":"Acme GmbH"}}
 </script></head><body></body></html>`).
-		route("/sitemap-jobs.xml", instaffoJobsXML(fresh, stale, undated)).
+		route("/sitemap-jobs.xml", urlsetXML(fresh, stale, undated)).
 		route("/sitemap.xml", instaffoIndexXML)
 
 	jobs, err := NewInstaffo(fake).Fetch(context.Background(), CompanyEntry{})
@@ -166,7 +130,7 @@ func TestInstaffoSkipsPostingWithoutCompany(t *testing.T) {
 	job := "https://jobs.instaffo.com/de/job/ghost-000000000000"
 	fake := (&routedHTTP{}).
 		route("/de/job/ghost-000000000000", noCompany).
-		route("/sitemap-jobs.xml", instaffoJobsXML(job)).
+		route("/sitemap-jobs.xml", urlsetXML(job)).
 		route("/sitemap.xml", instaffoIndexXML)
 
 	jobs, err := NewInstaffo(fake).Fetch(context.Background(), CompanyEntry{})

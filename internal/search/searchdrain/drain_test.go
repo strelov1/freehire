@@ -11,11 +11,18 @@ import (
 
 type indexBatchFunc func(context.Context, []db.Job) error
 
-func (f indexBatchFunc) IndexBatch(ctx context.Context, jobs []db.Job) error { return f(ctx, jobs) }
+func (f indexBatchFunc) IndexBatch(ctx context.Context, jobs []db.Job) (Wait, error) {
+	return applied, f(ctx, jobs)
+}
 
 type deleteBatchFunc func(context.Context, []int64) error
 
-func (f deleteBatchFunc) DeleteBatch(ctx context.Context, ids []int64) error { return f(ctx, ids) }
+func (f deleteBatchFunc) DeleteBatch(ctx context.Context, ids []int64) (Wait, error) {
+	return applied, f(ctx, ids)
+}
+
+// applied is the wait of a wave the engine is already through with.
+func applied(context.Context) error { return nil }
 
 func queuedIndexStore(ids ...int64) *fakeStore {
 	s := newFakeStore()
@@ -107,19 +114,6 @@ func TestDrainRejectsInvalidBatchSize(t *testing.T) {
 		if err == nil {
 			t.Fatalf("batch size %d accepted", size)
 		}
-	}
-}
-
-func TestDrainDoesNotRunHousekeeping(t *testing.T) {
-	store := queuedIndexStore(1, 2, 3, 4)
-	_, _, err := Drain(context.Background(), Runner{Store: store, Indexer: newFakeIndexer()}, DeletionRunner{
-		Store: newFakeDeleteStore(), Deleter: &fakeDeleter{},
-	}, deleteOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(store.reapCalls) != 0 || len(store.pending) != 0 {
-		t.Fatalf("reap calls=%v, pending=%d", store.reapCalls, len(store.pending))
 	}
 }
 

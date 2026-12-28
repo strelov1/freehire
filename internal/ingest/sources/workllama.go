@@ -42,7 +42,7 @@ import (
 // posting's canonical SPA address is /atsuser/jobdetails/<id>: the trailing title slug is
 // decoration (a wrong slug answers 200 too), so the adapter builds the bare spelling.
 type workllama struct {
-	http workllamaHTTP
+	http JSONPoster
 }
 
 // workllamaAPIBase is WorkLLama's anonymous jobs service on the platform's shared host. Every
@@ -53,9 +53,8 @@ const workllamaAPIBase = "https://hiring.workllama.com/wl-jobs-svc/api/anon"
 // workllamaListURL lists one page of a tenant's postings; workllamaPageSize is the page the
 // walk asks for (the SPA asks 25; 100 is the same envelope with fewer round-trips).
 const (
-	workllamaListURL   = workllamaAPIBase + "/job-posting"
-	workllamaDetailURL = workllamaAPIBase + "/job-posting/%d?companyCode=%s"
-	workllamaPageSize  = 100
+	workllamaListURL  = workllamaAPIBase + "/job-posting"
+	workllamaPageSize = 100
 )
 
 // workllamaUserAgent names the project without a link. WorkLLama's firewall answers 403 to any
@@ -63,14 +62,8 @@ const (
 // the rest (2026-12-23). No robots.txt disallows the path.
 const workllamaUserAgent = "freehire/0.1 (freehire.me)"
 
-// workllamaHTTP is the transport the adapter needs: the POST listing and the GET detail.
-type workllamaHTTP interface {
-	JSONGetter
-	JSONPoster
-}
-
 // NewWorkllama builds the WorkLLama adapter over the given HTTP client.
-func NewWorkllama(c workllamaHTTP) Source { return workllama{http: c} }
+func NewWorkllama(c JSONPoster) Source { return workllama{http: c} }
 
 func (workllama) Provider() string { return "workllama" }
 
@@ -217,22 +210,6 @@ func (s workllama) listPage(ctx context.Context, code string, page int) (worklla
 	return resp, nil
 }
 
-// detail fetches one posting's full detail (the single-posting shape boardresolve-style flows
-// need; the crawl itself never calls it — the listing already carries the bodies).
-func (s workllama) detail(ctx context.Context, code string, id int64) (workllamaPosting, bool, error) {
-	var resp struct {
-		PublishedJobs []workllamaPosting `json:"publishedJobs"`
-	}
-	url := fmt.Sprintf(workllamaDetailURL, id, strings.ToUpper(code))
-	if err := s.http.GetJSON(ctx, url, &resp); err != nil {
-		return workllamaPosting{}, false, fmt.Errorf("workllama: detail %s/%d: %w", code, id, err)
-	}
-	if len(resp.PublishedJobs) == 0 {
-		return workllamaPosting{}, false, nil
-	}
-	return resp.PublishedJobs[0], true, nil
-}
-
 // toJob maps a listing row to a Job. Company is the tenant's own employer name the row states
 // on every row ("MatrixCare"), so the board's display name needs no placeholder.
 func (p workllamaPosting) toJob(subdomain string) (Job, bool) {
@@ -249,7 +226,7 @@ func (p workllamaPosting) toJob(subdomain string) (Job, bool) {
 		Company:   strings.TrimSpace(p.CompanyName),
 		Location:  loc,
 		Countries: countryFromCode(p.Facility.Country),
-		PostedAt:  ParseEpochMillis(p.PublishDTTM),
+		PostedAt:  parseEpochMillis(p.PublishDTTM),
 	}
 	if p.Description != "" {
 		job.Description = sanitizeHTML(p.Description)

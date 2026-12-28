@@ -7,12 +7,13 @@ import {
   decisionOutcome,
   moderationReasonOf,
   processKindOf,
+  queueAfter,
   reportReasons,
   reportRoute,
   reportReasonLabel,
   type DecisionKind,
 } from './reports';
-import type { ReportReason } from './types';
+import type { Report, ReportReason } from './types';
 
 describe('reportReasonLabel', () => {
   it('labels a known reason and falls back to the raw value', () => {
@@ -23,9 +24,33 @@ describe('reportReasonLabel', () => {
 
 describe('decisionLabel', () => {
   it('names each decision the way the button reads', () => {
-    const labels = (['close', 'resolve', 'dismiss'] as DecisionKind[]).map(decisionLabel);
-    expect(new Set(labels).size).toBe(3);
+    const labels = (['close', 'remove', 'resolve', 'dismiss'] as DecisionKind[]).map(decisionLabel);
+    expect(new Set(labels).size).toBe(4);
     expect(decisionLabel('close')).toMatch(/close/i);
+    expect(decisionLabel('remove')).toMatch(/scam/i);
+  });
+});
+
+describe('queueAfter', () => {
+  const report = (id: number, job_slug: string): Report => ({
+    id,
+    job_slug,
+    reason: 'fraud',
+    details: '',
+    status: 'pending',
+    created_at: null,
+  });
+  const decided = report(1, 'scam');
+  const queue = [decided, report(2, 'scam'), report(3, 'other')];
+
+  it('takes the link off the other reports on a removed job and keeps them in the queue', () => {
+    expect(queueAfter(queue, decided, 'remove')).toEqual([report(2, ''), report(3, 'other')]);
+  });
+
+  it('only drops the decided report when the job keeps its page', () => {
+    for (const kind of ['close', 'resolve', 'dismiss'] as DecisionKind[]) {
+      expect(queueAfter(queue, decided, kind)).toEqual([report(2, 'scam'), report(3, 'other')]);
+    }
   });
 });
 

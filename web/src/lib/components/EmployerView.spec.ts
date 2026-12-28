@@ -23,7 +23,7 @@ vi.mock('#lib/api.js', () => ({
 }));
 vi.mock('./EmployerDashboard.svelte', () => ({ default: () => {} }));
 
-import { hasEmployerAccount } from '#lib/employerAccount.svelte.js';
+import { employerAccount } from '#lib/employerAccount.svelte.js';
 import EmployerView from './EmployerView.svelte';
 
 const pending = {
@@ -61,7 +61,7 @@ describe('EmployerView claim form', () => {
     await submitWith('hr@acme.test');
     expect(claimCompany).toHaveBeenCalledWith({ slug: 'acme' }, 'hr@acme.test');
     // The next company page must not offer a second claim.
-    expect(hasEmployerAccount()).toBe(true);
+    expect(employerAccount.has).toBe(true);
   });
 
   it('does not submit while the slug lookup is pending', async () => {

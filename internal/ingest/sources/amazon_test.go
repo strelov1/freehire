@@ -40,12 +40,6 @@ func (f *amazonHTTP) GetJSON(_ context.Context, url string, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestAmazonProvider(t *testing.T) {
-	if got := NewAmazon(nil).Provider(); got != "amazon" {
-		t.Errorf("Provider() = %q, want %q", got, "amazon")
-	}
-}
-
 func TestAmazonFetchPaginatesAndMaps(t *testing.T) {
 	fake := &amazonHTTP{pages: map[int]string{
 		0: `{"hits":3,"jobs":[
@@ -65,10 +59,7 @@ func TestAmazonFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("got %d jobs, want 3 (two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["10449371"]
 	if j.Title != "Software Development Engineer III" {
@@ -114,15 +105,5 @@ func TestAmazonTransportErrorFailsBoard(t *testing.T) {
 	fake := &amazonHTTP{fail: true}
 	if _, err := NewAmazon(fake).Fetch(context.Background(), CompanyEntry{Company: "Amazon"}); err == nil {
 		t.Fatal("Fetch: want transport error, got nil")
-	}
-}
-
-func TestAmazonRegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["amazon"]
-	if !ok {
-		t.Fatal(`All(nil)["amazon"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("amazon should be boardless (single company, no board id)")
 	}
 }

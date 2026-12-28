@@ -2,6 +2,8 @@ package sources
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -37,18 +39,6 @@ func yandexCrowdGroupJSON(vacancies ...string) string {
 		`"vacancies":[` + strings.Join(vacancies, ",") + `]}`
 }
 
-func TestYandexCrowdProvider(t *testing.T) {
-	if got := NewYandexCrowd(nil).Provider(); got != "yandexcrowd" {
-		t.Errorf("Provider() = %q, want %q", got, "yandexcrowd")
-	}
-}
-
-func TestYandexCrowdIsBoardless(t *testing.T) {
-	if _, ok := NewYandexCrowd(nil).(boardless); !ok {
-		t.Error("yandexcrowd must implement boardless: it is a single-company adapter with no per-tenant board")
-	}
-}
-
 func TestYandexCrowdFetchKeepsAvailableAndMaps(t *testing.T) {
 	// The catalogue is a stale list: only available:true vacancies still have a live page, so
 	// the taken-down (available:false) one is dropped. External identity is the URL path slug;
@@ -73,14 +63,11 @@ func TestYandexCrowdFetchKeepsAvailableAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (available:false dropped)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["back_office/analytics/analitik_smm"]
 	if !ok {
-		t.Fatalf("missing job keyed by URL path; got ids %v", keysOf(byID))
+		t.Fatalf("missing job keyed by URL path; got ids %v", slices.Collect(maps.Keys(byID)))
 	}
 	if j.Company != "Yandex Crowd" {
 		t.Errorf("Company = %q, want Yandex Crowd", j.Company)
@@ -116,12 +103,4 @@ func TestYandexCrowdMissingCatalogueErrors(t *testing.T) {
 	if _, err := NewYandexCrowd(fake).Fetch(context.Background(), CompanyEntry{Company: "Yandex Crowd"}); err == nil {
 		t.Fatal("Fetch: want error when the <script id=\"data\"> catalogue is absent")
 	}
-}
-
-func keysOf(m map[string]Job) []string {
-	ks := make([]string, 0, len(m))
-	for k := range m {
-		ks = append(ks, k)
-	}
-	return ks
 }

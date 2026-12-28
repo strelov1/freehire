@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
-	"slices"
 	"strconv"
 	"syscall"
 	"testing"
@@ -67,10 +65,7 @@ func wfaPage(total, first, n int) []byte {
 }
 
 func TestWorkforceAustraliaReadsLiveRows(t *testing.T) {
-	body, err := os.ReadFile("testdata/workforceaustralia/page.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	body := []byte(readFixture(t, "testdata/workforceaustralia/page.json"))
 	f := &wfaFake{pages: map[int][]byte{1: body}}
 	jobs, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{Provider: "workforceaustralia"})
 	if err != nil {
@@ -266,12 +261,6 @@ func TestWorkforceAustraliaSalaryBuckets(t *testing.T) {
 		if got != [2]int{c.min, c.max} {
 			t.Errorf("%q = %v, want [%d %d]", c.label, got, c.min, c.max)
 		}
-	}
-}
-
-func TestWorkforceAustraliaIsAFullCatalogAggregator(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(All(nil)), "workforceaustralia") {
-		t.Error("FullCatalogProviders(All(nil)) should include workforceaustralia")
 	}
 }
 

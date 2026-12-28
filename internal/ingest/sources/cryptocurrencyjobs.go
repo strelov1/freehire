@@ -36,14 +36,7 @@ import (
 // invalid XML that the strict decoder rejects. html.UnescapeString then resolves whatever the
 // lenient decode left as literal entity text.
 type cryptocurrencyjobs struct {
-	http cryptocurrencyjobsHTTP
-}
-
-// cryptocurrencyjobsHTTP is the transport cryptocurrencyjobs needs: the text feed plus HTML
-// detail pages for the full description.
-type cryptocurrencyjobsHTTP interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter
 }
 
 const cryptocurrencyjobsFeedURL = "https://cryptocurrencyjobs.co/index.xml"
@@ -53,7 +46,7 @@ const cryptocurrencyjobsFeedURL = "https://cryptocurrencyjobs.co/index.xml"
 var cryptocurrencyjobsOnsiteTitle = regexp.MustCompile(`\s*\(([^()]+?)\s+only\)\s*$`)
 
 // NewCryptocurrencyJobs builds the Cryptocurrency Jobs adapter over the given HTTP client.
-func NewCryptocurrencyJobs(c cryptocurrencyjobsHTTP) Source { return cryptocurrencyjobs{http: c} }
+func NewCryptocurrencyJobs(c HTMLTextGetter) Source { return cryptocurrencyjobs{http: c} }
 
 func (cryptocurrencyjobs) Provider() string { return "cryptocurrencyjobs" }
 
@@ -61,9 +54,18 @@ func (cryptocurrencyjobs) Boardless() {}
 
 func (cryptocurrencyjobs) Aggregator() {}
 
-// cryptocurrencyjobsItem is one RSS <item>: the title is "Role at Company", description is
-// the plain-text body, and guid is the native posting id (same value as link).
-type cryptocurrencyjobsItem struct {
+func (s cryptocurrencyjobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
+	jobs, err := fetchBlurbFeed(ctx, s.http, cryptocurrencyjobsFeedURL, cryptocurrencyjobsJob)
+	if err != nil {
+		return nil, fmt.Errorf("cryptocurrencyjobs: %w", err)
+	}
+	return jobs, nil
+}
+
+// blurbFeedItem is one RSS <item> of the feed generator nodesk and cryptocurrencyjobs both run: the
+// title is "Role at Company", description is the plain-text body, and guid is the native posting id
+// (same value as link).
+type blurbFeedItem struct {
 	Title       string `xml:"title"`
 	Link        string `xml:"link"`
 	GUID        string `xml:"guid"`
@@ -71,37 +73,37 @@ type cryptocurrencyjobsItem struct {
 	Description string `xml:"description"`
 }
 
-func (s cryptocurrencyjobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
-	raw, err := s.http.GetText(ctx, cryptocurrencyjobsFeedURL)
+// fetchBlurbFeed reads that feed leniently, maps each item with toJob and hydrates it from its page.
+func fetchBlurbFeed(ctx context.Context, c HTMLTextGetter, feedURL string, toJob func(blurbFeedItem) (Job, bool)) ([]Job, error) {
+	raw, err := c.GetText(ctx, feedURL)
 	if err != nil {
-		return nil, fmt.Errorf("cryptocurrencyjobs: feed: %w", err)
+		return nil, fmt.Errorf("feed: %w", err)
 	}
 	var feed struct {
 		Channel struct {
-			Items []cryptocurrencyjobsItem `xml:"item"`
+			Items []blurbFeedItem `xml:"item"`
 		} `xml:"channel"`
 	}
 	dec := xml.NewDecoder(strings.NewReader(raw))
 	dec.Strict = false
 	if err := dec.Decode(&feed); err != nil {
-		return nil, fmt.Errorf("cryptocurrencyjobs: feed: %w", err)
+		return nil, fmt.Errorf("feed: %w", err)
 	}
-	return fetchDetails(feed.Channel.Items, defaultDetailWorkers, func(it cryptocurrencyjobsItem) (Job, bool) {
-		return s.detail(ctx, it)
+	return fetchDetails(feed.Channel.Items, defaultDetailWorkers, func(it blurbFeedItem) (Job, bool) {
+		job, ok := toJob(it)
+		if !ok {
+			return Job{}, false
+		}
+		return blurbFeedDetail(ctx, c, it.Link, job), true
 	}), nil
 }
 
-// detail maps one RSS item to a Job, then fetches its page for the full description —
-// falling back to the feed's blurb (already set by toJob) when the page fetch fails or
-// carries no JobPosting ld+json.
-func (s cryptocurrencyjobs) detail(ctx context.Context, it cryptocurrencyjobsItem) (Job, bool) {
-	job, ok := it.toJob()
-	if !ok {
-		return Job{}, false
-	}
-	root, err := s.http.GetHTML(ctx, it.Link)
+// blurbFeedDetail takes the full description from the posting's page. A failed fetch, or a page
+// without JobPosting ld+json, leaves the feed's blurb toJob already set.
+func blurbFeedDetail(ctx context.Context, c HTMLGetter, link string, job Job) Job {
+	root, err := c.GetHTML(ctx, link)
 	if err != nil {
-		return job, true
+		return job
 	}
 	var p struct {
 		Description  string `json:"description"`
@@ -115,12 +117,12 @@ func (s cryptocurrencyjobs) detail(ctx context.Context, it cryptocurrencyjobsIte
 		// so its stated deadline is what closes it.
 		job.ApplicationDeadline = helloworkDeadline(p.ValidThrough)
 	}
-	return job, true
+	return job
 }
 
-// toJob maps an RSS item to a Job, returning ok=false for an unusable item (no guid to key
-// on, or no " at " split which would leave the company empty and break the slug).
-func (it cryptocurrencyjobsItem) toJob() (Job, bool) {
+// cryptocurrencyjobsJob maps an RSS item to a Job, returning ok=false for an unusable item (no
+// guid to key on, or no " at " split which would leave the company empty and break the slug).
+func cryptocurrencyjobsJob(it blurbFeedItem) (Job, bool) {
 	title, company, ok := strings.Cut(it.Title, " at ")
 	if it.GUID == "" || !ok || company == "" {
 		return Job{}, false

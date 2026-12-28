@@ -241,3 +241,40 @@ describe('PlanView contextual tailoring continuation', () => {
     await waitFor(() => expect(screen.queryByText('Pro')).toBeTruthy());
   });
 });
+
+// The "Upgrade to Ultra" call to action must not advertise a tier that is not for sale. What
+// is for sale is read from the same public prices list /pricing renders its column from.
+describe('PlanView upgrade CTA', () => {
+  beforeEach(() => {
+    plans.mockReset().mockResolvedValue({ prices: [{ tier: 'pro' }] });
+    myPlanHistory.mockResolvedValue([]);
+    getApiPlan.mockResolvedValue({ tier: '' });
+  });
+
+  const proPlan = (): PlanState => ({ ...freePlan([]), plan: 'pro' });
+  const ultra = () => screen.queryByRole('link', { name: 'Upgrade to Ultra' });
+
+  it("shows 'Upgrade to Ultra' to a Pro subscriber when Ultra is offered", async () => {
+    plans.mockResolvedValue({ prices: [{ tier: 'pro' }, { tier: 'ultra' }] });
+    myPlan.mockResolvedValue(proPlan());
+    render(PlanView);
+    expect((await screen.findByRole('link', { name: 'Upgrade to Ultra' })).getAttribute('href')).toBe('/pricing');
+  });
+
+  it('shows no upgrade to a Pro subscriber while Ultra is not for sale', async () => {
+    myPlan.mockResolvedValue(proPlan());
+    render(PlanView);
+    await vi.waitFor(() => expect(plans).toHaveBeenCalled());
+    await screen.findByText('Your plan');
+    await tick();
+    expect(ultra()).toBeNull();
+  });
+
+  it('offers a Free account the Pro upgrade without fetching the prices list', async () => {
+    myPlan.mockResolvedValue(freePlan([]));
+    render(PlanView);
+    expect((await screen.findByRole('link', { name: 'Upgrade to Pro' })).getAttribute('href')).toBe('/pricing');
+    await tick();
+    expect(plans).not.toHaveBeenCalled();
+  });
+});

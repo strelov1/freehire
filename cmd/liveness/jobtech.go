@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/job/liveness"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
@@ -37,7 +38,7 @@ func jobtechPass(client *http.Client, apiTemplate string) pacedPass {
 		maxPerRun: jobtechMaxProbesPerRun,
 		check: func(ctx context.Context, c candidate) pacedVerdict {
 			id := strings.TrimPrefix(c.externalID, ":")
-			if !isDigits(id) {
+			if !normalize.AllDigits(id) {
 				log.Printf("liveness: jobtech %s has no ad id in external_id %q — skipping", c.publicSlug, c.externalID)
 				return pacedVerdict{verdict: liveness.Uncertain}
 			}
@@ -79,17 +80,4 @@ func checkJobtechLiveAt(ctx context.Context, client *http.Client, apiTemplate, i
 		return pacedVerdict{verdict: liveness.Expired, reason: "jobtech_ad_removed"}
 	}
 	return pacedVerdict{verdict: liveness.Live}
-}
-
-// isDigits reports whether s is a non-empty run of ASCII digits — a JobTech ad id.
-func isDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
 }

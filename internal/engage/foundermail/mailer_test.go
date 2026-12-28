@@ -21,7 +21,7 @@ func (s *captureSender) Send(_ context.Context, m emailnotify.Message) error {
 }
 
 func newMailer(sender emailnotify.Sender) *Mailer {
-	return New(sender, "notifications@freehire.me", "ilya@freehire.me", emailprefs.NewLinks("foundermail-test-secret-padded-to-3", "https://freehire.me"))
+	return New(sender, "notifications@freehire.me", "ilya@freehire.me", "https://freehire.me", emailprefs.NewLinks("foundermail-test-secret-padded-to-3", "https://freehire.me"))
 }
 
 func TestUnsubscribeSignsTheNewsGroupLink(t *testing.T) {
@@ -35,7 +35,7 @@ func TestUnsubscribeSignsTheNewsGroupLink(t *testing.T) {
 }
 
 func TestUnsubscribeFailsWithoutASigningSecret(t *testing.T) {
-	m := New(&captureSender{}, "notifications@freehire.me", "ilya@freehire.me", emailprefs.NewLinks("short", "https://freehire.me"))
+	m := New(&captureSender{}, "notifications@freehire.me", "ilya@freehire.me", "https://freehire.me", emailprefs.NewLinks("short", "https://freehire.me"))
 	if _, err := m.Unsubscribe(42); err == nil {
 		t.Fatal("Unsubscribe succeeded with a secret too short to sign")
 	}

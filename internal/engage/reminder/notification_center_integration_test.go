@@ -21,7 +21,7 @@ func TestNotificationCenter_DeliveredReminderRecordsRowWithSlug(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := insertReminderIntegrationUser(t, pool, "notif-center-reminder@example.test")
+	userID := testdb.User(t, pool, "notif-center-reminder@example.test")
 	jobID := insertReminderIntegrationJob(t, pool, "notif-center-reminder-job")
 	seedSavedJobReminder(t, pool, userID, jobID)
 	insertPushToken(t, pool, userID, "ExponentPushToken[notif-center-reminder]")

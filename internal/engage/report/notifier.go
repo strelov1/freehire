@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"html/template"
-	"net/mail"
 	"strings"
 	"unicode/utf8"
 
@@ -17,49 +16,32 @@ import (
 // Compile-time proof that MailNotifier satisfies the seam the use cases depend on.
 var _ ReporterNotifier = (*MailNotifier)(nil)
 
-// Silencer answers whether an account has turned a group of mail off.
-// *emailprefs.Service satisfies it.
-//
-// This notice goes out on the moderator's request path with no selection query to
-// gate it, so the check lives here rather than in SQL. Without it the footer would
-// advertise an unsubscribe control this mail does not honour.
-type Silencer interface {
-	Silenced(ctx context.Context, userID int64, g emailprefs.Group) bool
-}
-
 // MailNotifier emails a reporter what a moderator decided about their report: the
 // job was removed, the report was acted on with the listing left up, or nothing changed.
 type MailNotifier struct {
-	sender   emailnotify.Sender
-	from     string
-	baseURL  string
-	layout   *mailtpl.Layout
-	links    *emailprefs.Links
-	silenced Silencer
+	sender  emailnotify.Sender
+	from    string
+	baseURL string
+	layout  *mailtpl.Layout
+	links   *emailprefs.Links
+	// The notice goes out on the moderator's request path with no selection query to gate it,
+	// so the check lives here rather than in SQL. Without it the footer would advertise an
+	// unsubscribe control this mail does not honour.
+	silenced *emailprefs.Service
 }
 
 // NewMailNotifier builds a MailNotifier sending from `from` through sender. baseURL is the
 // site origin the reported job is linked under; links signs the unsubscribe URL.
-func NewMailNotifier(sender emailnotify.Sender, from, baseURL string, links *emailprefs.Links, silenced Silencer) *MailNotifier {
+func NewMailNotifier(sender emailnotify.Sender, from, baseURL string, links *emailprefs.Links, silenced *emailprefs.Service) *MailNotifier {
 	base := strings.TrimRight(baseURL, "/")
 	return &MailNotifier{
 		sender:   sender,
-		from:     senderFrom(from),
+		from:     emailnotify.From("freehire", from),
 		baseURL:  base,
 		layout:   mailtpl.New(base),
 		links:    links,
 		silenced: silenced,
 	}
-}
-
-// senderFrom puts the product's name on the From header. Duplicated rather than
-// imported from emailnotify to keep the AWS dependency graph out of moderation.
-func senderFrom(address string) string {
-	parsed, err := mail.ParseAddress(address)
-	if err != nil {
-		return address
-	}
-	return (&mail.Address{Name: "freehire", Address: parsed.Address}).String()
 }
 
 // maxQuotedDetails bounds how much of the original report is quoted back, as a
@@ -82,7 +64,7 @@ var noticeHTML = template.Must(mailtpl.Partials().New("notice").Parse(`
 {{if .Note}}{{template "p" .Action}}
 {{template "quote" .Note}}{{end}}
 {{if .Quoted}}{{template "muted" (printf "You reported: %s" .Quoted)}}{{end}}
-{{template "button" (mailLink .JobURL "Open the listing")}}
+{{if .JobURL}}{{template "button" (mailLink .JobURL "Open the listing")}}{{end}}
 {{template "muted" "Thanks for flagging it — reports are how the listings stay honest."}}
 `))
 
@@ -126,12 +108,18 @@ func (m *MailNotifier) compose(d Decision) (string, string, noticeMail) {
 	}
 	mail := noticeMail{
 		JobTitle: title,
-		JobURL:   m.baseURL + "/jobs/" + d.JobSlug,
 		Note:     strings.TrimSpace(d.Note),
 		Quoted:   truncate(strings.TrimSpace(d.Details), maxQuotedDetails),
 	}
+	if d.JobSlug != "" {
+		mail.JobURL = m.baseURL + "/jobs/" + d.JobSlug
+	}
 
 	switch {
+	case d.JobSlug == "" && !d.JobClosed: // removed before this decision
+		mail.Lead = "You reported " + title + ", and it is no longer on freehire."
+		mail.Action = "What we found:"
+		return "The job you reported is no longer on freehire", "The listing is gone", mail
 	case d.Outcome == OutcomeDismissed:
 		mail.Lead = "We looked into your report on " + title + " and left the listing as it is."
 		mail.Action = "Why:"
@@ -158,7 +146,9 @@ func textBody(m noticeMail) string {
 	if m.Quoted != "" {
 		b.WriteString("\n\nYou reported: " + m.Quoted)
 	}
-	b.WriteString("\n\n" + m.JobTitle + ": " + m.JobURL)
+	if m.JobURL != "" {
+		b.WriteString("\n\n" + m.JobTitle + ": " + m.JobURL)
+	}
 	b.WriteString("\n\nThanks for flagging it — reports are how the listings stay honest.")
 	return b.String()
 }

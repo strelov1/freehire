@@ -42,7 +42,7 @@ func TestInterviewInvitationReturnsTheLatestForTheVacancy(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedAssistantUser(t, pool, "invited@example.test")
+	user := insertUser(t, pool, "invited@example.test")
 	jobID := insertJob(t, pool, "invitation-vacancy")
 
 	insertInvitation(t, pool, user, jobID, "older", "First call", "interview_invitation", 72*time.Hour)
@@ -75,7 +75,7 @@ func TestInterviewInvitationSkipsDeletedMail(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedAssistantUser(t, pool, "trashed-invite@example.test")
+	user := insertUser(t, pool, "trashed-invite@example.test")
 	jobID := insertJob(t, pool, "trashed-invitation-vacancy")
 
 	live := insertInvitation(t, pool, user, jobID, "live", "Second round", "interview_invitation", 48*time.Hour)
@@ -100,7 +100,7 @@ func TestInterviewInvitationLeavesReadStateAlone(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedAssistantUser(t, pool, "unread-invite@example.test")
+	user := insertUser(t, pool, "unread-invite@example.test")
 	jobID := insertJob(t, pool, "unread-invitation-vacancy")
 	id := insertInvitation(t, pool, user, jobID, "unread", "Interview on Tuesday", "interview_invitation", time.Hour)
 
@@ -124,8 +124,8 @@ func TestInterviewInvitationIsOwnerScoped(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	owner := seedAssistantUser(t, pool, "owner-invite@example.test")
-	other := seedAssistantUser(t, pool, "other-invite@example.test")
+	owner := insertUser(t, pool, "owner-invite@example.test")
+	other := insertUser(t, pool, "other-invite@example.test")
 	jobID := insertJob(t, pool, "shared-vacancy")
 	insertInvitation(t, pool, owner, jobID, "owners", "Your interview", "interview_invitation", time.Hour)
 

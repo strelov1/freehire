@@ -151,7 +151,7 @@ func TestGetProfile_CVBlockCarriesTheResumeWithoutContacts(t *testing.T) {
 		ok: true,
 	})
 
-	resp := doProfile(t, app, http.MethodGet, "", token)
+	resp := do(t, app, http.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	cv, present := profileCV(t, resp)
 
@@ -174,7 +174,7 @@ func TestGetProfile_CVBlockCarriesExplicitZeroYears(t *testing.T) {
 	app, token := profileAppWithResume(t, savedProfile(), fakeStructuredResume{
 		owned: &resume.Owned{TotalYearsSet: true},
 	})
-	resp := doProfile(t, app, http.MethodGet, "", token)
+	resp := do(t, app, http.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	cv, _ := profileCV(t, resp)
 	if got := string(cv["total_years"]); got != "0" {
@@ -192,7 +192,7 @@ func TestGetProfile_CVBlockPresentForSummaryOnlyCandidate(t *testing.T) {
 		ok:  true,
 	})
 
-	resp := doProfile(t, app, http.MethodGet, "", token)
+	resp := do(t, app, http.MethodGet, "/api/v1/me/profile", token, "")
 	defer resp.Body.Close()
 	cv, present := profileCV(t, resp)
 
@@ -219,7 +219,7 @@ func TestGetProfile_DegradesToNullCV(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			app, token := profileAppWithResume(t, savedProfile(), tc.reader)
 
-			resp := doProfile(t, app, http.MethodGet, "", token)
+			resp := do(t, app, http.MethodGet, "/api/v1/me/profile", token, "")
 			if resp.StatusCode != fiber.StatusOK {
 				t.Fatalf("status = %d, want 200", resp.StatusCode)
 			}

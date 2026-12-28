@@ -339,3 +339,32 @@ indistinguishable from a location the dictionary was never meant to cover.
   country code is parsed (e.g. `LA` for Louisiana, `MN` for Minnesota)
 - **THEN** the subdivision still wins and the country it belongs to is emitted, unchanged
   by the presence of a same-coded country's name in the dictionary
+
+### Requirement: A country whose code means something else is read by name only
+
+A country whose ISO 3166-1 alpha-2 code stands in location text mostly for something else
+(a US state, a Swiss canton, an Indian or German state) SHALL be resolved from its name and
+SHALL NOT be resolved from its bare code. Its code SHALL count right after a place of that
+country or after the country's own name, in a source's structured country field unless it is
+also the code of a US state or a Canadian province, and wherever a person picks the country.
+A source's structured value `NA` SHALL be read as "not applicable".
+
+A name that such a country shares with a town in another country SHALL be read as the town
+when the rest of its location names that other country and no other.
+
+#### Scenario: The state code stays the state
+
+- **WHEN** the location `Charlotte, NC` or `Atlanta, GA, US` is parsed
+- **THEN** the only country is `us`, not New Caledonia (`nc`) or Gabon (`ga`)
+
+#### Scenario: The code after a place of its own country
+
+- **WHEN** the location `Libreville, GA` is parsed
+- **THEN** the only country is `ga` and the region is `africa`
+
+#### Scenario: The name is also a town elsewhere
+
+- **WHEN** the location `Liberia, Guanacaste, Costa Rica` is parsed
+- **THEN** the only country is `cr`
+- **AND WHEN** the location `Monrovia, Liberia` is parsed
+- **THEN** the only country is `lr`

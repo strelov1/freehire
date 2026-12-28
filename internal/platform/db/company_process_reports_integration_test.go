@@ -19,16 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func seedProcessReportUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 func seedProcessReportCompany(t *testing.T, pool *pgxpool.Pool, slug string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -56,7 +46,7 @@ func TestFileCompanyProcessReportIsIdempotentPerUser(t *testing.T) {
 	ctx := context.Background()
 
 	seedProcessReportCompany(t, pool, "acme-ai")
-	user := seedProcessReportUser(t, pool, "filer@example.com")
+	user := insertUser(t, pool, "filer@example.com")
 	arg := FileCompanyProcessReportParams{UserID: user, CompanySlug: "acme-ai", Kind: "ai_interview"}
 
 	first, err := q.FileCompanyProcessReport(ctx, arg)
@@ -92,7 +82,7 @@ func TestRetractCompanyProcessReportKeepsTheRow(t *testing.T) {
 	ctx := context.Background()
 
 	seedProcessReportCompany(t, pool, "retracto")
-	user := seedProcessReportUser(t, pool, "retractor@example.com")
+	user := insertUser(t, pool, "retractor@example.com")
 	fileArg := FileCompanyProcessReportParams{UserID: user, CompanySlug: "retracto", Kind: "ai_interview"}
 	retractArg := RetractCompanyProcessReportParams{UserID: user, CompanySlug: "retracto", Kind: "ai_interview"}
 
@@ -136,7 +126,7 @@ func TestFileAfterRetractionRevivesTheSameRow(t *testing.T) {
 	ctx := context.Background()
 
 	seedProcessReportCompany(t, pool, "revive-co")
-	user := seedProcessReportUser(t, pool, "reviver@example.com")
+	user := insertUser(t, pool, "reviver@example.com")
 	fileArg := FileCompanyProcessReportParams{UserID: user, CompanySlug: "revive-co", Kind: "ai_interview"}
 
 	filed, err := q.FileCompanyProcessReport(ctx, fileArg)
@@ -176,7 +166,7 @@ func TestCounterSumsDistinctReporters(t *testing.T) {
 
 	seedProcessReportCompany(t, pool, "crowd-co")
 	for _, email := range []string{"one@example.com", "two@example.com", "three@example.com"} {
-		user := seedProcessReportUser(t, pool, email)
+		user := insertUser(t, pool, email)
 		if _, err := q.FileCompanyProcessReport(ctx, FileCompanyProcessReportParams{
 			UserID: user, CompanySlug: "crowd-co", Kind: "ai_interview",
 		}); err != nil {
@@ -199,7 +189,7 @@ func TestUnknownKindIsRejectedByTheDatabase(t *testing.T) {
 	ctx := context.Background()
 
 	seedProcessReportCompany(t, pool, "checked-co")
-	user := seedProcessReportUser(t, pool, "checker@example.com")
+	user := insertUser(t, pool, "checker@example.com")
 
 	// The service rejects an unknown kind before it gets here; the CHECK is the
 	// backstop that keeps the column from becoming free text if that guard is ever

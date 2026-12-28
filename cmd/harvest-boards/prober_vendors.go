@@ -142,9 +142,6 @@ func (pinpointProber) probe(ctx context.Context, c httpClient, slug string) (str
 	if err := c.GetJSON(ctx, fmt.Sprintf("https://%s.pinpointhq.com/postings.json", slug), &resp); err != nil {
 		return "", 0, nil //nolint:nilerr // an unreachable board is a skip (prober contract)
 	}
-	if len(resp.Data) == 0 {
-		return "", 0, nil
-	}
 	return "", len(resp.Data), nil
 }
 
@@ -184,9 +181,6 @@ func (freshteamProber) probe(ctx context.Context, c httpClient, slug string) (st
 		return "", 0, nil //nolint:nilerr // an unreachable board is a skip (prober contract)
 	}
 	n := countMatchingLinks(root, freshteamJobPattern)
-	if n == 0 {
-		return "", 0, nil
-	}
 	return "", n, nil
 }
 
@@ -195,8 +189,7 @@ func (freshteamProber) probe(ctx context.Context, c httpClient, slug string) (st
 // so a sources adapter's pattern (moego) is accepted beside this package's own.
 func countMatchingLinks(root *html.Node, pat interface{ MatchString(string) bool }) int {
 	n := 0
-	var walk func(*html.Node)
-	walk = func(node *html.Node) {
+	walk(root, func(node *html.Node) {
 		if node.Type == html.ElementNode && node.Data == "a" {
 			for _, a := range node.Attr {
 				if a.Key == "href" && pat.MatchString(a.Val) {
@@ -205,11 +198,7 @@ func countMatchingLinks(root *html.Node, pat interface{ MatchString(string) bool
 				}
 			}
 		}
-		for ch := node.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	return n
 }
 

@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/dict/location"
 )
 
 func ptrBool(b bool) *bool       { return &b }
@@ -23,6 +25,18 @@ func TestSanitize_NormalizesCountryCodesAndCurrency(t *testing.T) {
 	}
 	if a.DesiredSalaryCurrency == nil || *a.DesiredSalaryCurrency != "USD" {
 		t.Errorf("DesiredSalaryCurrency = %v, want USD", a.DesiredSalaryCurrency)
+	}
+}
+
+// The form offers every country of the dictionary, so each code it sends must be accepted,
+// Namibia's "na" and Gabon's "ga" included.
+func TestValidate_AcceptsEveryCountryTheFormOffers(t *testing.T) {
+	for code := range location.CountryToRegion() {
+		a := Answers{AuthorizedCountries: []string{code}}
+		a.Sanitize()
+		if err := a.Validate(); err != nil || a.AuthorizedCountries[0] != code {
+			t.Errorf("country %q: stored as %q, error %v", code, a.AuthorizedCountries[0], err)
+		}
 	}
 }
 

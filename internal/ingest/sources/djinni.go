@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 )
@@ -82,7 +83,7 @@ func (s djinni) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 		if !strings.Contains(final, pageMarker) {
 			break // redirected off the end of the feed (past-the-end page 302s to /jobs/)
 		}
-		nodes := LDJobPostings(root)
+		nodes := kit.LDJobPostings(root)
 		if len(nodes) == 0 {
 			break // a non-redirected page with no postings — nothing more to read
 		}

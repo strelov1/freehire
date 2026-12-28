@@ -76,8 +76,9 @@ type notifyBacklog struct {
 }
 
 // snapshot is everything one collection pass measured. newestJob is the zero time when
-// the catalogue holds no open job at all, which render treats as "publish nothing"
-// rather than as a 1970 timestamp.
+// the catalogue holds no open job at all, and figuresMeasured when cmd/rollup-stats has never
+// measured the catalogue; render treats both as "publish nothing" rather than as a 1970
+// timestamp.
 type snapshot struct {
 	queues []queueMetrics
 	// notifyDeliverable/notifyUndeliverable are the subscription-digest backlog, split by whether
@@ -90,7 +91,8 @@ type snapshot struct {
 	// notifyVolume is whether too many digests reach one person (NotifyDigestVolumeMetrics).
 	notifyVolume db.NotifyDigestVolumeMetricsRow
 
-	newestJob time.Time
+	newestJob       time.Time
+	figuresMeasured time.Time
 	// providers is also the fleet: freehire_boards_total is their sum, so the two board families cannot disagree.
 	providers   []providerHealth
 	ingest      []ingestVolume
@@ -178,6 +180,10 @@ func render(s snapshot) string {
 	if !s.newestJob.IsZero() {
 		writeHeader(&b, "freehire_catalogue_newest_job_timestamp_seconds", "Unix time the newest open job was created.")
 		fmt.Fprintf(&b, "freehire_catalogue_newest_job_timestamp_seconds %d\n", s.newestJob.Unix())
+	}
+	if !s.figuresMeasured.IsZero() {
+		writeHeader(&b, "freehire_catalogue_figures_measured_timestamp_seconds", "Unix time the public catalogue figures were last measured.")
+		fmt.Fprintf(&b, "freehire_catalogue_figures_measured_timestamp_seconds %d\n", s.figuresMeasured.Unix())
 	}
 
 	// Per-provider freshness: the catalogue-wide gauge above stays young while any provider

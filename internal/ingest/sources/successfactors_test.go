@@ -4,23 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/net/html"
 )
-
-func parseHTML(t *testing.T, s string) *html.Node {
-	t.Helper()
-	n, err := html.Parse(strings.NewReader(s))
-	if err != nil {
-		t.Fatalf("parse html: %v", err)
-	}
-	return n
-}
 
 const sfDetailHTML = `<html><head>
 <meta property="og:title" content="Fallback Title"/>
@@ -30,39 +18,8 @@ const sfDetailHTML = `<html><head>
   <div itemprop="description"><h2>Role</h2><p>Build it.</p><script>alert(1)</script></div>
 </div></body></html>`
 
-func sfSitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset>`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc><lastmod>2026-06-06</lastmod></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
-func TestSuccessFactorsProvider(t *testing.T) {
-	if got := NewSuccessFactors(nil).Provider(); got != "successfactors" {
-		t.Errorf("Provider() = %q, want %q", got, "successfactors")
-	}
-}
-
-// SuccessFactors earns fullBoardListing because Fetch is a single sitemap fetch with no
-// pagination loop — it either succeeds with the whole listing or fails outright.
-func TestSuccessFactorsMarkers(t *testing.T) {
-	s := NewSuccessFactors(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("successfactors should implement the fullBoardListing marker")
-	}
-}
-
-func TestSuccessFactorsRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["successfactors"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include successfactors")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestSuccessFactorsMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestSuccessFactorsFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
@@ -143,7 +100,7 @@ func TestSFItempropHTMLPicksRichest(t *testing.T) {
 func TestSuccessFactorsFetchSitemapThenDetailAndMaps(t *testing.T) {
 	loc := "https://jobs.tetrapak.com/job/Munich-Engineer/12345/"
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(loc)).
+		route("/job_sitemap.xml", avatureURLset(loc)).
 		route("/job/Munich-Engineer/12345", sfDetailHTML)
 
 	jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{
@@ -184,7 +141,7 @@ func TestSuccessFactorsTitleFallsBackToOgTitle(t *testing.T) {
 <body><div itemscope itemtype="http://schema.org/JobPosting">
 <div itemprop="description"><p>body</p></div></div></body></html>`
 	loc := "https://jobs.tetrapak.com/job/X/777/"
-	fake := (&routedHTTP{}).route("/job_sitemap.xml", sfSitemapXML(loc)).route("/job/X/777", noTitle)
+	fake := (&routedHTTP{}).route("/job_sitemap.xml", avatureURLset(loc)).route("/job/X/777", noTitle)
 	jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.tetrapak.com"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -204,7 +161,7 @@ func TestSuccessFactorsUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 	lost := "https://jobs.tetrapak.com/job/Lost/222/"
 	// No route for /job/Lost/222 → GetHTML errors with a transport failure.
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(ok, lost)).
+		route("/job_sitemap.xml", avatureURLset(ok, lost)).
 		route("/job/Kept/111", sfDetailHTML)
 
 	jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{
@@ -232,7 +189,7 @@ func TestSuccessFactorsGoneDetailDropsThePosting(t *testing.T) {
 	ok := "https://jobs.tetrapak.com/job/Kept/111/"
 	lost := "https://jobs.tetrapak.com/job/Lost/222/"
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(ok, lost)).
+		route("/job_sitemap.xml", avatureURLset(ok, lost)).
 		routeErr("/job/Lost/222", &StatusError{Method: "GET", Code: 410, URL: lost}).
 		route("/job/Kept/111", sfDetailHTML)
 
@@ -250,7 +207,7 @@ func TestSuccessFactorsDropsJobWithNoParseableID(t *testing.T) {
 	// (source, external_id) dedup key — drop the posting instead.
 	loc := "https://jobs.tetrapak.com/job/No-Numeric-Id/"
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(loc)).
+		route("/job_sitemap.xml", avatureURLset(loc)).
 		route("/job/No-Numeric-Id", sfDetailHTML)
 	jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.tetrapak.com"})
 	if err != nil {
@@ -270,7 +227,7 @@ func TestSuccessFactorsHubResolvesEmployerPerPosting(t *testing.T) {
 	tenantless := host + "/job/Dortmund-Delphi-Entwickler-44369/1431430433/"
 
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(mapped, unmapped, tenantless)).
+		route("/job_sitemap.xml", avatureURLset(mapped, unmapped, tenantless)).
 		route("/Riverty/job/Berlin-Software-Engineer-10623/1425618633", sfDetailHTML).
 		route("/Sonopress/job/Guetersloh-Operator-33333/1400000001", sfDetailHTML).
 		route("/job/Dortmund-Delphi-Entwickler-44369/1431430433", sfDetailHTML)
@@ -310,7 +267,7 @@ func TestSuccessFactorsHubResolvesEmployerPerPosting(t *testing.T) {
 func TestSuccessFactorsNonHubIgnoresTheURLPath(t *testing.T) {
 	loc := "https://jobs.tetrapak.com/Riverty/job/Munich-Engineer/12345/"
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(loc)).
+		route("/job_sitemap.xml", avatureURLset(loc)).
 		route("/Riverty/job/Munich-Engineer/12345", sfDetailHTML)
 
 	jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{
@@ -333,7 +290,7 @@ func TestSFMetaPropertyReturnsFirst(t *testing.T) {
 }
 
 func TestSuccessFactorsEmptySitemapYieldsNoJobsNoError(t *testing.T) {
-	fake := (&routedHTTP{}).route("/job_sitemap.xml", sfSitemapXML())
+	fake := (&routedHTTP{}).route("/job_sitemap.xml", avatureURLset())
 	jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{Board: "jobs.tetrapak.com"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -351,7 +308,7 @@ func TestSuccessFactorsEmptySitemapYieldsNoJobsNoError(t *testing.T) {
 func TestSuccessFactorsFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	loc := "https://jobs.tetrapak.com/job/Munich-Engineer/12345/"
 	// No route for the page: requesting it would come back unreadable, which the test rejects.
-	fake := (&routedHTTP{}).route("/job_sitemap.xml", sfSitemapXML(loc))
+	fake := (&routedHTTP{}).route("/job_sitemap.xml", avatureURLset(loc))
 
 	src, ok := NewSuccessFactors(fake).(HydratingSource)
 	if !ok {
@@ -381,7 +338,7 @@ func TestSuccessFactorsFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 func TestSuccessFactorsFetchNewHydratesAnUnseenPosting(t *testing.T) {
 	loc := "https://jobs.tetrapak.com/job/Munich-Engineer/12345/"
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(loc)).
+		route("/job_sitemap.xml", avatureURLset(loc)).
 		route("/job/Munich-Engineer/12345", sfDetailHTML)
 
 	jobs, err := NewSuccessFactors(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{
@@ -404,7 +361,7 @@ func TestSuccessFactorsFetchNewKeepsTheFailedVersusGoneRule(t *testing.T) {
 	lost := "https://jobs.tetrapak.com/job/Lost/222/"
 	gone := "https://jobs.tetrapak.com/job/Gone/333/"
 	fake := (&routedHTTP{}).
-		route("/job_sitemap.xml", sfSitemapXML(lost, gone)).
+		route("/job_sitemap.xml", avatureURLset(lost, gone)).
 		routeErr("/job/Gone/333", &StatusError{Method: "GET", Code: 410, URL: gone})
 
 	jobs, err := NewSuccessFactors(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{
@@ -421,7 +378,7 @@ func TestSuccessFactorsFetchNewKeepsTheFailedVersusGoneRule(t *testing.T) {
 // A hub's seen posting keeps the employer its URL names, as a fetched one does.
 func TestSuccessFactorsFetchNewSeenHubPostingKeepsItsTenant(t *testing.T) {
 	loc := "https://jobsearch.createyourowncareer.com/Riverty/job/Berlin-Software-Engineer-10623/1425618633/"
-	fake := (&routedHTTP{}).route("/job_sitemap.xml", sfSitemapXML(loc))
+	fake := (&routedHTTP{}).route("/job_sitemap.xml", avatureURLset(loc))
 
 	jobs, err := NewSuccessFactors(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{
 		Company: "Bertelsmann", Board: "jobsearch.createyourowncareer.com",
@@ -479,14 +436,11 @@ func TestSuccessFactorsDetailReadsTheLocation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.fixture, func(t *testing.T) {
-			page, err := os.ReadFile("testdata/successfactors/" + tc.fixture)
-			if err != nil {
-				t.Fatal(err)
-			}
+			page := readFixture(t, "testdata/successfactors/"+tc.fixture)
 			u, _ := url.Parse(tc.loc)
 			fake := (&routedHTTP{}).
-				route("/job_sitemap.xml", sfSitemapXML(tc.loc)).
-				route(strings.TrimSuffix(u.Path, "/"), string(page))
+				route("/job_sitemap.xml", avatureURLset(tc.loc)).
+				route(strings.TrimSuffix(u.Path, "/"), page)
 			jobs, err := NewSuccessFactors(fake).Fetch(context.Background(), CompanyEntry{Board: u.Host})
 			if err != nil {
 				t.Fatalf("Fetch: %v", err)

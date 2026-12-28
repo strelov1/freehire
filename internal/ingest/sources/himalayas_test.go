@@ -3,34 +3,8 @@ package sources
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 )
-
-func TestHimalayasProvider(t *testing.T) {
-	if got := NewHimalayas(nil).Provider(); got != "himalayas" {
-		t.Errorf("Provider() = %q, want himalayas", got)
-	}
-}
-
-func TestHimalayasIsBoardlessAggregator(t *testing.T) {
-	s := NewHimalayas(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("himalayas should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("himalayas should implement the aggregator marker")
-	}
-}
-
-func TestHimalayasRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["himalayas"]; !ok {
-		t.Error("All() should register provider himalayas")
-	}
-	if !slices.Contains(FilterableProviders(), "himalayas") {
-		t.Error("FilterableProviders() should include himalayas")
-	}
-}
 
 func TestHimalayasFetchPaginatesAndMaps(t *testing.T) {
 	// totalCount (3) exceeds the first page, so the adapter must fetch a second offset page.

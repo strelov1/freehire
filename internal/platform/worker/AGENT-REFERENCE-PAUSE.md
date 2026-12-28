@@ -9,13 +9,19 @@ cron fleet. It refuses to START a run; a run already in flight is never interrup
 heaviest ingest boards take ~50 minutes to drain.
 
 ```bash
-redis-cli SET freehire:pause:all 1 EX 10800     # hold everything for three hours
-redis-cli SET freehire:pause:ingest 1 EX 10800  # hold one binary
-redis-cli DEL freehire:pause:all                # lift early
+# on core, once per shell: Redis asks for a password, this takes it from REDIS_URL unprinted
+export REDISCLI_AUTH=$(sed -n "s|^REDIS_URL=redis://[^:]*:\([^@]*\)@.*|\1|p" /opt/freehire/.env)
+
+redis-cli -e SET freehire:pause:all 1 EX 10800     # hold everything for three hours
+redis-cli -e SET freehire:pause:ingest 1 EX 10800  # hold one binary
+redis-cli -e DEL freehire:pause:all                # lift early
 
 FREEHIRE_IGNORE_PAUSE=1 ./backfill-derive       # run one thing against the held fleet
 ```
 
+- **Without the password nothing is held.** Redis then answers `NOAUTH Authentication required.`,
+  and only `-e` turns that reply into a failed command. A script that lacked both paused nothing
+  for six weeks.
 - **Presence is the signal**; the value is ignored, so the key can carry a note to whoever
   finds it. `<binary>` is `filepath.Base(os.Args[0])` — the same string as the `job` metric
   label, so the key you type matches the label you read.
@@ -56,9 +62,10 @@ wait:
 | all mail | `freehire:pause:mail:all` | every worker above |
 
 ```bash
-redis-cli SET freehire:pause:mail:lifecycle 1 EX 86400   # hold digests-and-nudges class
-redis-cli SET freehire:pause:mail:all 1                  # hold all outbound mail workers
-redis-cli DEL freehire:pause:mail:lifecycle              # resume one class
+# in a shell that exported REDISCLI_AUTH as above
+redis-cli -e SET freehire:pause:mail:lifecycle 1 EX 86400   # hold digests-and-nudges class
+redis-cli -e SET freehire:pause:mail:all 1                  # hold all outbound mail workers
+redis-cli -e DEL freehire:pause:mail:lifecycle              # resume one class
 ```
 
 `freehire:pause:<binary>` and `freehire:pause:all` keep working unchanged.

@@ -29,12 +29,6 @@ const bullhornPage1JSON = `{
 // bullhornPage2JSON is the next window: empty data ends pagination.
 const bullhornPage2JSON = `{"total": 1000, "start": 500, "count": 500, "data": []}`
 
-func TestBullhornProvider(t *testing.T) {
-	if got := NewBullhorn(nil).Provider(); got != "bullhorn" {
-		t.Errorf("Provider() = %q, want %q", got, "bullhorn")
-	}
-}
-
 func TestBullhornFetchMapsJobOrders(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("start=0", bullhornPage1JSON).

@@ -60,10 +60,7 @@ func TestStartupJobsFetchNewGatedBuysOnlyBodiesThePipelineKeeps(t *testing.T) {
 		t.Errorf("posting pages fetched = %v, want only %v", got, want)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 6 {
 		t.Fatalf("got %d jobs (%v), want 6", len(jobs), byID)
 	}

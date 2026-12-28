@@ -204,14 +204,19 @@ func TestHTMLPortfolioParsers(t *testing.T) {
 		{
 			name:  "lightspeed",
 			parse: ParseLightspeed,
-			data: `<div data-company-id="wiz" data-spotlight-founders-list><h6>Co-Founder, Wiz</h6></div>
-				<ul><li data-appear-list data-company-id="affirm" data-investor="lsvp"><h5> Affirm </h5>
-				<ul class="company-info-list"><li><strong>Status</strong> <span>IPO</span></li></ul></li>
-				<li data-appear-list data-company-id="gone" data-investor="lsip"><h5>Gone &amp; Co</h5>
-				<ul class="company-info-list"><li><strong>Status</strong> <span>Acquired</span></li></ul></li>
-				<li data-appear-list data-company-id="alloy" data-investor="both"><h5>Alloy <span class="info-icon-wrapper"><img src="i.svg"><span class="disclaimer-text"><p>LSVP and LSIP Investment</p></span></span></h5>
-				<ul class="company-info-list"><li><strong>Status</strong> <span>Private</span></li></ul></li></ul>`,
-			want: []string{"Affirm", "Alloy"},
+			data: `# Companies
+
+690 companies: 328 Private, 26 Public, 148 Acquired, 3 Public via SPAC, 185 with no status recorded.
+
+- [All pages](https://www.lsvp.com/llms.txt)
+
+## A
+
+- [Affirm](https://www.lsvp.com/companies/affirm.md) — Fintech, Spotlight — Public
+- [Aerohive](https://www.lsvp.com/companies/aerohive.md) — Infrastructure — Acquired by Extreme Networks
+- [Abridge](https://www.lsvp.com/companies/abridge.md) — Healthcare
+- [The House of LR&C](https://www.lsvp.com/companies/the-house-of-lr-c.md) — Applications — Private`,
+			want: []string{"Affirm", "Abridge", "The House of LR&C"},
 		},
 		{
 			name:  "index",

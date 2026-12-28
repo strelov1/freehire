@@ -6,6 +6,7 @@ import (
 	"log"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/job"
@@ -81,12 +82,38 @@ func (r Runner) fetchBoard(ctx context.Context, e sources.CompanyEntry, src sour
 		return false
 	}
 	if cg, ok := src.(sources.CoverageGated); ok {
-		gate := sources.DetailGate{Covered: func([]string) map[string]bool { return nil }}
+		gate := sources.DetailGate{Covered: func(companies []string) map[string]bool {
+			return r.refusedCompanies(ctx, e, companies)
+		}}
 		jobs, err := cg.FetchNewGated(ctx, e, seen, gate)
 		return fetchedBoard{jobs: jobs, deferred: deferredAny(jobs), seenUnknown: seenUnknown}, err
 	}
 	jobs, err := hs.FetchNew(ctx, e, seen)
 	return fetchedBoard{jobs: jobs, deferred: deferredAny(jobs), seenUnknown: seenUnknown}, err
+}
+
+// refusedCompanies answers DetailGate.Covered: which of the listed employers the Store will not
+// write. Names are resolved through the alias registry, as the write resolves them: an employer
+// refused here and accepted there would be stored without a description. So a failed lookup
+// refuses nobody.
+func (r Runner) refusedCompanies(ctx context.Context, e sources.CompanyEntry, companies []string) map[string]bool {
+	b, ok := r.Store.(CompanyBlocker)
+	if !ok {
+		return nil
+	}
+	canon, err := r.lookupSlugAliases(ctx, distinctSlugs(companies))
+	if err != nil {
+		log.Printf("ingest: %s board %q: company-alias lookup failed, reading the postings of blocked employers too: %v",
+			e.Provider, e.Board, err)
+		return nil
+	}
+	refused := map[string]bool{}
+	for _, company := range companies {
+		if b.BlocksCompany(e.Provider, canonicalOf(canon, normalize.CompanySlug(company))) {
+			refused[company] = true
+		}
+	}
+	return refused
 }
 
 // seenScope is the board argument of the seen-set lookup: the namespace the provider's rows are

@@ -18,6 +18,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -29,11 +30,7 @@ func TestListMyJobsEndpoint(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('lister@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "lister@example.test")
 	seedJob := func(t *testing.T, ext string, closed bool) int64 {
 		t.Helper()
 		var id int64
@@ -159,11 +156,7 @@ func TestListMyJobsBoardFilter(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('boardfilter@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "boardfilter@example.test")
 
 	seedJob := func(t *testing.T, ext string) int64 {
 		t.Helper()
@@ -284,11 +277,7 @@ func TestTrackedBoardKeepsAnApplicationWhosePostingWasPruned(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('pruned-board@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "pruned-board@example.test")
 	var jobID int64
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company_slug, public_slug)
@@ -362,11 +351,7 @@ func TestListMyJobs_AutoApplyStatusBadge(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('autoapplybadge@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "autoapplybadge@example.test")
 	var jobID int64
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, public_slug)

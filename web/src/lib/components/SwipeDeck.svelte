@@ -10,7 +10,7 @@
   import { toSearchString } from '#lib/urlSearchString.js';
   import { latestOnly } from '#lib/latestOnly.js';
   import type { Job, FacetCounts } from '#lib/types.js';
-  import { markViewed } from '#lib/viewedJobs.svelte.js';
+  import { viewedJobs } from '#lib/viewedJobs.svelte.js';
   import { focusTrap } from '#lib/actions/focusTrap.js';
   import FilterModal from './filters/FilterModal.svelte';
   import SwipeCard from './SwipeCard.svelte';
@@ -237,7 +237,7 @@
     if (!slug || !isAuthenticated()) return;
     api
       .recordJobView(slug)
-      .then(() => markViewed(slug))
+      .then(() => viewedJobs.mark(slug))
       .catch(() => {});
   });
 </script>

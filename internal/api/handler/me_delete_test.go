@@ -170,15 +170,19 @@ func TestDeleteAccount_RejectsAPIKey(t *testing.T) {
 	}
 }
 
-// Storage being unreachable means nothing was erased. That is a retry, not a
-// half-deleted account, and the caller is told so.
-func TestDeleteAccount_StorageFailureIsRetryable(t *testing.T) {
-	eraser := &fakeEraser{err: fmt.Errorf("erase objects: %w", accountdelete.ErrStorageUnavailable)}
-	app, token := deleteAccountApp(t, eraser, "member@example.test")
+// Storage or the payment provider being unreachable means nothing was erased. That is a
+// retry, not a half-deleted account, and the caller is told so.
+func TestDeleteAccount_OutageIsRetryable(t *testing.T) {
+	for _, outage := range []error{accountdelete.ErrStorageUnavailable, accountdelete.ErrBillingUnavailable} {
+		t.Run(outage.Error(), func(t *testing.T) {
+			eraser := &fakeEraser{err: fmt.Errorf("erase: %w", outage)}
+			app, token := deleteAccountApp(t, eraser, "member@example.test")
 
-	resp := doDelete(t, app, `{"email":"member@example.test"}`, token)
-	defer resp.Body.Close()
-	if resp.StatusCode != fiber.StatusServiceUnavailable {
-		t.Errorf("status = %d, want 503", resp.StatusCode)
+			resp := doDelete(t, app, `{"email":"member@example.test"}`, token)
+			defer resp.Body.Close()
+			if resp.StatusCode != fiber.StatusServiceUnavailable {
+				t.Errorf("status = %d, want 503", resp.StatusCode)
+			}
+		})
 	}
 }

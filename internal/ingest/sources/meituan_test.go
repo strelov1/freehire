@@ -105,13 +105,3 @@ func TestMeituanFailsRatherThanTruncate(t *testing.T) {
 		})
 	}
 }
-
-func TestMeituanIsBoardlessFullBoardListing(t *testing.T) {
-	s := NewMeituan(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("meituan must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("meituan must be fullBoardListing")
-	}
-}

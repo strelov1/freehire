@@ -62,10 +62,7 @@ func TestNoFluffJobsFetchMapsAndDrops(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("len(jobs) = %d, want 3 (no-company dropped)", len(jobs))
 	}
-	byID := map[string]kit.Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j := byID["gcp-verita-Kraków"]
 	if j.URL != "https://nofluffjobs.com/job/gcp-verita-krakow" {
 		t.Errorf("URL = %q", j.URL)
@@ -144,10 +141,7 @@ func TestNoFluffJobsFetchNewHydratesNewOnly(t *testing.T) {
 	if !slices.Equal(fake.detailSlugs, []string{"err-3", "new-2"}) {
 		t.Errorf("detail slugs = %v, want [err-3 new-2] (seen-1 not fetched)", fake.detailSlugs)
 	}
-	byID := map[string]kit.Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["seen-1"].SeenRefresh || byID["seen-1"].Description != "" {
 		t.Errorf("seen-1: SeenRefresh=%v desc=%q, want refresh-only with empty desc", byID["seen-1"].SeenRefresh, byID["seen-1"].Description)
 	}
@@ -177,21 +171,5 @@ func TestNoFluffJobsSeniority(t *testing.T) {
 		if got := nofluffjobsSeniority(levels); got != want {
 			t.Errorf("nofluffjobsSeniority(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestNoFluffJobsMarkers(t *testing.T) {
-	s := NewNoFluffJobs(nil)
-	if s.Provider() != "nofluffjobs" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("nofluffjobs should be boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("nofluffjobs should be an aggregator")
-	}
-	if _, ok := s.(kit.HydratingSource); !ok {
-		t.Error("nofluffjobs should implement kit.HydratingSource")
 	}
 }

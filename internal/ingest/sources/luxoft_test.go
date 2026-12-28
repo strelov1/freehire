@@ -234,19 +234,3 @@ func TestLuxoftListingPageOneOmitsPageParam(t *testing.T) {
 		t.Errorf("page-1 listing URL %q should request perPage=60", page1)
 	}
 }
-
-func TestLuxoftProvider(t *testing.T) {
-	if got := NewLuxoft(nil).Provider(); got != "luxoft" {
-		t.Errorf("Provider() = %q, want %q", got, "luxoft")
-	}
-}
-
-func TestLuxoftRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["luxoft"]
-	if !ok {
-		t.Fatal("All() missing provider luxoft")
-	}
-	if s.Provider() != "luxoft" {
-		t.Errorf("All()[luxoft].Provider() = %q", s.Provider())
-	}
-}

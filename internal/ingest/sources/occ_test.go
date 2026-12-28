@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -51,10 +50,7 @@ func (f *occFake) read(url string) ([]byte, error) {
 	if !ok {
 		return nil, &StatusError{Method: "GET", Code: 404, URL: url}
 	}
-	b, err := os.ReadFile("testdata/occ/" + name)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/occ/"+name))
 	return b, nil
 }
 
@@ -80,10 +76,7 @@ func occFetch(t *testing.T, f *occFake) map[string]Job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
+	out := jobsByID(jobs)
 	return out
 }
 
@@ -141,10 +134,7 @@ func TestOCCMapsThePostingJSON(t *testing.T) {
 }
 
 func TestOCCRemoteAndScheduleComeFromTheFilterLinks(t *testing.T) {
-	b, err := os.ReadFile("testdata/occ/offer_21299142.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := []byte(readFixture(t, "testdata/occ/offer_21299142.json"))
 	var d occDetail
 	if err := json.Unmarshal(b, &d); err != nil {
 		t.Fatal(err)

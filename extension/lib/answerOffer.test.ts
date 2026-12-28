@@ -35,6 +35,18 @@ describe('answersToOffer', () => {
     expect(offers).toEqual([]);
   });
 
+  // Kept, it would answer the next employer's question with this employer's manager.
+  it.each(['E-mail do gestor', 'Correo del gestor', 'Teléfono (de emergencia)', 'Nombre del contacto de emergencia'])(
+    "leaves out another person's contact detail: %s",
+    (label) => {
+      expect(answersToOffer([field(label, 'theirs')], new Set())).toEqual([]);
+    },
+  );
+
+  it('offers the name of a thing, though it opens like the name of a person', () => {
+    expect(answersToOffer([field('Nombre de la universidad', 'UPM')], new Set())).toHaveLength(1);
+  });
+
   // What freehire itself wrote came FROM the profile or the bank; offering it back is noise.
   it('leaves out what the autofill wrote', () => {
     const label = 'Have you used our product before?';

@@ -62,25 +62,33 @@ class HelpersTest(unittest.TestCase):
         self.assertNotEqual(initial, self.shell("source_fingerprint").stdout)
         source.write_text("package main\n")
         self.assertEqual(initial, self.shell("source_fingerprint").stdout)
-        for path in ("internal/new.go", "internal/template.typ", "go.sum"):
+        for path in (
+            "internal/new.go",
+            "internal/template.typ",
+            "go.sum",
+            "migrations/1_new.sql",
+            "web/pnpm-lock.yaml",
+            "design-system/pnpm-lock.yaml",
+        ):
             added = self.root / path
+            added.parent.mkdir(exist_ok=True)
             added.write_text("new input\n")
             self.assertNotEqual(initial, self.shell("source_fingerprint").stdout, path)
             added.unlink()
         source.unlink()
         self.assertNotEqual(initial, self.shell("source_fingerprint").stdout)
 
-    def test_doctor_rejects_source_changes_without_a_new_commit(self):
+    def test_doctor_follows_the_build_inputs_and_not_the_commit(self):
         setup = 'curl() { return 1; }; alive() { return 1; }; mkdir -p "$STATE"; '
         env = {**self.env, "VERIFY_STATE": str(self.root / "state")}
         self.shell(setup + 'source_fingerprint > "$STATE/source-fingerprint"', env=env)
+        self.run_cmd("git", "commit", "-q", "--allow-empty", "-m", "web code")
         healthy = self.shell(setup + "doctor", check=False, env=env)
-        self.assertIn(
-            "ok    API build inputs match the current checkout", healthy.stdout
-        )
+        self.assertIn("ok    build inputs match the current checkout", healthy.stdout)
+        self.assertNotIn("HEAD", healthy.stdout)
         (self.root / "internal/new.go").write_text("package main\n")
         stale = self.shell(setup + "doctor", check=False, env=env)
-        self.assertIn("FAIL  API build inputs match the current checkout", stale.stdout)
+        self.assertIn("FAIL  build inputs match the current checkout", stale.stdout)
 
     def test_default_evidence_is_per_instance(self):
         one = self.shell(
@@ -157,6 +165,13 @@ printf '%s\\n' "$*" > "$PWD/../pnpm-called"
             self.run_cmd("bash", str(runner), str(spec), env=env)
         self.assertTrue((self.root / "web/e2e/__verify__/other.spec.ts").exists())
         self.assertEqual(len(list((self.root / "evidence").glob("sample-*"))), 2)
+
+    def test_journey_hands_the_rest_of_its_arguments_to_playwright(self):
+        runner, spec, env = self.journey_fixture(0)
+        self.run_cmd("bash", str(runner), str(spec), "-g", "one test", env=env)
+        self.assertTrue(
+            (self.root / "pnpm-called").read_text().endswith(" -g one test\n")
+        )
 
     def lifecycle_fixture(self, blocked):
         helpers = self.root / "lifecycle"

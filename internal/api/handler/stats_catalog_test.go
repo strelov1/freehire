@@ -35,15 +35,6 @@ func publishedSnapshot() catalogstats.Snapshot {
 	}
 }
 
-func decodeCatalog(t *testing.T, body map[string]any) map[string]any {
-	t.Helper()
-	data, ok := body["data"].(map[string]any)
-	if !ok {
-		t.Fatalf("response has no data object: %v", body)
-	}
-	return data
-}
-
 func TestCatalogScale_ServesThePublishedSnapshot(t *testing.T) {
 	c := cache.NewMemory()
 	if err := catalogstats.Store(context.Background(), c, publishedSnapshot()); err != nil {
@@ -56,7 +47,7 @@ func TestCatalogScale_ServesThePublishedSnapshot(t *testing.T) {
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}
-	data := decodeCatalog(t, body)
+	data := dataOf(t, body)
 
 	for field, want := range map[string]float64{
 		"open_jobs":         3_300_658,
@@ -88,7 +79,7 @@ func TestCatalogScale_DegradesRatherThanFailing(t *testing.T) {
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200 on a cold cache", status)
 	}
-	data := decodeCatalog(t, body)
+	data := dataOf(t, body)
 
 	if got, _ := data["open_jobs"].(float64); got != 3_150_000 {
 		t.Errorf("open_jobs = %v, want the estimate 3150000", data["open_jobs"])

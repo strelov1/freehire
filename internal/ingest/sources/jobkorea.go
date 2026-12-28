@@ -5,12 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -34,19 +32,13 @@ import (
 // hydrates only postings the catalogue lacks, favoring newer IDs while rotating through a
 // backlog, and refreshes the rest by identity. See providers/jobkorea.md.
 type jobkorea struct {
-	http         jobkoreaHTTP
+	http         HTMLStreamGetter
 	limiter      waiter
 	maxNewPerRun int
 	// retryBackoff is the first pause before a refused page is asked again; it doubles.
 	retryBackoff time.Duration
 	// now drives expiry checks and backlog selection.
 	now func() time.Time
-}
-
-// jobkoreaHTTP is the transport the adapter needs: the sitemaps as a raw stream and the pages.
-type jobkoreaHTTP interface {
-	StreamGetter
-	HTMLGetter
 }
 
 const (
@@ -85,7 +77,7 @@ const (
 var jobkoreaZone = time.FixedZone("KST", 9*60*60)
 
 // NewJobKorea builds the JobKorea adapter over the given client.
-func NewJobKorea(c jobkoreaHTTP) Source {
+func NewJobKorea(c HTMLStreamGetter) Source {
 	return jobkorea{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(jobkoreaRequestInterval), 1),
@@ -142,38 +134,14 @@ func (s jobkorea) FetchNew(ctx context.Context, _ CompanyEntry, seen func(extern
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []jobkoreaPosting
-	for _, p := range postings {
-		if seen(p.externalID()) {
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
 	// Expired and gone postings remain unseen. Reserve a moving window so a prefix of
 	// terminal or unreadable postings cannot take every slot on every run.
-	backlog := min(jobkoreaBacklogLane, s.maxNewPerRun)
-	picked := hydrationLanes(unseen, s.maxNewPerRun-backlog, backlog, s.now())
-	var answered atomic.Int64
-	read := fetchDetails(picked, jobkoreaDetailWorkers, func(p jobkoreaPosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("jobkorea: posting %d failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.externalID(), p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone or expired.
-	if len(picked) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobkorea: requested %d posting pages and none answered", len(picked))
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("jobkorea: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobkorea", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Backlog: jobkoreaBacklogLane, Now: s.now(),
+		Workers: jobkoreaDetailWorkers, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p jobkoreaPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p jobkoreaPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every posting sitemap the index names and returns their postings, newest id first.
@@ -302,7 +270,7 @@ func (s jobkorea) detail(ctx context.Context, p jobkoreaPosting) (Job, bool, err
 // get reads one page, asking again after a refusal or a server failure.
 func (s jobkorea) get(ctx context.Context, u string) (*html.Node, error) {
 	var root *html.Node
-	err := retryWhile(ctx, jobkoreaRetries, s.retryBackoff, jobkoreaRefused, func() error {
+	err := retryWhile(ctx, jobkoreaRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -311,11 +279,6 @@ func (s jobkorea) get(ctx context.Context, u string) (*html.Node, error) {
 		return err
 	})
 	return root, err
-}
-
-func jobkoreaRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // jobkoreaGone returns nil when err is the site saying the page does not exist, else err.

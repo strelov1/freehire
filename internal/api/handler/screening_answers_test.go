@@ -3,8 +3,6 @@ package handler
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -63,28 +61,9 @@ func screeningAnswersApp(t *testing.T, repo *fakeScreeningAnswersRepo) (*fiber.A
 	return app, token
 }
 
-func doScreeningAnswers(t *testing.T, app *fiber.App, method, body, token string) *http.Response {
-	t.Helper()
-	var r *http.Request
-	if body == "" {
-		r = httptest.NewRequestWithContext(context.Background(), method, "/api/v1/me/screening-answers", nil)
-	} else {
-		r = httptest.NewRequestWithContext(context.Background(), method, "/api/v1/me/screening-answers", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
-	}
-	resp, err := app.Test(r)
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	return resp
-}
-
 func TestGetScreeningAnswers_Unauthenticated(t *testing.T) {
 	app, _ := screeningAnswersApp(t, &fakeScreeningAnswersRepo{})
-	resp := doScreeningAnswers(t, app, fiber.MethodGet, "", "")
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/screening-answers", "", "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", resp.StatusCode)
@@ -93,7 +72,7 @@ func TestGetScreeningAnswers_Unauthenticated(t *testing.T) {
 
 func TestGetScreeningAnswers_NoRecordYetReturnsNullData(t *testing.T) {
 	app, token := screeningAnswersApp(t, &fakeScreeningAnswersRepo{getErr: screeninganswers.ErrNotFound})
-	resp := doScreeningAnswers(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/screening-answers", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -113,7 +92,7 @@ func TestGetScreeningAnswers_ReturnsStoredRecord(t *testing.T) {
 	days := 30
 	ret := screeninganswers.Answers{NoticePeriodDays: &days}
 	app, token := screeningAnswersApp(t, &fakeScreeningAnswersRepo{getRet: ret})
-	resp := doScreeningAnswers(t, app, fiber.MethodGet, "", token)
+	resp := do(t, app, fiber.MethodGet, "/api/v1/me/screening-answers", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -131,7 +110,7 @@ func TestGetScreeningAnswers_ReturnsStoredRecord(t *testing.T) {
 
 func TestPutScreeningAnswers_Unauthenticated(t *testing.T) {
 	app, _ := screeningAnswersApp(t, &fakeScreeningAnswersRepo{})
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"willing_to_relocate":true}`, "")
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", "", `{"willing_to_relocate":true}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", resp.StatusCode)
@@ -144,7 +123,7 @@ func TestPutScreeningAnswers_PartialUpdateMergesAndReturnsRecord(t *testing.T) {
 		upsertRet: screeninganswers.Answers{WillingToRelocate: boolPtr(true)},
 	}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"willing_to_relocate":true}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token, `{"willing_to_relocate":true}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -169,7 +148,7 @@ func TestPutScreeningAnswers_PartialUpdateMergesAndReturnsRecord(t *testing.T) {
 func TestPutScreeningAnswers_InvalidFieldReturns400AndSkipsUpsert(t *testing.T) {
 	repo := &fakeScreeningAnswersRepo{getErr: screeninganswers.ErrNotFound}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"desired_salary_currency":"usd!"}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token, `{"desired_salary_currency":"usd!"}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -182,7 +161,7 @@ func TestPutScreeningAnswers_InvalidFieldReturns400AndSkipsUpsert(t *testing.T) 
 func TestPutScreeningAnswers_RepositoryFailureReturns500NotItsRawMessage(t *testing.T) {
 	repo := &fakeScreeningAnswersRepo{getErr: errors.New("connection refused")}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"willing_to_relocate":true}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token, `{"willing_to_relocate":true}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", resp.StatusCode)
@@ -205,7 +184,7 @@ func TestPutScreeningAnswers_ClearWithdrawsAStoredAnswer(t *testing.T) {
 		getRet: screeninganswers.Answers{AuthorizedCountries: []string{"pl"}, WillingToRelocate: boolPtr(true)},
 	}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"clear":["authorized_countries"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token, `{"clear":["authorized_countries"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
@@ -221,7 +200,7 @@ func TestPutScreeningAnswers_ClearWithdrawsAStoredAnswer(t *testing.T) {
 func TestPutScreeningAnswers_ClearRefusesAnUnknownField(t *testing.T) {
 	repo := &fakeScreeningAnswersRepo{}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"clear":["salary"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token, `{"clear":["salary"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -234,7 +213,7 @@ func TestPutScreeningAnswers_ClearRefusesAnUnknownField(t *testing.T) {
 func TestPutScreeningAnswers_ClearRefusesAFieldAlsoStated(t *testing.T) {
 	repo := &fakeScreeningAnswersRepo{}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut, `{"notice_period_days":14,"clear":["notice_period_days"]}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token, `{"notice_period_days":14,"clear":["notice_period_days"]}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -249,8 +228,8 @@ func TestPutScreeningAnswers_NullKeepsTheStoredAnswer(t *testing.T) {
 		upsertRet: screeninganswers.Answers{VisaSponsorshipNeeded: boolPtr(true), WillingToRelocate: boolPtr(false)},
 	}
 	app, token := screeningAnswersApp(t, repo)
-	resp := doScreeningAnswers(t, app, fiber.MethodPut,
-		`{"visa_sponsorship_needed":null,"authorized_countries":null,"clear":null,"willing_to_relocate":false}`, token)
+	resp := do(t, app, fiber.MethodPut, "/api/v1/me/screening-answers", token,
+		`{"visa_sponsorship_needed":null,"authorized_countries":null,"clear":null,"willing_to_relocate":false}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)

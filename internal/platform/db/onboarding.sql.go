@@ -9,61 +9,6 @@ import (
 	"context"
 )
 
-const listAdvancedSearchCandidates = `-- name: ListAdvancedSearchCandidates :many
-SELECT u.id, u.email
-FROM users u
-JOIN onboarding_emails w ON w.user_id = u.id AND w.step = 'welcome'
-LEFT JOIN notification_settings ns ON ns.user_id = u.id
-WHERE u.email_verified
-  AND u.created_at > now() - make_interval(days => $1::int)
-  AND w.sent_at < now() - make_interval(days => $2::int)
-  AND COALESCE(ns.news_email_enabled, true)
-  AND NOT EXISTS (
-      SELECT 1 FROM onboarding_emails oe
-      WHERE oe.user_id = u.id AND oe.step = 'advanced_search'
-  )
-  AND NOT EXISTS (
-      SELECT 1 FROM mail_day_claims c WHERE c.user_id = u.id AND c.day = mail_today()
-  )
-ORDER BY u.created_at
-LIMIT $3::int
-`
-
-type ListAdvancedSearchCandidatesParams struct {
-	WindowDays int32 `json:"window_days"`
-	AfterDays  int32 `json:"after_days"`
-	MaxRows    int32 `json:"max_rows"`
-}
-
-type ListAdvancedSearchCandidatesRow struct {
-	ID    int64  `json:"id"`
-	Email string `json:"email"`
-}
-
-// Greeted a while ago: an introduction to the filter panel (role, region, skills,
-// and how to exclude a value). Sent to everyone regardless of alert status, unlike
-// no_alert below — this is background on a feature, not a nudge toward one missing
-// action, so it asks nothing of the reader that would make it conditional.
-func (q *Queries) ListAdvancedSearchCandidates(ctx context.Context, arg ListAdvancedSearchCandidatesParams) ([]ListAdvancedSearchCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listAdvancedSearchCandidates, arg.WindowDays, arg.AfterDays, arg.MaxRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListAdvancedSearchCandidatesRow{}
-	for rows.Next() {
-		var i ListAdvancedSearchCandidatesRow
-		if err := rows.Scan(&i.ID, &i.Email); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listBuddiesCandidates = `-- name: ListBuddiesCandidates :many
 SELECT u.id, u.email
 FROM users u
@@ -135,7 +80,7 @@ func (q *Queries) ListBuddiesCandidates(ctx context.Context, arg ListBuddiesCand
 	return items, nil
 }
 
-const listExtensionCandidates = `-- name: ListExtensionCandidates :many
+const listGreetedCandidates = `-- name: ListGreetedCandidates :many
 SELECT u.id, u.email
 FROM users u
 JOIN onboarding_emails w ON w.user_id = u.id AND w.step = 'welcome'
@@ -146,39 +91,55 @@ WHERE u.email_verified
   AND COALESCE(ns.news_email_enabled, true)
   AND NOT EXISTS (
       SELECT 1 FROM onboarding_emails oe
-      WHERE oe.user_id = u.id AND oe.step = 'extension'
+      WHERE oe.user_id = u.id AND oe.step = $3::text
   )
   AND NOT EXISTS (
       SELECT 1 FROM mail_day_claims c WHERE c.user_id = u.id AND c.day = mail_today()
   )
 ORDER BY u.created_at
-LIMIT $3::int
+LIMIT $4::int
 `
 
-type ListExtensionCandidatesParams struct {
-	WindowDays int32 `json:"window_days"`
-	AfterDays  int32 `json:"after_days"`
-	MaxRows    int32 `json:"max_rows"`
+type ListGreetedCandidatesParams struct {
+	WindowDays int32  `json:"window_days"`
+	AfterDays  int32  `json:"after_days"`
+	Step       string `json:"step"`
+	MaxRows    int32  `json:"max_rows"`
 }
 
-type ListExtensionCandidatesRow struct {
+type ListGreetedCandidatesRow struct {
 	ID    int64  `json:"id"`
 	Email string `json:"email"`
 }
 
-// Greeted a while ago: an introduction to the browser extension. Unconditional like
-// advanced_search above, and for a stricter reason — nothing here records whether an
-// account has already installed it, so "only those without it" is not a query this
-// schema can answer.
-func (q *Queries) ListExtensionCandidates(ctx context.Context, arg ListExtensionCandidatesParams) ([]ListExtensionCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listExtensionCandidates, arg.WindowDays, arg.AfterDays, arg.MaxRows)
+// Greeted a while ago and past the wait: the steps sent to everyone, told apart only by
+// `step`. Each asks nothing of the reader that would make it conditional.
+//
+//   - advanced_search: an introduction to the filter panel (role, region, skills, and how
+//     to exclude a value). Sent regardless of alert status, unlike no_alert below — this
+//     is background on a feature, not a nudge toward one missing action.
+//   - extension: the browser extension. Unconditional for a stricter reason — nothing
+//     here records whether an account has already installed it, so "only those without
+//     it" is not a query this schema can answer.
+//   - open_source: a star and a Discord visit, which is worth asking of a browser as much
+//     as of a regular.
+//
+// The wait runs from the greeting, for the reason ListNoAlertCandidates gives: paced from
+// signup, a two-week-old account would receive the whole sequence in one afternoon.
+func (q *Queries) ListGreetedCandidates(ctx context.Context, arg ListGreetedCandidatesParams) ([]ListGreetedCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listGreetedCandidates,
+		arg.WindowDays,
+		arg.AfterDays,
+		arg.Step,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListExtensionCandidatesRow{}
+	items := []ListGreetedCandidatesRow{}
 	for rows.Next() {
-		var i ListExtensionCandidatesRow
+		var i ListGreetedCandidatesRow
 		if err := rows.Scan(&i.ID, &i.Email); err != nil {
 			return nil, err
 		}
@@ -241,63 +202,6 @@ func (q *Queries) ListNoAlertCandidates(ctx context.Context, arg ListNoAlertCand
 	items := []ListNoAlertCandidatesRow{}
 	for rows.Next() {
 		var i ListNoAlertCandidatesRow
-		if err := rows.Scan(&i.ID, &i.Email); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listOpenSourceCandidates = `-- name: ListOpenSourceCandidates :many
-SELECT u.id, u.email
-FROM users u
-JOIN onboarding_emails w ON w.user_id = u.id AND w.step = 'welcome'
-LEFT JOIN notification_settings ns ON ns.user_id = u.id
-WHERE u.email_verified
-  AND u.created_at > now() - make_interval(days => $1::int)
-  AND w.sent_at < now() - make_interval(days => $2::int)
-  AND COALESCE(ns.news_email_enabled, true)
-  AND NOT EXISTS (
-      SELECT 1 FROM onboarding_emails oe
-      WHERE oe.user_id = u.id AND oe.step = 'open_source'
-  )
-  AND NOT EXISTS (
-      SELECT 1 FROM mail_day_claims c WHERE c.user_id = u.id AND c.day = mail_today()
-  )
-ORDER BY u.created_at
-LIMIT $3::int
-`
-
-type ListOpenSourceCandidatesParams struct {
-	WindowDays int32 `json:"window_days"`
-	AfterDays  int32 `json:"after_days"`
-	MaxRows    int32 `json:"max_rows"`
-}
-
-type ListOpenSourceCandidatesRow struct {
-	ID    int64  `json:"id"`
-	Email string `json:"email"`
-}
-
-// Everyone greeted and past the wait, whether or not they set up an alert: this
-// step asks for a star and a Discord visit, which is worth asking of a browser as
-// much as of a regular.
-//
-// The wait runs from the greeting, for the same reason it does above: paced from
-// signup, a two-week-old account would receive the whole sequence in one afternoon.
-func (q *Queries) ListOpenSourceCandidates(ctx context.Context, arg ListOpenSourceCandidatesParams) ([]ListOpenSourceCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listOpenSourceCandidates, arg.WindowDays, arg.AfterDays, arg.MaxRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListOpenSourceCandidatesRow{}
-	for rows.Next() {
-		var i ListOpenSourceCandidatesRow
 		if err := rows.Scan(&i.ID, &i.Email); err != nil {
 			return nil, err
 		}

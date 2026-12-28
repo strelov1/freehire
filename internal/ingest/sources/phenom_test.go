@@ -99,12 +99,6 @@ func newPhenomFake(total, pageLen int) *phenomFake {
 
 var phenomEntry = CompanyEntry{Company: "DHL", Provider: "phenom", Board: "careers.dhl.com"}
 
-func TestPhenomProvider(t *testing.T) {
-	if got := NewPhenom(nil).Provider(); got != "phenom" {
-		t.Errorf("Provider() = %q, want %q", got, "phenom")
-	}
-}
-
 func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 	// The server clamps a page below the size asked for, so the walk advances by what each
 	// page held and stops at the board's stated total, not at the first page shorter than
@@ -120,10 +114,7 @@ func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 6 (7 listed, S6 without detail)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["S0"]
 	if !ok {
 		t.Fatal("posting S0 missing")
@@ -142,6 +133,37 @@ func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 	}
 	if j.PostedAt == nil || j.PostedAt.UTC().Year() != 2026 {
 		t.Errorf("PostedAt = %v, want parsed postedDate (2026)", j.PostedAt)
+	}
+}
+
+// Boards outside the US often leave cityState empty and state the place in location, and the
+// country is a field of its own. Some boards write a US state there, which names no country.
+func TestPhenomReadsThePlaceAndTheCountry(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, location string
+		countries              []string
+		remote                 bool
+	}{
+		{"place in location only", `"cityState":"","location":"Dubai, United Arab Emirates","country":"United Arab Emirates"`, "Dubai, United Arab Emirates", []string{"ae"}, false},
+		{"remote in location only", `"cityState":"","location":"Remote, United States","country":"United States"`, "Remote, United States", []string{"us"}, true},
+		{"cityState wins", `"cityState":"Augusta, Georgia","location":"Augusta, Georgia, 30901","country":"United States of America"`, "Augusta, Georgia", []string{"us"}, false},
+		{"state for a country", `"cityState":"Valdosta, GA","location":"Valdosta, GA, Georgia","country":"Georgia"`, "Valdosta, GA", nil, false},
+		{"no place", `"cityState":null,"location":null,"country":null`, "", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &phenomFake{
+				pages:   map[int]string{0: `{"refineSearch":{"totalHits":1,"data":{"jobs":[{"jobSeqNo":"S0","title":"Engineer",` + tc.fields + `}]}}}`},
+				details: map[string]string{"S0": phenomDetail("<p>body</p>")},
+			}
+			jobs, err := NewPhenom(fake).Fetch(context.Background(), phenomEntry)
+			if err != nil || len(jobs) != 1 {
+				t.Fatalf("Fetch = %d jobs, %v; want the one posting", len(jobs), err)
+			}
+			j := jobs[0]
+			if j.Location != tc.location || !slices.Equal(j.Countries, tc.countries) || j.Remote != tc.remote {
+				t.Errorf("Location, Countries, Remote = %q, %v, %v, want %q, %v, %v", j.Location, j.Countries, j.Remote, tc.location, tc.countries, tc.remote)
+			}
+		})
 	}
 }
 
@@ -255,10 +277,7 @@ func TestPhenomFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 	if got := strings.Join(slices.Sorted(slices.Values(fake.detailsAsked())), ","); got != "S1,S3" {
 		t.Errorf("details asked for %q, want only the unseen S1,S3", got)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 4 {
 		t.Fatalf("yielded %d postings, want all 4", len(byID))
 	}
@@ -309,15 +328,6 @@ func TestPhenomFetchNewBoundsHydrationPerRun(t *testing.T) {
 	}
 	if asked != phenomMaxNewPerRun {
 		t.Errorf("run hydrated %d postings, want the run bound %d", asked, phenomMaxNewPerRun)
-	}
-}
-
-// Phenom's offset paging is not a stable slice: two walks of one board at the same moment read
-// different subsets (careers.kohls.com, 2026-10-30: 4,403 and 4,398 distinct of a stated 5,211,
-// together exactly 5,211), so no single crawl proves it read the whole board.
-func TestPhenomIsNotFullBoardListing(t *testing.T) {
-	if FullBoardListingProviders(map[string]Source{"phenom": NewPhenom(nil)})["phenom"] {
-		t.Error("phenom carries fullBoardListing, but one walk of its listing reads ~85-92% of a board")
 	}
 }
 

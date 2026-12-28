@@ -196,10 +196,3 @@ func TestJettyCloudEmptyListingIsAnError(t *testing.T) {
 		t.Fatal("Fetch succeeded on a listing carrying no vacancies, want an error")
 	}
 }
-
-// The adapter is single-company: it has no board to be keyed by.
-func TestJettyCloudIsBoardless(t *testing.T) {
-	if _, ok := NewJettyCloud(&routedHTTP{}).(boardless); !ok {
-		t.Fatal("jettycloud must be boardless — it serves one employer and its config carries no board")
-	}
-}

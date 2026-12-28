@@ -40,7 +40,7 @@ func offers(res slots.SlotResult, at time.Time) bool {
 func TestMentorSessionsAndBookingLinkMeetingsBlockEachOther(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	repo := NewQueriesRepository(db.New(pool), pool)
+	repo := NewQueriesRepository(db.New(pool))
 	svc := New(repo, Config{})
 	seedBookableMentor(t, pool, svc, repo, "shared-mentor")
 	mentor, ok, err := repo.PublishedProfileBySlug(ctx, "shared-mentor")
@@ -68,7 +68,7 @@ func TestMentorSessionsAndBookingLinkMeetingsBlockEachOther(t *testing.T) {
 		t.Fatalf("link must offer both times before any meeting: %v", err)
 	}
 
-	seeker := seedUser(t, pool, "shared-seeker@example.test")
+	seeker := testdb.User(t, pool, "shared-seeker@example.test")
 	if _, err := svc.Book(ctx, BookingInput{MentorSlug: "shared-mentor", SeekerUserID: seeker, StartsAt: mentorAt, SeekerTimezone: "UTC"}); err != nil {
 		t.Fatal(err)
 	}

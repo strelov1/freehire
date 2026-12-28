@@ -2,9 +2,7 @@ package job
 
 import (
 	"fmt"
-	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
@@ -59,7 +57,7 @@ func jobFromRow(r db.Job) (Job, error) {
 		Location:            r.Location,
 		Remote:              r.Remote,
 		Description:         r.Description,
-		PostedAt:            tsPtr(r.PostedAt),
+		PostedAt:            pgconv.TimePtr(r.PostedAt),
 		ApplicationDeadline: pgconv.DatePtr(r.ApplicationDeadline),
 		Team:                r.Team,
 
@@ -71,10 +69,10 @@ func jobFromRow(r db.Job) (Job, error) {
 		Skills:    r.Skills,
 		Seniority: r.Seniority,
 		Category:  r.Category,
-		IsTech:    boolPtr(r.IsTech),
+		IsTech:    pgconv.BoolPtr(r.IsTech),
 
-		RequiresClearance: boolPtr(r.RequiresClearance),
-		ViaRecruiter:      boolPtr(r.ViaRecruiter),
+		RequiresClearance: pgconv.BoolPtr(r.RequiresClearance),
+		ViaRecruiter:      pgconv.BoolPtr(r.ViaRecruiter),
 		Equity:            pgconv.TextString(r.Equity),
 		ClearanceLevels:   r.ClearanceLevels,
 		Perks:             r.Perks,
@@ -84,14 +82,14 @@ func jobFromRow(r db.Job) (Job, error) {
 		EmploymentType:     r.EmploymentType,
 		EducationLevel:     r.EducationLevel,
 		EnglishLevel:       r.EnglishLevel,
-		ExperienceYearsMin: int4Ptr(r.ExperienceYearsMin),
-		HoursPerWeekMin:    int4Ptr(r.HoursPerWeekMin),
-		HoursPerWeekMax:    int4Ptr(r.HoursPerWeekMax),
+		ExperienceYearsMin: pgconv.IntPtr(r.ExperienceYearsMin),
+		HoursPerWeekMin:    pgconv.IntPtr(r.HoursPerWeekMin),
+		HoursPerWeekMax:    pgconv.IntPtr(r.HoursPerWeekMax),
 
 		ManualSalary: manualSalaryFromRow(r),
 		SourceSalary: sourceSalaryFromRow(r),
 
-		ClosedAt:          tsPtr(r.ClosedAt),
+		ClosedAt:          pgconv.TimePtr(r.ClosedAt),
 		EnrichmentVersion: r.EnrichmentVersion,
 
 		ID:                  r.ID,
@@ -99,10 +97,10 @@ func jobFromRow(r db.Job) (Job, error) {
 		Private:             r.IsPrivate,
 		Enrichment:          e,
 		RequirementsDerived: requirementsFromRow(r),
-		EnrichedAt:          tsPtr(r.EnrichedAt),
-		CreatedAt:           tsPtr(r.CreatedAt),
-		UpdatedAt:           tsPtr(r.UpdatedAt),
-		LastSeenAt:          tsPtr(r.LastSeenAt),
+		EnrichedAt:          pgconv.TimePtr(r.EnrichedAt),
+		CreatedAt:           pgconv.TimePtr(r.CreatedAt),
+		UpdatedAt:           pgconv.TimePtr(r.UpdatedAt),
+		LastSeenAt:          pgconv.TimePtr(r.LastSeenAt),
 	}}, nil
 }
 
@@ -141,8 +139,8 @@ func manualSalaryFromRow(r db.Job) *Salary {
 		return nil
 	}
 	return &Salary{
-		Min:      int4Ptr(r.SalaryMinManual),
-		Max:      int4Ptr(r.SalaryMaxManual),
+		Min:      pgconv.IntPtr(r.SalaryMinManual),
+		Max:      pgconv.IntPtr(r.SalaryMaxManual),
 		Currency: r.SalaryCurrencyManual,
 		Period:   r.SalaryPeriodManual,
 	}
@@ -153,38 +151,9 @@ func sourceSalaryFromRow(r db.Job) *Salary {
 		return nil
 	}
 	return &Salary{
-		Min:      int4Ptr(r.SalaryMinSource),
-		Max:      int4Ptr(r.SalaryMaxSource),
+		Min:      pgconv.IntPtr(r.SalaryMinSource),
+		Max:      pgconv.IntPtr(r.SalaryMaxSource),
 		Currency: r.SalaryCurrencySource,
 		Period:   r.SalaryPeriodSource,
 	}
-}
-
-// tsPtr renders a nullable Postgres timestamp as *time.Time (nil when unset),
-// keeping the aggregate free of pgtype.
-func tsPtr(ts pgtype.Timestamptz) *time.Time {
-	if !ts.Valid {
-		return nil
-	}
-	t := ts.Time
-	return &t
-}
-
-// boolPtr renders a nullable Postgres bool as *bool (nil when unset), keeping the
-// tri-state is_tech signal out of pgtype in the aggregate.
-func boolPtr(b pgtype.Bool) *bool {
-	if !b.Valid {
-		return nil
-	}
-	v := b.Bool
-	return &v
-}
-
-// int4Ptr renders a nullable Postgres int4 as *int (nil when unset).
-func int4Ptr(n pgtype.Int4) *int {
-	if !n.Valid {
-		return nil
-	}
-	v := int(n.Int32)
-	return &v
 }

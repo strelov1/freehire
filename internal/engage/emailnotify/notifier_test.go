@@ -325,9 +325,8 @@ func TestNotifier_RenderSponsoredJob(t *testing.T) {
 // A job with no employer destination (direct-apply or private) keeps the
 // freehire page.
 func TestNotifier_PageOnlyJobKeepsItsPage(t *testing.T) {
-	n := NewNotifier(&fakeSender{}, "notifications@freehire.me", "https://freehire.me", testLinks())
-	if got, want := n.jobURL(notify.DigestJob{Slug: "native-acme", StaysOnSite: true}), "https://freehire.me/jobs/native-acme?utm_source=email&utm_medium=email"; got != want {
-		t.Errorf("jobURL = %q, want %q", got, want)
+	if got, want := JobURL("https://freehire.me", "native-acme", true), "https://freehire.me/jobs/native-acme?utm_source=email&utm_medium=email"; got != want {
+		t.Errorf("JobURL = %q, want %q", got, want)
 	}
 }
 

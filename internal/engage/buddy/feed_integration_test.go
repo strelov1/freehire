@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 )
@@ -55,7 +56,7 @@ func TestFeedIncludesOnlyAllowedEventsAtDayPrecision(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme Corp')`); err != nil {
 		t.Fatal(err)
 	}
-	viewer, author := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test")
+	viewer, author := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test")
 	joinWith(t, pool, svc, viewer, "backend", nil, nil)
 	hA := joinWith(t, pool, svc, author, "backend", []string{"de"}, nil)
 	// The author's events pre-date their joining: they still count.
@@ -100,7 +101,7 @@ func TestFeedIncludesOnlyAllowedEventsAtDayPrecision(t *testing.T) {
 func TestFeedCarriesJobTitle(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test")
+	viewer, author := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, author, "", nil, nil)
 	var jobID int64
@@ -133,8 +134,8 @@ func TestFeedCarriesJobTitle(t *testing.T) {
 func TestFeedExcludesLeftBlockedAndNonMembers(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, left, byMe, meBy, outsider, ok := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "l@example.test"),
-		seedUser(t, pool, "b1@example.test"), seedUser(t, pool, "b2@example.test"), seedUser(t, pool, "o@example.test"), seedUser(t, pool, "ok@example.test")
+	viewer, left, byMe, meBy, outsider, ok := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "l@example.test"),
+		testdb.User(t, pool, "b1@example.test"), testdb.User(t, pool, "b2@example.test"), testdb.User(t, pool, "o@example.test"), testdb.User(t, pool, "ok@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	for _, u := range []int64{left, byMe, meBy, ok} {
 		joinWith(t, pool, svc, u, "", nil, nil)
@@ -173,7 +174,7 @@ func TestFeedExcludesLeftBlockedAndNonMembers(t *testing.T) {
 func TestFeedKeysetPaging(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test")
+	viewer, author := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, author, "", nil, nil)
 	app := newApp(t, pool, author, "acme")
@@ -222,7 +223,7 @@ func TestFeedKeysetPaging(t *testing.T) {
 func TestFeedForgedCursorsAreRefused(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author, blocked := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	viewer, author, blocked := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, author, "", nil, nil)
 	joinWith(t, pool, svc, blocked, "", nil, nil)
@@ -256,7 +257,7 @@ func TestFeedForgedCursorsAreRefused(t *testing.T) {
 func TestFeedSimilarModeRestrictsToTopMembers(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, near := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "n@example.test")
+	viewer, near := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "n@example.test")
 	joinWith(t, pool, svc, viewer, "backend", nil, nil)
 	hNear := joinWith(t, pool, svc, near, "backend", nil, nil)
 	nearEv := event(t, pool, near, newApp(t, pool, near, "acme"), "acme", "applied", "", 2)
@@ -283,7 +284,7 @@ func TestFeedSimilarModeRestrictsToTopMembers(t *testing.T) {
 func TestFeedHideShowApplication(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author, stranger := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "s@example.test")
+	viewer, author, stranger := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "s@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, author, "", nil, nil)
 	app := newApp(t, pool, author, "acme")
@@ -370,7 +371,7 @@ func TestFeedQueryUsesTheFeedIndex(t *testing.T) {
 func TestPrivateJobEventsNeverReachAnotherMember(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test")
+	viewer, author := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, author, "", nil, nil)
 	var jobID int64
@@ -401,7 +402,7 @@ func TestPrivateJobEventsNeverReachAnotherMember(t *testing.T) {
 func TestMemberFeedIsOneAuthorUnderTheSameRules(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author, other := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "o@example.test")
+	viewer, author, other := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "o@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	hA := joinWith(t, pool, svc, author, "", nil, nil)
 	joinWith(t, pool, svc, other, "", nil, nil)
@@ -443,7 +444,7 @@ func TestMemberFeedIsOneAuthorUnderTheSameRules(t *testing.T) {
 func TestMemberFeedPagesWithTheCursor(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author, other := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "o@example.test")
+	viewer, author, other := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "o@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	hA := joinWith(t, pool, svc, author, "", nil, nil)
 	joinWith(t, pool, svc, other, "", nil, nil)
@@ -481,8 +482,8 @@ func TestMemberFeedPagesWithTheCursor(t *testing.T) {
 func TestMemberFeedUnavailableHandles(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, left, byMe, meBy, stranger := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "l@example.test"),
-		seedUser(t, pool, "b1@example.test"), seedUser(t, pool, "b2@example.test"), seedUser(t, pool, "s@example.test")
+	viewer, left, byMe, meBy, stranger := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "l@example.test"),
+		testdb.User(t, pool, "b1@example.test"), testdb.User(t, pool, "b2@example.test"), testdb.User(t, pool, "s@example.test")
 	hV := joinWith(t, pool, svc, viewer, "", nil, nil)
 	hL := joinWith(t, pool, svc, left, "", nil, nil)
 	hB1 := joinWith(t, pool, svc, byMe, "", nil, nil)

@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -447,13 +448,8 @@ func TestInsightsRoleCoverage(t *testing.T) {
 
 	// One account holding go and gcp: an exact hold on go, a NEIGHBOUR of aws, and
 	// nothing for docker — all three outcomes in one profile.
-	var withSkills, withoutProfile int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('cov@example.test', true) RETURNING id`).Scan(&withSkills); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('bare@example.test', true) RETURNING id`).Scan(&withoutProfile); err != nil {
-		t.Fatalf("seed bare user: %v", err)
-	}
+	withSkills := testdb.VerifiedUser(t, pool, "cov@example.test")
+	withoutProfile := testdb.VerifiedUser(t, pool, "bare@example.test")
 	// specializations carries a CHECK constraint: a profile row cannot exist for
 	// somebody who skipped that wizard step, so it cannot be seeded empty here.
 	if _, err := pool.Exec(ctx,

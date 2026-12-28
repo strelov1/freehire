@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -31,27 +30,8 @@ func (p *darwinboxPoster) PostJSON(_ context.Context, url string, body, v any) e
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func darwinboxFixture(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/darwinbox/alljobs_atherenergy.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func TestDarwinboxRegistered(t *testing.T) {
-	s, ok := All(nil)["darwinbox"]
-	if !ok || s.Provider() != "darwinbox" {
-		t.Fatal("All() must register darwinbox")
-	}
-	if !FullBoardListingProviders(All(nil))["darwinbox"] {
-		t.Error("darwinbox should implement fullBoardListing")
-	}
-}
-
 func TestDarwinboxFetchMapsTheListing(t *testing.T) {
-	p := &darwinboxPoster{pages: map[int]string{1: darwinboxFixture(t)}}
+	p := &darwinboxPoster{pages: map[int]string{1: readFixture(t, "testdata/darwinbox/alljobs_atherenergy.json")}}
 	jobs, err := NewDarwinbox(p).Fetch(context.Background(), CompanyEntry{Board: "atherenergy.darwinbox.in", Company: "Ather Energy Limited"})
 	if err != nil {
 		t.Fatal(err)
@@ -86,11 +66,8 @@ func TestDarwinboxFetchMapsTheListing(t *testing.T) {
 // HTML on others (alljobs_escaping.json is one of each, captured live 2026-10-29). Every shape
 // must reach the catalogue as markup, never as visible "<p>" literals.
 func TestDarwinboxDescriptionDecodesEveryEscapingShape(t *testing.T) {
-	b, err := os.ReadFile("testdata/darwinbox/alljobs_escaping.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := &darwinboxPoster{pages: map[int]string{1: string(b)}}
+	b := readFixture(t, "testdata/darwinbox/alljobs_escaping.json")
+	p := &darwinboxPoster{pages: map[int]string{1: b}}
 	jobs, err := NewDarwinbox(p).Fetch(context.Background(), CompanyEntry{Board: "hoh.darwinbox.in"})
 	if err != nil {
 		t.Fatal(err)

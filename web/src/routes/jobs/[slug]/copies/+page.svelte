@@ -18,12 +18,9 @@
   const canonical = $derived(`${page.url.origin}${copiesHref}`);
 </script>
 
-<Seo title={`${data.job.title} — locations`} {canonical} />
-<svelte:head>
-  <!-- A navigation aggregate over the per-city job pages (which are themselves
-       indexable); the list page adds no unique content, so keep it out of the index. -->
-  <meta name="robots" content="noindex, follow" />
-</svelte:head>
+<!-- A navigation aggregate over the per-city job pages (which are themselves
+     indexable); the list page adds no unique content, so keep it out of the index. -->
+<Seo title={`${data.job.title} — locations`} {canonical} robots="noindex, follow" />
 
 <div class="mx-auto w-full max-w-3xl px-4 py-6">
   <a

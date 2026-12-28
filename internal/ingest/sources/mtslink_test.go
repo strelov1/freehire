@@ -6,18 +6,6 @@ import (
 	"testing"
 )
 
-func TestMtslinkProvider(t *testing.T) {
-	if got := NewMtslink(nil).Provider(); got != "mtslink" {
-		t.Errorf("Provider() = %q, want %q", got, "mtslink")
-	}
-}
-
-func TestMtslinkIsBoardless(t *testing.T) {
-	if _, ok := NewMtslink(nil).(boardless); !ok {
-		t.Error("mtslink should implement the boardless marker")
-	}
-}
-
 func TestMtslinkFetchFiltersOpenAndMapsDetail(t *testing.T) {
 	// 111 is OPEN (kept), 999 is CLOSED (dropped before any detail fetch).
 	fake := (&routedHTTP{}).

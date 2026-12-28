@@ -18,7 +18,7 @@ func ownTransportSource[T any](c HTTPClient, newClient func() *Client, build fun
 // cookieSessionSource is ownTransportSource for an adapter whose API is session- or
 // CSRF-cookie-authenticated, and so cannot share the shared jar-less client.
 func cookieSessionSource[T any](c HTTPClient, build func(T) Source) Source {
-	return ownTransportSource(c, newCookieClient, build)
+	return ownTransportSource(c, NewCookieClient, build)
 }
 
 // singleUseConnSource is ownTransportSource for an adapter whose platform mishandles a reused
@@ -30,7 +30,7 @@ func cookieSessionSource[T any](c HTTPClient, build func(T) Source) Source {
 // sitemap that parses cleanly as a much shorter one. Pacing does not help and a retry
 // cannot, since the retry reuses the same pool.
 func singleUseConnSource[T any](c HTTPClient, build func(T) Source) Source {
-	return ownTransportSource(c, newSingleUseConnClient, build)
+	return ownTransportSource(c, NewSingleUseConnClient, build)
 }
 
 // browserUASource is ownTransportSource for an adapter whose platform refuses any client that

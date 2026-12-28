@@ -176,12 +176,8 @@ func (s *Service) Status(ctx context.Context, userID int64) (Status, error) {
 // Touch refreshes an active member's ranking keys from their current CV and profile.
 // A caller who is not an active member gets ErrNotMember.
 func (s *Service) Touch(ctx context.Context, userID int64) error {
-	m, ok, err := s.repo.Member(ctx, userID)
-	if err != nil {
+	if err := s.requireActive(ctx, userID); err != nil {
 		return err
-	}
-	if !ok || !m.Active {
-		return ErrNotMember
 	}
 	in, err := s.repo.Inputs(ctx, userID)
 	if err != nil {

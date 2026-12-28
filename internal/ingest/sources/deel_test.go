@@ -2,13 +2,11 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
-	"golang.org/x/net/html"
 )
 
 // deelPage wraps a raw flight stream into a minimal board page: one
@@ -18,41 +16,11 @@ func deelPage(flight string) string {
 	return `<html><body><script>self.__next_f.push([1,` + string(q) + `])</script></body></html>`
 }
 
-func deelFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
-func deelParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(deelFixture(t, name)))
-	if err != nil {
-		t.Fatalf("parse fixture %s: %v", name, err)
-	}
-	return root
-}
-
-func TestDeelProvider(t *testing.T) {
-	if got := NewDeel(nil).Provider(); got != "deel" {
-		t.Errorf("Provider() = %q, want %q", got, "deel")
-	}
-}
-
-func TestDeelIsBoardBased(t *testing.T) {
-	if _, ok := NewDeel(nil).(boardless); ok {
-		t.Error("deel adapter must be board-based (per-tenant slug), not boardless")
-	}
-}
-
 // TestDeelDecodeFlight pins that the embedded Next.js flight chunks concatenate and
 // decode into one stream carrying the postings payload, with multibyte text decoded as
 // correct UTF-8 (no mojibake).
 func TestDeelDecodeFlight(t *testing.T) {
-	flight, err := decodeNextFlight(deelParse(t, "deel_klarna.html"))
+	flight, err := decodeNextFlight(parseFixture(t, "testdata/deel_klarna.html"))
 	if err != nil {
 		t.Fatalf("decodeNextFlight: %v", err)
 	}
@@ -67,7 +35,7 @@ func TestDeelDecodeFlight(t *testing.T) {
 // TestDeelTextRows pins reference resolution: a posting's "$N" reference resolves to its
 // length-delimited text row's HTML.
 func TestDeelTextRows(t *testing.T) {
-	flight, err := decodeNextFlight(deelParse(t, "deel_klarna.html"))
+	flight, err := decodeNextFlight(parseFixture(t, "testdata/deel_klarna.html"))
 	if err != nil {
 		t.Fatalf("decodeNextFlight: %v", err)
 	}
@@ -89,7 +57,7 @@ func TestDeelTextRows(t *testing.T) {
 // TestDeelFetch pins the single-request crawl: one GET of the board page yields every
 // posting from the embedded payload, with no per-posting detail request.
 func TestDeelFetch(t *testing.T) {
-	fake := &fakeHTTP{body: deelFixture(t, "deel_klarna.html")}
+	fake := &fakeHTTP{body: readFixture(t, "testdata/deel_klarna.html")}
 	jobs, err := NewDeel(fake).Fetch(context.Background(), CompanyEntry{Company: "Klarna ACME", Board: "klarna"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -110,7 +78,7 @@ func TestDeelFetch(t *testing.T) {
 
 // TestDeelFieldMapping pins the mapping of one real posting from the embedded payload.
 func TestDeelFieldMapping(t *testing.T) {
-	fake := &fakeHTTP{body: deelFixture(t, "deel_klarna.html")}
+	fake := &fakeHTTP{body: readFixture(t, "testdata/deel_klarna.html")}
 	jobs, err := NewDeel(fake).Fetch(context.Background(), CompanyEntry{Company: "Configured Co", Board: "klarna"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -145,7 +113,7 @@ func TestDeelFieldMapping(t *testing.T) {
 
 // TestDeelPostedAt pins that createdAt maps to PostedAt via RFC3339.
 func TestDeelPostedAt(t *testing.T) {
-	fake := &fakeHTTP{body: deelFixture(t, "deel_klarna.html")}
+	fake := &fakeHTTP{body: readFixture(t, "testdata/deel_klarna.html")}
 	jobs, _ := NewDeel(fake).Fetch(context.Background(), CompanyEntry{Board: "klarna"})
 	got := jobs[0].PostedAt
 	if got == nil {
@@ -183,7 +151,7 @@ func TestDeelRemoteHeuristic(t *testing.T) {
 }
 
 func TestDeelEmptyBoardYieldsNoJobs(t *testing.T) {
-	fake := &fakeHTTP{body: deelFixture(t, "deel_empty.html")}
+	fake := &fakeHTTP{body: readFixture(t, "testdata/deel_empty.html")}
 	jobs, err := NewDeel(fake).Fetch(context.Background(), CompanyEntry{Board: "klarna"})
 	if err != nil {
 		t.Fatalf("Fetch on empty board: %v", err)

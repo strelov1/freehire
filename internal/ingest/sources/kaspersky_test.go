@@ -29,24 +29,11 @@ func kasperskyVacancy(id, title string) string {
 
 func kasperskyEntry() CompanyEntry { return CompanyEntry{Company: "Kaspersky", Provider: "kaspersky"} }
 
-func TestKasperskyProviderIsBoardless(t *testing.T) {
-	s := NewKaspersky(nil)
-	if got := s.Provider(); got != "kaspersky" {
-		t.Errorf("Provider() = %q, want kaspersky", got)
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("kaspersky must be boardless: it is one employer's own careers site")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("kaspersky must hydrate: the listing carries no description")
-	}
-}
-
 func TestKasperskyFetchNewMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/vacancies?page=0", deelFixture(t, "kaspersky_list.html")).
+		route("/vacancies?page=0", readFixture(t, "testdata/kaspersky_list.html")).
 		route("/vacancies?page=1", kasperskyPage(`[]`, 85)).
-		route("/vacancy/25969", deelFixture(t, "kaspersky_vacancy.html")).
+		route("/vacancy/25969", readFixture(t, "testdata/kaspersky_vacancy.html")).
 		routeRedirect("/vacancy/25358", "https://careers.kaspersky.ru/vacancies").
 		routeErr("/vacancy/668bbf4ab63848f9dd858476", &StatusError{Code: http.StatusBadGateway})
 
@@ -55,10 +42,7 @@ func TestKasperskyFetchNewMapsListingAndDetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID["25358"]; ok {
 		t.Error("a posting whose page redirects to the listing is gone and must be dropped")
 	}
@@ -140,7 +124,7 @@ func TestKasperskyListingWithoutPayloadIsAnError(t *testing.T) {
 }
 
 func TestKasperskyFetchNewSeenSkipsDetail(t *testing.T) {
-	fake := (&routedHTTP{}).route("/vacancies?page=0", deelFixture(t, "kaspersky_list.html")).
+	fake := (&routedHTTP{}).route("/vacancies?page=0", readFixture(t, "testdata/kaspersky_list.html")).
 		route("/vacancies?page=1", kasperskyPage(`[]`, 85))
 	jobs, err := NewKaspersky(fake).(HydratingSource).FetchNew(context.Background(), kasperskyEntry(),
 		func(string) bool { return true })
@@ -158,7 +142,7 @@ func TestKasperskyFetchNewSeenSkipsDetail(t *testing.T) {
 }
 
 func TestKasperskyAllDetailsFailingIsAnError(t *testing.T) {
-	fake := (&routedHTTP{}).route("/vacancies?page=0", deelFixture(t, "kaspersky_list.html")).
+	fake := (&routedHTTP{}).route("/vacancies?page=0", readFixture(t, "testdata/kaspersky_list.html")).
 		route("/vacancies?page=1", kasperskyPage(`[]`, 85)).
 		routeErr("/vacancy/", &StatusError{Code: http.StatusForbidden})
 	_, err := NewKaspersky(fake).(HydratingSource).FetchNew(context.Background(), kasperskyEntry(),

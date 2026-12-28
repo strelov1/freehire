@@ -37,15 +37,6 @@ func tbDetail(title, description, datePosted string) string {
 		`</script></head><body></body></html>`
 }
 
-func TestTalentbrewProvider(t *testing.T) {
-	if got := NewTalentbrew(nil).Provider(); got != "talentbrew" {
-		t.Errorf("Provider() = %q", got)
-	}
-	if _, ok := All(nil)["talentbrew"]; !ok {
-		t.Error("All() missing provider talentbrew")
-	}
-}
-
 func TestTalentbrewFetchListingThenDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/job/hamburg/cashier/61/100438924608", tbDetail("Cashier", "<p>Ring &rsquo;em up</p><iframe src=x></iframe>", "2026-11-03")).

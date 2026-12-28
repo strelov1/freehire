@@ -89,17 +89,8 @@ func (f *instahyreFake) GetHTML(_ context.Context, u string) (*html.Node, error)
 	return html.Parse(strings.NewReader(string(raw)))
 }
 
-func instahyreSearchFixture(t *testing.T) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/instahyre/search.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 func TestInstahyreFetchReadsNewPostingsFromTheirPages(t *testing.T) {
-	f := &instahyreFake{searches: map[string]string{"0": instahyreSearchFixture(t)}}
+	f := &instahyreFake{searches: map[string]string{"0": readFixture(t, "testdata/instahyre/search.json")}}
 	jobs, err := NewInstahyre(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "2"},
 		func(id string) bool { return id == "331759" })
 	if err != nil {
@@ -112,10 +103,7 @@ func TestInstahyreFetchReadsNewPostingsFromTheirPages(t *testing.T) {
 	if len(f.pages) != 2 {
 		t.Errorf("read %d pages, want 2: %v", len(f.pages), f.pages)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 2 || !byID["331759"].SeenRefresh {
 		t.Fatalf("jobs = %+v, want the stored posting refreshed and one hydrated", jobs)
 	}
@@ -141,14 +129,14 @@ func TestInstahyreFetchReadsNewPostingsFromTheirPages(t *testing.T) {
 }
 
 func TestInstahyreFailsWhenNoPageAnswers(t *testing.T) {
-	f := &instahyreFake{searches: map[string]string{"0": instahyreSearchFixture(t)}, pageErr: errors.New("challenge")}
+	f := &instahyreFake{searches: map[string]string{"0": readFixture(t, "testdata/instahyre/search.json")}, pageErr: errors.New("challenge")}
 	if _, err := NewInstahyre(f, f).Fetch(context.Background(), CompanyEntry{Board: "2"}); err == nil {
 		t.Fatal("a crawl whose every page failed reported success")
 	}
 }
 
 func TestInstahyreGateSkipsTheRead(t *testing.T) {
-	f := &instahyreFake{searches: map[string]string{"0": instahyreSearchFixture(t)}}
+	f := &instahyreFake{searches: map[string]string{"0": readFixture(t, "testdata/instahyre/search.json")}}
 	gate := DetailGate{Covered: func(cs []string) map[string]bool {
 		return map[string]bool{"Roku": true, "FourKites": true, "Kotak811": true}
 	}}

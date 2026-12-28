@@ -8,12 +8,6 @@ import (
 	"testing"
 )
 
-func TestSelfRecruitProvider(t *testing.T) {
-	if got := NewSelfRecruit(nil).Provider(); got != "selfrecruit" {
-		t.Errorf("Provider() = %q, want %q", got, "selfrecruit")
-	}
-}
-
 func TestSelfRecruitJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://dressup.selfrecruit.ge/a7cdcc00-1c9c-464c-8960-945af0c0e0a4":            "a7cdcc00-1c9c-464c-8960-945af0c0e0a4",
@@ -130,12 +124,6 @@ func TestSelfRecruitFetchFailsWholeBoardOnLaterPageError(t *testing.T) {
 	}
 }
 
-func TestSelfRecruitRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["selfrecruit"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include selfrecruit")
-	}
-}
-
 func TestSelfRecruitEmptyListingYieldsNoJobsNoError(t *testing.T) {
 	fake := (&routedHTTP{}).route("https://dressup.selfrecruit.ge/vacancies/0", selfrecruitEmptyListingHTML)
 	jobs, err := NewSelfRecruit(fake).Fetch(context.Background(), CompanyEntry{Board: "dressup"})
@@ -197,18 +185,5 @@ func TestSelfRecruitMissingMarkupIsMarkedUnreadable(t *testing.T) {
 	markers := unreadableMarkers(jobs)
 	if len(markers) != 1 || markers[0].ExternalID != id {
 		t.Fatalf("unreadable markers = %v, want one for the posting with no classed markup", markers)
-	}
-}
-
-func TestSelfRecruitRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["selfrecruit"]
-	if !ok {
-		t.Fatal("All() missing provider selfrecruit")
-	}
-	if s.Provider() != "selfrecruit" {
-		t.Errorf("All()[selfrecruit].Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "selfrecruit") {
-		t.Error("FilterableProviders() should include selfrecruit")
 	}
 }

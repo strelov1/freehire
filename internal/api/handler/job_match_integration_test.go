@@ -16,6 +16,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
@@ -27,11 +28,7 @@ func TestJobMatchEndpoint(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('matcher@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "matcher@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO user_profiles (user_id, specializations, skills)
 		 VALUES ($1, ARRAY['frontend'], ARRAY['react','typescript','gcp'])`, userID); err != nil {
@@ -114,11 +111,7 @@ func TestJobMatchEndpoint(t *testing.T) {
 	})
 
 	t.Run("caller without a profile is 404", func(t *testing.T) {
-		var otherID int64
-		if err := pool.QueryRow(ctx,
-			`INSERT INTO users (email) VALUES ('noprofile@example.test') RETURNING id`).Scan(&otherID); err != nil {
-			t.Fatalf("seed user: %v", err)
-		}
+		otherID := testdb.User(t, pool, "noprofile@example.test")
 		otherToken, err := iss.Issue(otherID, testTokenVersion)
 		if err != nil {
 			t.Fatalf("issue token: %v", err)

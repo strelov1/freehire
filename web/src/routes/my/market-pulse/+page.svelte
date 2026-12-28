@@ -123,71 +123,67 @@
 </svelte:head>
 
 <!-- The account shell (my/+layout) owns the container, auth gate, and noindex. -->
-{#if !isAuthenticated()}
-  <p class="py-12 text-center text-sm text-muted-foreground">{s.signedOut}</p>
-{:else}
-  <div class="mb-4 flex flex-col gap-1 lg:mb-6">
-    <AccountPageHeading>{s.title}</AccountPageHeading>
-    <p class="text-sm text-muted-foreground max-lg:sr-only">
-      {s.subtitle}
-    </p>
-  </div>
+<div class="mb-4 flex flex-col gap-1 lg:mb-6">
+  <AccountPageHeading>{s.title}</AccountPageHeading>
+  <p class="text-sm text-muted-foreground max-lg:sr-only">
+    {s.subtitle}
+  </p>
+</div>
 
-  <div class="flex gap-6">
-    <main class="flex min-w-0 flex-1 flex-col gap-6">
-      <TabStrip tabs={TABS} active={tab} onSelect={(id) => (tab = id)} label={s.tabStripLabel} panelId={PANEL_ID} />
+<div class="flex gap-6">
+  <main class="flex min-w-0 flex-1 flex-col gap-6">
+    <TabStrip tabs={TABS} active={tab} onSelect={(id) => (tab = id)} label={s.tabStripLabel} panelId={PANEL_ID} />
 
-      <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabStripId(PANEL_ID, tab)} class="flex flex-col gap-6">
-        {#if tab === 'trend'}
-          <MarketPulseView />
-        {:else if !profileStore.loaded}
-          <States state="loading" />
-        {:else if profile === null}
-          <div class="flex flex-col items-center gap-3 py-12 text-center">
-            <p class="text-sm font-medium text-foreground">{s.profileCta.title}</p>
-            <p class="max-w-sm text-sm text-muted-foreground">
-              {s.profileCta.body}
-            </p>
-            <Button variant="primary" href={resolve('/my/profile')}>{s.profileCta.button}</Button>
-          </div>
-        {:else if loadError}
-          <States state="error" message={s.loadError} />
-        {:else if verdict === null}
-          <States state="loading" />
-        {:else}
-          <VerdictView {verdict} {gapHref} onAdd={addSkill} />
-        {/if}
-      </div>
-    </main>
-
-    <!-- Filters refine the Coverage comparison only, so the summary sidebar shows on
-         that tab alone — to the right of the content, clear of the account nav sidebar. -->
-    {#if filters && tab === 'coverage'}
-      <aside class="hidden w-72 shrink-0 md:block">
-        <div class="sticky top-6 flex max-h-[calc(100vh-5rem)] flex-col gap-4 overflow-y-auto">
-          <div class="rounded-xl border border-border bg-card p-4">
-            <FilterSummary
-              store={filters}
-              exclude={excludeFacets}
-              onOpen={() => (modalOpen = true)}
-              description={s.filterDescription}
-            />
-          </div>
+    <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabStripId(PANEL_ID, tab)} class="flex flex-col gap-6">
+      {#if tab === 'trend'}
+        <MarketPulseView />
+      {:else if !profileStore.loaded}
+        <States state="loading" />
+      {:else if profile === null}
+        <div class="flex flex-col items-center gap-3 py-12 text-center">
+          <p class="text-sm font-medium text-foreground">{s.profileCta.title}</p>
+          <p class="max-w-sm text-sm text-muted-foreground">
+            {s.profileCta.body}
+          </p>
+          <Button variant="primary" href={resolve('/my/profile')}>{s.profileCta.button}</Button>
         </div>
-      </aside>
-    {/if}
-  </div>
+      {:else if loadError}
+        <States state="error" message={s.loadError} />
+      {:else if verdict === null}
+        <States state="loading" />
+      {:else}
+        <VerdictView {verdict} {gapHref} onAdd={addSkill} />
+      {/if}
+    </div>
+  </main>
 
+  <!-- Filters refine the Coverage comparison only, so the summary sidebar shows on
+       that tab alone — to the right of the content, clear of the account nav sidebar. -->
   {#if filters && tab === 'coverage'}
-    <FilterEdgeTab active={filters.active} onclick={() => (modalOpen = true)} side="right" class="top-[5.5rem]" />
-    <FilterModal
-      store={filters}
-      {counts}
-      exclude={excludeFacets}
-      savedSearches
-      open={modalOpen}
-      onClose={() => (modalOpen = false)}
-      {previewCount}
-    />
+    <aside class="hidden w-72 shrink-0 md:block">
+      <div class="sticky top-6 flex max-h-[calc(100vh-5rem)] flex-col gap-4 overflow-y-auto">
+        <div class="rounded-xl border border-border bg-card p-4">
+          <FilterSummary
+            store={filters}
+            exclude={excludeFacets}
+            onOpen={() => (modalOpen = true)}
+            description={s.filterDescription}
+          />
+        </div>
+      </div>
+    </aside>
   {/if}
+</div>
+
+{#if filters && tab === 'coverage'}
+  <FilterEdgeTab active={filters.active} onclick={() => (modalOpen = true)} side="right" class="top-[5.5rem]" />
+  <FilterModal
+    store={filters}
+    {counts}
+    exclude={excludeFacets}
+    savedSearches
+    open={modalOpen}
+    onClose={() => (modalOpen = false)}
+    {previewCount}
+  />
 {/if}

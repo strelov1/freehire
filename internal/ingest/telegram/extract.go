@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/job"
 	"github.com/strelov1/freehire/internal/job/jobderive"
 )
@@ -185,8 +186,12 @@ func (r ExtractRunner) draftJobs(post PendingPost, jobs []ExtractedJob) (built [
 		// workMode is empty: a post carries no structured signal, so the location parser
 		// decides. The Telegram post's own timestamp is the posting's source posted time.
 		posted := post.PostedAt
+		// Stored descriptions are HTML across all sources (the SPA renders them directly). The
+		// extraction prompt asks for bullets, numbered lists and paragraphs on separate lines, the
+		// plain-text shape PlainTextToHTML rebuilds, entity-escaped so post content can never
+		// inject markup.
 		one, err := newTelegramJob("telegram", externalID, jobURL,
-			j.Title, j.Company, j.Location, j.Remote, TextToHTML(j.Description), "", &posted)
+			j.Title, j.Company, j.Location, j.Remote, sources.PlainTextToHTML(j.Description), "", &posted)
 		if err != nil {
 			log.Printf("telegram: skipping job %s: %v", externalID, err)
 			skipped++

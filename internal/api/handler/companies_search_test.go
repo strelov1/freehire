@@ -32,19 +32,6 @@ func companyApp(cs companySearcher) *fiber.App {
 	return app
 }
 
-// hasCompanyGroup reports whether the AND-of-ORs filter contains a group holding
-// the given fragment.
-func hasCompanyGroup(gs [][]string, fragment string) bool {
-	for _, g := range gs {
-		for _, f := range g {
-			if f == fragment {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func TestListCompanies_QueryRoutesToMeiliPreservingRankOrder(t *testing.T) {
 	// The handler relays Meilisearch's relevance ranking verbatim — the exact-name
 	// match "arb" leads even though higher-volume substring matches follow.
@@ -100,7 +87,7 @@ func TestListCompanies_FacetsBuildMeiliFilterAndRoute(t *testing.T) {
 	if !ok {
 		t.Fatalf("filter = %T, want [][]string", fake.got.Filter)
 	}
-	if !hasCompanyGroup(gs, `regions = "europe"`) || !hasCompanyGroup(gs, `company_types = "startup"`) {
+	if !filterHas(gs, `regions = "europe"`) || !filterHas(gs, `company_types = "startup"`) {
 		t.Errorf("filter %v missing expected facet groups", gs)
 	}
 }

@@ -13,13 +13,12 @@ import (
 	"github.com/strelov1/freehire/internal/engage/mailtpl"
 	"github.com/strelov1/freehire/internal/engage/notify"
 	"github.com/strelov1/freehire/internal/engage/telegramnotify"
-	"github.com/strelov1/freehire/internal/job/outboundurl"
 )
 
 // TelegramNotifier delivers an account's due reminders as one Telegram HTML
 // message. Links point at on-platform job pages, never a login-gated source URL.
 // The send itself is the shared batchnotify.Telegram; this package owns only the
-// copy. A 403 is translated to ErrRecipientGone so the runner unlinks the chat
+// copy. A 403 is translated to notify.ErrRecipientGone so the runner unlinks the chat
 // instead of retrying; the digest and nudge notifiers do the same.
 type TelegramNotifier = batchnotify.Telegram[ReminderMessage]
 
@@ -75,13 +74,13 @@ func (n telegramCopy) render(ms []ReminderMessage) string {
 func (n telegramCopy) renderOne(m ReminderMessage) string {
 	return fmt.Sprintf(
 		"⏰ Reminder: you saved <b>%s</b> at <b>%s</b>.\nStill interested? <a href=\"%s\">Open the job →</a>",
-		html.EscapeString(m.JobTitle), html.EscapeString(m.Company), n.jobURL(m))
+		html.EscapeString(m.JobTitle), html.EscapeString(m.Company), telegramnotify.ApplyURL(n.jobBaseURL, m.Slug, m.StaysOnSite))
 }
 
 // jobLine renders one saved job as a bullet linking to its freehire page.
 func (n telegramCopy) jobLine(m ReminderMessage) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "• <a href=%q>%s</a>", n.jobURL(m), html.EscapeString(m.JobTitle))
+	fmt.Fprintf(&b, "• <a href=%q>%s</a>", telegramnotify.ApplyURL(n.jobBaseURL, m.Slug, m.StaysOnSite), html.EscapeString(m.JobTitle))
 	if m.Company != "" {
 		fmt.Fprintf(&b, " — %s", html.EscapeString(m.Company))
 	}
@@ -100,16 +99,6 @@ func (n telegramCopy) moreLine(more int) string {
 
 // savedURL is the saved-jobs list, for jobs the batch could not itemize.
 func (n telegramCopy) savedURL() string { return n.jobBaseURL + "/my/activity" }
-
-// jobURL is the job's click redirect to the employer, counted as a telegram click. A job that
-// has no employer destination (direct-apply or private) keeps its page, tagged with a telegram
-// UTM source. Slugs are our own normalized values, so the URL needs no escaping.
-func (n telegramCopy) jobURL(m ReminderMessage) string {
-	if !m.StaysOnSite {
-		return outboundurl.ApplyURL(m.Slug, outboundurl.SrcTelegram)
-	}
-	return n.jobBaseURL + "/jobs/" + m.Slug + "?utm_source=telegram-bot"
-}
 
 // EmailNotifier delivers an account's due reminders as one email. Links stay
 // on-platform. The send itself is the shared batchnotify.Email; this package owns
@@ -174,7 +163,7 @@ func (n emailCopy) render(ms []ReminderMessage, unsubscribe string) (subject, ht
 
 // renderOne is the single-reminder mail, kept as it was before grouping.
 func (n emailCopy) renderOne(m ReminderMessage, unsubscribe string) (subject, htmlBody, textBody string, err error) {
-	url := n.jobURL(m)
+	url := emailnotify.JobURL(n.jobBaseURL, m.Slug, m.StaysOnSite)
 	var content bytes.Buffer
 	if err = oneTemplate.Execute(&content, mailtpl.NewJob(m.JobTitle, m.Company, "", url)); err != nil {
 		return "", "", "", err
@@ -198,7 +187,7 @@ func (n emailCopy) renderBatch(ms []ReminderMessage, unsubscribe string) (subjec
 	shown, more := notify.Listed(ms)
 	rows := make([]mailtpl.Job, 0, len(shown))
 	for _, m := range shown {
-		rows = append(rows, mailtpl.NewJob(m.JobTitle, m.Company, "", n.jobURL(m)))
+		rows = append(rows, mailtpl.NewJob(m.JobTitle, m.Company, "", emailnotify.JobURL(n.jobBaseURL, m.Slug, m.StaysOnSite)))
 	}
 	reason := "You saved these jobs and haven’t applied yet."
 
@@ -237,20 +226,10 @@ func (n emailCopy) renderBatchText(shown []ReminderMessage, more int, reason str
 		if m.Company != "" {
 			b.WriteString(" — " + m.Company)
 		}
-		b.WriteString("\n  " + n.jobURL(m) + "\n")
+		b.WriteString("\n  " + emailnotify.JobURL(n.jobBaseURL, m.Slug, m.StaysOnSite) + "\n")
 	}
 	if more > 0 {
 		fmt.Fprintf(&b, "\n+ %d more at %s\n", more, n.savedURL())
 	}
 	return b.String()
-}
-
-// jobURL is the job's click redirect to the employer, counted as an email click. A job that
-// has no employer destination (direct-apply or private) keeps its page, tagged with an email
-// UTM source.
-func (n emailCopy) jobURL(m ReminderMessage) string {
-	if !m.StaysOnSite {
-		return outboundurl.ApplyURL(m.Slug, outboundurl.SrcEmail)
-	}
-	return n.jobBaseURL + "/jobs/" + m.Slug + "?utm_source=email&utm_medium=email"
 }

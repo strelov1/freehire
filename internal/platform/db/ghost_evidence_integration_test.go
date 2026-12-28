@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // connectGmail gives a user a connected Gmail mailbox.
@@ -50,9 +52,9 @@ func TestListGhostApplicationEvidence_RequiresAConnectedMailbox(t *testing.T) {
 	ctx := context.Background()
 
 	jid := insertJob(t, pool, "ghost-mailbox-gate")
-	noMail := seedAPIKeyUser(t, pool, "nomail@example.test")
-	withGmail := seedAPIKeyUser(t, pool, "gmail@example.test")
-	withHosted := seedAPIKeyUser(t, pool, "hosted@example.test")
+	noMail := testdb.VerifiedUser(t, pool, "nomail@example.test")
+	withGmail := testdb.VerifiedUser(t, pool, "gmail@example.test")
+	withHosted := testdb.VerifiedUser(t, pool, "hosted@example.test")
 
 	applyTo(t, q, noMail, jid)
 	applyTo(t, q, withGmail, jid)
@@ -88,7 +90,7 @@ func TestListGhostApplicationEvidence_ExcludesAReconsentingConnection(t *testing
 	ctx := context.Background()
 
 	jid := insertJob(t, pool, "ghost-reconsent")
-	uid := seedAPIKeyUser(t, pool, "reconsent@example.test")
+	uid := testdb.VerifiedUser(t, pool, "reconsent@example.test")
 	applyTo(t, q, uid, jid)
 
 	if _, err := pool.Exec(ctx,
@@ -113,7 +115,7 @@ func TestListGhostApplicationEvidence_IgnoresNonApplications(t *testing.T) {
 	ctx := context.Background()
 
 	jid := insertJob(t, pool, "ghost-saved-only")
-	uid := seedAPIKeyUser(t, pool, "savedonly@example.test")
+	uid := testdb.VerifiedUser(t, pool, "savedonly@example.test")
 	connectGmail(t, pool, uid)
 	if _, err := q.SaveJob(ctx, SaveJobParams{UserID: uid, JobID: jid}); err != nil {
 		t.Fatalf("SaveJob: %v", err)
@@ -134,8 +136,8 @@ func TestListGhostReportEvidence_ExcludesRetracted(t *testing.T) {
 	ctx := context.Background()
 
 	jid := insertJob(t, pool, "ghost-report-retracted")
-	live := seedAPIKeyUser(t, pool, "livereport@example.test")
-	gone := seedAPIKeyUser(t, pool, "gonereport@example.test")
+	live := testdb.VerifiedUser(t, pool, "livereport@example.test")
+	gone := testdb.VerifiedUser(t, pool, "gonereport@example.test")
 
 	for _, uid := range []int64{live, gone} {
 		if _, err := pool.Exec(ctx,
@@ -165,7 +167,7 @@ func TestGhostReports_OneReportPerPersonPerJob(t *testing.T) {
 	ctx := context.Background()
 
 	jid := insertJob(t, pool, "ghost-report-unique")
-	uid := seedAPIKeyUser(t, pool, "dupreport@example.test")
+	uid := testdb.VerifiedUser(t, pool, "dupreport@example.test")
 
 	insert := func() error {
 		_, err := pool.Exec(ctx,

@@ -2,6 +2,7 @@ package resume
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -136,27 +137,15 @@ func TestStore_DeleteClearsGeography(t *testing.T) {
 func assertGeo(t *testing.T, repo *fakeRepo, userID int64, countries, regions, cities []string) {
 	t.Helper()
 	got := repo.geo[userID]
-	if !equalStrings(got.Countries, countries) {
+	if !slices.Equal(got.Countries, countries) {
 		t.Errorf("countries = %v, want %v", got.Countries, countries)
 	}
-	if !equalStrings(got.Regions, regions) {
+	if !slices.Equal(got.Regions, regions) {
 		t.Errorf("regions = %v, want %v", got.Regions, regions)
 	}
-	if !equalStrings(got.Cities, cities) {
+	if !slices.Equal(got.Cities, cities) {
 		t.Errorf("cities = %v, want %v", got.Cities, cities)
 	}
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // Geography is served under the SAME staleness rule as the structure it was derived

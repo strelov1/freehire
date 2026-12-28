@@ -17,7 +17,9 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
+	"github.com/strelov1/freehire/internal/engage/jobremoval"
 	"github.com/strelov1/freehire/internal/engage/report"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -32,14 +34,8 @@ func TestReportsEndToEnd(t *testing.T) {
 		`INSERT INTO users (email, role) VALUES ('mod@example.test', 'moderator') RETURNING id`).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u1@example.test') RETURNING id`).Scan(&user1ID); err != nil {
-		t.Fatalf("seed user1: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u2@example.test') RETURNING id`).Scan(&user2ID); err != nil {
-		t.Fatalf("seed user2: %v", err)
-	}
+	user1ID = testdb.User(t, pool, "u1@example.test")
+	user2ID = testdb.User(t, pool, "u2@example.test")
 
 	const slug1, slug2 = "go-dev-acme-aaaa1111", "fe-dev-beta-bbbb2222"
 	var job1ID, job2ID int64
@@ -59,12 +55,9 @@ func TestReportsEndToEnd(t *testing.T) {
 	user1Cookie, _ := iss.Issue(user1ID, testTokenVersion)
 	user2Cookie, _ := iss.Issue(user2ID, testTokenVersion)
 	queries := db.New(pool)
-	reportRepo := report.NewQueriesRepository(queries)
 	notifier := &recordingNotifier{}
-	h := &reportHandlers{
-		report:  report.New(reportRepo, reportRepo).WithNotifier(notifier),
-		queries: queries,
-	}
+	h := newReportHandlers(queries, jobremoval.New(queries, nil))
+	h.report.WithNotifier(notifier)
 
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	keyAuth := auth.RequireAuthOrKey(iss, testVersions, apiKeys{queries})
@@ -96,6 +89,27 @@ func TestReportsEndToEnd(t *testing.T) {
 			t.Fatalf("decode: %v", err)
 		}
 		return out.Data.ID
+	}
+
+	closedReason := func(t *testing.T, slug string) string {
+		t.Helper()
+		var reason string
+		if err := pool.QueryRow(ctx, "SELECT closed_reason FROM jobs WHERE public_slug = $1 AND closed_at IS NOT NULL", slug).Scan(&reason); err != nil {
+			t.Fatalf("%s is not closed: %v", slug, err)
+		}
+		return reason
+	}
+
+	resolve := func(t *testing.T, id int64, body string) {
+		t.Helper()
+		resp, err := app.Test(req(fiber.MethodPost, "/api/v1/reports/"+itoa(id)+"/resolve", modCookie, body))
+		if err != nil {
+			t.Fatalf("resolve: %v", err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != fiber.StatusOK {
+			t.Fatalf("resolve status = %d, want 200", resp.StatusCode)
+		}
 	}
 
 	const goodReport = `{"reason":"fraud","details":"asks for an upfront payment","contact_telegram":"@reporter"}`
@@ -252,9 +266,9 @@ func TestReportsEndToEnd(t *testing.T) {
 		}
 	})
 
-	t.Run("moderator resolves with close: the job is soft-closed (200)", func(t *testing.T) {
+	t.Run("moderator removes a scam for good (200)", func(t *testing.T) {
 		resp, err := app.Test(req(fiber.MethodPost, "/api/v1/reports/"+itoa(report1ID)+"/resolve", modCookie,
-			`{"close_job":true,"note":"Confirmed — the listing is gone","notify_reporter":true}`))
+			`{"remove_job":true,"note":"Confirmed — the listing is gone","notify_reporter":true}`))
 		if err != nil {
 			t.Fatalf("resolve: %v", err)
 		}
@@ -271,12 +285,8 @@ func TestReportsEndToEnd(t *testing.T) {
 		if status != "resolved" || reviewedBy != modID {
 			t.Errorf("report status/reviewer = %q/%d, want resolved/%d", status, reviewedBy, modID)
 		}
-		var closed *time.Time
-		if err := pool.QueryRow(ctx, "SELECT closed_at FROM jobs WHERE id = $1", job1ID).Scan(&closed); err != nil {
-			t.Fatalf("read job: %v", err)
-		}
-		if closed == nil {
-			t.Error("job1 should be soft-closed after resolve-with-close")
+		if got := closedReason(t, slug1); got != "employer_deleted" {
+			t.Errorf("job1 closed_reason = %q, want it removed for good", got)
 		}
 		var note string
 		if err := pool.QueryRow(ctx, "SELECT review_reason FROM job_reports WHERE id = $1", report1ID).Scan(&note); err != nil {
@@ -288,8 +298,50 @@ func TestReportsEndToEnd(t *testing.T) {
 		if len(notifier.sent) != 1 {
 			t.Fatalf("notices sent = %d, want 1", len(notifier.sent))
 		}
-		if d := notifier.sent[0]; d.Email != "u1@example.test" || !d.JobClosed || d.Outcome != report.OutcomeResolved {
-			t.Errorf("notice = %+v, want a resolved/closed notice to u1", d)
+		if d := notifier.sent[0]; d.Email != "u1@example.test" || !d.JobClosed || d.Outcome != report.OutcomeResolved || d.JobSlug != "" {
+			t.Errorf("notice = %+v, want a resolved/closed notice to u1 with no page to link to", d)
+		}
+	})
+
+	t.Run("a second report on the removed job has no page to link to", func(t *testing.T) {
+		pending, err := queries.ListPendingReports(ctx)
+		if err != nil {
+			t.Fatalf("queue: %v", err)
+		}
+		var second int64
+		for _, r := range pending {
+			if r.JobID == job1ID {
+				second = r.ID
+				if r.JobSlug != "" || r.JobTitle != "Go Dev" {
+					t.Errorf("queue row = slug %q title %q, want the title without a link", r.JobSlug, r.JobTitle)
+				}
+			}
+		}
+		// Only closing the job over it does not bring the page back, and the notice has no link.
+		resolve(t, second, `{"close_job":true,"notify_reporter":true}`)
+		if got := closedReason(t, slug1); got != "employer_deleted" {
+			t.Errorf("closed_reason = %q, want the removal kept", got)
+		}
+		if d := notifier.sent[len(notifier.sent)-1]; d.Email != "u2@example.test" || d.JobSlug != "" {
+			t.Errorf("notice = %+v, want one to u2 without a link", d)
+		}
+	})
+
+	t.Run("moderator only closes a job reported as fraud: its page stays", func(t *testing.T) {
+		const slug = "expired-dev-gamma-ffff6666"
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO jobs (source, external_id, url, title, public_slug)
+			 VALUES ('test', 'report-expired', 'http://example.test/4', 'Expired Dev', $1)`, slug); err != nil {
+			t.Fatalf("seed job: %v", err)
+		}
+		resp, err := app.Test(req(fiber.MethodPost, "/api/v1/jobs/"+slug+"/reports", user1Cookie, `{"reason":"fraud","details":""}`))
+		if err != nil {
+			t.Fatalf("file: %v", err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		resolve(t, decodeID(t, resp), `{"close_job":true}`)
+		if got := closedReason(t, slug); got != "moderated" {
+			t.Errorf("closed_reason = %q, want moderated", got)
 		}
 	})
 

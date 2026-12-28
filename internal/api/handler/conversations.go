@@ -184,7 +184,13 @@ func (h *conversationHandlers) ListConversationMessages(ctx context.Context, par
 		return nil, err
 	}
 	query := contractQuery(ctx)
-	msgs, err := h.msg.Messages(ctx, userID, id, int64(queryIntOr(query, "after", 0)), queryIntOr(query, "limit", 0))
+	// The limit is a documented list's: read by pageLimit, which parses at 32 bits, so the
+	// int32 at the bind is in range. `after` is a bigint message id and stays on queryIntOr.
+	limit, err := pageLimit(query.Get("limit"), messaging.DefaultMessagesLimit, messaging.MaxMessagesLimit)
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := h.msg.Messages(ctx, userID, id, int64(queryIntOr(query, "after", 0)), limit)
 	if err != nil {
 		return nil, messagingError(err)
 	}
@@ -240,11 +246,7 @@ func (h *conversationHandlers) ListConversationReports(ctx context.Context, _ ap
 			ID: r.ID, ConversationID: r.ConversationID, Kind: apigen.ConversationReportKind(r.Kind), Reason: apigen.ConversationReportReason(r.Reason), Note: r.Note,
 			CreatedAt: r.CreatedAt, Reporter: r.Reporter, Reported: r.Reported, Messages: msgs,
 		}
-		if r.ResolvedAt != nil {
-			out[i].ResolvedAt.SetTo(*r.ResolvedAt)
-		} else {
-			out[i].ResolvedAt.SetToNull()
-		}
+		out[i].ResolvedAt = nilDateTime(r.ResolvedAt)
 	}
 	return &apigen.ConversationReportsPage{Data: out, Meta: apigen.ConversationReportsMeta{Limit: int64(limit), Offset: int64(offset)}}, nil
 }

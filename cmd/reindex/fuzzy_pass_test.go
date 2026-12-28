@@ -64,7 +64,8 @@ func TestCollapseFuzzyForCompany_ReportsEveryConsideredRowAlongsideTheMerge(t *t
 	if _, err := collapseFuzzyDuplicatesForCompany(context.Background(), f, "acme"); err != nil {
 		t.Fatalf("collapse: %v", err)
 	}
-	if got := sortedIDs(f.got.Candidates); !slices.Equal(got, []int64{1, 2}) {
+	// The judged set is built by iterating a map, so its order is not stable across runs.
+	if got := slices.Sorted(slices.Values(f.got.Candidates)); !slices.Equal(got, []int64{1, 2}) {
 		t.Errorf("candidates = %v, want both rows [1 2]", got)
 	}
 	if !slices.Equal(f.got.Ids, []int64{2}) || !slices.Equal(f.got.Canons, []int64{1}) {
@@ -89,7 +90,7 @@ func TestCollapseFuzzyForCompany_DivergedPostingsAreConsideredAndUnassigned(t *t
 		t.Fatalf("marker write called %d times, want 1 — a run that merges nothing must still "+
 			"report its verdict, or a stale marker is never released", f.calls)
 	}
-	if got := sortedIDs(f.got.Candidates); !slices.Equal(got, []int64{1, 2}) {
+	if got := slices.Sorted(slices.Values(f.got.Candidates)); !slices.Equal(got, []int64{1, 2}) {
 		t.Errorf("candidates = %v, want both rows [1 2]", got)
 	}
 	if len(f.got.Ids) != 0 {

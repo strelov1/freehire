@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -96,38 +95,11 @@ func (s cvbankas) FetchNew(ctx context.Context, _ CompanyEntry, seen func(extern
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []cvbankasRow
-	deferred := 0
-	for _, r := range rows {
-		if seen(r.id) {
-			jobs = append(jobs, Job{ExternalID: r.id, URL: r.url, SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, r)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, cvbankasDetailWorkers, func(r cvbankasRow) (Job, bool) {
-		job, ok, err := s.detail(ctx, r)
-		if err != nil {
-			log.Printf("cvbankas: posting %s failed; deferring: %v", r.id, err)
-			return unreadableDetail(r.id, r.url, r.company), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet.
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("cvbankas: requested %d posting pages and none answered", len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("cvbankas: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "cvbankas", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: cvbankasDetailWorkers, MarkUnreadable: true}, rows, seen, DetailGate{}, nil,
+		func(r cvbankasRow) Job { return Job{ExternalID: r.id, URL: r.url, Company: r.company} },
+		func(r cvbankasRow) any { return r.id },
+		s.detail)
 }
 
 // list walks /?page=N until a page names nothing new. The site answers a page past the end with a

@@ -73,21 +73,6 @@ func sameField(a, b Field) bool {
 	return true
 }
 
-// A control the platform describes with a word this package does not recognize must still
-// be captured: the field is real and a candidate has to answer it. The project's
-// dictionaries never guess, so the normalized type stays empty and the platform's own word
-// is what survives.
-func TestUnrecognizedControlKeepsItsPlatformType(t *testing.T) {
-	f := Field{ID: "q1", Label: "Record a short video", RawType: "video"}
-
-	if f.Type != "" {
-		t.Errorf("normalized type = %q, want empty for an unrecognized control", f.Type)
-	}
-	if f.RawType != "video" {
-		t.Errorf("raw type = %q, want the platform's own word preserved", f.RawType)
-	}
-}
-
 // A form carrying no answerable control is still a form — an employer who asks nothing but
 // a CV has told the candidate something worth knowing.
 func TestEmptyFormIsValidJSON(t *testing.T) {

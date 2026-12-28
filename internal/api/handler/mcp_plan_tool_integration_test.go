@@ -15,6 +15,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -28,10 +29,7 @@ func TestMCPGetPlan_AgreesWithThePlanEndpoint(t *testing.T) {
 	plans := plan.NewStore(queries, pool, plan.DefaultConfig())
 	h := &assistantHandlers{plans: plans, queries: queries}
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('mcp-plan@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "mcp-plan@example.test")
 	grantPro(t, pool, userID, time.Now().Add(72*time.Hour))
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO usage_daily (user_id, feature, day, used) VALUES ($1, 'auto-apply', CURRENT_DATE, 2)`, userID); err != nil {

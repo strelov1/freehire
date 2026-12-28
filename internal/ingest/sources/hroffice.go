@@ -28,17 +28,11 @@ import (
 // tell from a real server error, so it stays an ordinary failure and the chronic-board close
 // retires such a board.
 type hroffice struct {
-	http hrofficeGetter
-}
-
-// hrofficeGetter is the transport the adapter needs: the listing as JSON, each page as HTML.
-type hrofficeGetter interface {
-	JSONGetter
-	HTMLGetter
+	http HTMLJSONGetter
 }
 
 // NewHROffice builds the HR Office adapter over the given HTTP client.
-func NewHROffice(c hrofficeGetter) Source { return hroffice{http: c} }
+func NewHROffice(c HTMLJSONGetter) Source { return hroffice{http: c} }
 
 func (hroffice) Provider() string { return "hroffice" }
 

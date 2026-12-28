@@ -15,18 +15,12 @@ import (
 // the description comes from a per-job detail fetch (bounded-concurrency), like the other
 // HTML detail adapters (successfactors, radancy).
 
-// wpyoastHTTP is the transport wpyoast needs: an XML sitemap plus HTML detail pages.
-type wpyoastHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type wpyoast struct {
-	http wpyoastHTTP
+	http sitemapBoardHTTP
 }
 
 // NewWPYoast builds the WP/Yoast adapter over the given HTTP client.
-func NewWPYoast(c wpyoastHTTP) Source { return wpyoast{http: c} }
+func NewWPYoast(c sitemapBoardHTTP) Source { return wpyoast{http: c} }
 
 func (wpyoast) Provider() string { return "wpyoast" }
 

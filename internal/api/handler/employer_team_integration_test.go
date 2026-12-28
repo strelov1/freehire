@@ -19,6 +19,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
 	"github.com/strelov1/freehire/internal/identity/accounts"
@@ -43,10 +44,7 @@ func TestEmployerTeamEndToEnd(t *testing.T) {
 
 	seed := func(email string) int64 {
 		t.Helper()
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatalf("seed %s: %v", email, err)
-		}
+		id := testdb.VerifiedUser(t, pool, email)
 		return id
 	}
 	holderID, colleagueID, candidateID := seed("hr@acme.test"), seed("dev@acme.test"), seed("c@example.test")

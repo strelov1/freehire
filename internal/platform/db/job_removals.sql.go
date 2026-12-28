@@ -9,6 +9,33 @@ import (
 	"context"
 )
 
+const removeJob = `-- name: RemoveJob :one
+WITH removed AS (
+    UPDATE jobs
+    SET closed_at     = COALESCE(closed_at, now()),
+        closed_reason = 'employer_deleted',
+        updated_at    = now()
+    WHERE jobs.id = $1
+      AND jobs.closed_reason <> 'employer_deleted'
+    RETURNING jobs.id
+), queued AS (
+    INSERT INTO search_delete_outbox (job_id)
+    SELECT id FROM removed
+    ON CONFLICT (job_id) DO NOTHING
+)
+SELECT jobs.public_slug FROM jobs WHERE jobs.id = $1
+`
+
+// Hides one posting for good the way RemoveJobPaid does, with no payment behind it: a moderator
+// found it is a scam (internal/engage/report). Returns the posting's slug, also when it was
+// already gone, so that repeating the call retries an edge purge that failed.
+func (q *Queries) RemoveJob(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, removeJob, id)
+	var public_slug string
+	err := row.Scan(&public_slug)
+	return public_slug, err
+}
+
 const removeJobPaid = `-- name: RemoveJobPaid :many
 WITH recorded AS (
     INSERT INTO job_removals (job_id, stripe_session_id, payment_intent_id, amount_cents, payer_email)

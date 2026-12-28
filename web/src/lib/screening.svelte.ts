@@ -13,6 +13,7 @@ import { api } from '#lib/api.js';
 import type { Answers } from '#lib/generated/contracts.js';
 import { serialQueue } from '#lib/serialQueue.js';
 import { UserResource } from '#lib/userResource.svelte.js';
+import { same } from '#lib/values.js';
 
 class ScreeningStore extends UserResource<Answers | null> {
   // Reassigned (never mutated in place) on every change, so $state.raw is enough.
@@ -43,22 +44,20 @@ class ScreeningStore extends UserResource<Answers | null> {
     this.#answers = row;
   }
 
-  /** Save part of the answers. The PUT answers with the whole stored record, so that
-   *  becomes the current copy with no re-read after it. A save belongs to whoever was
-   *  signed in when it was made, so a sign-out in between drops it, checked twice: before
-   *  sending (one still waiting in the queue would otherwise go out on the NEXT account's
-   *  cookie) and on the answer (one already sent must not refill the store). */
-  //
-  // `withdrawn` names answers to withdraw: leaving a field out of `patch` keeps it as
-  // stored. It is asked when the save is SENT, not when it is queued — an answer emptied
-  // while an earlier save that stores it is still on its way is not stored yet at queue
-  // time, and would be left behind.
-  save(patch: Partial<Answers>, withdrawn: () => (keyof Answers)[] = () => []): Promise<void> {
+  /** Save what `edit` makes of the stored answers, which another tab may have changed since
+   *  this one read them. The PUT answers with the whole stored record, so that becomes the
+   *  current copy with no re-read after it. A save belongs to whoever was signed in when it was
+   *  made, so a sign-out in between drops it, checked before each request (one still waiting in
+   *  the queue would otherwise go out on the NEXT account's cookie) and on the answer (one
+   *  already sent must not refill the store). */
+  save(edit: (stored: Answers) => Answers): Promise<void> {
     const generation = this.generation;
     return this.#queue(async () => {
       if (generation !== this.generation) return;
-      const cleared = withdrawn();
-      const answers = await api.updateScreeningAnswers(cleared.length > 0 ? { ...patch, clear: cleared } : patch);
+      // Not `load()`, which answers a failed read with the copy held here.
+      const stored = (await api.getScreeningAnswers()) ?? {};
+      if (generation !== this.generation) return;
+      const answers = await api.updateScreeningAnswers(changesBetween(stored, edit(stored)));
       if (generation !== this.generation) return;
       this.#answers = answers;
       this.markLoaded();
@@ -68,6 +67,19 @@ class ScreeningStore extends UserResource<Answers | null> {
   protected clearState() {
     this.#answers = null;
   }
+}
+
+/** What PUT /me/screening-answers needs to turn one record into the other. It keeps a field
+ *  left out of the body, so an answer that is gone is named, to be withdrawn. */
+function changesBetween(stored: Answers, next: Answers): Partial<Answers> & { clear?: (keyof Answers)[] } {
+  const fields = Object.keys({ ...stored, ...next }) as (keyof Answers)[];
+  const changed = fields.filter((field) => !same(stored[field], next[field]));
+  const withdrawn = changed.filter((field) => next[field] === undefined || same(next[field], []));
+  const given = changed.filter((field) => !withdrawn.includes(field));
+  return {
+    ...Object.fromEntries(given.map((field) => [field, next[field]])),
+    ...(withdrawn.length > 0 && { clear: withdrawn }),
+  };
 }
 
 export const screeningStore = new ScreeningStore();

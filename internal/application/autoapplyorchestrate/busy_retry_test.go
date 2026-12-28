@@ -3,6 +3,7 @@ package autoapplyorchestrate
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,16 +56,7 @@ func TestBusyResponse_KeepsTheBoardsOwnWords(t *testing.T) {
 	if !errors.Is(err, err) || err.Error() == "" {
 		t.Fatal("empty error")
 	}
-	if want := "busy with another run"; !contains(err.Error(), want) {
+	if want := "busy with another run"; !strings.Contains(err.Error(), want) {
 		t.Errorf("error = %q, want it to carry %q", err.Error(), want)
 	}
-}
-
-func contains(h, n string) bool {
-	for i := 0; i+len(n) <= len(h); i++ {
-		if h[i:i+len(n)] == n {
-			return true
-		}
-	}
-	return false
 }

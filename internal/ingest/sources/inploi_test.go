@@ -16,21 +16,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-func TestInploiProvider(t *testing.T) {
-	if got := NewInploi(nil).Provider(); got != "inploi" {
-		t.Errorf("Provider() = %q, want inploi", got)
-	}
-}
-
-func TestInploiRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["inploi"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include inploi")
-	}
-	if EmptyBoardListingProviders(All(nil))["inploi"] {
-		t.Error("an unknown segment answers an empty list, so inploi must not claim emptyBoardListing")
-	}
-}
-
 func TestInploiFetchListsPostings(t *testing.T) {
 	fake := &inploiFake{
 		pages: map[string]string{

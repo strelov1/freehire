@@ -214,14 +214,7 @@ func TestNames_PropagatesParserError(t *testing.T) {
 	}
 }
 
-func TestRecord_CarriesSourceMetadata(t *testing.T) {
-	r := Record{Name: "Acme Robotics Ltd", Meta: map[string]string{"route": "Skilled Worker"}}
-	if r.Meta["route"] != "Skilled Worker" {
-		t.Errorf("record metadata lost: %+v", r)
-	}
-}
-
-func TestRegisterSlug_StripsTrailingLegalSuffix(t *testing.T) {
+func TestRegisterName_StripsTrailingLegalSuffix(t *testing.T) {
 	cases := []struct{ in, want string }{
 		// normalize.Slug alone yields acme-robotics-limited, which never matches our
 		// acme-robotics — the whole reason this step exists.
@@ -247,13 +240,13 @@ func TestRegisterSlug_StripsTrailingLegalSuffix(t *testing.T) {
 		{"Deliveroo", "deliveroo"},
 	}
 	for _, tc := range cases {
-		if got := RegisterSlug(tc.in); got != tc.want {
-			t.Errorf("RegisterSlug(%q) = %q, want %q", tc.in, got, tc.want)
+		if got := normalize.CompanySlug(tc.in); got != tc.want {
+			t.Errorf("CompanySlug(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
 
-func TestRegisterSlug_StripsCo(t *testing.T) {
+func TestRegisterName_StripsCo(t *testing.T) {
 	// "Co" was once excluded on the theory that it collides with ordinary short words
 	// where Inc/Corp/LLC do not. The catalogue does not bear that out: all 297 companies
 	// whose slug ends in "-co" are "& Co." forms (Tiffany & Co., Levi Strauss & Co.,
@@ -263,37 +256,37 @@ func TestRegisterSlug_StripsCo(t *testing.T) {
 	// The test that matters is not whether a token looks dangerous but whether stripping
 	// it lands on a DIFFERENT existing employer. Measured on prod 2026-08-17 over the
 	// tokens this list added: of the 25 largest such merges, 25 are correct.
-	if got := RegisterSlug("Acme Robotics Co"); got != "acme-robotics" {
-		t.Errorf("RegisterSlug(Acme Robotics Co) = %q, want acme-robotics", got)
+	if got := normalize.CompanySlug("Acme Robotics Co"); got != "acme-robotics" {
+		t.Errorf("CompanySlug(Acme Robotics Co) = %q, want acme-robotics", got)
 	}
 }
 
-func TestRegisterSlug_OnlyStripsAtTheEnd(t *testing.T) {
+func TestRegisterName_OnlyStripsAtTheEnd(t *testing.T) {
 	// "Limited" leading the name is part of the name, not a legal form — even
 	// though the trailing "Inc" is now a recognised suffix and does strip.
-	if got := RegisterSlug("LIMITED BRANDS INC"); got != "limited-brands" {
-		t.Errorf("RegisterSlug(LIMITED BRANDS INC) = %q, want limited-brands", got)
+	if got := normalize.CompanySlug("LIMITED BRANDS INC"); got != "limited-brands" {
+		t.Errorf("CompanySlug(LIMITED BRANDS INC) = %q, want limited-brands", got)
 	}
-	if got := RegisterSlug("Limited Brands"); got != "limited-brands" {
-		t.Errorf("RegisterSlug(Limited Brands) = %q, want limited-brands", got)
+	if got := normalize.CompanySlug("Limited Brands"); got != "limited-brands" {
+		t.Errorf("CompanySlug(Limited Brands) = %q, want limited-brands", got)
 	}
 }
 
-func TestRegisterSlug_NeverReducesANameToNothing(t *testing.T) {
+func TestRegisterName_NeverReducesANameToNothing(t *testing.T) {
 	// A register row that is nothing but a legal form must not normalize to the empty
 	// slug — an empty slug would match nothing, but stripping to it hides a bad row.
 	for _, in := range []string{"Limited", "LTD", "B.V."} {
-		if got := RegisterSlug(in); got == "" {
-			t.Errorf("RegisterSlug(%q) stripped the whole name away", in)
+		if got := normalize.CompanySlug(in); got == "" {
+			t.Errorf("CompanySlug(%q) stripped the whole name away", in)
 		}
 	}
 }
 
-func TestRegisterSlug_StripsOnlyOneSuffix(t *testing.T) {
+func TestRegisterName_StripsOnlyOneSuffix(t *testing.T) {
 	// Chained forms are rare and ambiguous; strip one and stop rather than peel a
 	// name down to a fragment.
-	if got := RegisterSlug("Acme Holdings Ltd"); got != "acme-holdings" {
-		t.Errorf("RegisterSlug(Acme Holdings Ltd) = %q, want acme-holdings", got)
+	if got := normalize.CompanySlug("Acme Holdings Ltd"); got != "acme-holdings" {
+		t.Errorf("CompanySlug(Acme Holdings Ltd) = %q, want acme-holdings", got)
 	}
 }
 
@@ -315,13 +308,6 @@ func TestGate_DecidesWhenSet(t *testing.T) {
 	}
 	if c.Admits(Company{Slug: "acme"}, Record{Meta: map[string]string{"route": "Seasonal Worker"}}) != false {
 		t.Error("gate admitted a record it should reject")
-	}
-}
-
-func TestCompany_CarriesTheAttributesAGateNeeds(t *testing.T) {
-	co := Company{Slug: "acme", Countries: []string{"GB", "US"}, HQCountry: "GB"}
-	if co.Slug != "acme" || co.HQCountry != "GB" || len(co.Countries) != 2 {
-		t.Errorf("company shape lost detail: %+v", co)
 	}
 }
 

@@ -98,11 +98,6 @@ export function cvApi({ call, requestData, baseUrl }: Http) {
     return requestData<CvRecord>(`/api/v1/me/cvs/${encodeURIComponent(id)}/duplicate`, jsonBody('POST', {}));
   }
 
-  /** Bind a roy agent session to a CV so its workspace can re-open that exact session. */
-  async function setCvSession(id: string, sessionId: string): Promise<void> {
-    await call(`/api/v1/me/cvs/${id}/session`, jsonBody('PUT', { session_id: sessionId }));
-  }
-
   /** Fetch one CV with its full document. */
   async function getCv(id: string): Promise<CvRecord> {
     return requestData<CvRecord>(`/api/v1/me/cvs/${id}`);
@@ -254,7 +249,6 @@ export function cvApi({ call, requestData, baseUrl }: Http) {
     listBaseCvs,
     startBaseSession,
     duplicateCv,
-    setCvSession,
     getCv,
     getCoverLetter,
     getCoverLetterEvidence,

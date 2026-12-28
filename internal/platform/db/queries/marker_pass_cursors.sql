@@ -1,6 +1,8 @@
 -- name: GetMarkerPassCursor :one
 -- The last company a per-company marker pass finished (see migration 0211). No row is the
 -- same as '' — start from the top — and the caller treats pgx.ErrNoRows that way.
+-- A pass that follows time stores the RFC 3339 instant it covered up to instead of a company:
+-- cmd/reindex's search-time-crossings (migration 0241) and cmd/promote-copies.
 SELECT after_company
 FROM marker_pass_cursors
 WHERE pass = sqlc.arg(pass);

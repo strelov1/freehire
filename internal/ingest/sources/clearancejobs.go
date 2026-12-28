@@ -6,13 +6,10 @@ import (
 	"fmt"
 	stdhtml "html"
 	"io"
-	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -40,17 +37,11 @@ import (
 // page reads), and nothing below it is read or refreshed, which is also what lets the unseen sweep
 // close a posting once it expires.
 type clearancejobs struct {
-	http         clearancejobsHTTP
+	http         HTMLStreamGetter
 	limiter      waiter
 	maxNewPerRun int
 	retryBackoff time.Duration
 	now          func() time.Time
-}
-
-// clearancejobsHTTP is the transport the adapter needs: sitemaps as a raw stream, pages as HTML.
-type clearancejobsHTTP interface {
-	StreamGetter
-	HTMLGetter
 }
 
 const (
@@ -76,7 +67,7 @@ const (
 )
 
 // NewClearanceJobs builds the ClearanceJobs adapter over the given client.
-func NewClearanceJobs(c clearancejobsHTTP) Source {
+func NewClearanceJobs(c HTMLStreamGetter) Source {
 	return clearancejobs{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(clearancejobsRequestInterval), 1),
@@ -140,37 +131,11 @@ func (s clearancejobs) FetchNew(ctx context.Context, _ CompanyEntry, seen func(e
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []clearancejobsPosting
-	deferred := 0
-	for _, p := range live {
-		if seen(p.externalID()) {
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, clearancejobsDetailWorkers, func(p clearancejobsPosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("clearancejobs: posting %d failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.externalID(), p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("clearancejobs: requested %d posting pages and none answered", len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("clearancejobs: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "clearancejobs", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: clearancejobsDetailWorkers, MarkUnreadable: true}, live, seen, DetailGate{}, nil,
+		func(p clearancejobsPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p clearancejobsPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every posting sitemap the index names and returns their postings, oldest id first.
@@ -302,7 +267,7 @@ type clearancejobsLD struct {
 // posting; an error is the absence of an answer.
 func (s clearancejobs) read(ctx context.Context, p clearancejobsPosting) (clearancejobsLD, bool, error) {
 	var root *html.Node
-	err := retryWhile(ctx, clearancejobsRetries, s.retryBackoff, clearancejobsRefused, func() error {
+	err := retryWhile(ctx, clearancejobsRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -351,11 +316,6 @@ func (s clearancejobs) detail(ctx context.Context, p clearancejobsPosting) (Job,
 		return Job{}, false, errors.New("posting lacks a title, employer or description")
 	}
 	return job, true, nil
-}
-
-func clearancejobsRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // clearancejobsJob maps a posting's JobPosting to a Job. ok is false for one with no title,

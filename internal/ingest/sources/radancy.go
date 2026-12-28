@@ -13,18 +13,12 @@ import (
 // HTML carrying a schema.org JobPosting ld+json block, so the description comes from a per-job
 // detail fetch (bounded concurrency).
 
-// radancyHTTP is the transport radancy needs: an XML sitemap plus HTML detail pages.
-type radancyHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type radancy struct {
-	http radancyHTTP
+	http sitemapBoardHTTP
 }
 
 // NewRadancy builds the Radancy adapter over the given HTTP client.
-func NewRadancy(c radancyHTTP) Source { return radancy{http: c} }
+func NewRadancy(c sitemapBoardHTTP) Source { return radancy{http: c} }
 
 func (radancy) Provider() string { return "radancy" }
 

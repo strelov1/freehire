@@ -271,46 +271,6 @@
       ]
     },
     {
-      "id": "component.notice-dialog",
-      "type": "component",
-      "name": "NoticeDialog",
-      "description": "A Dialog preset for the replacement of window.alert(): title, optional description, one OK button. Purely informational — no busy/error handling like ConfirmDialog, since there is nothing to await.",
-      "source": {
-        "file": "../../src/notice-dialog.svelte"
-      },
-      "props": [
-        {
-          "name": "open",
-          "type": "boolean",
-          "bindable": true,
-          "default": false
-        },
-        {
-          "name": "title",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "description",
-          "type": "string"
-        },
-        {
-          "name": "confirmLabel",
-          "type": "string",
-          "default": "OK"
-        },
-        {
-          "name": "children",
-          "type": "Snippet"
-        }
-      ],
-      "stories": [
-        {
-          "file": "../../src/notice-dialog.stories.ts"
-        }
-      ]
-    },
-    {
       "id": "component.tabs",
       "type": "component",
       "name": "Tabs",

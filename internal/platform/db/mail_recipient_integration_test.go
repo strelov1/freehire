@@ -5,20 +5,7 @@ package db
 import (
 	"context"
 	"testing"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// insertVerifiedUser seeds an account optional mail may reach: mail_recipient reads ”
-// for an unverified address, which is what insertUser leaves.
-func insertVerifiedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	uid := insertUser(t, pool, email)
-	if _, err := pool.Exec(context.Background(), `UPDATE users SET email_verified = true WHERE id = $1`, uid); err != nil {
-		t.Fatalf("verify user: %v", err)
-	}
-	return uid
-}
 
 // mail_recipient (migration 0247) is the one rule every optional mail reads: an
 // unverified address or an account idle for 180 days gets ”, which each sender

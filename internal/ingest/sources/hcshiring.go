@@ -47,11 +47,6 @@ const (
 	hcsMaxPages = 500
 )
 
-// hcsBaseURL is the tenant's career-center origin.
-func hcsBaseURL(board string) string {
-	return "https://" + strings.ToLower(strings.TrimSpace(board)) + hcsApex
-}
-
 // hcsListPage is one page of the listing. Jobs is a pointer so a response without the array
 // (an error document) is told apart from an empty board.
 type hcsListPage struct {
@@ -102,7 +97,7 @@ func (s hcshiring) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // FetchNew is the hydrating crawl: it walks the whole listing, re-lists a posting the catalogue
 // already has as a liveness refresh, and fetches the body only for one it does not.
 func (s hcshiring) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
-	base := hcsBaseURL(e.Board)
+	base := "https://" + strings.ToLower(strings.TrimSpace(e.Board)) + hcsApex
 	rows, err := s.list(ctx, base)
 	if err != nil {
 		return nil, fmt.Errorf("hcshiring: board %s: %w", e.Board, err)

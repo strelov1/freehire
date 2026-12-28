@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // pgInt2 wraps a direction as a non-null pgtype.Int2 for UpsertJobVote's nullable
@@ -25,7 +27,7 @@ func TestJobVoteToggleFlipAndCounters(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "jobvote@example.test")
+	uid := testdb.VerifiedUser(t, pool, "jobvote@example.test")
 	jid := insertJob(t, pool, "vote-1")
 
 	// First up-vote: my_vote=1, counters up=1 down=0.
@@ -81,8 +83,8 @@ func TestJobVoteCountsDistinctUsers(t *testing.T) {
 	ctx := context.Background()
 
 	jid := insertJob(t, pool, "vote-multi")
-	u1 := seedAPIKeyUser(t, pool, "v1@example.test")
-	u2 := seedAPIKeyUser(t, pool, "v2@example.test")
+	u1 := testdb.VerifiedUser(t, pool, "v1@example.test")
+	u2 := testdb.VerifiedUser(t, pool, "v2@example.test")
 
 	_, _ = q.UpsertJobVote(ctx, UpsertJobVoteParams{UserID: u1, JobID: jid, Vote: pgInt2(1)})
 	_, _ = q.UpsertJobVote(ctx, UpsertJobVoteParams{UserID: u2, JobID: jid, Vote: pgInt2(-1)})
@@ -98,13 +100,13 @@ func TestCompanyVoteToggleAndCounters(t *testing.T) {
 	ctx := context.Background()
 
 	insertCompany(t, pool, "acme", "Acme Inc")
-	uid := seedAPIKeyUser(t, pool, "covote@example.test")
+	uid := testdb.VerifiedUser(t, pool, "covote@example.test")
 
-	if ok, err := q.CompanySlugExists(ctx, "acme"); err != nil || !ok {
-		t.Fatalf("CompanySlugExists acme: ok=%v err=%v", ok, err)
+	if ok, err := q.CompanyExists(ctx, "acme"); err != nil || !ok {
+		t.Fatalf("CompanyExists acme: ok=%v err=%v", ok, err)
 	}
-	if ok, _ := q.CompanySlugExists(ctx, "ghost"); ok {
-		t.Fatalf("CompanySlugExists ghost should be false")
+	if ok, _ := q.CompanyExists(ctx, "ghost"); ok {
+		t.Fatalf("CompanyExists ghost should be false")
 	}
 
 	// Up-vote.

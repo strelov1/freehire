@@ -11,15 +11,8 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
-	"github.com/strelov1/freehire/internal/platform/browser"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
-
-// stealthAllocatorOptions are this package's launch options. The flags live in
-// platform/browser so ingest and this package cannot drift apart on anti-bot fixes. They are
-// a measured pair, not a claim of undetectability.
-func stealthAllocatorOptions() []chromedp.ExecAllocatorOption {
-	return browser.LaunchOptions()
-}
 
 // pageLoadTimeout bounds one navigation+render before falling back to classifyTimeout.
 // Generous: an application form pulls in its own JS bundle and, on Greenhouse, a client-side
@@ -32,15 +25,9 @@ const pageLoadTimeout = 20 * time.Second
 // under load.
 const classifyTimeout = 10 * time.Second
 
-// newBrowser starts one browser process for one attempt. Callers must call the returned
+// newBrowserSession starts one browser process for one attempt. Callers must call the returned
 // cancel. Nothing is pooled across attempts, so no state (cookies, a half-filled form) leaks
-// into the next.
-func (c *Client) newBrowser(ctx context.Context) (context.Context, context.CancelFunc, error) {
-	return newBrowserSession(ctx, c.allocatorOpts)
-}
-
-// newBrowserSession is newBrowser's body, free of *Client so PreviewClient can start a session
-// the same way.
+// into the next. It is free of *Client so PreviewClient can start a session the same way.
 func newBrowserSession(ctx context.Context, allocatorOpts []chromedp.ExecAllocatorOption) (context.Context, context.CancelFunc, error) {
 	allocCtx, cancelAlloc := chromedp.NewExecAllocator(ctx, allocatorOpts...)
 	browserCtx, cancelBrowser := chromedp.NewContext(allocCtx)
@@ -258,24 +245,16 @@ var recaptchaWidgetMarkers = []string{
 //
 // A page gated by a different vendor's challenge never shows the form selector, so it still
 // parks as reasonUnrecognizedLayout.
+//
+// The scans are literal because that beats one regexp alternation on a page-sized string,
+// and this runs on every scanned posting.
 func hasRecaptchaMarker(pageHTML string) bool {
 	lower := strings.ToLower(pageHTML)
-	if containsAny(lower, recaptchaChallengeFrames) {
+	if stringset.ContainsAny(lower, recaptchaChallengeFrames) {
 		return true
 	}
 	if strings.Contains(lower, recaptchaInvisibleBadge) {
 		return false
 	}
-	return containsAny(lower, recaptchaWidgetMarkers)
-}
-
-// containsAny reports whether s contains any of markers. Literal scans beat one regexp
-// alternation on a page-sized string, and this runs on every scanned posting.
-func containsAny(s string, markers []string) bool {
-	for _, marker := range markers {
-		if strings.Contains(s, marker) {
-			return true
-		}
-	}
-	return false
+	return stringset.ContainsAny(lower, recaptchaWidgetMarkers)
 }

@@ -77,7 +77,7 @@ func TestSitemapLDJSONFailsWhenTheTierRefusesEveryPostingRedirect(t *testing.T) 
 		}
 		switch r.URL.String() {
 		case "https://www.tokyodev.com/sitemap.xml":
-			return answer(http.StatusOK, sitemapLDJSONURLSet(posting)), nil
+			return answer(http.StatusOK, urlsetXML(posting)), nil
 		case posting:
 			resp := answer(http.StatusFound, "")
 			resp.Header.Set("Location", "https://elsewhere.example/jobs/backend")

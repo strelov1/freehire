@@ -10,6 +10,8 @@ package db
 import (
 	"context"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // SetGmailStatus is called with "needs_reconsent" from four different packages
@@ -25,11 +27,7 @@ func TestSetGmailStatusNeedsReconsentClearsMentorBusySyncOptIn(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('gmail-status-clear@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "gmail-status-clear@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO gmail_connections (user_id, email, refresh_token_enc, status, mentor_busy_sync_opted_in)
 		 VALUES ($1, '', 'enc', 'connected', true)`, uid); err != nil {
@@ -61,11 +59,7 @@ func TestSetGmailStatusOtherStatusesLeaveTheOptInFlagAlone(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('gmail-status-keep@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "gmail-status-keep@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO gmail_connections (user_id, email, refresh_token_enc, status, mentor_busy_sync_opted_in)
 		 VALUES ($1, '', 'enc', 'needs_reconsent', true)`, uid); err != nil {
@@ -95,11 +89,7 @@ func TestUpsertGmailConnectionRecordsScopesWithTheToken(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('gmail-upsert-scopes@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "gmail-upsert-scopes@example.test")
 	const mail, calendar = "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/calendar.events"
 	if err := q.UpsertCalendarGrant(ctx, UpsertCalendarGrantParams{
 		UserID: uid, RefreshTokenEnc: "cal-token", Scopes: []string{calendar},

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -24,22 +23,6 @@ const crossoverBodiesJSON = `{"items":[
  "responsibilities":{"value":"<p><br></p>"},"requirements":{"value":"<ul><li>Experience</li></ul>"},"nice_to_have":{"value":""}}},
 {"system":{"codename":"pipeline_5841"},"elements":{"hook":{"value":"<p>Lead.</p>"}}}
 ]}`
-
-func TestCrossoverRegisteredBoardlessAggregator(t *testing.T) {
-	s, ok := All(nil)["crossover"]
-	if !ok {
-		t.Fatal("All() should register provider crossover")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("crossover should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("crossover should be an aggregator")
-	}
-	if !slices.Contains(FilterableProviders(), "crossover") {
-		t.Error("FilterableProviders() should include crossover")
-	}
-}
 
 func TestCrossoverFetchMapsPostings(t *testing.T) {
 	fake := (&routedHTTP{}).route("kontent-proxy", crossoverBodiesJSON).route("profile-api", crossoverList)

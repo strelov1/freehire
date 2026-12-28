@@ -111,7 +111,7 @@ func run() int {
 		log.Printf("ingest: re-reading stored bodies older than %s, slice %d of %d",
 			bodies.Cutoff.Format(time.DateOnly), bodies.Slot, bodies.Slices)
 	}
-	seen := seenPolicy{hydrationWindow: hydrationWindow, refetchAll: refetchAll, bodies: bodies}
+	seen := seenPolicy{hydrationWindow: hydrationWindow, refetchAll: refetchAll, bodies: bodies, expired: sweeppolicy.ExpiredReread(time.Now())}
 	budget, err := runBudgetFor(os.Getenv("INGEST_RUN_TIMEOUT_SECONDS"), os.Getenv("INGEST_SWEEP_RESERVE_SECONDS"))
 	if err != nil {
 		log.Printf("config: %v", err)
@@ -201,10 +201,7 @@ func run() int {
 		defer cancelCrawl()
 		report, err := reconcileLinkedInOwnership(crawlCtx, db.New(pool), registry["linkedin"], runner.Outbound, reconcileAfter)
 		log.Printf("ingest: LinkedIn ownership reconciliation: %+v error=%v", report, err)
-		if err != nil || report.More {
-			return 1
-		}
-		return 0
+		return reconcileExitCode(report, err)
 	}
 	runStats, crawlErr := runner.Run(crawlCtx, sourceCfg.Sources)
 	cancelCrawl()

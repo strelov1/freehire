@@ -17,14 +17,6 @@ func dynamiteIndexXML() string {
 		`</sitemapindex>`
 }
 
-func dynamiteURLSet(locs ...string) string {
-	s := `<?xml version="1.0"?><urlset>`
-	for _, l := range locs {
-		s += `<url><loc>` + l + `</loc></url>`
-	}
-	return s + `</urlset>`
-}
-
 func dynamiteDetailHTML(title, company, countriesJSON, employmentType string) string {
 	return `<html><head><script type="application/ld+json">` +
 		`{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}` +
@@ -46,14 +38,14 @@ const (
 
 func dynamiteFake() *routedHTTP {
 	return (&routedHTTP{}).
-		route("jobs-of-company.xml", dynamiteURLSet(
+		route("jobs-of-company.xml", urlsetXML(
 			dynamiteJobA,
 			dynamiteBase+"/skill/remote-b2b-sales-jobs",      // not a posting
 			dynamiteBase+"/company/acme",                     // company page
 			dynamiteBase+"/remote-jobs/business-development", // category page
 		)).
-		route("jobs-of-category.xml", dynamiteURLSet(dynamiteJobA, dynamiteJobB)).
-		route("site.xml", dynamiteURLSet(dynamiteBase+"/enter/login")).
+		route("jobs-of-category.xml", urlsetXML(dynamiteJobA, dynamiteJobB)).
+		route("site.xml", urlsetXML(dynamiteBase+"/enter/login")).
 		route("/sitemap/index.xml", dynamiteIndexXML()).
 		route("/company/acme/remote-job/account-executive", dynamiteDetailHTML(
 			"Account Executive (SaaS / B2B), Remote Job", "Acme Inc",
@@ -74,10 +66,7 @@ func TestDynamiteJobsFetchMapsPostings(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2 (non-posting pages excluded, repeats deduplicated)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	a, ok := byID["acme/account-executive"]
 	if !ok {
 		t.Fatalf("missing acme/account-executive in %v", byID)
@@ -163,7 +152,7 @@ func TestDynamiteJobsSitemapFailureFailsTheCrawl(t *testing.T) {
 
 func TestDynamiteJobsReadingNoneOfWhatItListedFails(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("jobs-of-company.xml", dynamiteURLSet(dynamiteJobA)).
+		route("jobs-of-company.xml", urlsetXML(dynamiteJobA)).
 		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 		routeErr("/company/acme/", &StatusError{Code: 404})
 	// A 404 is the site's own "gone": nothing to read, nothing wrong.
@@ -174,7 +163,7 @@ func TestDynamiteJobsReadingNoneOfWhatItListedFails(t *testing.T) {
 
 func TestDynamiteJobsUnreadablePageIsAMarkerNotADrop(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("jobs-of-company.xml", dynamiteURLSet(dynamiteJobA)).
+		route("jobs-of-company.xml", urlsetXML(dynamiteJobA)).
 		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 		routeErr("/company/acme/", errors.New("timeout"))
 	jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{Company: "Dynamite Jobs"})
@@ -189,7 +178,7 @@ func TestDynamiteJobsUnreadablePageIsAMarkerNotADrop(t *testing.T) {
 func TestDynamiteJobsSkipsTheSitesOwnProbePosting(t *testing.T) {
 	probe := dynamiteBase + "/company/djauditprobe/remote-job/pentest-probe-job"
 	fake := (&routedHTTP{}).
-		route("jobs-of-company.xml", dynamiteURLSet(dynamiteJobA, probe)).
+		route("jobs-of-company.xml", urlsetXML(dynamiteJobA, probe)).
 		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 		route("/company/djauditprobe/", dynamiteDetailHTML("Pentest Probe Job, Remote Job", "DJ Audit Probe", `[]`, "")).
 		route("/company/acme/", dynamiteDetailHTML("Account Executive, Remote Job", "Acme Inc", `[{"@type":"Country","name":"United States"}]`, "FULL_TIME"))
@@ -205,7 +194,7 @@ func TestDynamiteJobsSkipsTheSitesOwnProbePosting(t *testing.T) {
 func TestDynamiteJobsProbeAloneIsNotAFailedCrawl(t *testing.T) {
 	probe := dynamiteBase + "/company/djauditprobe/remote-job/pentest-probe-job"
 	fake := (&routedHTTP{}).
-		route("jobs-of-company.xml", dynamiteURLSet(dynamiteJobA, probe)).
+		route("jobs-of-company.xml", urlsetXML(dynamiteJobA, probe)).
 		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 		route("/company/djauditprobe/", dynamiteDetailHTML("Pentest Probe Job, Remote Job", "DJ Audit Probe", `[]`, ""))
 	seen := func(id string) bool { return id == "acme/account-executive" }

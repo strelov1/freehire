@@ -20,17 +20,12 @@ import (
 // search already returns only what a public visitor sees — open, externally-visible postings —
 // so unlike jobappnetwork's shared search proxy, no extra visibility filter is needed. See
 // internal/ingest/sources/providers/gr8people.md for what the platform serves.
-type gr8peopleHTTP interface {
-	TextGetter
-	HeaderJSONPoster
-}
-
 type gr8people struct {
-	http gr8peopleHTTP
+	http TextHeaderPoster
 }
 
 // NewGr8People builds the gr8people adapter over the given HTTP client.
-func NewGr8People(c gr8peopleHTTP) Source { return gr8people{http: c} }
+func NewGr8People(c TextHeaderPoster) Source { return gr8people{http: c} }
 
 func (gr8people) Provider() string { return "gr8people" }
 
@@ -218,12 +213,5 @@ func gr8peopleEmploymentType(pt *gr8peoplePositionType) string {
 	if pt == nil {
 		return ""
 	}
-	switch strings.ToLower(strings.TrimSpace(pt.Name)) {
-	case "full time", "full-time":
-		return "full_time"
-	case "part time", "part-time":
-		return "part_time"
-	default:
-		return ""
-	}
+	return werecruitEmploymentType(pt.Name)
 }

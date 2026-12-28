@@ -22,15 +22,10 @@ import (
 // Notion page for the rest), plus a short HTML summary of the role. The full text is not in the
 // index, so the summary is the body.
 type eightythousandhours struct {
-	http eightyHTTP
+	http TextHeaderPoster
 	// hitsCap is how many hits one query can page through (the index's paginationLimitedTo).
 	hitsCap int
 	now     func() time.Time
-}
-
-type eightyHTTP interface {
-	TextGetter
-	HeaderJSONPoster
 }
 
 const (
@@ -65,7 +60,7 @@ var (
 )
 
 // NewEightyThousandHours builds the adapter over the given client.
-func NewEightyThousandHours(c eightyHTTP) Source {
+func NewEightyThousandHours(c TextHeaderPoster) Source {
 	return eightythousandhours{http: c, hitsCap: eightyHitsCap, now: time.Now}
 }
 

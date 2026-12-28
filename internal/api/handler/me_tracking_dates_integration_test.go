@@ -15,15 +15,13 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestListTrackedJobs_BoardDatesReflectRecordedActions(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('board-dates@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "board-dates@example.test")
 	fixtures := []struct{ slug, saved, created, applied, stage, want string }{
 		{"saved-first", "2026-10-01T12:00:00Z", "2026-10-03T12:00:00Z", "2026-09-20T12:00:00Z", "applied", "2026-10-01T12:00:00Z"},
 		{"application-first", "2026-10-10T12:00:00Z", "2026-10-03T12:00:00Z", "2026-09-20T12:00:00Z", "applied", "2026-10-03T12:00:00Z"},

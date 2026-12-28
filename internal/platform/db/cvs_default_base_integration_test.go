@@ -14,16 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func cvUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 func newBase(t *testing.T, q *Queries, userID int64, title string) uuid.UUID {
 	t.Helper()
 	row, err := q.CreateCV(context.Background(), CreateCVParams{
@@ -62,7 +52,7 @@ func TestDefaultBaseIsOldestCreatedAndEditsDoNotMoveIt(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	u := cvUser(t, pool, "a@example.test")
+	u := insertUser(t, pool, "a@example.test")
 
 	first := newBase(t, q, u, "first")
 	second := newBase(t, q, u, "second")
@@ -83,7 +73,7 @@ func TestDefaultBaseFollowsTheNewestTailoredCopyAndFallsBackWhenItsBaseIsDeleted
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	u := cvUser(t, pool, "b@example.test")
+	u := insertUser(t, pool, "b@example.test")
 
 	first := newBase(t, q, u, "first")
 	second := newBase(t, q, u, "second")
@@ -123,8 +113,8 @@ func TestDuplicateBaseCVCopiesDocumentAndFlagAndRefusesTailored(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	u := cvUser(t, pool, "c@example.test")
-	other := cvUser(t, pool, "d@example.test")
+	u := insertUser(t, pool, "c@example.test")
+	other := insertUser(t, pool, "d@example.test")
 
 	base := newBase(t, q, u, "orig")
 	if _, err := q.MarkCVHandEdited(ctx, MarkCVHandEditedParams{ID: base, UserID: u}); err != nil {
@@ -160,7 +150,7 @@ func TestDefaultBaseFallsToOldestWhenTheNewestCopyBaseWasDeleted(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	u := cvUser(t, pool, "e@example.test")
+	u := insertUser(t, pool, "e@example.test")
 
 	a := newBase(t, q, u, "A")
 	b := newBase(t, q, u, "B")

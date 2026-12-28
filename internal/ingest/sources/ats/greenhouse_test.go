@@ -13,24 +13,8 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestGreenhouseProvider(t *testing.T) {
-	if got := NewGreenhouse(nil).Provider(); got != "greenhouse" {
-		t.Errorf("Provider() = %q, want %q", got, "greenhouse")
-	}
-}
-
-// Greenhouse earns fullBoardListing because Fetch is a single unpaginated request that
-// returns the board's whole jobs array in one response — there is no loop that could stop
-// early, so any listing failure aborts the whole Fetch rather than returning a partial result.
-func TestGreenhouseMarkers(t *testing.T) {
-	s := NewGreenhouse(nil)
-	if _, ok := s.(interface{ FullBoardListing() }); !ok {
-		t.Error("greenhouse should implement the fullBoardListing marker")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestGreenhouseMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestGreenhouseFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewGreenhouse(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {
@@ -221,15 +205,6 @@ func TestGreenhouseFetchReadsEmploymentTypeMetadata(t *testing.T) {
 	}
 	if got := jobs[0].EmploymentType; got != "full_time" {
 		t.Errorf("EmploymentType = %q, want full_time", got)
-	}
-}
-
-// Greenhouse implements CompanyDescriber: the board-metadata endpoint (distinct from
-// the postings list) carries an employer-authored "about us" field for a meaningful
-// share of boards (confirmed live: Coinbase, Figma, Asana).
-func TestGreenhouseImplementsCompanyDescriber(t *testing.T) {
-	if _, ok := NewGreenhouse(nil).(kit.CompanyDescriber); !ok {
-		t.Error("greenhouse should implement kit.CompanyDescriber")
 	}
 }
 

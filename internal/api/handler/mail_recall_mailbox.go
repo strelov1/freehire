@@ -47,7 +47,8 @@ func (g *gmailMailboxes) For(ctx context.Context, userID int64) mailrecall.Mailb
 	}
 	return &gmailMailbox{
 		searcher: searcher,
-		importer: gmailsync.NewImporter(reader, g.store),
+		reader:   reader,
+		store:    g.store,
 	}
 }
 
@@ -58,7 +59,8 @@ const maxSearchResults = 25
 // gmailMailbox is one caller's Gmail, for the length of one request.
 type gmailMailbox struct {
 	searcher gmailsync.MailboxSearcher
-	importer gmailsync.MessageImporter
+	reader   gmailsync.GmailReader
+	store    *gmailsync.DBStore
 }
 
 // Search asks Gmail for this employer's mail inside the window.
@@ -84,5 +86,5 @@ func (m *gmailMailbox) Search(ctx context.Context, company, role string, since, 
 // Import stores one message the caller chose. It is not part of mailrecall.Mailbox — the
 // sweep may only look — and is reached from the link handler instead.
 func (m *gmailMailbox) Import(ctx context.Context, userID int64, providerID string) error {
-	return m.importer.Import(ctx, userID, providerID)
+	return gmailsync.ImportMessage(ctx, m.reader, m.store, userID, providerID)
 }

@@ -35,7 +35,7 @@ func ojcpCalls(t *testing.T, tool, outcome, code string) float64 {
 func TestOJCPCountsSuccessfulAndRejectedCallsWithoutPostHog(t *testing.T) {
 	before := ojcpCalls(t, "search_jobs", "success", "")
 	rejected := ojcpCalls(t, "unknown", "rejected", "invalid_request")
-	session := connectOJCP(t, &recordingReader{})
+	session := connect(t, &recordingReader{})
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "search_jobs", Arguments: map[string]any{"query": "go"}})
 	if err != nil || result.IsError {
 		t.Fatalf("search failed: %v %v", result, err)
@@ -54,7 +54,7 @@ func (missingJobReader) JobDetail(context.Context, string) (ojcp.JobDetailRespon
 
 func TestOJCPNotFoundDoesNotBecomeAnInternalFailure(t *testing.T) {
 	before := ojcpCalls(t, "get_job_detail", "error", "invalid_request")
-	session := connectOJCP(t, &missingJobReader{})
+	session := connect(t, &missingJobReader{})
 	_, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_job_detail", Arguments: map[string]any{"job_id": "gone"}})
 	if err == nil {
 		t.Fatal("not found lost its protocol error")
@@ -62,22 +62,4 @@ func TestOJCPNotFoundDoesNotBecomeAnInternalFailure(t *testing.T) {
 	if ojcpCalls(t, "get_job_detail", "error", "invalid_request")-before != 1 {
 		t.Fatal("protocol not-found classified as an internal failure")
 	}
-}
-
-func connectOJCP(t *testing.T, r Reader) *mcp.ClientSession {
-	t.Helper()
-	ctx := context.Background()
-	clientTransport, serverTransport := mcp.NewInMemoryTransports()
-	server, err := newServer(r, "").Connect(ctx, serverTransport, nil)
-	if err != nil {
-		t.Fatalf("server connect: %v", err)
-	}
-	t.Cleanup(func() { _ = server.Close() })
-	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).
-		Connect(ctx, clientTransport, nil)
-	if err != nil {
-		t.Fatalf("client connect: %v", err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
-	return session
 }

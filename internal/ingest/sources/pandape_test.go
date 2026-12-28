@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -22,15 +21,6 @@ import (
 // replaced with placeholders.
 
 const pdBraspress = "https://braspress.pandape.infojobs.com.br"
-
-func pdFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/pandape/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // pdNoVacancies is the pager's answer when it has nothing to list, whole (adecco, 2026-12-24).
 const pdNoVacancies = `{"view":"\n<div id=\"CardNoResults\" class=\"card card-noresults w-100\" style=\"\"><div class=\"card-body text-center\"><div class=\"card-title fw-600 font-xl\">Sem resultados</div><div class=\"card-subtitle text-gray-500\">Não há vagas</div></div></div>","isLast":true}`
@@ -57,14 +47,7 @@ func (f *pdFake) PostFormJSON(_ context.Context, u string, v url.Values, out any
 }
 
 func (f *pdFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 404, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 404)
 }
 
 func pdAdapter(f *pdFake) pandape {
@@ -73,16 +56,16 @@ func pdAdapter(f *pdFake) pandape {
 
 func braspressFake(t *testing.T) *pdFake {
 	return &pdFake{pages: map[string]string{
-		pdBraspress + "/ListVacancies#1": pdFixture(t, "braspress_page1.json"),
-		pdBraspress + "/ListVacancies#2": pdFixture(t, "braspress_page2.json"),
-		pdBraspress + "/ListVacancies#3": pdFixture(t, "braspress_page3.json"),
-		pdBraspress + "/Detail/3861560":  pdFixture(t, "braspress_detail.html"),
+		pdBraspress + "/ListVacancies#1": readFixture(t, "testdata/pandape/braspress_page1.json"),
+		pdBraspress + "/ListVacancies#2": readFixture(t, "testdata/pandape/braspress_page2.json"),
+		pdBraspress + "/ListVacancies#3": readFixture(t, "testdata/pandape/braspress_page3.json"),
+		pdBraspress + "/Detail/3861560":  readFixture(t, "testdata/pandape/braspress_detail.html"),
 	}}
 }
 
 func TestPandapeCardsReadTitleAndFacts(t *testing.T) {
 	var p pandapePage
-	if err := json.Unmarshal([]byte(pdFixture(t, "abaco_page1.json")), &p); err != nil {
+	if err := json.Unmarshal([]byte(readFixture(t, "testdata/pandape/abaco_page1.json")), &p); err != nil {
 		t.Fatal(err)
 	}
 	cards, err := parsePandapeCards(p.View)
@@ -231,10 +214,7 @@ func TestPandapeFailsWhenNoNewVacancyIsRead(t *testing.T) {
 }
 
 func TestPandapeRemoteAndContractFromCard(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(pdFixture(t, "abaco_detail_homeoffice.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/pandape/abaco_detail_homeoffice.html")
 	c := pandapeCard{ID: "3518777", Title: "Consultor(a) SAP MM Sênior", Location: "Todo Brasil", WorkMode: "Home Office", Contract: "Prestador de Serviços (PJ)"}
 	j, ok := pandapeBrazil.job(root, c, "https://abacoconsulting.pandape.infojobs.com.br/Detail/3518777", CompanyEntry{Company: "Ábaco Consulting"})
 	if !ok {
@@ -249,10 +229,7 @@ func TestPandapeRemoteAndContractFromCard(t *testing.T) {
 }
 
 func TestPandapeSalaryFromJobPosting(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(pdFixture(t, "randstad_detail_salary.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/pandape/randstad_detail_salary.html")
 	c := pandapeCard{ID: "3721298", Title: "Project Buyer (Comprador de Projeto)", Contract: "Efetivo – CLT", WorkMode: "Presencial"}
 	j, ok := pandapeBrazil.job(root, c, "https://randstad-brasil.pandape.infojobs.com.br/Detail/3721298", CompanyEntry{Company: "Randstad"})
 	if !ok {
@@ -277,9 +254,9 @@ const pdAvos = "https://avos-tech.pandape.computrabajo.com"
 
 func TestPandapeLatamReadsTheCardsCountryAndCurrency(t *testing.T) {
 	f := &pdFake{pages: map[string]string{
-		pdAvos + "/ListVacancies#1": pdFixture(t, "latam_avostech_page1.json"),
-		pdAvos + "/Detail/13939966": pdFixture(t, "latam_avostech_detail_hybrid.html"),
-		pdAvos + "/Detail/13936438": pdFixture(t, "latam_avostech_detail_noposting.html"),
+		pdAvos + "/ListVacancies#1": readFixture(t, "testdata/pandape/latam_avostech_page1.json"),
+		pdAvos + "/Detail/13939966": readFixture(t, "testdata/pandape/latam_avostech_detail_hybrid.html"),
+		pdAvos + "/Detail/13936438": readFixture(t, "testdata/pandape/latam_avostech_detail_noposting.html"),
 	}}
 	g := pandape{domain: pandapeLatam, http: f, limiter: noWait{}, maxNewPerBoard: pandapeMaxNewPerBoard}
 	if g.Provider() != "pandapelatam" {
@@ -290,10 +267,7 @@ func TestPandapeLatamReadsTheCardsCountryAndCurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 4 {
 		t.Fatalf("jobs = %d, want 4", len(byID))
 	}
@@ -325,10 +299,7 @@ func TestPandapeLatamReadsTheCardsCountryAndCurrency(t *testing.T) {
 }
 
 func TestPandapeLatamPeruPaysInSoles(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(pdFixture(t, "latam_netcall_detail_remote.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/pandape/latam_netcall_detail_remote.html")
 	c := pandapeCard{ID: "13989554", Title: "Asesores para entel", Location: "Ayacucho", WorkMode: "Remoto",
 		Contract: "Contrato por Inicio o Incremento de Actividad", Schedule: "Tiempo completo", Salary: "S/ 1,230 - S/ 2,000"}
 	j, ok := pandapeLatam.job(root, c, "https://netcall.pandape.computrabajo.com/Detail/13989554", CompanyEntry{Company: "NetCall"})
@@ -367,10 +338,7 @@ func TestPandapeLatamEmploymentType(t *testing.T) {
 }
 
 func TestPandapeBrazilRejectsAnUnidentifiedPageWithoutJobPosting(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(pdFixture(t, "latam_avostech_detail_noposting.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/pandape/latam_avostech_detail_noposting.html")
 	if _, ok := pandapeBrazil.job(root, pandapeCard{ID: "1", Title: "x"}, "x", CompanyEntry{}); ok {
 		t.Error("a page with no JobPosting or matching vacancy identity must not be read as a Brazilian vacancy")
 	}
@@ -378,7 +346,7 @@ func TestPandapeBrazilRejectsAnUnidentifiedPageWithoutJobPosting(t *testing.T) {
 
 func TestPandapeHydratesBrazilianPageWithoutJobPosting(t *testing.T) {
 	f := braspressFake(t)
-	f.pages[pdBraspress+"/Detail/3861560"] = pdFixture(t, "brazil_detail_no_jobposting.html")
+	f.pages[pdBraspress+"/Detail/3861560"] = readFixture(t, "testdata/pandape/brazil_detail_no_jobposting.html")
 	jobs, err := pdAdapter(f).FetchNew(context.Background(), CompanyEntry{Board: "braspress", Company: "Braspress"}, func(id string) bool {
 		return id != "3861560"
 	})
@@ -404,7 +372,7 @@ func TestPandapeHydratesBrazilianPageWithoutJobPosting(t *testing.T) {
 }
 
 func TestPandapeBrazilWithoutJobPostingRequiresIdentityAndBody(t *testing.T) {
-	page := pdFixture(t, "brazil_detail_no_jobposting.html")
+	page := readFixture(t, "testdata/pandape/brazil_detail_no_jobposting.html")
 	for _, tc := range []struct {
 		name string
 		page string
@@ -417,10 +385,7 @@ func TestPandapeBrazilWithoutJobPostingRequiresIdentityAndBody(t *testing.T) {
 		{"empty body", strings.Replace(page, "Maintain equipment and follow safety procedures.", " ", 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root, err := html.Parse(strings.NewReader(tc.page))
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := parseHTML(t, tc.page)
 			if _, ok := pandapeBrazil.job(root, pandapeCard{ID: "3861560", Title: "Maintenance Assistant"}, "x", CompanyEntry{}); ok {
 				t.Fatal("accepted a page without matching identity and a real vacancy body")
 			}
@@ -429,12 +394,9 @@ func TestPandapeBrazilWithoutJobPostingRequiresIdentityAndBody(t *testing.T) {
 }
 
 func TestPandapeBrazilDiscardsUndecodableStructuredFields(t *testing.T) {
-	page := strings.Replace(pdFixture(t, "brazil_detail_no_jobposting.html"), "<body>", `<body>
+	page := strings.Replace(readFixture(t, "testdata/pandape/brazil_detail_no_jobposting.html"), "<body>", `<body>
 <script type="application/ld+json">{"@type":"JobPosting","datePosted":"2026-10-23T15:59:35.1108602","baseSalary":{"value":{"minValue":"invalid"}}}</script>`, 1)
-	root, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, page)
 	j, ok := pandapeBrazil.job(root, pandapeCard{ID: "3861560", Title: "Maintenance Assistant"}, "x", CompanyEntry{})
 	if !ok {
 		t.Fatal("a matching vacancy with a real body should survive undecodable JSON-LD")
@@ -484,10 +446,7 @@ func TestPandapeLatamDropsASalaryNoArgentineJobPays(t *testing.T) {
 		{"latam_manpower_detail_ars.html", "13376070", "1.000.000 $ a 1.200.000 $ (Mensual bruto)", 1000000, 1200000},
 	}
 	for _, tc := range cases {
-		root, err := html.Parse(strings.NewReader(pdFixture(t, tc.fixture)))
-		if err != nil {
-			t.Fatal(err)
-		}
+		root := parseFixture(t, "testdata/pandape/"+tc.fixture)
 		j, ok := pandapeLatam.job(root, pandapeCard{ID: tc.id, Title: "x", Salary: tc.wallet}, "x", CompanyEntry{})
 		if !ok || len(j.Countries) != 1 || j.Countries[0] != "ar" {
 			t.Fatalf("%s: ok=%v countries=%v", tc.id, ok, j.Countries)

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { COUNTRY_REGION_MAP, type Answers } from '#lib/generated/contracts.js';
   import { COUNTRY_OPTIONS } from '#lib/facets.js';
   import { Input } from '#lib/ui/index.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
   import { screeningStore } from '#lib/screening.svelte.js';
-  import { TextAutosave } from '#lib/textAutosave.js';
+  import { TextAutosave } from '#lib/textAutosave.svelte.js';
+  import { same } from '#lib/values.js';
   import SaveStatusLine from './SaveStatus.svelte';
   import SearchSelect from './facets/SearchSelect.svelte';
   import { messages } from './ScreeningAnswersForm.messages';
@@ -89,11 +89,9 @@
   let noticeInvalid = $state(false);
   let currencyInvalid = $state(false);
 
-  // Only fields with a value go into the patch. The server leaves an omitted field as
-  // stored, so an answer emptied here is sent separately, by name, to be withdrawn (see
-  // withdrawn below). The stored answers go through the same shape, so the two compare
-  // field for field.
-  function patchOf(v: {
+  // Only fields with a value are in there. The stored answers go through the same shape, so
+  // the two compare field for field.
+  function answersOf(v: {
     countries: string[];
     sponsorship?: boolean;
     salary: string;
@@ -118,7 +116,7 @@
   }
 
   const read = () =>
-    patchOf({
+    answersOf({
       countries: authorizedCountries,
       sponsorship: fromTriState(visaSponsorshipNeeded),
       salary: desiredSalaryAmount.trim(),
@@ -131,7 +129,7 @@
     });
 
   const saved = () =>
-    patchOf({
+    answersOf({
       countries: answers?.authorized_countries ?? [],
       sponsorship: answers?.visa_sponsorship_needed,
       salary: answers?.desired_salary_amount?.toString() ?? '',
@@ -154,21 +152,13 @@
   const currencyOk = (patch: Partial<Answers>) =>
     patch.desired_salary_currency === undefined || /^[A-Za-z]{3}$/.test(patch.desired_salary_currency);
 
-  // The answers stored that this patch leaves out — the ones emptied here, to be withdrawn
-  // rather than left as they were. The store asks it when the save is sent, so it sees
-  // what an earlier save still in flight stored. An Undo re-sends the earlier patch
-  // through the same path, so it withdraws an answer filled in for the first time too.
-  const withdrawn = (patch: Partial<Answers>) =>
-    (Object.keys(saved()) as (keyof Answers)[]).filter((k) => !(k in patch));
-
   const status = new SaveStatus();
   const autosave = new TextAutosave<Partial<Answers>>({
     status,
     read,
-    saved,
     // Queued and session-guarded in the store; the PUT's own answer is the fresh copy, so
     // no re-read follows it and a failed one cannot hand the form stale answers.
-    save: (patch) => screeningStore.save(patch, () => withdrawn(patch)),
+    save: (edit) => screeningStore.save(edit),
     valid: (patch) => salaryOk(patch) && noticeOk(patch) && currencyOk(patch),
     // A number cannot be half-typed into something invalid — only a letter or a bad comma
     // makes it so — so it is marked after the pause too, not only on leaving the field. A
@@ -177,24 +167,30 @@
       salaryInvalid = !salaryOk(patch);
       noticeInvalid = !noticeOk(patch);
     },
+    // The consent is a permission: a Yes that was not saved must not come back over a No given in
+    // another tab since. The form then shows that No, and Yes can be picked again. A No always goes
+    // out, since the Yes it would meet there may be older.
+    resent: (stored, from, made) =>
+      made.privacy_consent && stored.privacy_consent !== from.privacy_consent
+        ? { ...made, privacy_consent: stored.privacy_consent }
+        : made,
   });
 
-  // Follow the stored answers when they change elsewhere (an Undo, another tab), only
-  // while nothing typed here is unsent, and reading the boxes untracked so a keystroke
-  // never re-runs it (see CandidateContactsEditor).
+  // Follow the stored answers when they change elsewhere (an Undo, another tab).
   $effect(() => {
     const stored = saved();
-    if (autosave.holding) return;
-    if (JSON.stringify(stored) === JSON.stringify(untrack(read))) return;
-    authorizedCountries = answers?.authorized_countries ?? [];
-    visaSponsorshipNeeded = toTriState(answers?.visa_sponsorship_needed);
-    desiredSalaryAmount = answers?.desired_salary_amount?.toString() ?? '';
-    desiredSalaryCurrency = answers?.desired_salary_currency ?? '';
-    desiredSalaryPeriod = answers?.desired_salary_period ?? '';
-    noticePeriodDays = answers?.notice_period_days?.toString() ?? '';
-    willingToRelocate = toTriState(answers?.willing_to_relocate);
-    age18OrOlder = toTriState(answers?.age_18_or_older);
-    privacyConsent = toTriState(answers?.privacy_consent);
+    autosave.follow(() => {
+      if (same(stored, read())) return;
+      authorizedCountries = answers?.authorized_countries ?? [];
+      visaSponsorshipNeeded = toTriState(answers?.visa_sponsorship_needed);
+      desiredSalaryAmount = answers?.desired_salary_amount?.toString() ?? '';
+      desiredSalaryCurrency = answers?.desired_salary_currency ?? '';
+      desiredSalaryPeriod = answers?.desired_salary_period ?? '';
+      noticePeriodDays = answers?.notice_period_days?.toString() ?? '';
+      willingToRelocate = toTriState(answers?.willing_to_relocate);
+      age18OrOlder = toTriState(answers?.age_18_or_older);
+      privacyConsent = toTriState(answers?.privacy_consent);
+    });
   });
 
   function edited() {

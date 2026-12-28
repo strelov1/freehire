@@ -25,7 +25,8 @@ permissions:
 
 concurrency:
   group: container-smoke-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer merge must not cancel main's run: the release waits for its verdict (see ci.yml).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   runtime:

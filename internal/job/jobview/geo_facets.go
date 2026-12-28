@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/ai/enrich"
 	"github.com/strelov1/freehire/internal/dict/location"
 )
 
@@ -27,7 +28,7 @@ var nonCityFallback = map[string]struct{}{
 func geoFacet(dictCountries, dictRegions, llmCountries, llmRegions []string) (countries, regions []string) {
 	countries = normalizeSet(dictCountries)
 	regions = normalizeSet(dictRegions)
-	if geoPinned(countries, regions) {
+	if enrich.GeoPinned(countries, regions) {
 		return countries, regions
 	}
 	// The LLM writes regions as free text ("us", "emea", "gmt+1 to gmt+5"), so they
@@ -53,7 +54,7 @@ func geoFacet(dictCountries, dictRegions, llmCountries, llmRegions []string) (co
 func descriptionGeography(dictCountries, dictRegions []string, workMode, line, description string,
 	llmCountries, llmRegions []string, needExcluded bool,
 ) (countries, regions, excluded []string, worldwide bool) {
-	pinned := geoPinned(dictCountries, dictRegions)
+	pinned := enrich.GeoPinned(dictCountries, dictRegions)
 	if !pinned && slices.Contains(dictRegions, "global") && workMode == "remote" &&
 		location.WorldwideRemoteFromDescription(description) {
 		return nil, nil, nil, true
@@ -68,20 +69,6 @@ func descriptionGeography(dictCountries, dictRegions []string, workMode, line, d
 	countries, regions = location.WithoutExcludedGeography(
 		normalizeSet(llmCountries), location.NormalizeRegions(llmRegions), excluded, line, description)
 	return countries, regions, excluded, false
-}
-
-// geoPinned reports whether the dictionary resolved a concrete place: a country, or a
-// region more specific than the open-anywhere "global" bucket.
-func geoPinned(countries, regions []string) bool {
-	if len(countries) > 0 {
-		return true
-	}
-	for _, r := range regions {
-		if r != "global" {
-			return true
-		}
-	}
-	return false
 }
 
 // cityFacet builds the served city facet: the dictionary cities when present,

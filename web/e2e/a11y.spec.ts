@@ -86,6 +86,29 @@ for (const { path, content } of NARROW_PAGES) {
   });
 }
 
+// With site data blocked, merely reading `localStorage` throws. One read outside a guard left
+// /jobs and the company pages empty for everyone who blocks cookies.
+test('the pages open in a browser that blocks site data', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.addInitScript(() => {
+    for (const name of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      });
+    }
+  });
+  await forwardApi(page);
+  for (const { path, content } of PAGES) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('main').first(), path).toContainText(content);
+  }
+  expect(errors).toEqual([]);
+});
+
 for (const width of [320, 393]) {
   test(`mobile job actions fit at ${width}px with a 44px Save target`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

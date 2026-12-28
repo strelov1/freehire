@@ -17,7 +17,7 @@ import {
   filtersWithParts,
 } from './facetModel';
 import { type JobSort } from './jobSort';
-import { type Sign, facetSetSign, facetCycle, facetPick, facetToggleSign, facetAdd, facetRemove } from './facetSign';
+import { type Sign, facetSetSign, facetCycle, facetPick, facetAdd, facetRemove } from './facetSign';
 
 export * from './facetModel';
 export * from './facetSign';
@@ -72,21 +72,18 @@ export class FilterStore {
     return this.#url.value.facets[param] ?? emptyFacet();
   }
 
-  // Continuous inputs (typed/dragged): debounce the reload via setSoon. Clears
-  // qFields: a title suggestion's field restriction (see JobFilters.qFields) is
-  // scoped to the search it came from, and must not silently keep narrowing
-  // whatever the visitor types next.
+  // Continuous input: debounce the reload via setSoon. A field restriction or
+  // prefix flag belongs to the previous query, so reset both with the text.
   setQuery(q: string) {
-    this.#url.setSoon({ ...this.#url.value, q, qFields: null });
+    this.#url.setSoon({ ...this.#url.value, q, qFields: null, qPrefix: false });
   }
 
   /** The header's Enter, its clear button, its free-text row: a discrete act, not a
    *  keystroke. setNow, so the reload does not wait out a debounce window that exists
    *  for typing — and so any timer a previous continuous write left pending is
-   *  cleared rather than landing after this. Clears qFields for the same reason
-   *  setQuery does. */
+   *  cleared rather than landing after this. Resets text options like setQuery. */
   commitQuery(q: string) {
-    this.#url.setNow({ ...this.#url.value, q, qFields: null });
+    this.#url.setNow({ ...this.#url.value, q, qFields: null, qPrefix: false });
   }
 
   // Dragged like the salary slider (a continuous gesture across snap points), so
@@ -217,11 +214,6 @@ export class FilterStore {
   /** Select-dropdown interaction: add a value to include, or clear it if selected. */
   pick(param: string, v: string) {
     this.#setFacet(param, facetPick(this.facet(param), v));
-  }
-
-  /** Per-chip toggle: flip a value between include and exclude. */
-  toggleSign(param: string, v: string) {
-    this.#setFacet(param, facetToggleSign(this.facet(param), v));
   }
 
   /** Add a token to a facet's include set (token inputs); no-op on blank or duplicate. */

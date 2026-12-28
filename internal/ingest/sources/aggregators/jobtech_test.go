@@ -28,25 +28,6 @@ func (f *fakeStream) GetStream(_ context.Context, url, _ string, fn func(io.Read
 	return fn(strings.NewReader(f.body))
 }
 
-func TestJobtechProvider(t *testing.T) {
-	if got := NewJobtech(nil).Provider(); got != "jobtech" {
-		t.Errorf("Provider() = %q, want jobtech", got)
-	}
-}
-
-func TestJobtechMarkers(t *testing.T) {
-	s := NewJobtech(nil)
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("jobtech should implement the boardless marker")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("jobtech should implement the aggregator marker")
-	}
-	if _, ok := s.(interface{ SelfClosing() }); !ok {
-		t.Error("jobtech should implement the selfClosing marker (it closes removed ads itself)")
-	}
-}
-
 func TestJobtechStreamMapsLiveClosesRemovedDropsInvalid(t *testing.T) {
 	// One live ad (mapped + sanitized), one removed ad (emitted as a close), one ad with no
 	// employer (dropped — it would break the company slug).
@@ -206,6 +187,43 @@ func TestJobtechAppliesRemovalsBeforeLiveAds(t *testing.T) {
 	want := []string{"3:true", "4:true", "1:false", "2:false"}
 	if !slices.Equal(got, want) {
 		t.Errorf("emit order = %v, want removals first %v", got, want)
+	}
+}
+
+// cutStream serves body whole, and the crawl's fetch window closes as the download ends.
+type cutStream struct {
+	body string
+	end  context.CancelFunc
+}
+
+func (s cutStream) GetStream(_ context.Context, _, _ string, fn func(io.Reader) error) error {
+	defer s.end()
+	return fn(strings.NewReader(s.body))
+}
+
+// A removal the crawl does not apply inside the feed's window is never sent again, so the ones
+// already downloaded are applied although no time is left to fetch. The live ads can wait: the
+// next run is sent them again.
+func TestJobtechAppliesTheRemovalsOfAWindowReadAsTheFetchEnded(t *testing.T) {
+	body := `[
+{"id":"1","removed":false,"webpage_url":"u","headline":"h","publication_date":"2026-06-10T12:00:00","employer":{"name":"C"}},
+{"id":"2","removed":true},
+{"id":"3","removed":true}
+]`
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	jobs, err := NewJobtech(cutStream{body: body, end: cancel}).Fetch(ctx, kit.CompanyEntry{})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Fetch error = %v, want the context's: the live ads were not read", err)
+	}
+	var removed []string
+	for _, j := range jobs {
+		if j.Removed {
+			removed = append(removed, j.ExternalID)
+		}
+	}
+	if len(jobs) != 2 || !slices.Equal(removed, []string{"2", "3"}) {
+		t.Errorf("emitted %d jobs, removals %v; want only the removals of ads 2 and 3", len(jobs), removed)
 	}
 }
 

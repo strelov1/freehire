@@ -20,14 +20,8 @@ import (
 // other boards carry an externeURL and are left out — only the agency's own first-party postings
 // are kept. Multi-company (company per posting), board-based. See providers/arbeitsagentur.md.
 type arbeitsagentur struct {
-	http         arbeitsagenturHTTP
+	http         HeaderJSONGetter
 	maxNewPerRun int
-}
-
-// arbeitsagenturHTTP is the transport arbeitsagentur needs: a keyed JSON GET, used for both the
-// paginated search and the per-posting detail fetch.
-type arbeitsagenturHTTP interface {
-	GetJSONWithHeaders(ctx context.Context, url string, headers map[string]string, v any) error
 }
 
 const (
@@ -48,7 +42,7 @@ const (
 )
 
 // NewArbeitsagentur builds the Arbeitsagentur adapter over the given client.
-func NewArbeitsagentur(c arbeitsagenturHTTP) Source {
+func NewArbeitsagentur(c HeaderJSONGetter) Source {
 	return arbeitsagentur{http: c, maxNewPerRun: arbeitsagenturMaxNewPerRun}
 }
 

@@ -57,30 +57,8 @@ func TestWorkableFetchRejectsMissingShortcode(t *testing.T) {
 	}
 }
 
-func TestWorkableProvider(t *testing.T) {
-	if got := NewWorkable(nil).Provider(); got != "workable" {
-		t.Errorf("Provider() = %q, want %q", got, "workable")
-	}
-}
-
-// Workable earns fullBoardListing because Fetch is a single unpaginated request that returns
-// the board's whole jobs array in one response — there is no loop that could stop early, so
-// any listing failure aborts the whole Fetch rather than returning a partial result.
-func TestWorkableMarkers(t *testing.T) {
-	s := NewWorkable(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("workable should implement the fullBoardListing marker")
-	}
-}
-
-func TestWorkableRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["workable"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include workable")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestWorkableMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestWorkableFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewWorkable(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
@@ -145,16 +123,6 @@ func TestWorkableFetch(t *testing.T) {
 	}
 	if j.PostedAt == nil || j.PostedAt.UTC().Year() != 2024 {
 		t.Errorf("PostedAt = %v, want parsed published_on (2024)", j.PostedAt)
-	}
-}
-
-// Workable implements CompanyDescriber: the account endpoint carries a top-level
-// "description" field alongside its jobs (confirmed live on a 40-board sample: 32/40
-// filled), and dropping details=true shrinks the response substantially while that
-// field is unaffected — details only controls whether each JOB's own body is inlined.
-func TestWorkableImplementsCompanyDescriber(t *testing.T) {
-	if _, ok := NewWorkable(nil).(CompanyDescriber); !ok {
-		t.Error("workable should implement CompanyDescriber")
 	}
 }
 

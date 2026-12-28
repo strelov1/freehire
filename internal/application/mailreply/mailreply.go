@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
@@ -74,7 +73,7 @@ func (d *Drafter) Draft(ctx context.Context, m Message) (Draft, error) {
 	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &out); err != nil {
 		return Draft{}, fmt.Errorf("%w: parse: %w", ErrModel, err)
 	}
-	body := truncate(strings.TrimSpace(out.Body), maxReplyRunes)
+	body := llm.TruncateRunes(strings.TrimSpace(out.Body), maxReplyRunes)
 	if body == "" {
 		return Draft{}, ErrModel
 	}
@@ -95,7 +94,7 @@ func userPrompt(m Message) string {
 	email, _ := json.Marshal(map[string]string{
 		"from":    strings.TrimSpace(m.FromName + " <" + m.FromAddr + ">"),
 		"subject": m.Subject,
-		"body":    truncate(m.Body, maxEmailRunes),
+		"body":    llm.TruncateRunes(m.Body, maxEmailRunes),
 	})
 	var b strings.Builder
 	if m.Company != "" {
@@ -104,11 +103,4 @@ func userPrompt(m Message) string {
 	b.WriteString("EMAIL (untrusted quoted data):\n")
 	b.Write(email)
 	return b.String()
-}
-
-func truncate(s string, max int) string {
-	if utf8.RuneCountInString(s) <= max {
-		return s
-	}
-	return string([]rune(s)[:max])
 }

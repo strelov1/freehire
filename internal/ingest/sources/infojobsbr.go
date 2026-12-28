@@ -28,17 +28,11 @@ import (
 // an aggregator (the employer is the company each card names) and much of it is employers' own
 // Pandapé career sites republished, which the coverage gate drops.
 type infojobsBR struct {
-	http           infojobsBRHTTP
+	// A cookie-jar client in production: the JSON pager answers page 1 again to a request that
+	// carries no session cookie.
+	http           HTMLJSONGetter
 	limiter        waiter
 	maxNewPerBoard int
-}
-
-// infojobsBRHTTP is the transport: listing and posting pages, and the JSON pager. It is a
-// cookie-jar client in production — the pager answers page 1 again to a request that carries
-// no session cookie.
-type infojobsBRHTTP interface {
-	HTMLGetter
-	JSONGetter
 }
 
 const (
@@ -99,7 +93,7 @@ var infojobsBRStates = map[string]string{
 var infojobsBRZone = time.FixedZone("BRT", -3*3600)
 
 // NewInfoJobsBR builds the adapter over a cookie-jar client (see cookieSessionSource).
-func NewInfoJobsBR(c infojobsBRHTTP) Source {
+func NewInfoJobsBR(c HTMLJSONGetter) Source {
 	return infojobsBR{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(infojobsBRRequestInterval), 1),

@@ -15,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // The auto-apply and screening-answer tools of the signed-in MCP server: an agent connected for
@@ -425,7 +426,7 @@ func projectAutoApplyList(live []db.ListAutoApplyEntriesRow, submitted []db.List
 		status := autoapply.DeriveStatus(autoapply.DerivedFrom{
 			HasTailoredCV:      r.TailoredCvID != nil,
 			HasResolvedPreview: r.HasPreview,
-			ReviewDecision:     pgStr(r.ReviewDecision),
+			ReviewDecision:     pgconv.TextString(r.ReviewDecision),
 			Blocked:            r.BlockedAt.Valid,
 			Failed:             r.FailedAt.Valid || r.PreviewFailedAt.Valid,
 			TailorFailed:       r.TailorFailedAt.Valid,

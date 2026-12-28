@@ -1630,6 +1630,12 @@ type JobSubmission struct {
 	Seniority      string             `json:"seniority"`
 }
 
+// Total views per posting, the sum of its job_daily_views rows. Written by cmd/rollup-views.
+type JobViewCount struct {
+	JobID     int64 `json:"job_id"`
+	ViewCount int32 `json:"view_count"`
+}
+
 type JobsEffectiveSalary struct {
 	JobID       int64              `json:"job_id"`
 	Category    string             `json:"category"`

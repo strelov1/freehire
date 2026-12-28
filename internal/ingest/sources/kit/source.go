@@ -95,17 +95,14 @@ type RecentSource interface {
 }
 
 // CoverageGated is a HydratingSource that can also skip a posting's detail when the pipeline is
-// going to discard that posting anyway — the aggregator-coverage gate because the employer is
-// already covered by a non-aggregator source.
+// going to discard that posting anyway: its employer is on ingest's blocklist. The names here
+// date from the aggregator-coverage gate, retired in #4764, which discarded the postings of
+// employers a non-aggregator source already covered.
 //
 // It exists because `seen` alone cannot bound the work on such a board. A discarded posting is
 // never stored, so it is never seen, so the ordinary hydrating crawl pays for its body on
-// EVERY run and throws the body away every time. That is minor on most aggregators and the
-// whole board on one that lists many already-covered postings (remote.com).
-//
-// The production pipeline supplies no decisions today: its Covered callback always returns no
-// companies (another vacancy at an employer is not duplicate evidence, #4764), and nothing is
-// refused on title (#4412), so a gated adapter hydrates like any other.
+// EVERY run and throws the body away every time. One blocked employer filled shine's whole
+// per-run budget that way, 1,492 of 1,500 pages (2026-12-25).
 //
 // The contract is about COST, not about the result: a posting the gate condemns is still
 // yielded, just without a body. Dropping it instead would be the adapter quietly making the
@@ -116,12 +113,12 @@ type CoverageGated interface {
 }
 
 // DetailGate is what the pipeline can say about a listed posting BEFORE its body is bought:
-// whether the posting is going to be discarded anyway. Both answers come from the pipeline's
+// whether the posting is going to be discarded anyway. The answer comes from the pipeline's
 // own rules, so an adapter never restates catalogue policy — it only decides what to spend.
 type DetailGate struct {
-	// Covered is called ONCE with every company the crawl listed and answers which of them are
-	// already covered by a non-aggregator source, keyed by the SAME strings passed in — the
-	// adapter states company names and never has to know how freehire slugs them.
+	// Covered is called ONCE with every company the crawl listed and answers which of them the
+	// pipeline will not store, keyed by the SAME strings passed in — the adapter states company
+	// names and never has to know how freehire slugs them.
 	Covered func(companies []string) map[string]bool
 }
 

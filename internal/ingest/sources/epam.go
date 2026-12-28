@@ -17,18 +17,11 @@ import (
 // sitemap to enumerate, per-job detail fetch for the posting — over the shared ld+json
 // helper. The board is the career-site host.
 type epam struct {
-	http epamHTTP
-}
-
-// epamHTTP is the transport epam needs: the gzip XML sitemap (the Go transport
-// transparently decodes the Content-Encoding: gzip response) plus HTML detail pages.
-type epamHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP // the Go transport decodes the sitemap's Content-Encoding: gzip itself
 }
 
 // NewEPAM builds the EPAM adapter over the given HTTP client.
-func NewEPAM(c epamHTTP) Source { return epam{http: c} }
+func NewEPAM(c sitemapBoardHTTP) Source { return epam{http: c} }
 
 func (epam) Provider() string { return "epam" }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func apiUntilsOf(t *testing.T, pool *pgxpool.Pool, userID int64) (api, data pgtype.Timestamptz) {
@@ -32,7 +33,7 @@ func TestAnAPIPriceConfersTheAPIProductAndNoPlan(t *testing.T) {
 	s := NewWithBase(ConfigFromEnv(), db.New(pool), base.client.baseURL)
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "api-buyer@example.com")
+	userID := testdb.User(t, pool, "api-buyer@example.com")
 	bindCustomer(t, pool, userID, "cus_api")
 	if err := s.SyncCaller(ctx, userID); err != nil {
 		t.Fatalf("SyncCaller: %v", err)
@@ -60,7 +61,7 @@ func TestResolveAPIKeyIdentityReadsTheOwnersEntitlement(t *testing.T) {
 	_, pool := newService(t, subscriptionsFor(apiPrice, time.Now()))
 	ctx := context.Background()
 	q := db.New(pool)
-	userID := insertUser(t, pool, "key-owner@example.com")
+	userID := testdb.User(t, pool, "key-owner@example.com")
 	until := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
 	if _, err := pool.Exec(ctx, `UPDATE users SET api_until_stripe = $1 WHERE id = $2`, until, userID); err != nil {
 		t.Fatal(err)

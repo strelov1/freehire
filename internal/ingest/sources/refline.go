@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -134,40 +133,12 @@ func (s refline) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []reflinePosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.fresh, s.backlog, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, reflineDetailWorkers, func(p reflinePosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < s.deadlineMargin {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("refline: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("refline: requested %d posting pages and none answered", asked)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("refline: %d new jobs left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if n := len(unseen) - len(picked); n > 0 {
-		log.Printf("refline: %d new jobs past this run's bound of %d, deferred to later runs", n, s.fresh+s.backlog)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "refline", Noun: "posting", Plural: "jobs", Unit: "posting pages",
+		MaxNewPerRun: s.fresh + s.backlog, Backlog: s.backlog, Now: s.now(),
+		Workers: reflineDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p reflinePosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p reflinePosting) any { return p.id },
+		s.detail)
 }
 
 // list reads robots.txt, then every sitemap on the host it names, and collapses each job's

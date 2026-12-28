@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -56,6 +55,7 @@ var rawClient = &http.Client{Timeout: 30 * time.Second}
 // for the raw swap-indexes call the SDK cannot make (see swapIndexes).
 type Client struct {
 	manager meilisearch.ServiceManager
+	native  *nativeClient
 	facet   meilisearch.IndexManager
 	url     string
 	key     string
@@ -103,7 +103,8 @@ func WithEmbedConcurrency(n int) Option {
 
 // NewClient connects to Meilisearch at url with key; no I/O happens until the first
 // request. Embedding defaults to embedderURL with no auth and concurrency 1; the
-// WithEmbed* options override it, keeping this package env-free.
+// WithEmbed* options override it. With FREEHIRE_SEARCHDB=1 and FREEHIRE_NATIVE_ADDR
+// set, searches use the binary listener. Index management and writes stay on HTTP.
 func NewClient(url, key string, opts ...Option) *Client {
 	// Keep retries in idempotentRetryTransport, which retries bodyless requests.
 	// A failed POST surfaces its status for the caller to retry or requeue.
@@ -111,6 +112,7 @@ func NewClient(url, key string, opts ...Option) *Client {
 		meilisearch.WithCustomJsonMarshaler(json.Marshal), meilisearch.WithCustomJsonUnmarshaler(json.Unmarshal))
 	c := &Client{
 		manager:          m,
+		native:           newNativeClient(key),
 		facet:            m.Index(facetIndexUID),
 		url:              url,
 		key:              key,
@@ -203,25 +205,10 @@ func (c *Client) dropIndex(ctx context.Context, uid string) error {
 	return nil
 }
 
-// IndexJobs replaces complete documents in the facet index by primary key. Every
-// producer supplies the full projection and both vector keys. Replacement clears
-// omitted facets after an edit; a partial update would retain their old values.
+// IndexJobs is Async.IndexJobs with the wait.
 func (c *Client) IndexJobs(ctx context.Context, docs []JobDocument) error {
-	prepared, width, err := c.liveJobVectors(ctx, docs)
-	if err != nil {
-		return err
-	}
-	err = c.indexInto(ctx, c.facet, prepared)
-	if err == nil || width == 0 || ctx.Err() != nil {
-		return err
-	}
-	// A swap can land after the settings read. Retry the replacement only
-	// when the live width actually changed and every previous part settled.
-	next, nextWidth, readErr := c.liveJobVectors(ctx, docs)
-	if readErr == nil && nextWidth != width {
-		return c.indexInto(ctx, c.facet, next)
-	}
-	return err
+	a := c.Async()
+	return a.settle(ctx, a.IndexJobs(ctx, docs))
 }
 
 type liveSkillWidth struct {
@@ -245,14 +232,14 @@ func (c *Client) liveSkillDimensions(ctx context.Context, cached bool) (int, err
 	return dimensions, nil
 }
 
-func (c *Client) liveJobVectors(ctx context.Context, docs []JobDocument) ([]JobDocument, int, error) {
+func (c *Client) liveJobVectors(ctx context.Context, docs []JobDocument) ([]JobDocument, error) {
 	for _, doc := range docs {
 		if len(doc.Vectors.Skills) == 0 {
 			continue
 		}
 		width, err := c.liveSkillDimensions(ctx, false)
 		if err != nil || width != skillvec.LegacyDimensions {
-			return docs, width, err
+			return docs, err
 		}
 		legacy := append([]JobDocument(nil), docs...)
 		for i := range legacy {
@@ -260,38 +247,9 @@ func (c *Client) liveJobVectors(ctx context.Context, docs []JobDocument) ([]JobD
 				legacy[i].Vectors.Skills = skillvec.LegacyJobVector(legacy[i].Skills)
 			}
 		}
-		return legacy, width, nil
+		return legacy, nil
 	}
-	return docs, 0, nil
-}
-
-func (c *Client) indexInto(ctx context.Context, idx meilisearch.IndexManager, docs []JobDocument) error {
-	parts, err := ndjsonParts(docs, maxPushBytes)
-	if err != nil {
-		return err
-	}
-	pk := primaryKey
-	// Submit every part before awaiting any: Meilisearch merges only additions already
-	// queued, so an idle engine usually spends a separate indexing pass per part. Still far
-	// cheaper than a rejected request.
-	var firstErr error
-	uids := make([]int64, 0, len(parts))
-	for _, part := range parts {
-		task, err := idx.AddDocumentsNdjson(ctx, part, &meilisearch.DocumentOptions{PrimaryKey: &pk})
-		if err != nil {
-			firstErr = fmt.Errorf("search: index documents: %w", err)
-			break
-		}
-		uids = append(uids, task.TaskUID)
-	}
-	// Await every accepted part even after a failure, so a caller's per-item retry
-	// cannot race a part that is still pending and would land after it.
-	for _, uid := range uids {
-		if err := c.awaitTask(ctx, idx, uid); err != nil && firstErr == nil {
-			firstErr = err
-		}
-	}
-	return firstErr
+	return docs, nil
 }
 
 // maxPushBytes keeps one documents request under Meilisearch's http_payload_size_limit
@@ -327,7 +285,7 @@ func (c *Client) SubmitJobs(ctx context.Context, docs []JobDocument) error {
 	if len(docs) == 0 {
 		return nil
 	}
-	docs, _, err := c.liveJobVectors(ctx, docs)
+	docs, err := c.liveJobVectors(ctx, docs)
 	if err != nil {
 		return err
 	}
@@ -338,37 +296,10 @@ func (c *Client) SubmitJobs(ctx context.Context, docs []JobDocument) error {
 	return nil
 }
 
-// DeleteJobs physically removes private or missing jobs from the facet index.
-// Closed and duplicate public jobs use visibility markers instead. Deleting an
-// id that is not indexed is a no-op, keeping retries idempotent.
+// DeleteJobs is Async.DeleteJobs with the wait.
 func (c *Client) DeleteJobs(ctx context.Context, ids []int64) error {
-	return c.deleteFrom(ctx, c.facet, ids)
-}
-
-func (c *Client) deleteFrom(ctx context.Context, idx meilisearch.IndexManager, ids []int64) error {
-	task, err := c.submitDelete(ctx, idx, ids)
-	if err != nil || task == 0 {
-		return err
-	}
-	return c.awaitTask(ctx, idx, task)
-}
-
-// submitDelete enqueues the deletion and returns its task id, or 0 when there was
-// nothing to delete. Deleting an id that is not indexed is a no-op, so re-runs stay
-// idempotent.
-func (c *Client) submitDelete(ctx context.Context, idx meilisearch.IndexManager, ids []int64) (int64, error) {
-	if len(ids) == 0 {
-		return 0, nil
-	}
-	keys := make([]string, len(ids))
-	for i, id := range ids {
-		keys[i] = strconv.FormatInt(id, 10)
-	}
-	task, err := idx.DeleteDocuments(ctx, keys, nil)
-	if err != nil {
-		return 0, fmt.Errorf("search: delete documents: %w", err)
-	}
-	return task.TaskUID, nil
+	a := c.Async()
+	return a.settle(ctx, a.DeleteJobs(ctx, ids))
 }
 
 // SearchParams is a backend-agnostic search request. Filter is the value built
@@ -392,6 +323,12 @@ type SearchParams struct {
 	// Prefix lets the last word of Query match as a word prefix, for a query still being
 	// typed. Off, the last word is read as complete, which is cheaper (see wholeWords).
 	Prefix bool
+	// AllWords returns only documents that hold every word of Query. Off, Meilisearch goes on
+	// to documents that lack the last words once the full matches run out, which suits a page
+	// read from the top but not a list of new postings.
+	AllWords bool
+	// Attributes names the document fields each hit carries. Nil means all of them.
+	Attributes []string
 }
 
 // SearchResult holds the matched documents and Meilisearch's estimated total.
@@ -477,6 +414,10 @@ func buildSearchRequest(p SearchParams) *meilisearch.SearchRequest {
 		Limit:                int64(p.Limit),
 		Offset:               int64(p.Offset),
 		AttributesToSearchOn: p.QFields,
+		AttributesToRetrieve: p.Attributes,
+	}
+	if p.AllWords {
+		req.MatchingStrategy = meilisearch.All
 	}
 	if len(p.Vector) > 0 {
 		req.Vector = p.Vector
@@ -522,7 +463,7 @@ func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, 
 	alts := []Alternative{{Text: literalSearchText(p.Query)}}
 	if !p.LiteralQuery {
 		var err error
-		alts, err = ParseQuery(p.Query)
+		alts, err = parseJobQuery(p.Query, p.Prefix)
 		if err != nil {
 			return SearchResult{}, err
 		}
@@ -541,13 +482,22 @@ func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, 
 		if alts[0].Fields != nil {
 			p.QFields = alts[0].Fields
 		}
-		resp, err := c.facet.Search(ctx, p.Query, buildSearchRequest(p))
+		req := buildSearchRequest(p)
+		if c.native != nil {
+			req.Query = p.Query
+			return c.native.jobHits(ctx, nativeJobs, req)
+		}
+		resp, err := c.facet.Search(ctx, p.Query, req)
 		if err != nil {
 			return SearchResult{}, queryErr(ctx, "search: query", err)
 		}
 		hits, total = resp.Hits, resp.EstimatedTotalHits
 	} else {
-		resp, err := c.manager.MultiSearch(ctx, buildFederatedSearch(p, alts))
+		req := buildFederatedSearch(p, alts)
+		if c.native != nil {
+			return c.native.jobHits(ctx, nativeMulti, req)
+		}
+		resp, err := c.manager.MultiSearch(ctx, req)
 		if err != nil {
 			return SearchResult{}, queryErr(ctx, "search: federated query", err)
 		}

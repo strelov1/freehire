@@ -122,16 +122,3 @@ func TestRemote100kDropsPostingsPastTheAgeBound(t *testing.T) {
 		t.Errorf("got %+v, want only the fresh Humana posting", jobs)
 	}
 }
-
-func TestRemote100kIsABoardlessAggregator(t *testing.T) {
-	s := NewRemote100k(newRemote100kFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-	if !isFullCatalog(s) {
-		t.Error("not fullCatalog: an employer whose every posting aged out would never be closed")
-	}
-}

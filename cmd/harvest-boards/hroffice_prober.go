@@ -40,8 +40,3 @@ func (hrofficeProber) probe(ctx context.Context, c httpClient, board string) (st
 	}
 	return name, len(vacancies), nil
 }
-
-// discover enumerates candidate sites from Common Crawl's index of *.inhroffice.com.
-func (hrofficeProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.inhroffice.com", recognizedBoard("hroffice"))
-}

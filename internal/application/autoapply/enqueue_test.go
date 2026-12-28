@@ -10,6 +10,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/job/jobview"
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // A charge that fails for a reason other than a refusal still blocks the action — an
@@ -68,8 +69,7 @@ func TestStart_WithoutACVBuilderRefusesBeforeAnyRead(t *testing.T) {
 	f.nothingHappened(t)
 }
 
-// Queueable is exactly the auto_apply_available facet, plus an explicit, exact extra that
-// is empty today. The facet is
+// Queueable is exactly the auto_apply_available facet. The facet is
 // jobview.AutoApplyProviders, which atsapply's own test holds equal to its executor sets
 // (fillProviders ∪ browserUseProviders) — so this is the one place the queueable set is
 // named, and a provider that becomes submittable is queueable with no edit here.
@@ -77,7 +77,7 @@ func TestStart_WithoutACVBuilderRefusesBeforeAnyRead(t *testing.T) {
 // The exact set is pinned rather than only "the facet is covered": a second
 // queueable-but-unsubmittable provider spends a daily tailoring turn on attempts that cannot
 // end in a submission, which is a product decision to make on purpose, not one to drift into.
-func TestQueueable_IsTheFacetPlusUnadvertised(t *testing.T) {
+func TestQueueable_IsTheFacet(t *testing.T) {
 	for provider := range jobview.AutoApplyProviders {
 		if !Queueable(provider) {
 			t.Errorf("the auto-apply facet advertises %q, which cannot be queued", provider)
@@ -92,18 +92,6 @@ func TestQueueable_IsTheFacetPlusUnadvertised(t *testing.T) {
 		}
 	}
 
-	var extra []string
-	for provider := range queueableUnadvertised {
-		if jobview.AutoApplyProviders[provider] {
-			t.Errorf("%q is listed in queueableUnadvertised but the facet advertises it; drop the stale entry", provider)
-		}
-		extra = append(extra, provider)
-	}
-	slices.Sort(extra)
-	if want := []string(nil); !slices.Equal(extra, want) {
-		t.Errorf("queueable but not advertised = %v, want exactly %v", extra, want)
-	}
-
 	// QueueableSources enumerates that same set, sorted, for callers that must loop over it.
 	if want := []string{"ashby", "greenhouse", "lever", "manatal", "recruitee", "teamtailor", "workable"}; !slices.Equal(QueueableSources(), want) {
 		t.Errorf("QueueableSources() = %v, want %v", QueueableSources(), want)
@@ -111,25 +99,27 @@ func TestQueueable_IsTheFacetPlusUnadvertised(t *testing.T) {
 }
 
 // The overlay's precedence: a decline also sets blocked_at, so it must outrank the
-// failure markers, and a parked (blocked) attempt reads as failed, never as still queued.
+// failure markers, and an attempt that stopped, whatever stopped it, reads as failed, never as
+// still queued.
 func TestEntryStatusOf_Precedence(t *testing.T) {
 	at := pgtype.Timestamptz{Valid: true}
 	declined := pgtype.Text{String: "declined", Valid: true}
 	approved := pgtype.Text{String: "approved", Valid: true}
 	for _, tc := range []struct {
-		name            string
-		decision        pgtype.Text
-		failed, blocked pgtype.Timestamptz
-		want            EntryStatus
+		name  string
+		entry db.GetAutoApplyQueueEntryForJobRow
+		want  EntryStatus
 	}{
-		{name: "fresh", decision: pgtype.Text{}, want: EntryQueued},
-		{name: "approved", decision: approved, want: EntryQueued},
-		{name: "failed", decision: approved, failed: at, want: EntryFailed},
-		{name: "parked", decision: approved, blocked: at, want: EntryFailed},
-		{name: "declined", decision: declined, blocked: at, failed: at, want: EntryDeclined},
+		{"fresh", db.GetAutoApplyQueueEntryForJobRow{}, EntryQueued},
+		{"approved", db.GetAutoApplyQueueEntryForJobRow{ReviewDecision: approved}, EntryQueued},
+		{"failed", db.GetAutoApplyQueueEntryForJobRow{ReviewDecision: approved, FailedAt: at}, EntryFailed},
+		{"parked", db.GetAutoApplyQueueEntryForJobRow{ReviewDecision: approved, BlockedAt: at}, EntryFailed},
+		{"no tailored CV", db.GetAutoApplyQueueEntryForJobRow{TailorFailedAt: at}, EntryFailed},
+		{"no answer preview", db.GetAutoApplyQueueEntryForJobRow{PreviewFailedAt: at}, EntryFailed},
+		{"declined", db.GetAutoApplyQueueEntryForJobRow{ReviewDecision: declined, BlockedAt: at, FailedAt: at}, EntryDeclined},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := EntryStatusOf(tc.decision, tc.failed, tc.blocked); got != tc.want {
+			if got := EntryStatusOf(tc.entry); got != tc.want {
 				t.Errorf("EntryStatusOf = %q, want %q", got, tc.want)
 			}
 		})

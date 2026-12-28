@@ -23,8 +23,10 @@ func TestMergeSkills_NoopWhenNoProfile(t *testing.T) {
 }
 
 func TestMergeSkills_AddsNewSkills(t *testing.T) {
+	updatedAt := time.Now()
 	repo := &fakeRepo{getRet: userprofile.Profile{
 		UserID:          7,
+		UpdatedAt:       &updatedAt,
 		Specializations: []string{"backend"},
 		Skills:          []string{"go"},
 		ExcludedSkills:  []string{"php"},
@@ -33,19 +35,19 @@ func TestMergeSkills_AddsNewSkills(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MergeSkills: %v", err)
 	}
-	if !repo.upsertCalled {
-		t.Fatal("repo.Upsert was not called")
+	if repo.guardedUpsertCalls != 1 {
+		t.Fatal("repo.UpsertIfUnchanged was not called")
 	}
 	wantSkills := []string{"go", "docker", "kubernetes"}
-	if strings.Join(repo.upserted.Skills, ",") != strings.Join(wantSkills, ",") {
-		t.Errorf("Skills = %v, want %v", repo.upserted.Skills, wantSkills)
+	if strings.Join(repo.guardedUpserted.Skills, ",") != strings.Join(wantSkills, ",") {
+		t.Errorf("Skills = %v, want %v", repo.guardedUpserted.Skills, wantSkills)
 	}
 	// Everything else the profile held must round-trip unchanged.
-	if strings.Join(repo.upserted.Specializations, ",") != "backend" {
-		t.Errorf("Specializations = %v, want unchanged [backend]", repo.upserted.Specializations)
+	if strings.Join(repo.guardedUpserted.Specializations, ",") != "backend" {
+		t.Errorf("Specializations = %v, want unchanged [backend]", repo.guardedUpserted.Specializations)
 	}
-	if strings.Join(repo.upserted.ExcludedSkills, ",") != "php" {
-		t.Errorf("ExcludedSkills = %v, want unchanged [php]", repo.upserted.ExcludedSkills)
+	if strings.Join(repo.guardedUpserted.ExcludedSkills, ",") != "php" {
+		t.Errorf("ExcludedSkills = %v, want unchanged [php]", repo.guardedUpserted.ExcludedSkills)
 	}
 }
 
@@ -76,24 +78,25 @@ func TestMergeSkills_SkipsExcludedSkill(t *testing.T) {
 }
 
 func TestMergeSkills_NeverExceedsCap(t *testing.T) {
+	updatedAt := time.Now()
 	// Mirrors the 200 cap documented on maxSkills (internal/identity/userprofile.go).
 	existing := make([]string, 199)
 	for i := range existing {
 		existing[i] = "skill" + strconv.Itoa(i)
 	}
-	repo := &fakeRepo{getRet: userprofile.Profile{UserID: 7, Skills: existing}}
+	repo := &fakeRepo{getRet: userprofile.Profile{UserID: 7, Skills: existing, UpdatedAt: &updatedAt}}
 	err := userprofile.New(repo).MergeSkills(context.Background(), 7, []string{"new-a", "new-b", "new-c"})
 	if err != nil {
 		t.Fatalf("MergeSkills: %v", err)
 	}
-	if !repo.upsertCalled {
-		t.Fatal("repo.Upsert was not called")
+	if repo.guardedUpsertCalls != 1 {
+		t.Fatal("repo.UpsertIfUnchanged was not called")
 	}
-	if len(repo.upserted.Skills) != 200 {
-		t.Fatalf("len(Skills) = %d, want 200 (cap)", len(repo.upserted.Skills))
+	if len(repo.guardedUpserted.Skills) != 200 {
+		t.Fatalf("len(Skills) = %d, want 200 (cap)", len(repo.guardedUpserted.Skills))
 	}
-	if repo.upserted.Skills[199] != "new-a" {
-		t.Errorf("Skills[199] = %q, want the first skill that fit under the cap", repo.upserted.Skills[199])
+	if repo.guardedUpserted.Skills[199] != "new-a" {
+		t.Errorf("Skills[199] = %q, want the first skill that fit under the cap", repo.guardedUpserted.Skills[199])
 	}
 }
 

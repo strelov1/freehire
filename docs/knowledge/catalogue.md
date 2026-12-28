@@ -3,11 +3,15 @@ type: Reference
 title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
-  by: codex
-  at: 2026-12-08T14:52:12Z
+  by: codex/gpt-6
+  at: 2026-12-28T19:00:35Z
 sources:
+  - resource: ../../internal/search/search/native.go
+  - resource: ../../internal/api/handler/search_searchdb.go
+  - resource: ../../web/src/lib/facetModel.ts
+  - resource: ../agents/workers/search.md
   - resource: ../../internal/api/handler/search_first_page.go
-  - resource: ../../internal/search/feed/index_snapshot.go
+  - resource: ../../internal/search/feed/indexed.go
   - resource: ../../internal/search/search/closure.go
   - resource: ../../docs/agents/public-figures.md
   - resource: ../../internal/platform/db/queries/insights_role_demand.sql
@@ -16,6 +20,7 @@ sources:
   - resource: ../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md
   - resource: ../../tools/gen-contracts/vocab.go
   - resource: ../../internal/dict/classify/learning.go
+  - resource: ../../internal/dict/classify/finance_tail.go
   - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
   - resource: ../../internal/platform/db/queries/jobs_linkedin_identity.sql
@@ -53,17 +58,26 @@ Postings are normalized and upserted with `(source, external_id)` as the dedup k
 
 Background enrichment uses `enrichment_outbox`; embedding uses `semantic_outbox`.
 Search indexing has its own drain and rebuild paths. PostgreSQL stores the
-catalogue, while Meilisearch serves search documents.
+catalogue. Meilisearch serves search documents by default.
+
+With `FREEHIRE_SEARCHDB=1`, the API can use SearchDB's HTTP endpoint.
+The [native client](../../internal/search/search/native.go) sends search reads
+over TCP when `FREEHIRE_NATIVE_ADDR` is set. The web client preserves
+`q_prefix` when changing facets and clears it when replacing the query.
+
+See the [worker guide](../agents/workers/search.md#optional-searchdb-backend)
+for a read-only test on a separately populated index.
 
 Unfiltered anonymous job search can reuse its first page during Meilisearch
 overload. PostgreSQL rechecks cached job visibility before the response.
 The search drain timestamps closure markers for Meilisearch retention. A closed
 job remains in PostgreSQL for direct links and history.
 
-Matches caps each new feed session at the last confirmed index cutoff. A
-[background sampler](../../internal/search/feed/index_snapshot.go) refreshes
-it on demand. A slow refresh can delay the newest postings while the feed keeps
-serving indexed results.
+Matches opens each new feed session at the
+[newest job the index holds](../../internal/search/feed/indexed.go). The drain
+takes the freshest postings first, so a new posting reaches Matches with its wave,
+an hour or two after the crawl. A job that waits longer, usually an old posting on
+a newly added board, opens among the rest instead of the new ones.
 
 The [weekly hiring-demand figures](../agents/public-figures.md#weekly-hiring-demand)
 use a PostgreSQL snapshot of publication counts by specialty.
@@ -73,6 +87,11 @@ use a PostgreSQL snapshot of publication counts by specialty.
 The [title dictionaries](../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md)
 resolve role categories and seniority during ingestion. The [web contract generator](../../tools/gen-contracts/vocab.go)
 builds role picker search terms from the shared alias tables.
+
+Work with money has two categories. `finance` is a company's own books, and
+`financial_services` is the work of banks, insurers, payment and investment firms.
+The [money-word table](../../internal/dict/classify/finance_tail.go) runs after every
+other table, so it files only a title that nothing else placed.
 
 The Specialization picker groups L&D programs, instructional design, digital
 learning, and learning strategy under Learning & Development. Selecting the

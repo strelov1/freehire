@@ -26,6 +26,7 @@ type metricsQueries interface {
 	PushTicketOutboxMetrics(context.Context) (db.PushTicketOutboxMetricsRow, error)
 	AppleRevocationJobMetrics(context.Context) (db.AppleRevocationJobMetricsRow, error)
 	NewestOpenJobCreatedAt(context.Context) (pgtype.Timestamptz, error)
+	CatalogueFiguresMeasuredAt(context.Context) (pgtype.Timestamptz, error)
 	ProviderIngestHealth(context.Context) ([]db.ProviderIngestHealthRow, error)
 	NotifyBacklogMetrics(context.Context) ([]db.NotifyBacklogMetricsRow, error)
 	NotifyDigestVolumeMetrics(context.Context) (db.NotifyDigestVolumeMetricsRow, error)
@@ -90,6 +91,10 @@ func collect(ctx context.Context, q metricsQueries) (snapshot, error) {
 	newestJob, err := newestJobTime(ctx, q)
 	if err != nil {
 		return snapshot{}, err
+	}
+	figures, err := q.CatalogueFiguresMeasuredAt(ctx)
+	if err != nil {
+		return snapshot{}, fmt.Errorf("catalogue figures age: %w", err)
 	}
 
 	notifyRows, err := q.NotifyBacklogMetrics(ctx)
@@ -197,6 +202,7 @@ func collect(ctx context.Context, q metricsQueries) (snapshot, error) {
 		notifyUndeliverable: notifyUndeliverable,
 		notifyVolume:        notifyVolume,
 		newestJob:           newestJob,
+		figuresMeasured:     figures.Time,
 		providers:           providers,
 		ingest:              ingest,
 		sources:             sources,

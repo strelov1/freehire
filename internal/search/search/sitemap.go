@@ -152,7 +152,7 @@ const freshSitemapFilter = jobSitemapFilter + ` AND is_tech = "tech"`
 // The caller bounds the window (the handler's freshSitemapMaxOffset): sorted pages get slower
 // with offset, and the bound is about crawl budget and the SSR route's 10s fetch timeout.
 func (c *Client) ListFreshSitemapPage(ctx context.Context, offset, limit int) ([]SitemapDocument, error) {
-	resp, err := c.facet.Search(ctx, "", &meilisearch.SearchRequest{
+	resp, err := c.searchIndex(ctx, "", &meilisearch.SearchRequest{
 		Offset:               int64(offset),
 		Limit:                int64(limit),
 		Filter:               freshSitemapFilter,

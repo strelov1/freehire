@@ -14,17 +14,12 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-type removalBilling interface {
-	JobRemovalURL(ctx context.Context, jobID int64, label string) (string, error)
-	RemovalPriceCents() int64
-}
-
 // jobRemovalHandlers open the checkout of a paid job removal. Public: the payer is usually an
 // employer without an account. The removal itself happens in the billing webhook once Stripe
 // reports the payment (jobremoval.Service.RemovePaidJob).
 type jobRemovalHandlers struct {
 	svc     *jobremoval.Service
-	billing removalBilling
+	billing *billing.Service
 }
 
 // wireJobRemoval builds the handlers and tells billing who removes a paid job (billing cannot

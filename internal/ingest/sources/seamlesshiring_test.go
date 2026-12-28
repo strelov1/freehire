@@ -12,21 +12,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestSeamlessHiringProvider(t *testing.T) {
-	if got := NewSeamlessHiring(nil).Provider(); got != "seamlesshiring" {
-		t.Errorf("Provider() = %q, want seamlesshiring", got)
-	}
-}
-
-func TestSeamlessHiringRegisteredAsFullAndEmptyBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["seamlesshiring"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include seamlesshiring")
-	}
-	if !EmptyBoardListingProviders(All(nil))["seamlesshiring"] {
-		t.Error("an emptied tenant answers data: [] and an unknown host does not resolve, so seamlesshiring should claim emptyBoardListing")
-	}
-}
-
 func TestSeamlessHiringFetchListsPostings(t *testing.T) {
 	fake := &seamlesshiringFake{pages: map[int]string{
 		1: seamlesshiringEnvelope(2, 1, 1, []string{
@@ -90,8 +75,8 @@ func TestSeamlessHiringFetchListsPostings(t *testing.T) {
 	if first.EmploymentType != "full_time" || first.WorkMode != "onsite" {
 		t.Errorf("facets = %s %s", first.EmploymentType, first.WorkMode)
 	}
-	if first.Countries != nil {
-		t.Errorf("countries = %v, want none: NA is not in the location dictionary", first.Countries)
+	if len(first.Countries) != 1 || first.Countries[0] != "na" {
+		t.Errorf("countries = %v, want [na] from the name: the code NA also means \"not applicable\"", first.Countries)
 	}
 	if first.SalaryMin != nil || first.SalaryCurrency != "" {
 		t.Errorf("salary stored from an internal currency id: %+v %s", first.SalaryMin, first.SalaryCurrency)

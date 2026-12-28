@@ -10,7 +10,7 @@ Where the search profile says the user is and how they work, and the derived geo
 A profile SHALL be able to carry an optional `location_preferences` block recording both where the user **is** and where and how they **want** to work. The block is composed of the parts below — freely combinable and stored whole (as one value); every part and every field within it is optional, and a profile with no location preferences SHALL be represented by the block being absent (`null`). The block SHALL be:
 
 - `work_modes`: a set of accepted work arrangements, each drawn from the controlled work-mode vocabulary (`enrich.WorkModeValues`: `remote`/`hybrid`/`onsite`), deduplicated.
-- `remote`: the remote reach — `{ regions, countries }` — where `regions` is drawn from the controlled region vocabulary (`enrich.RegionValues`) and `countries` is a set of ISO 3166-1 alpha-2 codes; an empty reach means "worldwide".
+- `remote`: the remote reach — `{ regions, countries }` — where `regions` is drawn from the controlled region vocabulary (`enrich.RegionValues`) and `countries` is a set of ISO 3166-1 alpha-2 codes; an empty reach means "worldwide". With no work mode accepted by name, any mode is accepted, and the reach bounds work of every mode.
 - `base`: the user's current single location — `{ country, city }` — where `country` is an ISO 3166-1 alpha-2 code and `city` is free text. `base` is a **fact about the user**, not a preference: it states where they are, and is meaningful for every work arrangement. It MUST NOT be conditioned on which work modes the user accepts, and MUST NOT be dropped on save for a user who accepts only remote work — a remote worker's country still governs their right to work, their taxation, and their overlap with a team.
 - `relocation`: willingness to move — `{ open, regions, countries, cities }` — where `open` is a boolean and the target `regions`/`countries`/`cities` are the acceptable destinations; `open` with empty targets means "anywhere".
 
@@ -61,16 +61,93 @@ the saved value is whatever the user submits.
 
 #### Scenario: The base control is pre-filled from the derived geography
 
-- **WHEN** a signed-in user with no saved base country, whose CV derives exactly one
-  country, opens the profile editor
+- **WHEN** a signed-in user with no saved base, whose CV derives exactly one country, opens
+  the profile editor
 - **THEN** the base country control is pre-filled with the derived country, and saving
   without further edits stores it as their stated base
 
+#### Scenario: A CV that names several countries offers no base
+
+- **WHEN** a signed-in user with no saved base, whose CV derives two countries and one city,
+  opens the profile editor
+- **THEN** the control is empty, and no base is saved with their other answers
+
 #### Scenario: A stated base is not overwritten by the derivation
 
-- **WHEN** a signed-in user who has already saved a base country opens the profile editor
-  and their CV derives a different country
-- **THEN** the control shows their saved country, not the derived one
+- **WHEN** a signed-in user who has already saved a base, if only its country or its city, opens
+  the profile editor and their CV derives a different place
+- **THEN** the control shows what they saved and nothing of the derived place
+
+#### Scenario: A place the editor has not shown is not saved
+
+- **WHEN** a CV that names Germany is read after a signed-in user opened the editor, and they then
+  accept remote work there
+- **THEN** no base is saved with it, and the control then offers Germany
+
+#### Scenario: A place taken out stays out while the editor is open
+
+- **WHEN** a signed-in user whose CV names Germany takes the place out of the control, and then
+  changes another answer without leaving the editor
+- **THEN** the control stays empty, and no base is saved
+
+### Requirement: The profile asks where the user would take work whatever they accept
+
+The profile edit UI SHALL present the reach control when remote work is accepted and when
+no work mode is picked, since no work mode means any. What it shows SHALL be what the
+profile alert and "Apply my profile" search by. Dropping the last work mode SHALL NOT widen
+the search: a user whose reach was never asked, because they accepted physical work only,
+starts with the reach at their base country. Remote work tried and taken back does not count as
+asking, and a place named in the reach and taken out again does. Saved preferences with physical
+work only do not tell a reach that was never asked from an empty one. An editor SHALL take it as
+never asked, unless it hid the empty reach itself.
+
+#### Scenario: A country stated at sign-up survives a change of mind
+
+- **WHEN** a user whose onboarding answer was Portugal, with no work mode, accepts on-site
+  work in the profile editor and then drops it again
+- **THEN** the reach control shows Portugal throughout the time no work mode is picked, and
+  the saved preferences bound the search to Portugal again
+
+#### Scenario: Dropping on-site work keeps the search at home
+
+- **WHEN** a user with a base in Portugal who accepts only on-site work drops it
+- **THEN** the reach is saved as Portugal, not as empty
+
+#### Scenario: Remote work tried and taken back
+
+- **WHEN** a user with a base in Portugal who accepts only on-site work accepts remote work, takes
+  it back, and then drops on-site work
+- **THEN** the reach is saved as Portugal
+
+#### Scenario: A place named and hidden in another tab
+
+- **WHEN** an editor shows a base in Portugal, no work mode and an empty reach, and the user names
+  a reach and accepts on-site work in another tab, returns, and drops on-site work here
+- **THEN** the reach is saved as Portugal, not as empty
+
+#### Scenario: The last work modes are dropped in two tabs
+
+- **WHEN** a user with a base in Portugal who accepts on-site and hybrid work drops one of them in
+  one tab, and the other in a tab opened before that
+- **THEN** the reach is saved as Portugal
+
+#### Scenario: Remote work accepted in another tab keeps its own reach
+
+- **WHEN** a user accepts remote work from anywhere in one tab, and then drops on-site work in a tab
+  opened before that, where it was the only work mode
+- **THEN** remote work is still accepted from anywhere
+
+#### Scenario: Anywhere stays anywhere
+
+- **WHEN** a user with no work mode and an empty reach accepts a work mode and drops it again
+  without leaving the editor
+- **THEN** the reach is still empty
+
+#### Scenario: The onboarding answer "Anywhere" keeps where the user lives
+
+- **WHEN** a user whose CV names Germany finishes onboarding with "Anywhere"
+- **THEN** the saved preferences hold Germany as their base, with no work mode and an empty
+  reach, so the search stays unbounded
 
 ### Requirement: The profile read exposes the derived geography read-only
 

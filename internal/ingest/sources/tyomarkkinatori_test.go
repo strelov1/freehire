@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,39 +67,6 @@ func detailJSON(titleEN, company, contentType, body string) string {
 		"owner": {"company": {"en": %q}},
 		"application": {"published": "2026-07-10T09:00:00Z"}
 	}`, contentType, titleEN, body, company)
-}
-
-func TestTyomarkkinatoriProvider(t *testing.T) {
-	if got := NewTyomarkkinatori(nil).Provider(); got != "tyomarkkinatori" {
-		t.Errorf("Provider() = %q, want %q", got, "tyomarkkinatori")
-	}
-}
-
-func TestTyomarkkinatoriIsBoardlessAggregator(t *testing.T) {
-	s := NewTyomarkkinatori(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("tyomarkkinatori must be boardless (no per-tenant board id)")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("tyomarkkinatori must be an aggregator (stays in the source facet)")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("tyomarkkinatori must be a HydratingSource (detail only for new postings)")
-	}
-}
-
-func TestTyomarkkinatoriRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["tyomarkkinatori"]
-	if !ok {
-		t.Fatal("All() missing provider tyomarkkinatori")
-	}
-	if s.Provider() != "tyomarkkinatori" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	// Multi-company aggregator: filtering by it is meaningful, so it stays in the source facet.
-	if !slices.Contains(FilterableProviders(), "tyomarkkinatori") {
-		t.Error("FilterableProviders() should include the aggregator tyomarkkinatori")
-	}
 }
 
 func TestTyomarkkinatoriLangPick(t *testing.T) {

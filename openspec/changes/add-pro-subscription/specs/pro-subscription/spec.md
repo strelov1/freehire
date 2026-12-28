@@ -99,19 +99,17 @@ entry point rather than render it as failing.
 
 The system SHALL obtain the subscription management destination from the billing provider
 rather than composing one, and SHALL request it only when a surface is about to show it.
-When it cannot be obtained, the surface SHALL omit the link while still stating that
-deleting an account does not cancel a subscription.
+When it cannot be obtained, the surface SHALL omit the link.
 
-#### Scenario: A subscriber opens the delete-account surface
+#### Scenario: A subscriber opens the plan page
 
-- **WHEN** a member with a subscription opens the delete-account surface
+- **WHEN** a member with a subscription opens the plan page
 - **THEN** the management destination is requested from the provider and offered as a link
 
 #### Scenario: The provider cannot be reached
 
 - **WHEN** the management destination cannot be obtained
-- **THEN** the surface still states that deletion does not cancel the subscription, and
-  simply shows no link
+- **THEN** the surface simply shows no link
 
 #### Scenario: The destination is not composed locally
 
@@ -140,21 +138,56 @@ requires no action to withdraw.
 ### Requirement: Deleting an account erases its billing records
 
 Deleting an account SHALL erase the billing events recorded against it, together with the
-rest of that member's data. The system SHALL NOT cancel or refund the member's
-subscription at the provider on their behalf, and the deletion surface SHALL say so
-before the member confirms.
+rest of that member's data. The system SHALL first end, at once, every subscription the member
+bought on the web and close every payment page they still have open, because nobody is left to
+cancel a subscription afterwards. It SHALL NOT refund it, and it cannot end one bought in an app
+store. The deletion surface SHALL say all of this before the member confirms.
 
 #### Scenario: A subscriber deletes their account
 
 - **WHEN** an account with recorded billing events is deleted
-- **THEN** no billing event keyed to that user remains
+- **THEN** no billing event keyed to that user remains, and every subscription they bought on
+  the web has ended at the provider
+
+#### Scenario: The subscription cannot be ended
+
+- **WHEN** the provider fails to end a subscription of an account being deleted
+- **THEN** the system responds `503`, deletes nothing, and retrying the deletion is safe
 
 #### Scenario: The member is told what deletion does not do
 
 - **WHEN** a member with an active subscription opens the delete-account surface
-- **THEN** it states that deleting the account does not cancel the subscription, and links
-  to the management URL the provider itself reports for that subscriber rather than to a
-  destination the system composed
+- **THEN** it states that a web subscription is cancelled without an automatic refund, and that
+  one bought in the iPhone app must be cancelled at Apple first
+
+### Requirement: A cancelled subscription is not charged for an unpaid renewal
+
+When a member cancels while their renewal is still unpaid, the system SHALL void that invoice
+and end the subscription at once, so the provider's retries cannot take the money after the
+cancellation. It SHALL leave the subscription alone while a payment is on its way, because that
+payment can no longer be stopped.
+
+#### Scenario: The renewal was declined and the member cancels
+
+- **WHEN** the provider reports a `past_due` subscription that is set to cancel and whose
+  renewal invoice is open
+- **THEN** the invoice is voided, the subscription ends, and it stops conferring a plan
+
+#### Scenario: The renewal is not charged yet
+
+- **WHEN** the provider reports a subscription that is set to cancel and whose renewal invoice
+  is still a draft
+- **THEN** the subscription ends and the draft is never charged
+
+#### Scenario: The period is paid for
+
+- **WHEN** a member cancels a subscription whose current period is paid
+- **THEN** it keeps conferring the plan until that period ends
+
+#### Scenario: The invoice is being paid
+
+- **WHEN** the provider refuses to void the invoice
+- **THEN** the subscription is left as it is until the provider reports how the payment ended
 
 ### Requirement: A received webhook is recorded before it is applied
 

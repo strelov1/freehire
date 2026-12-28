@@ -15,7 +15,7 @@ import (
 //
 // A message of several digests is still ONE push: its title counts the alerts and
 // its body the jobs. A single-job digest carries the job's slug as deep-link data.
-func NewPushNotifier(tokens PushTokenLister, transport pushnotify.Notifier) *Push[Message] {
+func NewPushNotifier(tokens pushnotify.TokenLister, transport pushnotify.Notifier) *Push[Message] {
 	return NewPush(tokens, transport, renderPush)
 }
 

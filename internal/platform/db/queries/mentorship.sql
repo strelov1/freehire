@@ -336,15 +336,6 @@ ON CONFLICT (booking_id) DO UPDATE
 SET rating = EXCLUDED.rating, comment = EXCLUDED.comment, updated_at = now()
 RETURNING *;
 
--- name: ListMentorBusyIntervals :many
--- The other half of the busy set: intervals read from the mentor's own calendar. Empty
--- until that sync ships, and carries only the bounds — no title, no attendee.
-SELECT starts_at, ends_at
-FROM mentor_busy_intervals
-WHERE mentor_id = $1
-  AND starts_at < sqlc.arg(window_end) AND ends_at > sqlc.arg(window_start)
-ORDER BY starts_at;
-
 -- name: GetMentorUserID :one
 -- The account behind a mentor profile, for the per-user availability and busy time.
 SELECT user_id FROM mentors WHERE id = $1;

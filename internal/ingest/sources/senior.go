@@ -16,17 +16,12 @@ const (
 	seniorPageSize = 50
 )
 
-// seniorHTTPClient is the transport senior needs: the whole flow is POST-only JSON.
-type seniorHTTPClient interface {
-	JSONPoster
-}
-
 type senior struct {
-	http seniorHTTPClient
+	http JSONPoster
 }
 
 // NewSenior builds the Senior Portal de Talentos adapter over the given HTTP client.
-func NewSenior(c seniorHTTPClient) Source { return senior{http: c} }
+func NewSenior(c JSONPoster) Source { return senior{http: c} }
 
 func (senior) Provider() string { return "senior" }
 

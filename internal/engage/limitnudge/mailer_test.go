@@ -43,10 +43,10 @@ func TestMailer_RenderLinksPricing(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	const wantURL = "https://freehire.me/pricing?utm_source=email"
-	if !strings.Contains(mail.html, wantURL) {
+	if !strings.Contains(mail.HTML, wantURL) {
 		t.Errorf("html does not link the pricing page (%s)", wantURL)
 	}
-	if !strings.Contains(mail.text, wantURL) {
+	if !strings.Contains(mail.Text, wantURL) {
 		t.Errorf("text does not link the pricing page (%s)", wantURL)
 	}
 }
@@ -56,7 +56,7 @@ func TestMailer_RenderLinksLinkedIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	if !strings.Contains(mail.html, mailtpl.LinkedInURL) {
+	if !strings.Contains(mail.HTML, mailtpl.LinkedInURL) {
 		t.Error("html does not link the founder's LinkedIn profile")
 	}
 }

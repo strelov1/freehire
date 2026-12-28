@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -124,12 +123,6 @@ func TestTTJobPostingAbsent(t *testing.T) {
 	h := `<html><head><script type="application/ld+json">{"@type":"WebSite"}</script></head></html>`
 	if _, ok := ttJobPosting(parseHTML(t, h)); ok {
 		t.Error("ttJobPosting() ok = true, want false when no JobPosting present")
-	}
-}
-
-func TestTeamtailorProvider(t *testing.T) {
-	if got := NewTeamtailor(nil).Provider(); got != "teamtailor" {
-		t.Errorf("Provider() = %q, want %q", got, "teamtailor")
 	}
 }
 
@@ -318,12 +311,6 @@ func TestTeamtailorFetchFailsWhenListingExceedsThePageCap(t *testing.T) {
 	}
 }
 
-func TestTeamtailorIsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["teamtailor"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include teamtailor")
-	}
-}
-
 func TestTeamtailorRemoteFromLocationType(t *testing.T) {
 	jobURL := "https://b/jobs/9-remote-role"
 	d := ttDetailHTML("Backend Engineer", "&lt;p&gt;x&lt;/p&gt;", "2026-06-08T00:00:00+02:00", "", "", "TELECOMMUTE")
@@ -370,16 +357,6 @@ func TestTeamtailorFailedDetailDropsOnlyThatPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "111" {
 		t.Fatalf("got %v, want only the kept posting", jobs)
-	}
-}
-
-func TestTeamtailorRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["teamtailor"]
-	if !ok {
-		t.Fatal("All() missing provider teamtailor")
-	}
-	if s.Provider() != "teamtailor" {
-		t.Errorf("All()[teamtailor].Provider() = %q", s.Provider())
 	}
 }
 
@@ -517,14 +494,8 @@ func (h ttUnpaginatedHTTP) GetXML(_ context.Context, u string, v any) error {
 
 func ttUnpaginatedSite(t *testing.T) ttUnpaginatedHTTP {
 	t.Helper()
-	listing, err := os.ReadFile("testdata/teamtailor/unpaginated_listing.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rss, err := os.ReadFile("testdata/teamtailor/jobs.rss")
-	if err != nil {
-		t.Fatal(err)
-	}
+	listing := readFixture(t, "testdata/teamtailor/unpaginated_listing.html")
+	rss := []byte(readFixture(t, "testdata/teamtailor/jobs.rss"))
 	var feed struct {
 		Items []struct {
 			Inner string `xml:",innerxml"`
@@ -533,7 +504,7 @@ func ttUnpaginatedSite(t *testing.T) ttUnpaginatedHTTP {
 	if err := xml.Unmarshal(rss, &feed); err != nil {
 		t.Fatal(err)
 	}
-	site := ttUnpaginatedHTTP{listing: string(listing)}
+	site := ttUnpaginatedHTTP{listing: listing}
 	for _, it := range feed.Items {
 		site.feed = append(site.feed, "<item>"+it.Inner+"</item>")
 	}

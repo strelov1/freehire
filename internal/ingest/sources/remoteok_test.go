@@ -3,35 +3,9 @@ package sources
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestRemoteOKProvider(t *testing.T) {
-	if got := NewRemoteOK(nil).Provider(); got != "remoteok" {
-		t.Errorf("Provider() = %q, want remoteok", got)
-	}
-}
-
-func TestRemoteOKIsBoardlessAggregator(t *testing.T) {
-	s := NewRemoteOK(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("remoteok should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("remoteok should implement the aggregator marker")
-	}
-}
-
-func TestRemoteOKRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["remoteok"]; !ok {
-		t.Error("All() should register provider remoteok")
-	}
-	if !slices.Contains(FilterableProviders(), "remoteok") {
-		t.Error("FilterableProviders() should include remoteok")
-	}
-}
 
 // remoteokTestRow mirrors the site's listing markup: a job row and its "expand" row, which
 // holds the body in div.markdown with the newlines written as the two characters \n.
@@ -83,10 +57,7 @@ func TestRemoteOKFetchWalksListingAndPrefersAPI(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want 4 (2 from the API, 2 only in the listing; legal notice dropped)", len(jobs))
 	}
-	by := map[string]Job{}
-	for _, j := range jobs {
-		by[j.ExternalID] = j
-	}
+	by := jobsByID(jobs)
 
 	api := by["1138077"]
 	if api.Location != "München" || !strings.Contains(api.Description, "Schön, you’ll file.") {

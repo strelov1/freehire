@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"bytes"
 	"math"
 	"slices"
 	"strings"
@@ -18,47 +17,6 @@ import (
 // since some boards write it in lower case.
 func IsTelecommute(jobLocationType string) bool {
 	return strings.EqualFold(strings.TrimSpace(jobLocationType), "TELECOMMUTE")
-}
-
-// oneOrMany decodes a schema.org field the site writes as either one value or an array of
-// them — employmentType ("FULL_TIME" or ["FULL_TIME","TEMPORARY"]), jobLocation,
-// applicantLocationRequirements. It dispatches on the leading byte and reports a body that is
-// neither, rather than trying one shape and falling back with the error dropped: that reads
-// ["US"] as one empty Place. null is "nothing stated" and decodes to one zero value.
-func oneOrMany[T any](raw json.RawMessage) ([]T, error) {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) > 0 && raw[0] == '[' {
-		var many []T
-		if err := json.Unmarshal(raw, &many); err != nil {
-			return nil, err
-		}
-		return many, nil
-	}
-	var one T
-	if err := json.Unmarshal(raw, &one); err != nil {
-		return nil, err
-	}
-	return []T{one}, nil
-}
-
-// schemaEmploymentType maps a schema.org JobPosting employmentType enum onto the freehire
-// vocabulary, returning "" for an unknown/absent value (e.g. "OTHER") so the description parser
-// decides. Shared by the ld+json adapters (northstone, briefhq, djinni, talentlyft,
-// onstrider).
-func schemaEmploymentType(t string) string {
-	// "Full Time" (remotejobsfinder) reads as FULL_TIME.
-	switch strings.ReplaceAll(strings.ToUpper(strings.TrimSpace(t)), " ", "_") {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "CONTRACTOR", "TEMPORARY":
-		return "contract"
-	case "INTERN", "INTERNSHIP":
-		return "internship"
-	default:
-		return ""
-	}
 }
 
 // schemaFirstEmploymentType reads a single enum or the first enum of a list for callers that store one type.

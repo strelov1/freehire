@@ -583,11 +583,33 @@ func TestSettings_Validate(t *testing.T) {
 	}
 }
 
+// 0 opens interview scheduling to everybody and -1 to nobody, so an id must never turn into either.
+func TestLoad_InterviewSchedulingPilot(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want int64
+	}{{"", 0}, {"42", 42}, {"3000000000", 3000000000}, {"me", -1}, {" 0 ", -1}} {
+		t.Setenv("INTERVIEW_SCHEDULING_PILOT_USER_ID", tc.raw)
+		if got := Load().InterviewSchedulingPilotUserID; got != tc.want {
+			t.Errorf("INTERVIEW_SCHEDULING_PILOT_USER_ID=%q = %d, want %d", tc.raw, got, tc.want)
+		}
+	}
+}
+
 func TestAuthIntrospectionSecretValidation(t *testing.T) {
 	for _, secret := range []string{"", "short", strings.Repeat("x", 32)} {
 		settings := Settings{JWTSecret: strings.Repeat("j", 32), AuthIntrospectionSecret: secret}
 		if err := settings.Validate(); (err != nil) != (secret == "short") {
 			t.Fatalf("secret length%d: %v", len(secret), err)
 		}
+	}
+}
+
+func TestSplitCSV(t *testing.T) {
+	if got := SplitCSV("himalayas, remoteok ,"); !slices.Equal(got, []string{"himalayas", "remoteok"}) {
+		t.Errorf("SplitCSV = %v, want [himalayas remoteok]", got)
+	}
+	if got := SplitCSV("  "); got != nil {
+		t.Errorf("SplitCSV of blanks = %v, want nil", got)
 	}
 }

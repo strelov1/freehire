@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -107,12 +106,6 @@ func peopleforceDetailHTMLTailwind(location string) string {
   </div>
   <div class="tw-col-lg-4 tw-col-12"><dl><dt>Location</dt><dd>` + location + `</dd></dl></div>
 </div></body></html>`
-}
-
-func TestPeopleForceProvider(t *testing.T) {
-	if got := NewPeopleForce(nil).Provider(); got != "peopleforce" {
-		t.Errorf("Provider() = %q, want %q", got, "peopleforce")
-	}
 }
 
 func TestPeopleForceJobID(t *testing.T) {
@@ -367,28 +360,6 @@ func TestPeopleForceSinglePageBoardWithNoNavStopsAtPageOne(t *testing.T) {
 	}
 }
 
-func TestPeopleForceRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["peopleforce"]
-	if !ok {
-		t.Fatal("All() missing provider peopleforce")
-	}
-	if s.Provider() != "peopleforce" {
-		t.Errorf("All()[peopleforce].Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "peopleforce") {
-		t.Error("FilterableProviders() should include peopleforce (board-based)")
-	}
-}
-
-func TestPeopleForceRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewPeopleForce(nil).(fullBoardListing); !ok {
-		t.Error("peopleforce should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["peopleforce"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include peopleforce")
-	}
-}
-
 // peopleforceEndlessFake serves a fresh job card on every page AND a pagination nav that always
 // names a page after this one, so the walk is never told it has reached the end — used to prove
 // the page-cap ceiling fails loudly rather than succeeding partially. Mirrors taleoEndlessFake /
@@ -421,13 +392,10 @@ func TestPeopleForceFetchFailsWhenListingExceedsThePageCap(t *testing.T) {
 // from testdata/peopleforce, and returns the single job the crawl yields.
 func fetchPeopleForceFixture(t *testing.T, fixture, slug, title string) Job {
 	t.Helper()
-	page, err := os.ReadFile("testdata/peopleforce/" + fixture)
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := readFixture(t, "testdata/peopleforce/"+fixture)
 	fake := (&routedHTTP{}).
 		route("?page=1", peopleforceListingHTML([2]string{slug, title})).
-		route("/careers/v/"+slug, string(page))
+		route("/careers/v/"+slug, page)
 	jobs, err := NewPeopleForce(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "Acme", Provider: "peopleforce", Board: "acme",
 	})

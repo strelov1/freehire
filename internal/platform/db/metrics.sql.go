@@ -178,6 +178,27 @@ func (q *Queries) AutoApplyQueueMetrics(ctx context.Context) (AutoApplyQueueMetr
 	return i, err
 }
 
+const catalogueFiguresMeasuredAt = `-- name: CatalogueFiguresMeasuredAt :one
+SELECT max(computed_at)::timestamptz AS measured_at
+FROM catalog_size_daily
+WHERE NOT reconstructed
+`
+
+// When cmd/rollup-stats last published the figures every public page quotes. A day's size is
+// recorded only after the snapshot is stored, so the newest measured day dates the snapshot, and
+// unlike the snapshot itself (Redis, 7 days) it does not expire.
+//
+// The run stays green when only that stage fails, so its exit code cannot report this: on
+// 2026-12-22..24 the figures stood still for three days until a person looked.
+//
+// NULL before the first measurement. Reconstructed days carry the time they were filled in.
+func (q *Queries) CatalogueFiguresMeasuredAt(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, catalogueFiguresMeasuredAt)
+	var measured_at pgtype.Timestamptz
+	err := row.Scan(&measured_at)
+	return measured_at, err
+}
+
 const enrichmentOutboxMetrics = `-- name: EnrichmentOutboxMetrics :one
 SELECT
     count(*) FILTER (WHERE failed_at IS NULL)     AS depth,

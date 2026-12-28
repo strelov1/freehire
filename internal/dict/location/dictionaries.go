@@ -8,6 +8,8 @@ package location
 // region code from vocab.RegionValues. Each country maps to exactly one region
 // (the coarse facet a user filters on); countryToRegion is the inverted lookup.
 // "eu" is used in the broad geographic sense of Europe (not only EU members).
+// A bare code of this table states its country anywhere in a line; the countries whose
+// code does not are in nameOnlyCountries.
 var regionCountries = map[string][]string{
 	"eu": {
 		"de", "fr", "nl", "es", "se", "pl", "ie", "pt", "it", "be", "dk",
@@ -27,9 +29,7 @@ var regionCountries = map[string][]string{
 	"apac": {
 		"sg", "jp", "au", "nz", "in", "hk", "tw", "kr", "cn", "my", "th", "ph", "vn", "id",
 		"bd", "pk", "lk", "np", "kh", "la", "mm", "mn", "bn", "mo",
-		// French Polynesia. New Caledonia ("nc") and Mayotte ("yt") are absent: their codes
-		// are North Carolina's and Yukon's, and a code with a region becomes a country a
-		// bare "NC" would resolve to.
+		// French Polynesia.
 		"pf",
 	},
 	"mena": {
@@ -48,17 +48,29 @@ var regionCountries = map[string][]string{
 	"cis": {"ru", "by", "md", "am", "az", "ge", "uz", "kz", "kg", "tj", "tm"},
 }
 
-// countryToRegion is the inverted regionCountries: ISO code -> region code.
-var countryToRegion = invertRegionCountries()
+// countryToRegion is regionCountries and nameOnlyCountries inverted: ISO code -> region
+// code.
+var countryToRegion = invertRegionCountries(regionCountries, nameOnlyCountries)
 
-func invertRegionCountries() map[string]string {
+// bareCodeToRegion is the same lookup for the codes a line may state bare.
+var bareCodeToRegion = invertRegionCountries(regionCountries)
+
+func invertRegionCountries(tables ...map[string][]string) map[string]string {
 	out := make(map[string]string)
-	for region, codes := range regionCountries {
-		for _, code := range codes {
-			out[code] = region
+	for _, table := range tables {
+		for region, codes := range table {
+			for _, code := range codes {
+				out[code] = region
+			}
 		}
 	}
 	return out
+}
+
+// isBareCode reports whether tok, met in free text, states the country whose code it is.
+func isBareCode(tok string) bool {
+	_, ok := bareCodeToRegion[tok]
+	return ok
 }
 
 // subdivisionToCountry resolves a US state or Canadian province token — a postal
@@ -176,7 +188,7 @@ func computeCollidingSubdivisions() map[string]struct{} {
 		if len(code) != 2 || code == "ca" {
 			continue
 		}
-		if _, isCountryCode := countryToRegion[code]; isCountryCode {
+		if isBareCode(code) {
 			out[code] = struct{}{}
 		}
 	}

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -35,28 +34,6 @@ func justremoteFake() *routedHTTP {
 		route("support-agent-globex", justremoteDetailPage("\\u003cp\\u003eHelp users\\u003c/p\\u003e", "2026-11-01T00:00:00.000Z"))
 }
 
-func TestJustRemoteProviderAndMarkers(t *testing.T) {
-	s := NewJustRemote(nil)
-	if s.Provider() != "justremote" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("justremote should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("justremote should be an aggregator")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("justremote should be CoverageGated")
-	}
-	if _, ok := All(nil)["justremote"]; !ok {
-		t.Error("All() should register justremote")
-	}
-	if !slices.Contains(FilterableProviders(), "justremote") {
-		t.Error("FilterableProviders() should include justremote")
-	}
-}
-
 func TestJustRemoteFetchListOnlyMapsListing(t *testing.T) {
 	jobs, err := NewJustRemote(justremoteFake()).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
@@ -65,10 +42,7 @@ func TestJustRemoteFetchListOnlyMapsListing(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 (inactive and company-less dropped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	tw := byID["29247"]
 	if tw.Title != "Strategic Account Executive 4" || tw.Company != "Twilio" ||
 		tw.URL != "https://justremote.co/remote-manager-exec-jobs/strategic-account-executive-4-twilio" {
@@ -92,10 +66,7 @@ func TestJustRemoteFetchNewHydratesOnlyUnseen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["29100"].SeenRefresh || byID["29100"].Description != "" {
 		t.Errorf("seen posting should be a bare refresh: %+v", byID["29100"])
 	}

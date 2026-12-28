@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 	"context"
 	"io"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -13,15 +12,6 @@ import (
 
 	"golang.org/x/net/html"
 )
-
-func xingFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/xing/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // xingFake serves the sitemaps gzipped, as the site does, and the posting pages from fixtures;
 // a URL with no fixture answers 410 Gone.
@@ -47,7 +37,7 @@ func (f *xingFake) GetStream(_ context.Context, u, _ string, fn func(io.Reader) 
 	}
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
-	if _, err := zw.Write([]byte(xingFixture(f.t, name))); err != nil {
+	if _, err := zw.Write([]byte(readFixture(f.t, "testdata/xing/"+name))); err != nil {
 		f.t.Fatal(err)
 	}
 	if err := zw.Close(); err != nil {
@@ -62,7 +52,7 @@ func (f *xingFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
 	if !ok {
 		return nil, &StatusError{Code: 410}
 	}
-	return html.Parse(strings.NewReader(xingFixture(f.t, name)))
+	return html.Parse(strings.NewReader(readFixture(f.t, "testdata/xing/"+name)))
 }
 
 const (
@@ -90,7 +80,7 @@ func newXingFake(t *testing.T) *xingFake {
 	}
 }
 
-func newTestXing(c xingHTTP) xing {
+func newTestXing(c HTMLStreamGetter) xing {
 	return xing{http: c, limiter: noWait{}, freshPerRun: 100, backlogPerRun: 100, now: time.Now}
 }
 
@@ -114,10 +104,7 @@ func TestXingFetchNewRefreshesSeenAndHydratesTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// Five distinct postings: one seen, three hydrated, one gone (410, not yielded). The
 	// posting both sitemaps list is read once, and the role-landing sitemap is never fetched.
 	if len(jobs) != 4 {
@@ -155,10 +142,7 @@ func TestXingListFailsWhenAnySitemapFails(t *testing.T) {
 
 func xingParse(t *testing.T, name, loc string) (Job, bool) {
 	t.Helper()
-	root, err := html.Parse(strings.NewReader(xingFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/xing/"+name)
 	return xingDetail(root, xingPosting{id: xingPostingID(loc), url: loc})
 }
 
@@ -299,7 +283,7 @@ func TestHydrationLanes(t *testing.T) {
 func TestXingTruncatedSitemapFails(t *testing.T) {
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
-	if _, err := zw.Write([]byte(xingFixture(t, "1-sitemap.xml"))); err != nil {
+	if _, err := zw.Write([]byte(readFixture(t, "testdata/xing/1-sitemap.xml"))); err != nil {
 		t.Fatal(err)
 	}
 	if err := zw.Close(); err != nil {

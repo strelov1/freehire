@@ -1,72 +1,29 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"fmt"
-	"io"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
-// facetdRebuild is the rebuilder over facetd's /rebuild/* endpoints: facetd builds the new
-// generation off to the side and swaps it in on commit (Promote). It sends the same
-// search.JobDocument values the Meilisearch rebuild gets; facetd ignores _vectors.
-type facetdRebuild struct {
-	base string
-	hc   *http.Client
-}
+// facetdRebuild is the rebuilder over facetd's /rebuild/* endpoints. It sends the same
+// search.JobDocument values the Meilisearch rebuild gets.
+type facetdRebuild struct{ c *search.FacetdClient }
 
 func newFacetdRebuild(baseURL string) *facetdRebuild {
 	// commit builds and snapshots a catalogue-sized index in one request
-	return &facetdRebuild{base: strings.TrimRight(baseURL, "/"), hc: &http.Client{Timeout: 20 * time.Minute}}
+	return &facetdRebuild{search.NewFacetdClient(baseURL, &http.Client{Timeout: 20 * time.Minute})}
 }
 
-func (f *facetdRebuild) Prepare(ctx context.Context) error { return f.post(ctx, "/rebuild/begin", nil) }
-func (f *facetdRebuild) Promote(ctx context.Context) error {
-	return f.post(ctx, "/rebuild/commit", nil)
-}
-func (f *facetdRebuild) Cleanup(ctx context.Context) error { return f.post(ctx, "/rebuild/abort", nil) }
+func (f *facetdRebuild) Prepare(ctx context.Context) error { return f.c.RebuildStep(ctx, "begin") }
+func (f *facetdRebuild) Promote(ctx context.Context) error { return f.c.RebuildStep(ctx, "commit") }
+func (f *facetdRebuild) Cleanup(ctx context.Context) error { return f.c.RebuildStep(ctx, "abort") }
 
-// Push sends the batch without its vectors: facetd indexes no `_vectors`.
 func (f *facetdRebuild) Push(ctx context.Context, docs []search.JobDocument) error {
-	slim := make([]search.JobDocument, len(docs))
-	for i, d := range docs {
-		d.Vectors = search.DocumentVectors{}
-		slim[i] = d
-	}
-	return f.post(ctx, "/rebuild/push", map[string]any{"docs": slim})
-}
-
-func (f *facetdRebuild) post(ctx context.Context, path string, body any) error {
-	var rd io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		rd = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.base+path, rd)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := f.hc.Do(req)
-	if err != nil {
-		return fmt.Errorf("facetd %s: %w", path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("facetd %s: status %d: %s", path, resp.StatusCode, strings.TrimSpace(string(msg)))
-	}
-	return nil
+	return f.c.RebuildPush(ctx, docs)
 }
 
 // teeRebuild runs a rebuild on the primary (Meilisearch) and mirrors it to the secondary

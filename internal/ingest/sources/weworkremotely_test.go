@@ -8,31 +8,6 @@ import (
 	"testing"
 )
 
-func TestWeWorkRemotelyProvider(t *testing.T) {
-	if got := NewWeWorkRemotely(nil).Provider(); got != "weworkremotely" {
-		t.Errorf("Provider() = %q, want weworkremotely", got)
-	}
-}
-
-func TestWeWorkRemotelyIsBoardlessAggregator(t *testing.T) {
-	s := NewWeWorkRemotely(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("weworkremotely should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("weworkremotely should implement the aggregator marker")
-	}
-}
-
-func TestWeWorkRemotelyRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["weworkremotely"]; !ok {
-		t.Error("All() should register provider weworkremotely")
-	}
-	if !slices.Contains(FilterableProviders(), "weworkremotely") {
-		t.Error("FilterableProviders() should include weworkremotely")
-	}
-}
-
 func TestWeWorkRemotelyJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://weworkremotely.com/remote-jobs/proxify-ab-senior-fullstack-developer-python-3": "proxify-ab-senior-fullstack-developer-python-3",

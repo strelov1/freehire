@@ -122,8 +122,8 @@ func (r *QueriesRepository) Owner(ctx context.Context, userID int64) (Owner, err
 // Cancel flips the booking and marks the application's interview in one transaction, so
 // the two can never disagree. The UPDATE's guards (confirmed, future, the owner's) make a
 // second cancellation, a begun meeting and a stranger's id all match no row.
-func (r *QueriesRepository) Cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, bool, error) {
-	var c Cancelled
+func (r *QueriesRepository) Cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Booking, bool, error) {
+	var c Booking
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		q := r.q.WithTx(tx)
 		row, err := q.CancelBookingLinkBooking(ctx, db.CancelBookingLinkBookingParams{
@@ -135,7 +135,7 @@ func (r *QueriesRepository) Cancel(ctx context.Context, userID, bookingID int64,
 		if err != nil {
 			return err
 		}
-		c = Cancelled{
+		c = Booking{
 			ID: row.ID, LinkID: row.LinkID, UserID: row.UserID,
 			StartsAt: row.StartsAt.Time, EndsAt: row.EndsAt.Time,
 			RecruiterName: row.RecruiterName, RecruiterEmail: row.RecruiterEmail,
@@ -147,10 +147,10 @@ func (r *QueriesRepository) Cancel(ctx context.Context, userID, bookingID int64,
 		return err
 	})
 	if errors.Is(err, errNotFound) {
-		return Cancelled{}, false, nil
+		return Booking{}, false, nil
 	}
 	if err != nil {
-		return Cancelled{}, false, err
+		return Booking{}, false, err
 	}
 	return c, true, nil
 }

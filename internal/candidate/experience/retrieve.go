@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // Scoring weights. The ordering between them is the contract, not the absolute values: a
@@ -113,7 +114,7 @@ func (s *Store) Retrieve(ctx context.Context, userID int64, q Query, limit int) 
 func score(a Atom, e *Employment, q Query) float64 {
 	var total float64
 
-	skills := newSet(a.Skills)
+	skills := stringset.Of(a.Skills...)
 	for _, want := range q.Skills {
 		if skills[want] {
 			total += skillWeight
@@ -122,7 +123,7 @@ func score(a Atom, e *Employment, q Query) float64 {
 		// The bullet is silent about the technology, but the role ran on it. Real evidence,
 		// weaker: "cut message-posting latency" belongs to a MongoDB requirement when the
 		// role was MongoDB-based, just below a bullet that says MongoDB.
-		if e != nil && newSet(e.Stack)[want] {
+		if e != nil && stringset.Of(e.Stack...)[want] {
 			total += stackWeight
 		}
 	}
@@ -130,7 +131,7 @@ func score(a Atom, e *Employment, q Query) float64 {
 	if q.Text != "" {
 		wanted := meaningfulTokens(q.Text)
 		if len(wanted) > 0 {
-			have := newSet(meaningfulTokens(a.Claim + " " + a.Context))
+			have := stringset.Of(meaningfulTokens(a.Claim + " " + a.Context)...)
 			for _, token := range wanted {
 				if have[token] {
 					total += wordWeight
@@ -165,12 +166,4 @@ func meaningfulTokens(text string) []string {
 		out = append(out, token)
 	}
 	return out
-}
-
-func newSet(values []string) map[string]bool {
-	set := make(map[string]bool, len(values))
-	for _, v := range values {
-		set[v] = true
-	}
-	return set
 }

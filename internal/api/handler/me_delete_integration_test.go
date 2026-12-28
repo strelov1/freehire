@@ -25,6 +25,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/accountdelete"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // memBlobs is an in-memory blobstore.Store that records what was deleted.
@@ -116,10 +117,7 @@ func TestDeleteAccountEndToEnd(t *testing.T) {
 		 VALUES ($1, 'moderator', 'resumes/leaver', now(), 'photos/leaver', now()) RETURNING id`, leaverEmail).Scan(&leaver); err != nil {
 		t.Fatalf("seed leaver: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('stayer@example.test') RETURNING id`).Scan(&stayer); err != nil {
-		t.Fatalf("seed stayer: %v", err)
-	}
+	stayer = testdb.User(t, pool, "stayer@example.test")
 
 	// Subjects the seeded rows hang off.
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ('acme', 'Acme', 1)`); err != nil {
@@ -283,10 +281,7 @@ func TestDeleteAccountEndToEnd(t *testing.T) {
 	})
 
 	t.Run("the email address is free again", func(t *testing.T) {
-		var fresh int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, leaverEmail).Scan(&fresh); err != nil {
-			t.Fatalf("re-register with the freed address: %v", err)
-		}
+		fresh := testdb.User(t, pool, leaverEmail)
 		if fresh == leaver {
 			t.Error("the new account reused the deleted account's id")
 		}

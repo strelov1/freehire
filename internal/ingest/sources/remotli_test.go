@@ -2,34 +2,8 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"testing"
 )
-
-func TestRemotliProvider(t *testing.T) {
-	if got := NewRemotli(nil).Provider(); got != "remotli" {
-		t.Errorf("Provider() = %q, want remotli", got)
-	}
-}
-
-func TestRemotliIsBoardlessAggregator(t *testing.T) {
-	s := NewRemotli(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("remotli should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("remotli should implement the aggregator marker")
-	}
-}
-
-func TestRemotliRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["remotli"]; !ok {
-		t.Error("All() should register provider remotli")
-	}
-	if !slices.Contains(FilterableProviders(), "remotli") {
-		t.Error("FilterableProviders() should include remotli")
-	}
-}
 
 func TestRemotliFetchPaginatesFiltersAndMaps(t *testing.T) {
 	page1 := `{"jobs":[

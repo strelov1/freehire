@@ -30,8 +30,8 @@ var errHomerunStopped = errors.New("homerun: the crawl host was refused earlier 
 // The state is per process, and cmd/ingest crawls one provider per process, so it binds within
 // one run; every run re-probes the direct IP, which costs one refused request if the block holds.
 type homerunEgress struct {
-	direct homerunGetter
-	proxy  homerunGetter // the rotating gateway; nil = no proxy lane
+	direct sitemapBoardHTTP
+	proxy  sitemapBoardHTTP // the rotating gateway; nil = no proxy lane
 
 	mu   sync.Mutex
 	lane homerunLane
@@ -47,17 +47,17 @@ const (
 )
 
 // newHomerunEgress wires the run's egress; a nil proxy means the first refusal stops the run.
-func newHomerunEgress(direct, proxy homerunGetter) *homerunEgress {
+func newHomerunEgress(direct, proxy sitemapBoardHTTP) *homerunEgress {
 	return &homerunEgress{direct: direct, proxy: proxy}
 }
 
 func (g *homerunEgress) GetXML(ctx context.Context, url string, v any) error {
-	return g.send(func(c homerunGetter) error { return c.GetXML(ctx, url, v) })
+	return g.send(func(c sitemapBoardHTTP) error { return c.GetXML(ctx, url, v) })
 }
 
 func (g *homerunEgress) GetHTML(ctx context.Context, url string) (*html.Node, error) {
 	var root *html.Node
-	err := g.send(func(c homerunGetter) error {
+	err := g.send(func(c sitemapBoardHTTP) error {
 		var err error
 		root, err = c.GetHTML(ctx, url)
 		return err
@@ -67,7 +67,7 @@ func (g *homerunEgress) GetHTML(ctx context.Context, url string) (*html.Node, er
 
 // send issues one request on the current lane, and when the direct IP refuses it, once more on
 // whatever lane the refusal moved the run to.
-func (g *homerunEgress) send(do func(homerunGetter) error) error {
+func (g *homerunEgress) send(do func(sitemapBoardHTTP) error) error {
 	lane, c := g.acquire()
 	if c == nil {
 		return errHomerunStopped
@@ -90,7 +90,7 @@ func (g *homerunEgress) send(do func(homerunGetter) error) error {
 }
 
 // acquire returns the lane a request takes and its getter, nil once the run has stopped.
-func (g *homerunEgress) acquire() (homerunLane, homerunGetter) {
+func (g *homerunEgress) acquire() (homerunLane, sitemapBoardHTTP) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	switch g.lane {

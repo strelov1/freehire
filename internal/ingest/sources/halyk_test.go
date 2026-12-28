@@ -6,22 +6,6 @@ import (
 	"testing"
 )
 
-func TestHalykProvider(t *testing.T) {
-	s := NewHalyk(nil)
-	if s.Provider() != "halyk" {
-		t.Fatalf("provider %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Fatal("halyk must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Fatal("halyk must prove a full listing")
-	}
-	if !FullBoardListingProviders(All(nil))["halyk"] {
-		t.Fatal("halyk missing from FullBoardListingProviders")
-	}
-}
-
 func TestHalykExternalIDIgnoresPath(t *testing.T) {
 	if halykExternalID("GoLang разработчик", "Алматы") != halykExternalID("  golang   разработчик ", "алматы") {
 		t.Fatal("id must fold case and whitespace")

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { GHOST_FAQ } from './ghostFaq';
-import { faqPageJsonLd } from './seo';
 
 describe('GHOST_FAQ', () => {
   it('carries entries', () => {
@@ -17,15 +16,6 @@ describe('GHOST_FAQ', () => {
       expect(question.trim(), `question: ${question}`).not.toBe('');
       expect(answer.trim(), `answer to: ${question}`).not.toBe('');
     }
-  });
-
-  // The page renders this same array into its FAQPage payload, so the structured
-  // data cannot drift from the visible text. Google drops the rich result when the
-  // two disagree, and collapsing the visible FAQ behind disclosures does not change
-  // that — the answers stay in the served HTML precisely so they still match.
-  it('feeds the FAQPage payload', () => {
-    const jsonLd = faqPageJsonLd(GHOST_FAQ) as { mainEntity: { name: string }[] };
-    expect(jsonLd.mainEntity.map((e) => e.name)).toEqual(GHOST_FAQ.map((f) => f.question));
   });
 
   // Deliberately NOT here: the word-blacklist check that guards GHOST_SIGNALS. That

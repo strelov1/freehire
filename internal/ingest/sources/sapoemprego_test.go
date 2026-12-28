@@ -82,10 +82,7 @@ func TestSapoEmpregoHydratesNewPostings(t *testing.T) {
 	if len(f.pages) != 4 {
 		t.Errorf("read %d pages, want 4: %v", len(f.pages), f.pages)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The stored posting is refreshed; the hidden employer and the two gone postings are not
 	// yielded.
 	if len(jobs) != 3 || !byID["2a6451d8-f466-4aac-a507-994b181f1b80"].SeenRefresh {

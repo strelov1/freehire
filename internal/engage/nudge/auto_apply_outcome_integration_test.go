@@ -57,12 +57,12 @@ func TestListAutoApplySubmittedCandidates_OnlyAutoApplySource(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	autoApplyUser := seedNudgeIntegrationUser(t, pool, "submitted-auto-apply@example.test")
+	autoApplyUser := testdb.User(t, pool, "submitted-auto-apply@example.test")
 	autoApplyJob := seedClosedJob(t, pool, "submitted-auto-apply-job")
 	seedNotificationSettings(t, pool, autoApplyUser, []string{"push"})
 	seedAppliedEvent(t, pool, autoApplyUser, autoApplyJob, "auto_apply")
 
-	manualUser := seedNudgeIntegrationUser(t, pool, "submitted-manual@example.test")
+	manualUser := testdb.User(t, pool, "submitted-manual@example.test")
 	manualJob := seedClosedJob(t, pool, "submitted-manual-job")
 	seedNotificationSettings(t, pool, manualUser, []string{"push"})
 	seedAppliedEvent(t, pool, manualUser, manualJob, "user")
@@ -84,12 +84,12 @@ func TestListAutoApplyBlockedCandidates_OnlyBlockedRows(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	blockedUser := seedNudgeIntegrationUser(t, pool, "blocked-yes@example.test")
+	blockedUser := testdb.User(t, pool, "blocked-yes@example.test")
 	blockedJob := seedClosedJob(t, pool, "blocked-yes-job")
 	seedNotificationSettings(t, pool, blockedUser, []string{"push"})
 	seedAutoApplyQueueEntry(t, pool, blockedUser, blockedJob, true, false)
 
-	activeUser := seedNudgeIntegrationUser(t, pool, "blocked-no@example.test")
+	activeUser := testdb.User(t, pool, "blocked-no@example.test")
 	activeJob := seedClosedJob(t, pool, "blocked-no-job")
 	seedNotificationSettings(t, pool, activeUser, []string{"push"})
 	seedAutoApplyQueueEntry(t, pool, activeUser, activeJob, false, false)
@@ -115,7 +115,7 @@ func TestListAutoApplyBlockedCandidates_ExcludesRowsAlsoFailed(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "blocked-and-failed@example.test")
+	userID := testdb.User(t, pool, "blocked-and-failed@example.test")
 	jobID := seedClosedJob(t, pool, "blocked-and-failed-job")
 	seedNotificationSettings(t, pool, userID, []string{"push"})
 	seedAutoApplyQueueEntry(t, pool, userID, jobID, true, true)
@@ -142,12 +142,12 @@ func TestListAutoApplyFailedCandidates_OnlyFailedRows(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	failedUser := seedNudgeIntegrationUser(t, pool, "failed-yes@example.test")
+	failedUser := testdb.User(t, pool, "failed-yes@example.test")
 	failedJob := seedClosedJob(t, pool, "failed-yes-job")
 	seedNotificationSettings(t, pool, failedUser, []string{"push"})
 	seedAutoApplyQueueEntry(t, pool, failedUser, failedJob, false, true)
 
-	activeUser := seedNudgeIntegrationUser(t, pool, "failed-no@example.test")
+	activeUser := testdb.User(t, pool, "failed-no@example.test")
 	activeJob := seedClosedJob(t, pool, "failed-no-job")
 	seedNotificationSettings(t, pool, activeUser, []string{"push"})
 	seedAutoApplyQueueEntry(t, pool, activeUser, activeJob, false, false)
@@ -173,7 +173,7 @@ func TestMatch_AutoApplyOutcomeKinds_SecondPassDoesNotReRecord(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "auto-apply-idempotent@example.test")
+	userID := testdb.User(t, pool, "auto-apply-idempotent@example.test")
 	jobID := seedClosedJob(t, pool, "auto-apply-idempotent-job")
 	seedNotificationSettings(t, pool, userID, []string{"push"})
 	// A real successful submission deletes its own queue row (cmd/auto-apply/store.go's
@@ -222,7 +222,7 @@ func TestListAutoApplyReviewReadyCandidates_OnlyPendingOnOpenJobs(t *testing.T) 
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "review-ready@example.test")
+	userID := testdb.User(t, pool, "review-ready@example.test")
 	seedNotificationSettings(t, pool, userID, []string{"email"})
 	seed := func(externalID string, closed bool, set string) int64 {
 		t.Helper()
@@ -268,7 +268,7 @@ func TestGetNudgeForDelivery_ReviewPendingBoundToEpisode(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "review-episode@example.test")
+	userID := testdb.User(t, pool, "review-episode@example.test")
 	var jobID int64
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company, public_slug)

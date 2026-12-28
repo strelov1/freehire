@@ -22,9 +22,6 @@ func TestTeamtailorGoesThroughTheCloudAgent(t *testing.T) {
 	if !browserUseProviders["teamtailor"] {
 		t.Error("teamtailor is not routed to the cloud agent, so it would park instead of being submitted")
 	}
-	if !browserUseEligible("teamtailor", Plan{}) {
-		t.Error("browserUseEligible(teamtailor) = false, want true")
-	}
 }
 
 // The agent is told which page to open, and for Teamtailor that is not the posting URL: the

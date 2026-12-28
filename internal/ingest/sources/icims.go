@@ -15,18 +15,12 @@ import (
 // server-rendered and carries a schema.org JobPosting ld+json block, so the description
 // comes from a per-job detail fetch (bounded-concurrency), like the other detail adapters.
 
-// icimsHTTP is the transport iCIMS needs: an XML sitemap plus HTML detail fragments.
-type icimsHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type icims struct {
-	http icimsHTTP
+	http sitemapBoardHTTP
 }
 
 // NewICIMS builds the iCIMS adapter over the given HTTP client.
-func NewICIMS(c icimsHTTP) Source { return icims{http: c} }
+func NewICIMS(c sitemapBoardHTTP) Source { return icims{http: c} }
 
 func (icims) Provider() string { return "icims" }
 

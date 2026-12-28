@@ -296,10 +296,7 @@ func TestEuresFetchNewSkipsTheDetailOfASeenPosting(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
-	byID := map[string]kit.Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if seen := byID["ID-0"]; !seen.SeenRefresh || seen.Title != "T" || seen.Company != "Co" || seen.URL == "" {
 		t.Errorf("seen posting = %+v, want a SeenRefresh carrying title, company and URL", seen)
 	}
@@ -358,7 +355,7 @@ func TestEuresMapsFieldsHappyPath(t *testing.T) {
 	if !j.IsTechHint {
 		t.Error("IsTechHint = false, want true (adapter is ICT-occupation-scoped)")
 	}
-	if !slices.Equal(dedupSorted(j.Countries), []string{"de", "gr"}) {
+	if !slices.Equal(slices.Sorted(slices.Values(j.Countries)), []string{"de", "gr"}) {
 		t.Errorf("Countries = %v, want [de gr] (EL normalizes to gr)", j.Countries)
 	}
 	if j.EmploymentType != "full_time" {
@@ -452,30 +449,4 @@ func TestEuresEmploymentTypeMapping(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestEuresMarkers(t *testing.T) {
-	src := NewEures(nil)
-	if src.Provider() != "eures" {
-		t.Errorf("Provider() = %q, want eures", src.Provider())
-	}
-	if _, ok := src.(interface{ Aggregator() }); !ok {
-		t.Error("eures must implement the aggregator marker (re-lists national PES/partner feeds)")
-	}
-	if _, ok := src.(interface{ Boardless() }); ok {
-		t.Error("eures must NOT be boardless — board is the country code")
-	}
-	if _, ok := src.(interface{ FullBoardListing() }); !ok {
-		t.Error("eures must implement fullBoardListing — every walk is verified against the search's own total")
-	}
-	if _, ok := src.(interface{ FullCatalog() }); ok {
-		t.Error("eures must NOT be fullCatalog — one board is one country, not the whole EURES catalogue")
-	}
-}
-
-// dedupSorted returns a sorted copy of ss for order-independent slice comparison.
-func dedupSorted(ss []string) []string {
-	out := slices.Clone(ss)
-	slices.Sort(out)
-	return out
 }

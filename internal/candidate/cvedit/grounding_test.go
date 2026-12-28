@@ -72,6 +72,41 @@ func TestGroundingRefusesATechnologyOrNameFromNowhere(t *testing.T) {
 	requireUngrounded(t, err, repo, "kubernetes")
 }
 
+// The dictionary files both risks under one skill, which finds jobs and proves nothing on a CV.
+func TestGroundingRefusesAnotherKindOfTheSameCraft(t *testing.T) {
+	ev := Evidence{Text: "Reported market risk to the board, ran KYC reviews and sanctions screening, " +
+		"reconciled SWIFT messages under Sarbanes-Oxley"}
+	for _, chip := range []string{"Operational risk", "Operational risk 2024", "Anti-Money Laundering", "Enhanced due diligence", "payment-systems"} {
+		repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: chip})
+		requireUngrounded(t, err, repo, chip)
+	}
+
+	for _, chip := range []string{"Market risk", "Know Your Customer", "SWIFT", "SOX"} {
+		if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: chip}); err != nil {
+			t.Errorf("%q was refused: %v", chip, err)
+		}
+	}
+}
+
+// "M&A" is one name for what the evidence writes in full, not two stray letters.
+func TestGroundingReadsAnInitialismWhole(t *testing.T) {
+	ev := Evidence{Text: "Led mergers and acquisitions for the group"}
+	bullet := mustParse(t, "experience[0].bullets[0]")
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Led group M&A"}); err != nil {
+		t.Errorf("M&A was refused: %v", err)
+	}
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Led group FP&A"})
+	requireUngrounded(t, err, repo, "FP&A")
+
+	// Two names run together are still two: the second is not excused with the opening word.
+	ev = Evidence{Text: "Delivered the AWS migration in C# and F#"}
+	repo, err = groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "AWS&Azure migration delivered"})
+	requireUngrounded(t, err, repo, "Azure")
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Delivered the migration in C#&F#"}); err != nil {
+		t.Errorf("C#&F# was refused: %v", err)
+	}
+}
+
 func TestGroundingRefusesAnInventedRole(t *testing.T) {
 	repo, err := groundingEdit(t, Evidence{Text: "Led the platform team"}, Op{Kind: OpInsert,
 		Path:  mustParse(t, "experience[0]"),

@@ -74,7 +74,6 @@ export class StagedTalentFilters implements FacetStore {
 
   // No exclude and no AND/OR mode on this endpoint, so these are inert — present only to
   // satisfy the FacetStore contract.
-  toggleSign(): void {}
   setMatchAll(): void {}
 
   /** Years is a threshold rather than a value set, so it sits outside FacetStore and the

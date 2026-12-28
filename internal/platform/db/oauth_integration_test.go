@@ -15,6 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestOAuthClientAndGrantQueries(t *testing.T) {
@@ -22,7 +24,7 @@ func TestOAuthClientAndGrantQueries(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedAPIKeyUser(t, pool, "oauth-alice@example.test")
+	alice := testdb.VerifiedUser(t, pool, "oauth-alice@example.test")
 	version, err := q.GetUserTokenVersion(ctx, alice)
 	if err != nil {
 		t.Fatalf("GetUserTokenVersion: %v", err)
@@ -141,7 +143,7 @@ func TestOAuthClientAndGrantQueries(t *testing.T) {
 	})
 
 	t.Run("ResolveOAuthGrantIdentity reads the owner's plans, never touches last_used_at, and obeys the same liveness rule", func(t *testing.T) {
-		carol := seedAPIKeyUser(t, pool, "oauth-carol@example.test")
+		carol := testdb.VerifiedUser(t, pool, "oauth-carol@example.test")
 		proUntil := time.Now().Add(72 * time.Hour).UTC().Truncate(time.Second)
 		if _, err := pool.Exec(ctx, `UPDATE users SET pro_until_granted = $2 WHERE id = $1`, carol, proUntil); err != nil {
 			t.Fatalf("grant pro: %v", err)
@@ -190,7 +192,7 @@ func TestOAuthClientAndGrantQueries(t *testing.T) {
 	})
 
 	t.Run("ListOAuthGrantsByUser and DeleteOAuthGrant are owner-scoped", func(t *testing.T) {
-		bob := seedAPIKeyUser(t, pool, "oauth-bob@example.test")
+		bob := testdb.VerifiedUser(t, pool, "oauth-bob@example.test")
 		version, err := q.GetUserTokenVersion(ctx, bob)
 		if err != nil {
 			t.Fatalf("GetUserTokenVersion(bob): %v", err)

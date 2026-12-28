@@ -19,6 +19,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -65,7 +66,7 @@ func approveTestAuthorization(t *testing.T, h *authHandlers, iss *auth.Issuer, u
 func TestOAuthToken_ExchangesValidCode(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-1@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-1@example.test")
 	seedOAuthTestClient(t, queries, "client-tok-1", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}
@@ -108,7 +109,7 @@ func TestOAuthToken_ExchangesValidCode(t *testing.T) {
 func TestOAuthToken_RejectsWrongVerifier(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-2@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-2@example.test")
 	seedOAuthTestClient(t, queries, "client-tok-2", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}
@@ -137,7 +138,7 @@ func TestOAuthToken_RejectsWrongVerifier(t *testing.T) {
 func TestOAuthToken_RejectsReplayedCode(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "token-3@example.test")
+	userID := testdb.VerifiedUser(t, pool, "token-3@example.test")
 	seedOAuthTestClient(t, queries, "client-tok-3", []string{"http://127.0.0.1:9999/callback"})
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	h := &authHandlers{queries: queries, issuer: iss}

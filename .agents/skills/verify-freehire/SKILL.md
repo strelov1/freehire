@@ -17,7 +17,7 @@ The helpers require Python 3 to fingerprint source files.
 | `.agents/skills/verify-freehire/stack.sh up` | start everything, seed, wait until ready, print `doctor` and the env |
 | `.agents/skills/verify-freehire/stack.sh doctor` | read-only health check of the running instance |
 | `.agents/skills/verify-freehire/stack.sh env` | the exports a drive needs: `eval "$(.agents/skills/verify-freehire/stack.sh env)"` |
-| `.agents/skills/verify-freehire/run-journey.sh <spec>` | run one Playwright journey against the instance, evidence included |
+| `.agents/skills/verify-freehire/run-journey.sh <spec>` | run one Playwright journey against the instance, evidence included; `-g 'name'` after it runs one test |
 | `.agents/skills/verify-freehire/stack.sh down` | stop what `up` started, drop its database; evidence stays |
 
 ## Foreground lifecycle (recommended)
@@ -55,7 +55,9 @@ What `up` does, in order:
 4. **API**: `go build ./cmd/server`, started on the api port with `JWT_SECRET`,
    `FRONTEND_ORIGIN` and `MEILI_*` set. Ready = `/health` says `"database":"up"`.
 5. **Web**: `pnpm install` in `design-system/` and `web/`, then `vite dev` on `api port + 1`,
-   proxying `/api` to the API. Ready = `GET /jobs` answers 200 (the first SSR compiles).
+   proxying `/api` to the API. Ready = `GET /jobs` answers 200 (the first SSR compiles). A page's
+   server half calls the API directly (`API_INTERNAL_URL`), as in production, so a `load` that
+   does not pass the session cookie on is served the anonymous answer here too.
 
 Ports: the api port is `$VERIFY_API_PORT`, else mise's per-worktree `$PORT`, else 18080.
 State (pids, logs, the server binary) is in `/tmp/verify-freehire-<api port>`.
@@ -63,7 +65,11 @@ Logs to read when something is off: `server.log`, `web.log`, `seed.log`, `migrat
 
 Not running, on purpose: Redis (the rate limiter fails open, the log shows `connection
 refused`, harmless), mail (no SES: sign-up works, email verification codes never arrive),
-OAuth providers, payments, LLM features (no `LLM_*`: AI routes refuse).
+CV storage (set to a closed port: the typed cards save and load, a CV upload fails),
+OAuth providers, payments, LLM features (no `LLM_*`: AI routes refuse). `VERIFY_LLM=stub`
+starts a stand-in on `api port + 3` that reads a search phrase from a fixed word list
+(`llm-stub.py`), which is enough to walk through `/onboarding`; it proves nothing about
+the AI routes themselves.
 
 **Isolation.** Two instances can run side by side if their api ports differ (each worktree
 gets its own `$PORT` from mise). `up` refuses to start over a live instance in the same
@@ -75,9 +81,10 @@ state dir. Do not point a drive at someone else's instance.
 .agents/skills/verify-freehire/stack.sh doctor
 ```
 
-Every line must say `ok`. It checks: the server was built from the current `HEAD` and the Go build source snapshot
-(including dirty/untracked files and embedded assets under `cmd/` and `internal/`,
-vendor files and module/workspace files; `down` + `up` after changing those inputs), the API and web
+Every line must say `ok`. It checks: the Go sources, the migrations and the web lockfiles are the
+same as when `up` built the API (dirty and untracked files, embedded assets under `cmd/` and `internal/`,
+vendor files and module/workspace files too; `down` + `up` after changing those inputs. An edit or a
+commit of other web code needs no restart: the dev server serves the files as they are), the API and web
 processes are the ones `up` started, `/health` sees the database, Meilisearch is healthy,
 search holds seeded postings, `/jobs` renders. The journey helper runs it before every journey and refuses an unhealthy or stale stack.
 
@@ -102,14 +109,23 @@ Rules that came from failed runs:
   after every `goto` that is followed by input.
 - **Cold routes are slow.** `vite dev` compiles each route on its first visit (5-15s), so a
   journey uses `expect.configure({ timeout: 30_000 })` and `test.setTimeout(120_000)`, as
-  the shipped ones do. `up` warms `/jobs` and one job page.
+  the shipped ones do. `up` warms `/jobs` and one job page. Set `actionTimeout` too: without it
+  a click on a control that never comes waits for the whole test.
+- **An account without the onboarding**: `POST /api/v1/auth/register`, then
+  `POST /api/v1/me/onboarding/complete` with `{}`, both through `page.request`.
 - **Stable handles**: `getByTestId('job-card')`, roles with names (`combobox 'Search jobs'`,
   `button 'Create your account'`), `getByLabel('Email')`. When a locator misses, read the
   page snapshot in the failure's `error-context.md`; it lists every role and name.
+- **Month boxes** (`<input type="month">`): press ArrowRight between the month and the year, or the
+  digits all go to the month.
+- **A place read from a CV**: no model reads one here, so store what the reading leaves, on an
+  account that has a profile: `UPDATE users SET resume_countries = '{de}', resume_cities =
+  '{Berlin}', resume_uploaded_at = now(), resume_structured_uploaded_at = now() WHERE email = '…'`.
 - Some lists open a posting in a new tab: wait for `context.waitForEvent('page')` only when the link has `target="_blank"` (the feed does not).
 - API checks go through the web origin (`page.request.get('/api/v1/...')`) or straight to
   `$VERIFY_API_URL` with curl.
-- Database side effects: `psql "$DATABASE_URL"` after `eval "$(stack.sh env)"`.
+- Database side effects: `psql "$DATABASE_URL"` after `eval "$(stack.sh env)"`, from inside the
+  checkout on the laptop, where mise provides `psql`.
 
 ## Evidence
 

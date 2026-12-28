@@ -38,12 +38,6 @@ func TestQuickinPaginatesWhenPagesFieldMissing(t *testing.T) {
 	}
 }
 
-func TestQuickinProvider(t *testing.T) {
-	if got := NewQuickin(nil).Provider(); got != "quickin" {
-		t.Errorf("Provider() = %q, want %q", got, "quickin")
-	}
-}
-
 func TestQuickinFetchResolvesAccountMapsFieldsAndPaginates(t *testing.T) {
 	// The board slug "botcity" resolves to an opaque account id, which keys the paginated
 	// jobs listing. Page 1 declares pages=2, so the walk continues to page 2. The first job
@@ -83,10 +77,7 @@ func TestQuickinFetchResolvesAccountMapsFieldsAndPaginates(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one unpublished job dropped across two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	py, ok := byID["job1"]
 	if !ok {

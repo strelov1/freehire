@@ -64,7 +64,7 @@ func (r *QueriesRepository) RecordView(ctx context.Context, userID, jobID int64)
 }
 
 // MarkApplied marks a job as applied for a user. The transaction locks the job row
-// first (LockJobForApply), so concurrent applies serialize and applied_count cannot
+// first (LockJob), so concurrent applies serialize and applied_count cannot
 // double-bump.
 func (r *QueriesRepository) MarkApplied(ctx context.Context, userID, jobID int64, source string) (Interaction, error) {
 	return r.markApplied(ctx, userID, jobID, pgtype.Timestamptz{}, source)
@@ -95,7 +95,7 @@ func (r *QueriesRepository) MarkAppliedOn(ctx context.Context, userID, jobID int
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := r.q.WithTx(tx)
-	if err := qtx.LockJobForApply(ctx, jobID); err != nil {
+	if err := qtx.LockJob(ctx, jobID); err != nil {
 		return Interaction{}, err
 	}
 	applied, err := qtx.MarkJobApplied(ctx, db.MarkJobAppliedParams{
@@ -136,7 +136,7 @@ func (r *QueriesRepository) markApplied(ctx context.Context, userID, jobID int64
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := r.q.WithTx(tx)
-	if err := qtx.LockJobForApply(ctx, jobID); err != nil {
+	if err := qtx.LockJob(ctx, jobID); err != nil {
 		return Interaction{}, err
 	}
 	row, err := qtx.MarkJobApplied(ctx, db.MarkJobAppliedParams{

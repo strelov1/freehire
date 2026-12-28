@@ -58,12 +58,8 @@
   description={atsDescription(ats, figures)}
   {canonical}
   robots={listingRobots(figures.jobs ?? undefined)}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto flex w-full max-w-4xl flex-col px-4 py-6">
   <Breadcrumbs items={trail} class="mb-4" />

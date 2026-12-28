@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"golang.org/x/text/unicode/norm"
+	"github.com/strelov1/freehire/internal/dict/normalize"
 )
 
 // Turkish IT titles. Kariyer.net (kariyernet) files its technical postings under the site's IT
@@ -69,7 +69,6 @@ var turkishCategoryTable = []aliasEntry{
 	{"ict uzman*", "it_support"},
 	{"bilgi islem*", "it_support"},
 	{"bilgi teknolojileri uzman*", "it_support"},
-	{"bilgi teknolojileri it uzman*", "it_support"},
 	{"bilisim teknolojileri*", "it_support"},
 	{"bt uzman*", "it_support"},
 	// The network, ahead of the system desk: "Sistem ve Network Lideri" is the network lead.
@@ -177,17 +176,7 @@ var turkishCues = []string{
 // ("güvenlik" → "guvenlik", "şef" → "sef"), the dotless ı written as i, and the combining dot
 // that lowercasing "İ" leaves behind removed with them.
 func foldTurkish(lower string) string {
-	var b strings.Builder
-	for _, r := range norm.NFD.String(lower) {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-		case r == 'ı':
-			b.WriteRune('i')
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
+	return strings.ReplaceAll(normalize.DropMarks(lower), "ı", "i")
 }
 
 // looksTurkish reports whether a folded title's words carry a Turkish role word.

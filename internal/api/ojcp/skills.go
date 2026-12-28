@@ -1,6 +1,7 @@
 package ojcp
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -51,15 +52,6 @@ func skillsFor(j jobview.Job) (required, preferred []string) {
 // block at once, which ambiguous words need ("Go" counts only where the text also names a
 // technology outright).
 func namedSkillsIn(texts []string) []string {
-	if len(texts) == 0 {
-		return nil
-	}
-
-	var names []string
-	for _, display := range skilltag.PreferredFromText(strings.Join(texts, "\n")) {
-		names = append(names, display)
-	}
 	// The map order is random; sort so the projection is stable between reads.
-	slices.Sort(names)
-	return names
+	return slices.Sorted(maps.Values(skilltag.PreferredFromText(strings.Join(texts, "\n"))))
 }

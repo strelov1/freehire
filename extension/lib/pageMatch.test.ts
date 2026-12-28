@@ -17,7 +17,7 @@ describe('matchPage lookup URL', () => {
 
     const [requested] = fetchMock.mock.calls[0] as unknown as [string];
     const sent = new URL(requested).searchParams.get('url');
-    expect(new URL(requested).pathname).toBe('/api/v1/jobs/find');
+    expect(new URL(requested).pathname).toBe('/api/v1/me/api/jobs/find');
     expect(sent).toBe('https://jobs.example.com/acme/123?for=acme&token=9');
   });
 });

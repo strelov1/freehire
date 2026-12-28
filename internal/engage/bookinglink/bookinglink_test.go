@@ -112,11 +112,11 @@ func (f *fakeRepo) BookingByInterview(_ context.Context, userID, interviewID int
 func (f *fakeRepo) Owner(context.Context, int64) (Owner, error) { return f.ownerRow, nil }
 
 // Cancel answers like the UPDATE's guards: only a confirmed, future booking of the caller's.
-func (f *fakeRepo) Cancel(_ context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, bool, error) {
+func (f *fakeRepo) Cancel(_ context.Context, userID, bookingID int64, by CancelledBy) (Booking, bool, error) {
 	f.cancels = append(f.cancels, cancelled{userID: userID, bookingID: bookingID, by: by})
 	b, ok := f.bookings[bookingID]
 	if !ok || b.UserID != userID || b.Status != "confirmed" || !b.StartsAt.After(now) {
-		return Cancelled{}, false, nil
+		return Booking{}, false, nil
 	}
 	b.Status = "cancelled"
 	f.bookings[bookingID] = b

@@ -271,9 +271,17 @@ describe('profileFromPanel', () => {
     });
   });
 
-  it('saves no location for anywhere or no preference', () => {
-    expect(profileFromPanel(panel({ where: 'anywhere' })).location).toBeNull();
+  it('keeps where the candidate lives under anywhere, without narrowing the search', () => {
+    const p = panel({ where: 'anywhere' });
+    expect(profileFromPanel(p).location).toEqual({ remote: {}, base: { country: 'br' }, relocation: { open: false } });
+    const q = new URLSearchParams(matchQuery(p, 7));
+    expect(q.has('countries')).toBe(false);
+    expect(q.has('regions')).toBe(false);
+  });
+
+  it('saves no location for no preference, nor for anywhere without a country', () => {
     expect(profileFromPanel(panel({ where: 'any' })).location).toBeNull();
+    expect(profileFromPanel(panel({ where: 'anywhere', country: '' })).location).toBeNull();
   });
 });
 

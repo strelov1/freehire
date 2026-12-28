@@ -375,17 +375,11 @@ type planResult struct {
 	withHQCountry int
 }
 
-// plan computes the membership change for every company: it matches each collection's
-// candidates against existing companies, then reconciles each company's managed tags
-// (preserving unmanaged ones), emitting a write only where the set changes. Pure; all I/O
-// lives in run. `resolved` maps a collection slug to its candidate names/slugs.
-func plan(rows []db.ListCompanyCollectionsRow, resolved map[string][]collections.Record) planResult {
-	return planScoped(rows, resolved, collections.All)
-}
-
-// planScoped is plan over a subset of the registry: only the collections in scope are
-// matched, collapse-checked and reconciled, and every other tag a company holds is
-// left as stored.
+// planScoped computes the membership change for every company: it matches the candidates of
+// each collection in scope against existing companies, then reconciles each company's tags of
+// those collections, emitting a write only where the set changes. Every other tag a company
+// holds is left as stored. Pure; all I/O lives in run. `resolved` maps a collection slug to
+// its candidate names/slugs.
 func planScoped(rows []db.ListCompanyCollectionsRow, resolved map[string][]collections.Record, scope []collections.Collection) planResult {
 	companies := make(map[string]collections.Company, len(rows))
 	withHQCountry := 0

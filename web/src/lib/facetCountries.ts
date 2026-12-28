@@ -271,3 +271,13 @@ const COUNTRY: FacetOption[] = ISO_COUNTRY_CODES.map((value) => ({
 // The full ISO country select, exported for the profile's location editor (base +
 // remote/relocation countries) so it reuses the same list/labels as the company facet.
 export const COUNTRY_OPTIONS: FacetOption[] = COUNTRY;
+
+/** Lowercase names people write for a country that are neither its ISO code nor the name
+ *  countryLabel shows. */
+export const COUNTRY_ALIASES: Record<string, string[]> = {
+  ae: ['uae', 'u.a.e.'],
+  cz: ['czech republic'],
+  gb: ['uk', 'u.k.'],
+  tr: ['turkey'],
+  us: ['usa', 'u.s.', 'u.s.a.', 'united states of america'],
+};

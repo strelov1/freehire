@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	xhtml "golang.org/x/net/html"
@@ -38,18 +39,18 @@ func parseCards(html string) []card {
 	var out []card
 	for _, fragment := range fragments[1:] {
 		title := textOf(titleRe, fragment)
-		subtitle := matchOf(subtitleRe, fragment)
+		subtitle := kit.FirstSubmatch(subtitleRe, fragment)
 		if title == "" || subtitle == "" {
 			continue
 		}
-		profile := stripQuery(decodeEntities(matchOf(hrefRe, subtitle)))
+		profile := kit.TrimURLSuffix(decodeEntities(kit.FirstSubmatch(hrefRe, subtitle)))
 		if profile == "" {
 			continue
 		}
 		out = append(out, card{
 			company:    clean(subtitle),
 			profileURL: profile,
-			postingURL: stripQuery(decodeEntities(matchOf(fullLinkRe, fragment))),
+			postingURL: kit.TrimURLSuffix(decodeEntities(kit.FirstSubmatch(fullLinkRe, fragment))),
 		})
 	}
 	return out
@@ -108,14 +109,7 @@ func scalarString(raw json.RawMessage) string {
 	return ""
 }
 
-func matchOf(re *regexp.Regexp, s string) string {
-	if m := re.FindStringSubmatch(s); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-func textOf(re *regexp.Regexp, s string) string { return clean(matchOf(re, s)) }
+func textOf(re *regexp.Regexp, s string) string { return clean(kit.FirstSubmatch(re, s)) }
 
 func clean(html string) string {
 	return decodeEntities(strings.Join(strings.Fields(tagRe.ReplaceAllString(html, " ")), " "))
@@ -126,11 +120,3 @@ var entities = strings.NewReplacer(
 )
 
 func decodeEntities(s string) string { return entities.Replace(s) }
-
-// stripQuery drops a URL's tracking query and fragment, leaving the identity-bearing path.
-func stripQuery(rawURL string) string {
-	if i := strings.IndexAny(rawURL, "?#"); i >= 0 {
-		return rawURL[:i]
-	}
-	return rawURL
-}

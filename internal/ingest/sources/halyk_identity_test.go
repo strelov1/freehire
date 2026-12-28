@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 )
@@ -12,15 +11,7 @@ import (
 // checked against the live /32 and /40 pages on 2026-11-16.
 func halykJuniorBodies(t *testing.T) (string, string) {
 	t.Helper()
-	read := func(name string) string {
-		t.Helper()
-		body, err := os.ReadFile("testdata/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(body)
-	}
-	return read("halyk_junior_32.html"), read("halyk_junior_40.html")
+	return readFixture(t, "testdata/halyk_junior_32.html"), readFixture(t, "testdata/halyk_junior_40.html")
 }
 
 func halykJuniorCard(path, branch string) string {
@@ -59,10 +50,7 @@ func TestHalykSharedTitleKeepsBothLiveRoles(t *testing.T) {
 			if len(jobs) != 2 {
 				t.Fatalf("got %d jobs, want both roles", len(jobs))
 			}
-			byID := map[string]Job{}
-			for _, job := range jobs {
-				byID[job.ExternalID] = job
-			}
+			byID := jobsByID(jobs)
 			if !strings.Contains(byID[crmID].Description, "Creatio") ||
 				!strings.Contains(byID[servicesID].Description, "ReportServer") {
 				t.Fatalf("roles collapsed or identities changed: %+v", byID)

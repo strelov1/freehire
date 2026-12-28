@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '#lib/types.js';
 import { FACET_ALIASES } from '#lib/generated/contracts.js';
@@ -10,9 +11,9 @@ import RoleCard from './RoleCard.svelte';
 
 vi.mock('$app/state', () => ({ page: { data: { locale: 'en' } } }));
 const mock = vi.hoisted(() => ({
-  updateSeniorities: vi.fn(),
-  updateSpecializations: vi.fn(),
-  updateTitles: vi.fn(),
+  setSeniority: vi.fn(),
+  setSpecialization: vi.fn(),
+  setTitle: vi.fn(),
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: mock }));
 // What GET /dictionary/title answers for the titles these tests type.
@@ -27,9 +28,9 @@ const apiMock = vi.hoisted(() => ({ readTitle: vi.fn(), suggest: vi.fn() }));
 vi.mock('#lib/api.js', () => ({ api: apiMock }));
 
 beforeEach(() => {
-  mock.updateSeniorities.mockReset().mockResolvedValue({});
-  mock.updateSpecializations.mockReset().mockResolvedValue({});
-  mock.updateTitles.mockReset().mockResolvedValue({});
+  mock.setSeniority.mockReset().mockResolvedValue({});
+  mock.setSpecialization.mockReset().mockResolvedValue({});
+  mock.setTitle.mockReset().mockResolvedValue({});
   apiMock.readTitle.mockReset().mockImplementation(async (q: string) => readings[q] ?? {});
   apiMock.suggest.mockReset().mockResolvedValue([]);
 });
@@ -95,6 +96,12 @@ describe('profile specialization discovery', () => {
 describe('profile roles from a typed job title', () => {
   const label = (value: string) => CATEGORY_OPTIONS.find((o) => o.value === value)?.label ?? value;
   const type = (query: string) => fireEvent.input(rolesBox(), { target: { value: query } });
+  // Until the dictionary's reading is on screen: an option the title itself spells shows sooner.
+  const read = async (query: string) => {
+    await vi.waitFor(() => expect(apiMock.readTitle).toHaveBeenCalledWith(query, expect.any(AbortSignal)));
+    await apiMock.readTitle.mock.results.at(-1)?.value;
+    await tick();
+  };
 
   it.each([
     ['Senior Product Manager', 'product'],
@@ -104,8 +111,8 @@ describe('profile roles from a typed job title', () => {
   ])('offers the specialization the title dictionary files %s under', async (query, value) => {
     render(RoleCard, { profile });
     await type(query);
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: label(value) })).toBeTruthy());
-    expect(apiMock.readTitle).toHaveBeenCalledWith(query, expect.any(AbortSignal));
+    await read(query);
+    expect(screen.getByRole('button', { name: label(value) })).toBeTruthy();
   });
 
   it('does not offer an unrelated specialization one typo away from a common title', async () => {
@@ -127,9 +134,9 @@ describe('profile roles from a typed job title', () => {
     const addLevel = format(messages.en.addTitleLevel, { level: 'Senior' });
     await vi.waitFor(() => expect(screen.getByRole('button', { name: addLevel })).toBeTruthy());
     await fireEvent.click(screen.getByRole('button', { name: label('product') }));
-    expect(mock.updateSpecializations).toHaveBeenCalledWith(['network_engineering', 'it_support', 'product']);
+    expect(mock.setSpecialization).toHaveBeenCalledWith('product', true);
     await fireEvent.click(screen.getByRole('button', { name: addLevel }));
-    expect(mock.updateSeniorities).toHaveBeenCalledWith(['senior']);
+    expect(mock.setSeniority).toHaveBeenCalledWith('senior', true);
   });
 
   it("stops offering a picked title's level once a new search starts, however short", async () => {
@@ -146,7 +153,8 @@ describe('profile roles from a typed job title', () => {
   it('offers no level the profile already states', async () => {
     render(RoleCard, { profile: { ...profile, seniorities: ['senior'] } });
     await type('Senior Product Manager');
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: label('product') })).toBeTruthy());
+    await read('Senior Product Manager');
+    expect(screen.getByRole('button', { name: label('product') })).toBeTruthy();
     expect(screen.queryByText(messages.en.titleLevel)).toBeNull();
   });
 });
@@ -154,16 +162,16 @@ describe('profile roles from a typed job title', () => {
 describe('profile role autosave guards', () => {
   it('makes no second write while a level save is pending', async () => {
     let finish: (value: unknown) => void = () => {};
-    mock.updateSeniorities.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    mock.setSeniority.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     render(RoleCard, { profile });
     const label = (value: string) => SENIORITY_OPTIONS.find((o) => o.value === value)?.label ?? value;
     await fireEvent.click(screen.getByRole('button', { name: label('senior') }));
     await fireEvent.click(screen.getByRole('button', { name: label('lead') }));
-    expect(mock.updateSeniorities).toHaveBeenCalledOnce();
-    expect(mock.updateSeniorities).toHaveBeenCalledWith(['senior']);
+    expect(mock.setSeniority).toHaveBeenCalledOnce();
+    expect(mock.setSeniority).toHaveBeenCalledWith('senior', true);
     finish({});
     await vi.waitFor(() => expect(screen.getByRole('button', { name: label('lead') })).toBeTruthy());
-    expect(mock.updateSeniorities).toHaveBeenCalledOnce();
+    expect(mock.setSeniority).toHaveBeenCalledOnce();
   });
 
   it('refuses a specialization past the cap without writing and says why', async () => {
@@ -173,7 +181,7 @@ describe('profile role autosave guards', () => {
     render(RoleCard, { profile: { ...profile, specializations: full.map((o) => o.value) } });
     await fireEvent.input(rolesBox(), { target: { value: extra.label } });
     await fireEvent.click(screen.getByRole('button', { name: extra.label }));
-    expect(mock.updateSpecializations).not.toHaveBeenCalled();
+    expect(mock.setSpecialization).not.toHaveBeenCalled();
     expect(screen.getByText(format(messages.en.rolesLimit, { max: String(MAX_SPECIALIZATIONS) }))).toBeTruthy();
   });
 });
@@ -199,7 +207,7 @@ describe('profile exact titles', () => {
     const pick = await screen.findByRole('button', { name: /^Product Owner,\s?4,330$/ });
     expect(screen.queryByRole('button', { name: /Acme/ })).toBeNull();
     await fireEvent.click(pick);
-    expect(mock.updateTitles).toHaveBeenCalledWith(['Product Owner']);
+    expect(mock.setTitle).toHaveBeenCalledWith('Product Owner', true);
     expect(apiMock.suggest).toHaveBeenCalledWith('product own', 10, expect.any(AbortSignal));
   });
 
@@ -207,7 +215,7 @@ describe('profile exact titles', () => {
     render(RoleCard, { profile });
     await fireEvent.input(titlesBox(), { target: { value: 'Менеджер по продукту' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Менеджер по продукту' }));
-    expect(mock.updateTitles).toHaveBeenCalledWith(['Менеджер по продукту']);
+    expect(mock.setTitle).toHaveBeenCalledWith('Менеджер по продукту', true);
   });
 
   it('drops a saved title and links to jobs with the saved ones', async () => {
@@ -219,7 +227,7 @@ describe('profile exact titles', () => {
     const saved = screen.getByRole('button', { name: 'Product Owner' });
     expect(saved.getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(saved);
-    expect(mock.updateTitles).toHaveBeenCalledWith(['Product Manager']);
+    expect(mock.setTitle).toHaveBeenCalledWith('Product Owner', false);
   });
 
   it('refuses a title that makes the list too long once encoded, and says why', async () => {
@@ -227,7 +235,7 @@ describe('profile exact titles', () => {
     render(RoleCard, { profile: { ...profile, titles: [long(0), long(1), long(2)] } });
     await fireEvent.input(titlesBox(), { target: { value: long(3) } });
     await fireEvent.click(screen.getByRole('button', { name: long(3) }));
-    expect(mock.updateTitles).not.toHaveBeenCalled();
+    expect(mock.setTitle).not.toHaveBeenCalled();
     expect(screen.getByText(messages.en.titlesTooLong)).toBeTruthy();
   });
 
@@ -235,7 +243,7 @@ describe('profile exact titles', () => {
     render(RoleCard, { profile: { ...profile, titles: ['A1', 'B2', 'C3', 'D4', 'E5'] } });
     await fireEvent.input(titlesBox(), { target: { value: 'Product Owner' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Product Owner' }));
-    expect(mock.updateTitles).not.toHaveBeenCalled();
+    expect(mock.setTitle).not.toHaveBeenCalled();
     expect(screen.getByText(format(messages.en.titlesLimit, { max: '5' }))).toBeTruthy();
   });
 });

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/strelov1/freehire/internal/engage/sponsored"
+	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/search"
@@ -24,6 +27,7 @@ type adSearcher struct {
 	paidDelay     time.Duration // the paid lookup waits this long, or until its ctx ends
 	paidCalls     int
 	paidParams    search.SearchParams
+	organicParams search.SearchParams
 }
 
 func (f *adSearcher) Search(ctx context.Context, p search.SearchParams) (search.SearchResult, error) {
@@ -37,6 +41,7 @@ func (f *adSearcher) Search(ctx context.Context, p search.SearchParams) (search.
 		f.paidParams = p
 		return search.SearchResult{Hits: f.paid}, f.paidErr
 	}
+	f.organicParams = p
 	return search.SearchResult{Hits: f.organic, Total: int64(len(f.organic))}, nil
 }
 
@@ -149,6 +154,37 @@ func TestSearchJobsNoSponsored(t *testing.T) {
 		if status != 200 || fmt.Sprint(adSlugs(body)) != "[job-1 job-2]" || s.paidCalls != 0 {
 			t.Errorf("%s: status=%d slugs=%v paidCalls=%d", c.name, status, adSlugs(body), s.paidCalls)
 		}
+	}
+}
+
+// A caller's "Best match" page is their own ranking: a promoted job must not take a slot in it,
+// even when a narrowing filter would otherwise earn the page paid hits.
+func TestSearchJobsNoSponsoredInMatchRanking(t *testing.T) {
+	s := &adSearcher{organic: adDocs(1, 2, 3, 4, 5, 6, 7, 8), paid: adDocs(99)}
+	h := &searchHandlers{
+		search:       s,
+		serving:      adServing{99: 5},
+		sponsoredKey: testClickKey,
+		userProfile:  fakeProfiles{profile: userprofile.Profile{Skills: []string{"go", "docker"}}},
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
+	app.Get("/api/v1/jobs/search", func(c *fiber.Ctx) error {
+		c.Locals(auth.LocalsUserID, int64(7))
+		return c.Next()
+	}, newContract(contractHandlers{searchHandlers: h}))
+
+	status, body := doGet(t, app, "/api/v1/jobs/search?sort=match&countries=DE")
+	if status != 200 {
+		t.Fatalf("status %d", status)
+	}
+	if len(s.organicParams.Vector) == 0 {
+		t.Fatal("the organic search carried no vector; the page was not a match ranking, so this test proves nothing")
+	}
+	if slugs := adSlugs(body); slices.Contains(slugs, "job-99") {
+		t.Errorf("a paid hit was placed into the caller's personal match ranking: %v", slugs)
+	}
+	if s.paidCalls != 0 {
+		t.Errorf("paidCalls = %d, want 0 — the paid lookup must not run for a match ranking", s.paidCalls)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -108,9 +109,13 @@ func lastDay(e Event) time.Time {
 }
 
 func params(src Source, e Event) db.UpsertEventParams {
-	themes := e.Themes
-	if themes == nil {
-		themes = []string{}
+	// A source may file one word under two headings: developers.events gives some as both
+	// a technology and a topic.
+	themes := make([]string, 0, len(e.Themes))
+	for _, theme := range e.Themes {
+		if !slices.Contains(themes, theme) {
+			themes = append(themes, theme)
+		}
 	}
 	return db.UpsertEventParams{
 		Source:             src.Provider(),

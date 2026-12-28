@@ -198,23 +198,6 @@ func TestExchangeReportsANonJSONBody(t *testing.T) {
 	}
 }
 
-func TestConfiguredNeedsEveryValue(t *testing.T) {
-	if !testCredentials().Configured() {
-		t.Error("a complete set reported itself unconfigured")
-	}
-	for _, drop := range []func(*Credentials){
-		func(c *Credentials) { c.ClientID = "" },
-		func(c *Credentials) { c.ClientSecret = "" },
-		func(c *Credentials) { c.RedirectURI = "" },
-	} {
-		c := testCredentials()
-		drop(&c)
-		if c.Configured() {
-			t.Errorf("a partial set reported itself configured: %+v", c)
-		}
-	}
-}
-
 // writeBody writes a stub response. A helper rather than fmt.Fprint at each call site because
 // the write's error has to go somewhere, and a handler that silently fails to answer would
 // surface as a confusing client-side error rather than as this test failing.

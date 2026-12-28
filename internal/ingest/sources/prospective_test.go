@@ -80,10 +80,7 @@ func TestProspectiveHydratesNewJobsAndRefreshesSeen(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want the refreshed job and the hydrated one (the redirect skipped)", jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID["10240991"]; !r.SeenRefresh || r.URL != prospectiveAPI+"/jobs/00000000-0000-4000-8000-000000000002" {
 		t.Errorf("seen job = %+v, want a SeenRefresh at its directlink", r)
 	}

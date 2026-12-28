@@ -8,7 +8,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/ai/plan"
@@ -208,6 +207,6 @@ func (unmeteredQueue) GetAutoApplyQueueEntryForJob(context.Context, db.GetAutoAp
 	panic("queue read without a meter")
 }
 
-func (unmeteredQueue) GetApplicationStage(context.Context, db.GetApplicationStageParams) (pgtype.Text, error) {
+func (unmeteredQueue) GetUserJobStage(context.Context, db.GetUserJobStageParams) (string, error) {
 	panic("queue read without a meter")
 }

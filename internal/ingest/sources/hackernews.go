@@ -6,11 +6,10 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"sync"
-	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
+	"golang.org/x/sync/errgroup"
 )
 
 // hackernews adapts Hacker News' monthly "Ask HN: Who is hiring?" threads through the Algolia
@@ -154,27 +153,20 @@ func (s hackernews) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The (up to two) thread fetches are independent; run them concurrently. Any single failure
-	// still fails the whole crawl (fullCatalog), so the result is collected once every goroutine
-	// has finished.
+	// The (up to two) thread fetches are independent; run them concurrently.
 	threadsData := make([]hackernewsItem, len(ids))
-	errs := make([]error, len(ids))
-	var wg sync.WaitGroup
+	var g errgroup.Group
 	for i, id := range ids {
-		wg.Add(1)
-		go func(i int, id int64) {
-			defer wg.Done()
+		g.Go(func() error {
+			// fullCatalog: a thread that could not be read must fail the crawl, never shrink it.
 			if err := s.http.GetJSON(ctx, fmt.Sprintf(hackernewsItemURL, id), &threadsData[i]); err != nil {
-				// fullCatalog: a thread that could not be read must fail the crawl, never shrink it.
-				errs[i] = fmt.Errorf("hackernews: thread %d: %w", id, err)
+				return fmt.Errorf("hackernews: thread %d: %w", id, err)
 			}
-		}(i, id)
+			return nil
+		})
 	}
-	wg.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return nil, err
-		}
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 
 	var jobs []Job
@@ -233,21 +225,13 @@ func hackernewsParseHeader(text string) (hackernewsHeader, bool) {
 	}
 	for _, seg := range parts[2:] {
 		seg = strings.TrimSpace(hackernewsURL.ReplaceAllString(seg, ""))
-		if seg == "" || hackernewsCommitment.MatchString(seg) || hackernewsStartsWithCurrency(seg) {
+		if seg == "" || hackernewsCommitment.MatchString(seg) || strings.IndexAny(seg, "$€£") == 0 {
 			continue
 		}
 		h.Location = seg
 		break
 	}
 	return h, true
-}
-
-// hackernewsStartsWithCurrency reports whether seg opens with $, €, or £. Decodes the first
-// RUNE rather than slicing the first byte: € and £ are multi-byte in UTF-8, and a byte slice
-// cuts into the middle of one, so it never matches the symbol it was meant to catch.
-func hackernewsStartsWithCurrency(seg string) bool {
-	r, _ := utf8.DecodeRuneInString(seg)
-	return strings.ContainsRune("$€£", r)
 }
 
 // hackernewsLink is the first absolute http(s) anchor in a post, or "".
@@ -283,10 +267,7 @@ func (c hackernewsItem) toJob() (Job, bool) {
 	if !ok {
 		return Job{}, false
 	}
-	link := hackernewsLink(text)
-	if link == "" {
-		link = fmt.Sprintf(hackernewsPermalink, c.ID)
-	}
+	link := firstNonEmpty(hackernewsLink(text), fmt.Sprintf(hackernewsPermalink, c.ID))
 	// WorkMode is left unset on purpose: h.Remote comes from a free-text scan of the whole header
 	// tail, which is the "location heuristic" source.go's Job.WorkMode contract says must never
 	// reach this field. A set WorkMode takes precedence over the pipeline's own location and

@@ -30,9 +30,6 @@ var _ Repository = (*QueriesRepository)(nil)
 
 // WithTx returns a transactional copy of QueriesRepository.
 func (r *QueriesRepository) WithTx(tx pgx.Tx) Repository {
-	if tx == nil {
-		return r
-	}
 	return &QueriesRepository{
 		q:    r.q.WithTx(tx),
 		pool: r.pool,

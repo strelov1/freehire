@@ -1,19 +1,22 @@
 package main
 
 import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/application/viewlog"
 )
 
-// The batch must come out in the same order every time. It is built by walking two Go
-// maps and Go randomises that walk, so before the sort each run locked hundreds of
-// thousands of `jobs` rows in a fresh random order inside one long transaction —
-// which is what deadlocked against the ingest runs sharing the slot.
+// The rows must come out in the same order every time. They are built by walking two Go maps and Go
+// randomises that walk, while a file an older version left half applied resumes after a key of
+// this order (resumeAfterCursor).
 //
 // This runs the same input many times: an unsorted implementation passes a single
 // comparison roughly one time in n!, and fails this.
-func TestBuildParamsIsDeterministicallyOrderedByJobID(t *testing.T) {
+func TestBuildRowsIsDeterministicallyOrderedByJobID(t *testing.T) {
 	counts := map[string]map[string]viewlog.Counts{
 		"2026-07-21": {
 			"delta": {Total: 4, Page: 4},
@@ -30,25 +33,25 @@ func TestBuildParamsIsDeterministicallyOrderedByJobID(t *testing.T) {
 		"alpha": 10, "bravo": 20, "charlie": 30, "delta": 40, "echo": 50,
 	}
 
-	want, err := buildParams(counts, ids)
+	want, err := buildRows(counts, ids)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(want) != 6 {
-		t.Fatalf("got %d params, want 6", len(want))
+		t.Fatalf("got %d rows, want 6", len(want))
 	}
 
 	for i := 1; i < len(want); i++ {
-		if want[i].JobID < want[i-1].JobID {
-			t.Fatalf("params are not ascending by job id: %d before %d", want[i-1].JobID, want[i].JobID)
+		if want[i].jobID < want[i-1].jobID {
+			t.Fatalf("rows are not ascending by job id: %d before %d", want[i-1].jobID, want[i].jobID)
 		}
-		if want[i].JobID == want[i-1].JobID && want[i].Day.Time.Before(want[i-1].Day.Time) {
-			t.Fatalf("params for one job are not ascending by day")
+		if want[i].jobID == want[i-1].jobID && want[i].day.Time.Before(want[i-1].day.Time) {
+			t.Fatalf("rows for one job are not ascending by day")
 		}
 	}
 
 	for run := 0; run < 50; run++ {
-		got, err := buildParams(counts, ids)
+		got, err := buildRows(counts, ids)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,10 +63,9 @@ func TestBuildParamsIsDeterministicallyOrderedByJobID(t *testing.T) {
 	}
 }
 
-// A slug the catalogue no longer knows is skipped, not carried into the batch as a
-// zero job id — which would update whatever row happens to have id 0, or none.
-func TestBuildParamsDropsUnresolvedSlugs(t *testing.T) {
-	got, err := buildParams(
+// A slug the catalogue no longer knows is skipped, not carried along as job id 0.
+func TestBuildRowsDropsUnresolvedSlugs(t *testing.T) {
+	got, err := buildRows(
 		map[string]map[string]viewlog.Counts{
 			"2026-07-21": {"known": {Total: 3, Page: 2}, "vanished": {Total: 7, Page: 7}},
 		},
@@ -72,19 +74,30 @@ func TestBuildParamsDropsUnresolvedSlugs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].JobID != 11 {
+	if len(got) != 1 || got[0].jobID != 11 {
 		t.Fatalf("got %+v, want only the known slug", got)
 	}
-	if got[0].TotalDelta != 3 || got[0].PageDelta != 2 {
-		t.Errorf("deltas = %d/%d, want 3/2", got[0].TotalDelta, got[0].PageDelta)
+	if got[0].total != 3 || got[0].page != 2 {
+		t.Errorf("total/page = %d/%d, want 3/2", got[0].total, got[0].page)
 	}
 }
 
-func TestBuildParamsRejectsAnUnparseableDay(t *testing.T) {
-	if _, err := buildParams(
+func TestBuildRowsRejectsAnUnparseableDay(t *testing.T) {
+	if _, err := buildRows(
 		map[string]map[string]viewlog.Counts{"not-a-day": {"s": {Total: 1}}},
 		map[string]int64{"s": 1},
 	); err == nil {
 		t.Error("want an error")
+	}
+}
+
+// The logs can rotate between the signature and the read, and the name then holds another day.
+func TestReadFileRefusesAnotherDayUnderTheSameName(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "access.log.1")
+	if err := os.WriteFile(path, []byte("the day after\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readFile(context.Background(), nil, viewlog.LogFile{Path: path}, 1); err == nil || !strings.Contains(err.Error(), "rotated during the run") {
+		t.Errorf("err = %v, want the rotation named", err)
 	}
 }

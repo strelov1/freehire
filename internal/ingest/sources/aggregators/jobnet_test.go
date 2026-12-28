@@ -98,12 +98,6 @@ func fetchJobnet(t *testing.T, f *jobnetCatalogue) ([]kit.Job, error) {
 	return NewJobnet(f).Fetch(context.Background(), kit.CompanyEntry{Company: "Jobnet", Provider: "jobnet"})
 }
 
-func TestJobnetProvider(t *testing.T) {
-	if got := NewJobnet(nil).Provider(); got != "jobnet" {
-		t.Errorf("Provider() = %q, want %q", got, "jobnet")
-	}
-}
-
 func TestJobnetFetchMapsAd(t *testing.T) {
 	fake := &jobnetCatalogue{ads: []jobnetFakeAd{{occupation: "o1", ad: jobnetAd{
 		JobAdID: "c1dc33fa-9c57-4592-a050-36ecda5bdfc1", Title: "IT-supportelev",

@@ -152,7 +152,7 @@ func foldedLine(jobs, alerts int, baseURL string) string {
 // optional salary, all HTML-escaped.
 func (n *Notifier) jobLine(j notify.DigestJob) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "• <a href=%q>%s</a>", n.applyURL(j), html.EscapeString(j.Title))
+	fmt.Fprintf(&b, "• <a href=%q>%s</a>", ApplyURL(n.jobBaseURL, j.Slug, j.StaysOnSite), html.EscapeString(j.Title))
 	if j.Company != "" {
 		fmt.Fprintf(&b, " — %s", html.EscapeString(j.Company))
 	}
@@ -163,14 +163,14 @@ func (n *Notifier) jobLine(j notify.DigestJob) string {
 	return b.String()
 }
 
-// applyURL is the job's click redirect to the employer, counted as a telegram click. A job that
+// ApplyURL is the job's click redirect to the employer, counted as a telegram click. A job that
 // has no employer destination (direct-apply or private) keeps its page, tagged with a telegram UTM source. Slugs are
 // our own normalized values, so no escaping.
-func (n *Notifier) applyURL(j notify.DigestJob) string {
-	if !j.StaysOnSite {
-		return outboundurl.ApplyURL(j.Slug, outboundurl.SrcTelegram)
+func ApplyURL(jobBaseURL, slug string, staysOnSite bool) string {
+	if !staysOnSite {
+		return outboundurl.ApplyURL(slug, outboundurl.SrcTelegram)
 	}
-	return n.jobBaseURL + "/jobs/" + j.Slug + "?utm_source=telegram-bot"
+	return jobBaseURL + "/jobs/" + slug + "?utm_source=telegram-bot"
 }
 
 // viewAllURL is where the "+ N more" tail leads: the digest's own in-app notification. A digest

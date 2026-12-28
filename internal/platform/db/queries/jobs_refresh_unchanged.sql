@@ -17,10 +17,7 @@
 -- rather than "last crawled". Two live readers see that: the jobs sitemap serves it as <lastmod>
 -- (ListJobSitemapFreshest -> internal/api/handler/sitemap.go), where a timestamp that stopped
 -- claiming every posting changed on every crawl is the honest signal rather than the one search
--- engines learn to discount; and jobview puts it on the public wire. It also makes
--- ListJobsUpdatedAfter viable for the first time — that query is currently dormant (no caller,
--- and cmd/reindex has no --since flag despite what its comment says), because a column stamped
--- on every crawl selects the whole catalogue and answers nothing.
+-- engines learn to discount; and jobview puts it on the public wire.
 --
 -- The match key is (content_hash, cities, salary_*_source, english_level, is_tech), not the
 -- hash alone. Those are what the upsert writes that jobhash.Of does not read — a caller's

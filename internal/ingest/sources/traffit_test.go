@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-func TestTraffitProvider(t *testing.T) {
-	if got := NewTraffit(nil).Provider(); got != "traffit" {
-		t.Errorf("Provider() = %q, want %q", got, "traffit")
-	}
-}
-
 func TestTraffitFetchMapsFieldsAndPaginates(t *testing.T) {
 	// Page 1 is a full page (traffitPageSize items), so the walk continues; page 2 carries
 	// the interesting cases and, once collected, reaches count so no third page is fetched.
@@ -62,10 +56,7 @@ func TestTraffitFetchMapsFieldsAndPaginates(t *testing.T) {
 		t.Fatalf("fake.calls = %d, want 2 (no third page once count is reached)", fake.calls)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	if _, ok := byID["0"]; ok {
 		t.Error("id-less posting should be dropped, but a job with ExternalID \"0\" was kept")

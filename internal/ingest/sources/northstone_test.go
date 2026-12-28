@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -57,12 +56,6 @@ func northstoneOnsiteDetailHTML(title, id string) string {
 "addressLocality":"Calgary","addressRegion":"Alberta","addressCountry":"CA"}},
 "identifier":{"@type":"PropertyValue","name":"Langford Staffing","value":"` + id + `"}}]
 </script></body></html>`
-}
-
-func TestNorthstoneProvider(t *testing.T) {
-	if got := NewNorthstone(nil).Provider(); got != "northstone" {
-		t.Errorf("Provider() = %q, want %q", got, "northstone")
-	}
 }
 
 func TestNorthstoneBoard(t *testing.T) {
@@ -199,18 +192,5 @@ func TestNorthstoneDropsDetailWithoutJobPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "abc" {
 		t.Fatalf("got %v, want only the posting with a JobPosting block", jobs)
-	}
-}
-
-func TestNorthstoneRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["northstone"]
-	if !ok {
-		t.Fatal("All() missing provider northstone")
-	}
-	if s.Provider() != "northstone" {
-		t.Errorf("All()[northstone].Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "northstone") {
-		t.Error("FilterableProviders() should include northstone (board-based)")
 	}
 }

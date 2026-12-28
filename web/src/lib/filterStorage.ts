@@ -3,19 +3,17 @@
 // stays the source of truth; this is only the "last explicit filter set" mirror,
 // restored by JobsView when the user lands on /jobs with no filter params.
 //
-// Self-contained on purpose: it feature-detects `localStorage` (typeof) rather
-// than importing `browser` from `$app/env`, so the unit test runs in the
-// plain-Node vitest env (which has no SvelteKit runtime). Every access is wrapped
-// and failures are swallowed — private mode / quota / disabled storage must never
+// Every failure is swallowed — private mode / quota / disabled storage must never
 // break filtering, which still works from the URL.
+
+import { localStore } from './browserStorage';
 
 export const JOB_FILTERS_KEY = 'hire.jobFilters';
 
 /** The stored filter query string, or '' when absent/unavailable. */
 export function loadJobFilters(): string {
-  if (typeof localStorage === 'undefined') return '';
   try {
-    return localStorage.getItem(JOB_FILTERS_KEY) ?? '';
+    return localStore()?.getItem(JOB_FILTERS_KEY) ?? '';
   } catch {
     return '';
   }
@@ -24,10 +22,9 @@ export function loadJobFilters(): string {
 /** Mirror the applied filters to storage. An empty string removes the key, so a
  *  cleared filter set leaves nothing to restore. */
 export function saveJobFilters(qs: string): void {
-  if (typeof localStorage === 'undefined') return;
   try {
-    if (qs) localStorage.setItem(JOB_FILTERS_KEY, qs);
-    else localStorage.removeItem(JOB_FILTERS_KEY);
+    if (qs) localStore()?.setItem(JOB_FILTERS_KEY, qs);
+    else localStore()?.removeItem(JOB_FILTERS_KEY);
   } catch {
     // best-effort: private mode / quota / disabled storage
   }
@@ -50,9 +47,10 @@ const GEO_SCOPE_KEY = 'hire.geoScopeOffered';
  *  written is a guess that re-applies on every load and cannot be dismissed; losing
  *  the feature in private mode is the smaller failure. */
 export function geoScopeOffered(): boolean {
-  if (typeof localStorage === 'undefined') return true;
+  const store = localStore();
+  if (!store) return true;
   try {
-    return localStorage.getItem(GEO_SCOPE_KEY) !== null;
+    return store.getItem(GEO_SCOPE_KEY) !== null;
   } catch {
     return true;
   }
@@ -66,9 +64,10 @@ export function geoScopeOffered(): boolean {
  *  every visit, including to someone who had just cleared it. An unrecorded offer
  *  is one the visitor cannot dismiss, so it must not be made. */
 export function markGeoScopeOffered(): boolean {
-  if (typeof localStorage === 'undefined') return false;
+  const store = localStore();
+  if (!store) return false;
   try {
-    localStorage.setItem(GEO_SCOPE_KEY, '1');
+    store.setItem(GEO_SCOPE_KEY, '1');
     return true;
   } catch {
     return false;

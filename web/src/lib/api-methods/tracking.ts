@@ -5,7 +5,6 @@ import type {
   AppliedJob,
   Allowance,
   AutoApplyList,
-  BankedAnswer,
   ListMeta,
   MyAnalysisItem,
   MyJob,
@@ -58,18 +57,12 @@ export function trackingApi({ call, request, requestData }: Http) {
     return requestData<UserJob>(`/api/v1/jobs/${encodeURIComponent(slug)}/save`, { method: 'POST' });
   }
 
-  /** Set a job's application stage and/or notes (partial update — omit a field to
-   *  leave it unchanged). Returns the updated interaction. */
-  async function trackJob(slug: string, patch: { stage?: string; notes?: string }): Promise<UserJob> {
-    return requestData<UserJob>(`/api/v1/jobs/${slug}/track`, jsonBody('PATCH', patch));
-  }
-
   /** Set an application's stage and/or notes, addressing it by the row `id` the tracking
    *  listing served rather than by a posting slug.
    *
    *  The board holds row ids, and an application whose posting the catalogue has removed
-   *  has no slug to hold — `trackJob` cannot move it. Same body and same rules,
-   *  including the partial update. */
+   *  has no slug to hold, so the slug-addressed track endpoint cannot move it. Same body and
+   *  same rules, including the partial update. */
   function trackApplication(id: string, patch: { stage?: string; notes?: string }): Promise<UserJob> {
     return requestData<UserJob>(`/api/v1/me/applications/${encodeURIComponent(id)}`, jsonBody('PATCH', patch));
   }
@@ -105,35 +98,6 @@ export function trackingApi({ call, request, requestData }: Http) {
     });
   }
 
-  /** Record the candidate's approve/decline decision on a tailored-but-not-yet-reviewed
-   *  auto-apply queue entry (openspec/changes/archive/2026-09-05-auto-apply-review-tracking, calling the
-   *  endpoint auto-apply-tailored-resume already built). Rejects with an ApiError (404
-   *  foreign/missing entry, 409 no tailored CV yet or already reviewed) whose `message` is
-   *  the caller-facing reason. */
-  function reviewAutoApply(queueId: string, decision: 'approved' | 'declined'): Promise<{ decision: string }> {
-    return requestData<{ decision: string }>(
-      `/api/v1/me/auto-apply/${encodeURIComponent(queueId)}/review`,
-      jsonBody('POST', { decision }),
-    );
-  }
-
-  /** Re-arm a stopped auto-apply attempt on this job — parked on a question, failed, or
-   *  unable to tailor — or refresh the answer preview of one awaiting review. Rejects with an
-   *  ApiError (404 no attempt, 409 not retryable) whose `message` says why. */
-  function retryAutoApply(slug: string): Promise<{ retried: boolean }> {
-    return requestData<{ retried: boolean }>(`/api/v1/jobs/${encodeURIComponent(slug)}/auto-apply/retry`, {
-      method: 'POST',
-    });
-  }
-
-  /** Withdraw the auto-apply attempt on this job. Rejects with an ApiError (404 no attempt,
-   *  409 being submitted right now). */
-  function cancelAutoApply(slug: string): Promise<{ cancelled: boolean }> {
-    return requestData<{ cancelled: boolean }>(`/api/v1/jobs/${encodeURIComponent(slug)}/auto-apply`, {
-      method: 'DELETE',
-    });
-  }
-
   function getAgentPermissions(): Promise<AgentPermissions> {
     return requestData<AgentPermissions>('/api/v1/me/agent-permissions');
   }
@@ -150,22 +114,6 @@ export function trackingApi({ call, request, requestData }: Http) {
   /** Cookie-only on the server: whether attempts go out unreviewed is the person's call. */
   function setAutoApplySettings(p: AutoApplySettings): Promise<AutoApplySettings> {
     return requestData<AutoApplySettings>('/api/v1/me/auto-apply-settings', jsonBody('PUT', p));
-  }
-
-  /** Save the candidate's answer to one screening question into their answer bank, so it
-   *  fills the same question on every later application. */
-  async function saveBankedAnswer(question: string, answer: string): Promise<void> {
-    await call('/api/v1/me/answer-bank', jsonBody('PUT', { question, answer }));
-  }
-
-  /** The candidate's whole answer bank, newest first. */
-  function listBankedAnswers(): Promise<BankedAnswer[]> {
-    return requestData<BankedAnswer[]>('/api/v1/me/answer-bank');
-  }
-
-  /** Remove one banked answer by id. */
-  async function deleteBankedAnswer(id: number): Promise<void> {
-    await call(`/api/v1/me/answer-bank/${id}`, { method: 'DELETE' });
   }
 
   /** Dismiss (swipe away) a job in the swipe deck. Keeps it out of the deck only;
@@ -236,17 +184,6 @@ export function trackingApi({ call, request, requestData }: Http) {
     return requestData<WatchlistImportResult>('/api/v1/me/watchlist/import', jsonBody('POST', { names }));
   }
 
-  /** Drop a job's pipeline progress (stage + applied), keeping its saved mark —
-   *  the board's backward "move to Saved" drag. */
-  function clearJobStage(slug: string): Promise<UserJob> {
-    return jobInteraction(slug, 'stage', 'DELETE');
-  }
-
-  /** Remove a job from the board entirely (it stays in view history). */
-  function untrackJob(slug: string): Promise<UserJob> {
-    return jobInteraction(slug, 'track', 'DELETE');
-  }
-
   /** The current user's job interactions, newest activity first. Alongside the
    *  page, the response carries the per-tab counts for the my-jobs tab badges. */
   /** `compact` asks for each card's identity and tag row only — no blurb, skills,
@@ -306,23 +243,16 @@ export function trackingApi({ call, request, requestData }: Http) {
     recordJobView,
     markJobApplied,
     saveJob,
-    trackJob,
     trackApplication,
     clearApplicationStage,
     untrackApplication,
     unsaveJob,
     listAutoApply,
     autoApplyJob,
-    reviewAutoApply,
-    retryAutoApply,
-    cancelAutoApply,
     getAgentPermissions,
     setAgentPermissions,
     getAutoApplySettings,
     setAutoApplySettings,
-    saveBankedAnswer,
-    listBankedAnswers,
-    deleteBankedAnswer,
     dismissJob,
     undismissJob,
     voteJob,
@@ -334,8 +264,6 @@ export function trackingApi({ call, request, requestData }: Http) {
     watchCompany,
     unwatchCompany,
     importWatchlist,
-    clearJobStage,
-    untrackJob,
     listMyJobs,
     getMyPipeline,
     myTimeline,

@@ -7,11 +7,8 @@ import { companyLogoUrl } from '#lib/logo.js';
 
 const TIMEOUT_MS = 2500;
 
-/** A `data:` URI for the company's logo, or null to signal "use the monogram". */
-export async function resolveLogo(company: string): Promise<string | null> {
-  const url = companyLogoUrl(company);
-  if (!url) return null;
-
+/** The image at `url` as a `data:` URI, or null on any failure, an empty body included. */
+export async function fetchDataUri(url: string | URL): Promise<string | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) return null;
@@ -22,4 +19,12 @@ export async function resolveLogo(company: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** A `data:` URI for the company's logo, or null to signal "use the monogram". */
+export async function resolveLogo(company: string): Promise<string | null> {
+  const url = companyLogoUrl(company);
+  if (!url) return null;
+
+  return fetchDataUri(url);
 }

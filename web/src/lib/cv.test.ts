@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   emptyDocument,
   toEditable,
-  cvTitle,
   blankExperience,
   dateRange,
   experienceHeader,
@@ -66,14 +65,6 @@ describe('toEditable', () => {
   it('fills only the typography fields the document omits', () => {
     const d = toEditable({ header: {}, style: { font_size: 11 } });
     expect(d.style).toEqual({ font_family: '', font_size: 11, line_height: 0 });
-  });
-});
-
-describe('cvTitle', () => {
-  it('defaults blank/whitespace titles', () => {
-    expect(cvTitle('')).toBe('Untitled CV');
-    expect(cvTitle('   ')).toBe('Untitled CV');
-    expect(cvTitle('  Backend CV ')).toBe('Backend CV');
   });
 });
 

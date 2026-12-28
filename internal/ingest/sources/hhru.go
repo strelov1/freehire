@@ -216,13 +216,7 @@ func (s hh) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs := make([]Job, 0, len(postings))
-	for _, v := range postings {
-		if job, ok := v.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, hhVacancy.toJob), nil
 }
 
 // FetchNew hydrates a posting's description from its vacancy page only for a posting the catalogue

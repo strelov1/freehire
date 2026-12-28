@@ -27,33 +27,6 @@ func TestWorkdayEmploymentType(t *testing.T) {
 	}
 }
 
-// Workday earns fullBoardListing because listPostings proves completeness for every path: an
-// uncapped board pages to its own reported total (pageAll), and a capped board either resolves
-// via facet splitting or fails loudly (splitByFacet, hardened by
-// TestWorkdaySplitFailsAtMaxDepth / TestWorkdayFailsWhenCappedWithNoUsableDimension) — it never
-// returns a partial listing as a success.
-func TestWorkdayMarkers(t *testing.T) {
-	s := NewWorkday(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("workday should implement the fullBoardListing marker")
-	}
-	if _, ok := s.(emptyBoardListing); !ok {
-		t.Error("workday should implement the emptyBoardListing marker")
-	}
-}
-
-func TestWorkdayRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["workday"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include workday")
-	}
-}
-
-func TestWorkdayProvider(t *testing.T) {
-	if got := NewWorkday(nil).Provider(); got != "workday" {
-		t.Errorf("Provider() = %q, want %q", got, "workday")
-	}
-}
-
 func TestWorkdayFetchListsAndFetchesDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/Careers/jobs", `{"total": 2, "jobPostings": [
@@ -88,10 +61,7 @@ func TestWorkdayFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["/job/Berlin/Backend_JR-1"]
 	if !ok {
@@ -170,10 +140,7 @@ func TestWorkdayFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 		t.Errorf("http calls = %d, want 2 (one listing page + one detail for the unseen posting)", fake.calls)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	refresh, ok := byID["/job/Berlin/Backend_JR-1"]
 	if !ok {
@@ -461,5 +428,35 @@ func TestWorkdayEmptyListingAnswers(t *testing.T) {
 		if _, err := NewWorkday((&routedHTTP{}).route("/Careers/jobs", body)).Fetch(context.Background(), entry); err == nil {
 			t.Errorf("Fetch(%s) succeeded, want a failed crawl", body)
 		}
+	}
+}
+
+// Workday encodes the line breaks in a jobDescription twice: its CXS detail carries
+// "&amp;#xa;" where a paragraph break belongs, which is correct HTML for the literal text
+// "&#xa;". Stored as-is, that literal reaches readers and every API consumer (the body below
+// is the start of a real DaVita posting). The break is restored as a <br> before sanitizing — a
+// bare newline is only whitespace in HTML and would glue the lines back together — and nothing
+// else about the body changes: "&amp;" and "&amp;lt;" are single-level escapes a reader means.
+func TestWorkdayDetailRestoresDoubleEscapedLineBreaks(t *testing.T) {
+	fake := (&routedHTTP{}).
+		route("/Careers/jobs", `{"total": 1, "jobPostings": [
+			{"title": "Nurse", "externalPath": "/job/US/Nurse_R0490261-1", "locationsText": "Tampa, Florida"}
+		]}`).
+		route("Nurse_R0490261-1", `{"jobPostingInfo": {
+			"title": "Nurse",
+			"jobDescription": "<p><b>Posting Date</b></p>12/21/2026&amp;#xa;4204 N Macdill Ave&amp;#xa;R&amp;D and &amp;lt;b&amp;gt; isn&#39;t it",
+			"location": "Tampa, Florida",
+			"startDate": "2026-12-21"
+		}}`)
+
+	jobs, err := NewWorkday(fake).Fetch(context.Background(), CompanyEntry{
+		Company: "DaVita", Provider: "workday", Board: "davita.wd1.myworkdayjobs.com/Careers",
+	})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	want := "<p><b>Posting Date</b></p>12/21/2026<br>4204 N Macdill Ave<br>R&amp;D and &amp;lt;b&amp;gt; isn't it"
+	if got := jobs[0].Description; got != want {
+		t.Errorf("Description = %q, want %q", got, want)
 	}
 }

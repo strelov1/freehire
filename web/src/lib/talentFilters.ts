@@ -85,7 +85,6 @@ export class TalentFilterStore implements FacetStore {
   // into either, so these are inert — present only to satisfy the FacetStore contract.
   // That is now the second store to need neither; worth noticing, not worth generalising
   // over two examples.
-  toggleSign() {}
   setMatchAll() {}
 
   /** Years is a THRESHOLD, not a set: one value or none, so `undefined` clears it. It has

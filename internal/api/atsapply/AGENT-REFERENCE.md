@@ -151,7 +151,8 @@ markers and the default-off flag are specified in
   `location`) is unaffected and fills exactly as before.
 - **The sensitive-keyword gate (`sensitive.go`) runs before the model is ever called, and
   wins absolutely.** A question whose label matches — compensation, work authorization/visa
-  sponsorship, or an EEO/demographic category — is never drafted, regardless of how
+  sponsorship, citizenship and immigration standing ("Are you a US citizen?", "US person", a
+  green card, OPT), or an EEO/demographic category — is never drafted, regardless of how
   confident a draft would be; `draftable` checks it before `Drafter.Draft` is ever invoked.
   `sensitiveTerms` is a port of `freehire-apply`'s own `isSensitive` list, with one fix a
   live smoke check found: the ported `"work authoriz"` is fixed-order and never matches
@@ -219,7 +220,7 @@ the DOM property without firing what a React-controlled select listens for), cli
 Greenhouse's submit button, and waits for a text-based confirmation or refusal marker —
 matching neither reports `StatusUnconfirmed`, never silently treated as success.
 
-`stealthAllocatorOptions` (`browser.go`) is the whole anti-detection surface: headless plus
+`browser.LaunchOptions` (`internal/platform/browser`) is the whole anti-detection surface: headless plus
 `disable-blink-features=AutomationControlled`, the one flag the spike measured flipping
 `navigator.webdriver` to `false`. Datacenter IP reputation is a separate, unaddressed risk —
 see design.md's Risks.

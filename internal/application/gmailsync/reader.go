@@ -59,34 +59,17 @@ type MailboxSearcher interface {
 	Search(ctx context.Context, query string, limit int) ([]Message, error)
 }
 
-// MessageImporter stores one message the caller picked out of a search.
+// ImportMessage stores one message the caller picked out of a search.
 //
 // A searched message is NOT in our store (the recall sweep keeps nothing), so it must be written
 // when a person links it. The write is the sync's own upsert on (source, external_id), so an
 // already-fetched message is updated, not duplicated.
-type MessageImporter interface {
-	Import(ctx context.Context, userID int64, providerID string) error
-}
-
-// importer joins a reader to a store for the one message a caller confirmed.
-type importer struct {
-	reader GmailReader
-	store  interface {
-		UpsertEmail(ctx context.Context, e StoredEmail) error
-	}
-}
-
-// NewImporter builds the import path for one user's confirmed message.
-func NewImporter(reader GmailReader, store interface {
+func ImportMessage(ctx context.Context, reader GmailReader, store interface {
 	UpsertEmail(ctx context.Context, e StoredEmail) error
-}) MessageImporter {
-	return &importer{reader: reader, store: store}
-}
-
-func (i *importer) Import(ctx context.Context, userID int64, providerID string) error {
-	msg, err := i.reader.GetMessage(ctx, providerID)
+}, userID int64, providerID string) error {
+	msg, err := reader.GetMessage(ctx, providerID)
 	if err != nil {
 		return err
 	}
-	return i.store.UpsertEmail(ctx, StoredEmail{UserID: userID, Message: msg})
+	return store.UpsertEmail(ctx, StoredEmail{UserID: userID, Message: msg})
 }

@@ -372,14 +372,21 @@ func (q *Queries) OrphanAggregatorCompanies(ctx context.Context, arg OrphanAggre
 }
 
 const roleClusterCountsFor = `-- name: RoleClusterCountsFor :many
-SELECT j.company_slug,
-       j.role_fingerprint,
-       COUNT(*)::bigint AS repost_count,
-       COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
-FROM jobs j
-WHERE j.company_slug = ANY($1::text[])
-  AND j.role_fingerprint = ANY($2::text[])
-GROUP BY j.company_slug, j.role_fingerprint
+SELECT p.company_slug::text AS company_slug,
+       p.role_fingerprint::text AS role_fingerprint,
+       c.repost_count,
+       c.mass_count
+FROM (
+    SELECT unnest($1::text[]) AS company_slug,
+           unnest($2::text[]) AS role_fingerprint
+) p
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::bigint AS repost_count,
+           COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
+    FROM jobs j
+    WHERE j.company_slug = p.company_slug AND j.role_fingerprint = p.role_fingerprint
+) c
+WHERE c.repost_count > 0
 `
 
 type RoleClusterCountsForParams struct {
@@ -388,10 +395,10 @@ type RoleClusterCountsForParams struct {
 }
 
 type RoleClusterCountsForRow struct {
-	CompanySlug     string      `json:"company_slug"`
-	RoleFingerprint pgtype.Text `json:"role_fingerprint"`
-	RepostCount     int64       `json:"repost_count"`
-	MassCount       int64       `json:"mass_count"`
+	CompanySlug     string `json:"company_slug"`
+	RoleFingerprint string `json:"role_fingerprint"`
+	RepostCount     int64  `json:"repost_count"`
+	MassCount       int64  `json:"mass_count"`
 }
 
 // Role-cluster counts for a SPECIFIC set of (company_slug, role_fingerprint) pairs, so
@@ -399,14 +406,12 @@ type RoleClusterCountsForRow struct {
 //
 // RoleClusterCountsAll exists beside this and is not a substitute: it aggregates the
 // whole catalogue, which is right for a reindex building its lookup once and ruinous
-// for a request. Filtering on role_fingerprint alone would not do either, since
-// jobs_company_role_fingerprint_closed_idx leads with company_slug; leading with the company
-// set keeps the index usable.
+// for a request.
 //
-// The two sets are matched as a cross product here and narrowed to the exact pairs by
-// the caller. A pair-wise join would need a two-argument unnest the query analyzer
-// cannot type, and the surplus is bounded: a page holds few distinct companies, and a
-// fingerprint belonging to another of them simply has no rows.
+// The two arrays are one set of pairs, zipped by position, and each pair is one probe of
+// jobs_company_role_fingerprint_closed_idx. Matched as two independent sets instead, they are a
+// cross product: a search wave of 40,000 pairs read every index entry of each of its companies,
+// 9 minutes of the wave (2026-12-24). A pair with no rows returns none.
 func (q *Queries) RoleClusterCountsFor(ctx context.Context, arg RoleClusterCountsForParams) ([]RoleClusterCountsForRow, error) {
 	rows, err := q.db.Query(ctx, roleClusterCountsFor, arg.CompanySlugs, arg.RoleFingerprints)
 	if err != nil {

@@ -13,7 +13,6 @@
   const canonical = $derived(`${origin}/insights/roles/${data.category}/${data.seniority}`);
   const heading = $derived(`What ${data.roleName} Jobs Ask For`);
   const title = $derived(`${heading} · freehire`);
-  const updated = $derived(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
 
   const skills = $derived(data.role.skills ?? []);
   const sample = $derived(data.role.sample_size ?? 0);
@@ -47,11 +46,7 @@
 <!-- A role below the demand floor is served (the job page links here from any posting
      carrying both facets, and a link into a 404 is the failure the gate exists to avoid)
      but not indexed — a thin page in the index is the other failure. -->
-<Seo {title} description={data.intro} {canonical} robots={data.thin ? 'noindex, follow' : undefined} />
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD from jsonLdScript, which escapes `<` -->
-  {@html jsonLd}
-</svelte:head>
+<Seo {title} description={data.intro} {canonical} robots={data.thin ? 'noindex, follow' : undefined} {jsonLd} />
 
 <InsightsPageShell
   category={data.category}
@@ -59,7 +54,6 @@
   kind="roles"
   {heading}
   intro={data.intro}
-  {updated}
   covered={data.covered}
 >
   <p class="mb-4 text-sm text-muted-foreground">

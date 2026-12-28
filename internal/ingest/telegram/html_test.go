@@ -1,8 +1,12 @@
 package telegram
 
-import "testing"
+import (
+	"testing"
 
-func TestTextToHTML(t *testing.T) {
+	"github.com/strelov1/freehire/internal/ingest/sources"
+)
+
+func TestExtractedDescriptionHTML(t *testing.T) {
 	cases := []struct{ name, in, want string }{
 		{
 			// The extraction prompt asks the model to preserve bullet points, so this is the
@@ -30,8 +34,8 @@ func TestTextToHTML(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := TextToHTML(tc.in); got != tc.want {
-				t.Errorf("TextToHTML(%q) = %q, want %q", tc.in, got, tc.want)
+			if got := sources.PlainTextToHTML(tc.in); got != tc.want {
+				t.Errorf("PlainTextToHTML(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
 	}

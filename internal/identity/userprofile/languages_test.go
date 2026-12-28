@@ -41,22 +41,13 @@ func TestSaveJobLanguages(t *testing.T) {
 }
 
 func TestMergeSkillsPreservesJobLanguages(t *testing.T) {
-	for _, guarded := range []bool{false, true} {
-		profile := userprofile.Profile{UserID: 7, Skills: []string{"go"}, JobLanguages: []string{"en", "ru"}}
-		if guarded {
-			now := time.Now()
-			profile.UpdatedAt = &now
-		}
-		repo := &fakeRepo{getRet: profile}
-		if err := userprofile.New(repo).MergeSkills(context.Background(), 7, []string{"rust"}); err != nil {
-			t.Fatal(err)
-		}
-		got := repo.upserted.JobLanguages
-		if guarded {
-			got = repo.guardedUpserted.JobLanguages
-		}
-		if !reflect.DeepEqual(got, profile.JobLanguages) {
-			t.Fatalf("guarded=%v: languages lost: %v", guarded, got)
-		}
+	now := time.Now()
+	profile := userprofile.Profile{UserID: 7, Skills: []string{"go"}, JobLanguages: []string{"en", "ru"}, UpdatedAt: &now}
+	repo := &fakeRepo{getRet: profile}
+	if err := userprofile.New(repo).MergeSkills(context.Background(), 7, []string{"rust"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := repo.guardedUpserted.JobLanguages; !reflect.DeepEqual(got, profile.JobLanguages) {
+		t.Fatalf("languages lost: %v", got)
 	}
 }

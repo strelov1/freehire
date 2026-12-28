@@ -16,10 +16,8 @@ import (
 func TestSponsoredClickEndToEnd(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	var user, jobID, campaign int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('buyer@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	var jobID, campaign int64
+	user := testdb.User(t, pool, "buyer@example.test")
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
 		 VALUES ('test', 'j1', 'https://example.test/j1', 'Engineer', 'co', 'co', 'j1') RETURNING id`).Scan(&jobID); err != nil {

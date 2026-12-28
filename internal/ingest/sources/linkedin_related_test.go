@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
@@ -21,10 +20,7 @@ func linkedInRelatedListing(id string) string {
 }
 
 func TestLinkedInRelatedFetchUsesLiveCardFixtureWithBoundedDepthAndPacing(t *testing.T) {
-	fixture, err := os.ReadFile("testdata/linkedin_related.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixture := readFixture(t, "testdata/linkedin_related.html")
 	var details []string
 	publicReads := 0
 	getter := linkedInGetterFunc(func(_ context.Context, raw string) (*html.Node, string, error) {
@@ -44,7 +40,7 @@ func TestLinkedInRelatedFetchUsesLiveCardFixtureWithBoundedDepthAndPacing(t *tes
 			body = linkedInRelatedPosting(id)
 		case u.Path == "/jobs/view/4490679811/":
 			publicReads++
-			body = strings.Replace(linkedInRelatedPosting("4490679811"), "</body>", string(fixture)+"</body>", 1)
+			body = strings.Replace(linkedInRelatedPosting("4490679811"), "</body>", fixture+"</body>", 1)
 		default:
 			return nil, "", fmt.Errorf("unexpected request %s", raw)
 		}

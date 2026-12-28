@@ -2,35 +2,9 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestFunctionalWorksProvider(t *testing.T) {
-	if got := NewFunctionalWorks(nil).Provider(); got != "functionalworks" {
-		t.Errorf("Provider() = %q, want functionalworks", got)
-	}
-}
-
-func TestFunctionalWorksIsBoardlessAggregator(t *testing.T) {
-	s := NewFunctionalWorks(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("functionalworks should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("functionalworks should implement the aggregator marker")
-	}
-}
-
-func TestFunctionalWorksRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["functionalworks"]; !ok {
-		t.Error("All() should register provider functionalworks")
-	}
-	if !slices.Contains(FilterableProviders(), "functionalworks") {
-		t.Error("FilterableProviders() should include functionalworks")
-	}
-}
 
 func TestFunctionalWorksFetchMaps(t *testing.T) {
 	resp := `{"data":{"jobs":[

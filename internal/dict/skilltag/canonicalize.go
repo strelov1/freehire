@@ -1,10 +1,11 @@
 package skilltag
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // phraseExact keys phraseAliases by their separator-collapsed lowercase form, for whole-token
@@ -90,7 +91,7 @@ func Canonicalize(tokens []string, opts ...Option) []string {
 			out[c] = struct{}{}
 		}
 	}
-	return stringset.Sorted(out)
+	return slices.Sorted(maps.Keys(out))
 }
 
 // canonicalizeToken resolves one whole token, trying the tiers in Parse's order: case-preserved
@@ -118,7 +119,8 @@ func canonicalizeToken(tok string, o options) (string, bool) {
 	if c, ok := wordAliases[norm]; ok {
 		return c, true
 	}
-	if c, ok := phraseExact[collapseSeparators(norm)]; ok {
+	phrase := collapseSeparators(norm)
+	if c, ok := phraseExact[phrase]; ok && (!o.spellingsOnly || !financeTerms[phrase]) {
 		return c, true
 	}
 	if _, ok := canonicalSet[norm]; ok {

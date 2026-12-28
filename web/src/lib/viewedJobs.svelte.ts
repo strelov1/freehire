@@ -12,21 +12,9 @@ import { api } from '#lib/api.js';
 import { SlugSet } from '#lib/userResource.svelte.js';
 
 class ViewedJobs extends SlugSet {
-  protected load(): Promise<string[]> {
+  protected list(): Promise<string[]> {
     return api.listViewedSlugs();
   }
 }
 
-const viewedJobs = new ViewedJobs();
-
-export function hasViewed(slug: string): boolean {
-  return viewedJobs.has(slug);
-}
-
-export function markViewed(slug: string) {
-  viewedJobs.mark(slug);
-}
-
-export function ensureViewedLoaded(): Promise<void> {
-  return viewedJobs.ensureLoaded();
-}
+export const viewedJobs = new ViewedJobs();

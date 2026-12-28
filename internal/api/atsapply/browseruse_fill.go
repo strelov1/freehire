@@ -59,18 +59,12 @@ const (
 	outcomeParked      browserUseOutcome = "PARKED"
 )
 
-// browserUseEligible reports whether claimed's provider qualifies for this fallback. A
-// résumé upload does not disqualify a plan: attachResumeIfPresent uploads it to a browser-use
-// workspace. That is safe because resolveOne only resolves a Kind=="file" field when
-// isResumeField(f) && hasApprovedCV, so any file field in plan.Fields IS the approved résumé.
-// plan is unused today and kept for future eligibility checks.
-func browserUseEligible(provider string, plan Plan) bool {
-	return browserUseProviders[provider]
-}
-
 // resumeFileValue returns the local path of the candidate's approved CV rendered by
-// Client.attachApprovedResume, and whether plan carries a résumé field at all (see
-// browserUseEligible for why any Kind=="file" field is that résumé).
+// Client.attachApprovedResume, and whether plan carries a résumé field at all.
+//
+// A résumé upload does not disqualify a plan from this fallback: attachResumeIfPresent uploads it
+// to a browser-use workspace. That is safe because resolveOne only resolves a Kind=="file" field
+// when isResumeField(f) && hasApprovedCV, so any file field in plan.Fields IS the approved résumé.
 func resumeFileValue(plan Plan) (path string, ok bool) {
 	for _, f := range plan.Fields {
 		if f.Kind == "file" {

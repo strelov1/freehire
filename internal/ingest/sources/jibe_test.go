@@ -8,12 +8,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestJibeProvider(t *testing.T) {
-	if got := NewJibe(nil).Provider(); got != "jibe" {
-		t.Errorf("Provider() = %q, want %q", got, "jibe")
-	}
-}
-
 // jibeJob renders one /api/jobs "data" object with the fields the adapter reads. tags is a
 // fragment of tag fields (`"tags1": ["On-site"]`), or "" for none. location_type is the live
 // value every sampled posting carries: a geocoding setting, not a work arrangement.
@@ -62,10 +56,7 @@ func TestJibeFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 3 across two pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["5441"]
 	if j.Title != "Software Engineer III" {

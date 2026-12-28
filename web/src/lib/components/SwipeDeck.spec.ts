@@ -41,7 +41,7 @@ vi.mock('#lib/api.js', async () => {
 });
 
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true }));
-vi.mock('#lib/viewedJobs.svelte.js', () => ({ markViewed: vi.fn() }));
+vi.mock('#lib/viewedJobs.svelte.js', () => ({ viewedJobs: { mark: vi.fn() } }));
 
 // The filter store mirrors itself into the URL through SvelteKit's navigation
 // hooks, which this environment does not provide. The deck reads the filters

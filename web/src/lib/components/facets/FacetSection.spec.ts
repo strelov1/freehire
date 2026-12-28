@@ -8,7 +8,6 @@ const store: FacetStore = {
   facet: () => ({ include: [], exclude: [], matchAll: false }),
   cycle: vi.fn(),
   pick: vi.fn(),
-  toggleSign: vi.fn(),
   add: vi.fn(),
   remove: vi.fn(),
   clearFacet: vi.fn(),

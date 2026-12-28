@@ -254,7 +254,7 @@ func (s *Service) UpdateCompanyProfile(ctx context.Context, userID int64, patch 
 	// in the same canonical alpha-2 form every other writer uses. A value no country
 	// resolves from is refused rather than stored and rendered as one.
 	if patch.HqCountry != nil && strings.TrimSpace(*patch.HqCountry) != "" {
-		code := location.NormalizeCountry(*patch.HqCountry)
+		code := location.CountryCode(*patch.HqCountry)
 		if code == "" {
 			return Account{}, fmt.Errorf("%w: headquarters country %q is not a country code or name", ErrInvalid, *patch.HqCountry)
 		}

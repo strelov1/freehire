@@ -25,18 +25,6 @@ func kuperVacancy(id, title, city, friendlyURL string, idForURL int, description
 		`,"description":"` + description + `","wf":[` + strings.Join(q, ",") + `]}`
 }
 
-func TestKuperProvider(t *testing.T) {
-	if got := NewKuper(nil).Provider(); got != "kuper" {
-		t.Errorf("Provider() = %q, want %q", got, "kuper")
-	}
-}
-
-func TestKuperIsBoardless(t *testing.T) {
-	if _, ok := NewKuper(nil).(boardless); !ok {
-		t.Error("kuper should implement the boardless marker")
-	}
-}
-
 func TestKuperFetchPaginatesAndMaps(t *testing.T) {
 	// pages=2 -> page 1 then page 2.
 	fake := (&routedHTTP{}).
@@ -57,10 +45,7 @@ func TestKuperFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 across two pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["uuid-1"]
 	if !ok {

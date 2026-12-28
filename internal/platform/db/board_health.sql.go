@@ -118,8 +118,7 @@ func (q *Queries) GetBoardCooldown(ctx context.Context, arg GetBoardCooldownPara
 }
 
 const listBoardGoneBoards = `-- name: ListBoardGoneBoards :many
-SELECT h.provider, h.board, h.region, h.consecutive_board_gone_failures,
-       h.board_gone_since, count(*) OVER () AS total
+SELECT h.provider, h.board, h.region, h.consecutive_board_gone_failures, h.board_gone_since
 FROM board_health h
 WHERE h.board <> ''
   AND h.consecutive_board_gone_failures >= 3
@@ -134,13 +133,7 @@ WHERE h.board <> ''
         AND sibling.last_success_at >= now() - interval '48 hours'
   )
 ORDER BY h.board_gone_since, h.provider, h.board, h.region
-LIMIT $2
 `
-
-type ListBoardGoneBoardsParams struct {
-	AgeWindow pgtype.Interval `json:"age_window"`
-	MaxBoards int32           `json:"max_boards"`
-}
 
 type ListBoardGoneBoardsRow struct {
 	Provider                     string             `json:"provider"`
@@ -148,13 +141,13 @@ type ListBoardGoneBoardsRow struct {
 	Region                       string             `json:"region"`
 	ConsecutiveBoardGoneFailures int64              `json:"consecutive_board_gone_failures"`
 	BoardGoneSince               pgtype.Timestamptz `json:"board_gone_since"`
-	Total                        int64              `json:"total"`
 }
 
 // Boards with repeated explicit disappearance evidence spanning age_window, plus a recent
-// successful sibling crawl as a guard against provider-wide outages.
-func (q *Queries) ListBoardGoneBoards(ctx context.Context, arg ListBoardGoneBoardsParams) ([]ListBoardGoneBoardsRow, error) {
-	rows, err := q.db.Query(ctx, listBoardGoneBoards, arg.AgeWindow, arg.MaxBoards)
+// successful sibling crawl as a guard against provider-wide outages. Uncapped, for the reason
+// ListEmptyFeedBoards gives.
+func (q *Queries) ListBoardGoneBoards(ctx context.Context, ageWindow pgtype.Interval) ([]ListBoardGoneBoardsRow, error) {
+	rows, err := q.db.Query(ctx, listBoardGoneBoards, ageWindow)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +161,6 @@ func (q *Queries) ListBoardGoneBoards(ctx context.Context, arg ListBoardGoneBoar
 			&i.Region,
 			&i.ConsecutiveBoardGoneFailures,
 			&i.BoardGoneSince,
-			&i.Total,
 		); err != nil {
 			return nil, err
 		}
@@ -259,9 +251,9 @@ type ListChronicBoardsRow struct {
 // Ordered oldest-evidence-first, so both callers see the worst boards first without a second
 // sort. max_boards mirrors ListUnhealthyBoards's cap (see cmd/ingest's unhealthyBoardsCap,
 // freehire 2026-08-14 incident): the per-run report passes a small one, the safety-net closer
-// passes a generous one large enough that a real chronic backlog is never silently truncated —
-// the two callers' needs differ, so one query with a caller-supplied cap serves both rather
-// than duplicating the threshold logic across an uncapped and a capped variant. total is the
+// asks for every board, because one it has drained stays on this list and a cap would hide the
+// boards behind it (freehire#5880) — the two callers' needs differ, so one query with a
+// caller-supplied cap serves both rather than duplicating the threshold logic. total is the
 // FULL count before the cap, same convention as ListUnhealthyBoards.Total.
 // Only scheduled (active/pending) catalog identities participate; history stays in health.
 //
@@ -343,8 +335,7 @@ func (q *Queries) ListCooledBoards(ctx context.Context, arg ListCooledBoardsPara
 }
 
 const listEmptyFeedBoards = `-- name: ListEmptyFeedBoards :many
-SELECT provider, board, region, last_success_at, last_yield_at, first_seen_at,
-       count(*) OVER () AS total
+SELECT provider, board, region, last_success_at, last_yield_at, first_seen_at
 FROM board_health
 WHERE last_yield_at IS NOT NULL
   AND last_yield_at < now() - $1::interval
@@ -352,13 +343,7 @@ WHERE last_yield_at IS NOT NULL
   AND last_success_at >= now() - $1::interval
   AND consecutive_failures = 0
 ORDER BY last_yield_at, provider, board, region
-LIMIT $2
 `
-
-type ListEmptyFeedBoardsParams struct {
-	AgeWindow pgtype.Interval `json:"age_window"`
-	MaxBoards int32           `json:"max_boards"`
-}
 
 type ListEmptyFeedBoardsRow struct {
 	Provider      string             `json:"provider"`
@@ -367,7 +352,6 @@ type ListEmptyFeedBoardsRow struct {
 	LastSuccessAt pgtype.Timestamptz `json:"last_success_at"`
 	LastYieldAt   pgtype.Timestamptz `json:"last_yield_at"`
 	FirstSeenAt   pgtype.Timestamptz `json:"first_seen_at"`
-	Total         int64              `json:"total"`
 }
 
 // The boards whose crawls SUCCEED but whose feed has carried nothing for at least `age_window`
@@ -391,10 +375,10 @@ type ListEmptyFeedBoardsRow struct {
 //     Requiring a CURRENT clean crawl rather than merely a recent one costs only a cycle's
 //     latency on a board that is genuinely empty and transiently failing.
 //
-// Ordered oldest-evidence-first and capped by max_boards, same convention as ListChronicBoards;
-// total is the FULL count before the cap.
-func (q *Queries) ListEmptyFeedBoards(ctx context.Context, arg ListEmptyFeedBoardsParams) ([]ListEmptyFeedBoardsRow, error) {
-	rows, err := q.db.Query(ctx, listEmptyFeedBoards, arg.AgeWindow, arg.MaxBoards)
+// Ordered oldest-evidence-first and uncapped: a board stays on this list after its jobs are
+// closed, so a cap here would hide every board behind the oldest ones (freehire#5880).
+func (q *Queries) ListEmptyFeedBoards(ctx context.Context, ageWindow pgtype.Interval) ([]ListEmptyFeedBoardsRow, error) {
+	rows, err := q.db.Query(ctx, listEmptyFeedBoards, ageWindow)
 	if err != nil {
 		return nil, err
 	}
@@ -409,7 +393,6 @@ func (q *Queries) ListEmptyFeedBoards(ctx context.Context, arg ListEmptyFeedBoar
 			&i.LastSuccessAt,
 			&i.LastYieldAt,
 			&i.FirstSeenAt,
-			&i.Total,
 		); err != nil {
 			return nil, err
 		}
@@ -473,6 +456,36 @@ func (q *Queries) ListUnhealthyBoards(ctx context.Context, maxBoards int32) ([]L
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listYieldingProviders = `-- name: ListYieldingProviders :many
+SELECT DISTINCT provider FROM board_health
+WHERE last_yield_at >= now() - interval '7 days'
+`
+
+// The providers some board of which yielded a posting in the last week: the evidence that an
+// adapter still reads its source, without which an empty board of it proves nothing. A week,
+// not ListEmptyFeedBoards' window: when an adapter goes blind its boards leave that window over
+// days, and the last to leave would vouch for the first. An unchanged board is re-read within
+// three days (pipeline.QuietFor), so a source that works yields well inside a week.
+func (q *Queries) ListYieldingProviders(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listYieldingProviders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var provider string
+		if err := rows.Scan(&provider); err != nil {
+			return nil, err
+		}
+		items = append(items, provider)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

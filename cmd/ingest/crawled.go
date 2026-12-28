@@ -1,7 +1,8 @@
 package main
 
 import (
-	"sort"
+	"maps"
+	"slices"
 	"sync"
 )
 
@@ -37,11 +38,5 @@ func (c *crawledSet) record(provider, slug string) {
 func (c *crawledSet) slugs(provider string) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	set := c.m[provider]
-	out := make([]string, 0, len(set))
-	for s := range set {
-		out = append(out, s)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(c.m[provider]))
 }

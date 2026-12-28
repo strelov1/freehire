@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // reactionsOn reads the viewer's feed and returns the reactions on one event.
@@ -31,7 +32,7 @@ func reactionsOn(t *testing.T, svc *buddy.Service, viewer, eventID int64) buddy.
 func TestReactCountsOnePerMemberAndShowsYours(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	author, a, b := seedUser(t, pool, "au@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	author, a, b := testdb.User(t, pool, "au@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	for _, u := range []int64{author, a, b} {
 		joinWith(t, pool, svc, u, "", nil, nil)
 	}
@@ -69,7 +70,7 @@ func TestReactCountsOnePerMemberAndShowsYours(t *testing.T) {
 func TestReactOnlyToWhatYourFeedShows(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	author, viewer := seedUser(t, pool, "au@example.test"), seedUser(t, pool, "v@example.test")
+	author, viewer := testdb.User(t, pool, "au@example.test"), testdb.User(t, pool, "v@example.test")
 	joinWith(t, pool, svc, author, "", nil, nil)
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	app := newApp(t, pool, author, "acme")
@@ -103,8 +104,8 @@ func TestReactOnlyToWhatYourFeedShows(t *testing.T) {
 func TestReactionCountsSkipLeftAndBlockedMembers(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	author, viewer, gone, blocked := seedUser(t, pool, "au@example.test"), seedUser(t, pool, "v@example.test"),
-		seedUser(t, pool, "g@example.test"), seedUser(t, pool, "b@example.test")
+	author, viewer, gone, blocked := testdb.User(t, pool, "au@example.test"), testdb.User(t, pool, "v@example.test"),
+		testdb.User(t, pool, "g@example.test"), testdb.User(t, pool, "b@example.test")
 	for _, u := range []int64{author, viewer, gone, blocked} {
 		joinWith(t, pool, svc, u, "", nil, nil)
 	}
@@ -131,7 +132,7 @@ func TestReactionCountsSkipLeftAndBlockedMembers(t *testing.T) {
 func TestReactNotifiesTheAuthorOncePerMember(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	author, a, b := seedUser(t, pool, "au@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	author, a, b := testdb.User(t, pool, "au@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	for _, u := range []int64{author, a, b} {
 		joinWith(t, pool, svc, u, "", nil, nil)
 	}
@@ -182,7 +183,7 @@ func TestReactNotifiesTheAuthorOncePerMember(t *testing.T) {
 func TestReactRefusesAHiddenEventBehindAVisibleOne(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	author, viewer := seedUser(t, pool, "author@example.test"), seedUser(t, pool, "viewer@example.test")
+	author, viewer := testdb.User(t, pool, "author@example.test"), testdb.User(t, pool, "viewer@example.test")
 	joinWith(t, pool, svc, author, "", nil, nil)
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	visible := event(t, pool, author, newApp(t, pool, author, "acme"), "acme", "applied", "", 5)

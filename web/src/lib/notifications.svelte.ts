@@ -87,12 +87,6 @@ class Notifications extends UserResource<Loaded> {
     });
   }
 
-  /** Pause/resume a subscription in place. */
-  async setActive(id: number, active: boolean): Promise<void> {
-    const row = await api.setSubscriptionActive(id, active);
-    this.#subs = this.#subs.map((s) => (s.id === id ? { ...s, active: row.active } : s));
-  }
-
   /** Drop a deleted saved search's subscriptions. The server takes them with it
    *  (subscriptions.saved_search_id ON DELETE CASCADE); mirroring that here is what
    *  stops the per-channel chips rendering a subscription id nothing answers for. */

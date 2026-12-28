@@ -11,6 +11,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 	"github.com/strelov1/freehire/internal/engage/slots"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // listHosts is the viewer's hosts listing in UTC.
@@ -183,7 +184,7 @@ func TestMockHostsCarryTheMemberPageSummary(t *testing.T) {
 func TestMockHostsRefuseANonMemberAndNameTheZone(t *testing.T) {
 	pool, svc, mocks, _ := mockSetup(t)
 	ctx := context.Background()
-	outsider := seedUser(t, pool, "outsider@example.test")
+	outsider := testdb.User(t, pool, "outsider@example.test")
 	if _, err := mocks.Hosts(ctx, outsider, "", "UTC"); !errors.Is(err, buddy.ErrNotMember) {
 		t.Fatalf("non-member: err = %v", err)
 	}

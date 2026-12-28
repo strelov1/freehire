@@ -92,24 +92,7 @@ func (p manatalPosting) toJob(e CompanyEntry) (Job, bool) {
 		Description:    sanitizeHTML(p.Description),
 		Remote:         p.IsRemote || isRemote(location),
 		WorkMode:       workModeFromRemote(p.IsRemote),
-		EmploymentType: manatalEmploymentType(p.ContractDetails),
+		EmploymentType: snakeEmploymentType(p.ContractDetails),
 		// The API carries no publish date, so posted_at is left unset (nullable).
 	}, true
-}
-
-// manatalEmploymentType maps Manatal's contract_details onto the freehire employment-type
-// vocabulary, returning "" for an unset/unknown value so the description parser decides.
-func manatalEmploymentType(t string) string {
-	switch t {
-	case "full_time":
-		return "full_time"
-	case "part_time":
-		return "part_time"
-	case "contract", "temporary", "freelance":
-		return "contract"
-	case "internship":
-		return "internship"
-	default:
-		return ""
-	}
 }

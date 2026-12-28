@@ -152,7 +152,7 @@ func TestPaidAIAutoApplyTailorIsGatedByTheEntryOwner(t *testing.T) {
 	job := insertAutoApplyJob(t, pool, "tailor-lapsed")
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", cookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusPaymentRequired {

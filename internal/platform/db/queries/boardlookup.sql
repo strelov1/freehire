@@ -55,13 +55,3 @@ WHERE source = sqlc.arg(source) AND external_id LIKE sqlc.arg(board_pattern) AND
           END
       )
 LIMIT 1;
-
--- name: GetBoardForResolveInRegion :one
--- Preserve the requested API residency when a provider shares a board slug across regions.
-SELECT * FROM boards
-WHERE provider = sqlc.arg(provider)
-  AND lower(board) = lower(sqlc.arg(board))
-  AND region = sqlc.arg(region)
-  AND status IN ('pending', 'active', 'retired')
-ORDER BY status = 'retired', id DESC
-LIMIT 1;

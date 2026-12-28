@@ -23,8 +23,8 @@ func TestTouchAssistantSessionIsOwnerScoped(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	owner := seedAssistantUser(t, pool, "touch-owner@example.test")
-	stranger := seedAssistantUser(t, pool, "touch-stranger@example.test")
+	owner := insertUser(t, pool, "touch-owner@example.test")
+	stranger := insertUser(t, pool, "touch-stranger@example.test")
 
 	sess, err := q.CreateAssistantSession(ctx, CreateAssistantSessionParams{UserID: owner, Preset: "chat"})
 	if err != nil {
@@ -57,8 +57,8 @@ func TestSetAssistantSessionLabelIsOwnerScoped(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	owner := seedAssistantUser(t, pool, "label-owner@example.test")
-	stranger := seedAssistantUser(t, pool, "label-stranger@example.test")
+	owner := insertUser(t, pool, "label-owner@example.test")
+	stranger := insertUser(t, pool, "label-stranger@example.test")
 
 	sess, err := q.CreateAssistantSession(ctx, CreateAssistantSessionParams{UserID: owner, Preset: "chat"})
 	if err != nil {

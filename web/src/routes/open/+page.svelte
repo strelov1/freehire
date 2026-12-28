@@ -217,12 +217,13 @@
   </a>
 {/snippet}
 
-<Seo title="Open — freehire's numbers, live" {description} {canonical} image={`${origin}/api/v1/og/open.png`} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo
+  title="Open — freehire's numbers, live"
+  {description}
+  {canonical}
+  image={`${origin}/api/v1/og/open.png`}
+  {jsonLd}
+/>
 
 <div class="mx-auto w-full max-w-4xl px-4 py-10 sm:py-14">
   <!-- Intro -->

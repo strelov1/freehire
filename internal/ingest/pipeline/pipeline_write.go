@@ -21,6 +21,19 @@ type boardTally struct {
 	refreshIDs []string
 }
 
+// add merges another writer's share into t.
+func (t *boardTally) add(o boardTally) {
+	t.st.Ingested += o.st.Ingested
+	t.st.Skipped += o.st.Skipped
+	t.st.Discovered += o.st.Discovered
+	t.st.Unreadable += o.st.Unreadable
+	t.st.Deferred += o.st.Deferred
+	if t.firstErr == nil {
+		t.firstErr = o.firstErr
+	}
+	t.refreshIDs = append(t.refreshIDs, o.refreshIDs...)
+}
+
 // recordUnreadable retains a listed posting's identity for the open-only refresh. An unreadable
 // tally still represents incomplete evidence for the sweep; a deferred one does not, since its
 // listing names it by its stored identity (sources.Job.Deferred).
@@ -106,15 +119,7 @@ func (r Runner) writeBoard(ctx context.Context, e sources.CompanyEntry, raw []so
 		wg.Wait()
 
 		for _, t := range tallies {
-			merged.st.Ingested += t.st.Ingested
-			merged.st.Skipped += t.st.Skipped
-			merged.st.Discovered += t.st.Discovered
-			merged.st.Unreadable += t.st.Unreadable
-			merged.st.Deferred += t.st.Deferred
-			if merged.firstErr == nil {
-				merged.firstErr = t.firstErr
-			}
-			merged.refreshIDs = append(merged.refreshIDs, t.refreshIDs...)
+			merged.add(t)
 		}
 	}
 	return merged
@@ -192,11 +197,8 @@ func (r Runner) recordNonNativeRead(ctx context.Context, e sources.CompanyEntry,
 	}
 }
 
-// saveOne normalizes one posting and saves it, tallying the outcome into t and keeping the first error for the board's
-// skip-summary log line. Both the buffered (ingestBoard) and the streaming (ingestStream)
-// save loops share it so the normalize→filter→save→count step behaves identically; the
-// SeenRefresh and Removed branches stay on the caller, which is why neither reaches the
-// filter's candidate denominator.
+// saveOne normalizes one posting and saves it, tallying the outcome into t and keeping the first
+// error for the board's skip-summary log line.
 func (r Runner) saveOne(ctx context.Context, e sources.CompanyEntry, j sources.Job, canon companyCanonical, t *boardTally) {
 	fromCatalogue := false
 	if j.Description == "" {

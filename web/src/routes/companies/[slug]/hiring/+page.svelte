@@ -70,12 +70,8 @@
   {canonical}
   robots={hiringRobots(data.hiring)}
   image={`${origin}${companyHref}/og.png`}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <Breadcrumbs items={breadcrumbItems} class="mb-4" />

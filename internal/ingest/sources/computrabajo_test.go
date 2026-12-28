@@ -97,10 +97,7 @@ func TestComputrabajoHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want two hydrated and one refreshed (the hidden employer dropped): %+v", len(jobs), jobs)
 	}
@@ -261,10 +258,7 @@ func TestComputrabajoCardReadsHybridAndAge(t *testing.T) {
 func TestComputrabajoCardStripsBrowserURLWhitespace(t *testing.T) {
 	for _, whitespace := range []string{"\t", "\n", "\r", "\t\r\n"} {
 		t.Run(fmt.Sprintf("control bytes %x", whitespace), func(t *testing.T) {
-			root, err := html.Parse(strings.NewReader(`<article class="box_offer"><a class="js-o-link" href="/ofertas-de-trabajo/oferta-de-trabajo-de-backend-` + whitespace + `engineer-092F54B5435B3F1A61373E686DCF3405#apply">Backend Engineer</a></article>`))
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := parseHTML(t, `<article class="box_offer"><a class="js-o-link" href="/ofertas-de-trabajo/oferta-de-trabajo-de-backend-`+whitespace+`engineer-092F54B5435B3F1A61373E686DCF3405#apply">Backend Engineer</a></article>`)
 			cards := computrabajoCards(root, "https://ar.computrabajo.com")
 			if len(cards) != 1 {
 				t.Fatalf("cards = %d, want one posting", len(cards))

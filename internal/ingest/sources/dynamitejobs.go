@@ -190,15 +190,16 @@ func (d dynamitejobs) detail(ctx context.Context, ce CompanyEntry, link string) 
 	}
 	names, countries := dynamitejobsEligibility(p.ApplicantLocationRequirements.Names())
 	return Job{
-		ExternalID:     id,
-		URL:            link,
-		Title:          title,
-		Company:        company,
-		Location:       dynamitejobsLocation(names),
-		Description:    sanitizeHTML(p.Description),
-		Remote:         true,
-		WorkMode:       "remote",
-		EmploymentType: dynamitejobsEmploymentType(p.EmploymentType),
+		ExternalID:  id,
+		URL:         link,
+		Title:       title,
+		Company:     company,
+		Location:    dynamitejobsLocation(names),
+		Description: sanitizeHTML(p.Description),
+		Remote:      true,
+		WorkMode:    "remote",
+		// A comma-joined list states several arrangements, so it maps to nothing.
+		EmploymentType: gemEmploymentType(p.EmploymentType),
 		Countries:      countries,
 		PostedAt:       parseRFC3339OrDate(p.DatePosted),
 	}, true
@@ -235,22 +236,4 @@ func dynamitejobsLocation(names []string) string {
 		return "Remote"
 	}
 	return "Remote - " + strings.Join(names, ", ")
-}
-
-// dynamitejobsEmploymentType maps the schema.org enum onto freehire's vocabulary; "" leaves it
-// to the description parser. A comma-joined list states several arrangements, so it maps to
-// nothing.
-func dynamitejobsEmploymentType(t string) string {
-	switch strings.TrimSpace(t) {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "CONTRACTOR", "CONTRACT", "TEMPORARY":
-		return "contract"
-	case "INTERN", "INTERNSHIP":
-		return "internship"
-	default:
-		return ""
-	}
 }

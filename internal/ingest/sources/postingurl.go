@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/externalid"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -102,19 +103,10 @@ func greenhouseRef(u *url.URL) (PostingRef, bool) {
 func greenhousePosting(board, jobID string) (PostingRef, bool) {
 	board = strings.ToLower(strings.TrimSpace(board))
 	jobID = strings.TrimSpace(jobID)
-	if board == "" || jobID == "" || !isDigits(jobID) {
+	if board == "" || jobID == "" || !normalize.AllDigits(jobID) {
 		return PostingRef{}, false
 	}
 	return PostingRef{Source: "greenhouse", ExternalID: externalid.Namespace(board, jobID), Board: board, PostingID: jobID}, true
-}
-
-func isDigits(s string) bool {
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return s != ""
 }
 
 // applyFormSuffix is the path an ATS appends to a posting for its application
@@ -132,15 +124,6 @@ var applyFormSuffix = map[string]string{
 	"jobs.eu.lever.co":   "/apply",
 	"apply.workable.com": "/apply",
 	"jobs.workable.com":  "/apply",
-}
-
-// applyFormSuffixApex is applyFormSuffix's counterpart for a multi-tenant ATS whose
-// tenants each get their own host, so no single hostname names it — CatsOne serves
-// <tenant>.catsone.com per company, the same shape internal/ingest/atsboard's "catsone"
-// modeHost entry already recognises. Matched by domain label rather than a tenant
-// list, so a new CatsOne tenant needs no entry here either.
-var applyFormSuffixApex = map[string]string{
-	"catsone": "/apply",
 }
 
 // CanonicalPostingURL rewrites a posting's application-form URL to the posting
@@ -167,12 +150,14 @@ func CanonicalPostingURL(raw string) string {
 	host := strings.ToLower(u.Hostname())
 	// Search and collections pages show the selected posting (and its Easy Apply modal) beside
 	// the list, naming it only in ?currentJobId=; that is where candidates usually stand.
-	if id := u.Query().Get("currentJobId"); isLinkedInURL(u) && strings.HasPrefix(u.Path, "/jobs/") && isDigits(id) {
+	if id := u.Query().Get("currentJobId"); isLinkedInURL(u) && strings.HasPrefix(u.Path, "/jobs/") && normalize.AllDigits(id) {
 		return LinkedInPostingURL(id)
 	}
 	suffix, known := applyFormSuffix[host]
-	if !known {
-		suffix, known = applyFormSuffixByApex(host)
+	// CatsOne serves <tenant>.catsone.com, so no single hostname names it; the label is
+	// matched between dots because a TLD follows it.
+	if !known && strings.Contains(host, ".catsone.") {
+		suffix, known = "/apply", true
 	}
 	if !known {
 		return raw
@@ -192,19 +177,4 @@ func CanonicalPostingURL(raw string) string {
 	}
 	u.Path = stripped
 	return u.String()
-}
-
-// applyFormSuffixByApex matches host against applyFormSuffixApex's domain labels,
-// the same "apex sits somewhere in the middle" test internal/ingest/atsboard's matchHost
-// uses for its own modeHost entries: a HasSuffix(host, ".catsone") check would never
-// match "<tenant>.catsone.com" at all — the label is followed by a TLD, not the end
-// of the string — so this looks for the apex bracketed by dots instead, exactly like
-// atsboard's own "catsone" entry does when it recognises the same hosts for ingest.
-func applyFormSuffixByApex(host string) (string, bool) {
-	for apex, suffix := range applyFormSuffixApex {
-		if strings.Contains(host, "."+apex+".") {
-			return suffix, true
-		}
-	}
-	return "", false
 }

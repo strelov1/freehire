@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -93,13 +94,6 @@ func valuesFor(extra string) string {
 	return ""
 }
 
-func mustExec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
-	t.Helper()
-	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-}
-
 func TestJobChangesFeed(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
@@ -111,18 +105,18 @@ func TestJobChangesFeed(t *testing.T) {
 	// a: opened, closed (unseen), reopened, closed again (liveness). b: opened. c: private, so
 	// never logged. d: opened, then marked a duplicate, so it closes with reason duplicate; it
 	// later becomes canonical again.
-	companyRow := func() { mustExec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`) }
+	companyRow := func() { testdb.Exec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`) }
 	companyRow()
 	seedJob(t, pool, "job-a", "")
-	mustExec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'unseen' WHERE public_slug = 'job-a'`)
-	mustExec(t, pool, `UPDATE jobs SET closed_at = NULL, closed_reason = '' WHERE public_slug = 'job-a'`)
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'unseen' WHERE public_slug = 'job-a'`)
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = NULL, closed_reason = '' WHERE public_slug = 'job-a'`)
 	seedJob(t, pool, "job-b", "")
 	seedJob(t, pool, "job-c", ", is_private")
 	seedJob(t, pool, "job-d", "")
-	mustExec(t, pool, `UPDATE jobs SET duplicate_of_role = (SELECT id FROM jobs WHERE public_slug = 'job-b') WHERE public_slug = 'job-d'`)
-	mustExec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'expired' WHERE public_slug = 'job-a'`)
+	testdb.Exec(t, pool, `UPDATE jobs SET duplicate_of_role = (SELECT id FROM jobs WHERE public_slug = 'job-b') WHERE public_slug = 'job-d'`)
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'expired' WHERE public_slug = 'job-a'`)
 	// Touching an already-closed row is not a transition.
-	mustExec(t, pool, `UPDATE jobs SET closed_at = now() WHERE public_slug = 'job-a'`)
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = now() WHERE public_slug = 'job-a'`)
 
 	want := []changeItem{
 		{0, "job-a", "opened", ""}, {0, "job-a", "closed", "unseen"}, {0, "job-a", "reopened", ""},
@@ -167,7 +161,7 @@ func TestJobChangesFeed(t *testing.T) {
 
 	t.Run("a posting first listed by an update is opened, not reopened", func(t *testing.T) {
 		cursor := getChanges(t, app, url.Values{"since": {since}}).Meta.NextCursor
-		mustExec(t, pool, `UPDATE jobs SET is_private = false WHERE public_slug = 'job-c'`)
+		testdb.Exec(t, pool, `UPDATE jobs SET is_private = false WHERE public_slug = 'job-c'`)
 		p := getChanges(t, app, url.Values{"cursor": {cursor}})
 		if len(p.Data) != 1 || plain(p.Data)[0] != (changeItem{0, "job-c", "opened", ""}) {
 			t.Fatalf("after going public: %+v, want job-c opened", p.Data)
@@ -176,13 +170,13 @@ func TestJobChangesFeed(t *testing.T) {
 
 	t.Run("a duplicate leaving and returning is a removal then an opening", func(t *testing.T) {
 		cursor := getChanges(t, app, url.Values{"since": {since}}).Meta.NextCursor
-		mustExec(t, pool, `UPDATE jobs SET duplicate_of_role = NULL WHERE public_slug = 'job-d'`)
+		testdb.Exec(t, pool, `UPDATE jobs SET duplicate_of_role = NULL WHERE public_slug = 'job-d'`)
 		p := getChanges(t, app, url.Values{"cursor": {cursor}})
 		if len(p.Data) != 1 || plain(p.Data)[0] != (changeItem{0, "job-d", "reopened", ""}) {
 			t.Fatalf("after the duplicate cleared: %+v, want job-d reopened", p.Data)
 		}
 		// Becoming private withdraws it; the removal still carries the slug the client holds.
-		mustExec(t, pool, `UPDATE jobs SET is_private = true WHERE public_slug = 'job-d'`)
+		testdb.Exec(t, pool, `UPDATE jobs SET is_private = true WHERE public_slug = 'job-d'`)
 		p = getChanges(t, app, url.Values{"cursor": {p.Meta.NextCursor}})
 		if len(p.Data) != 1 || plain(p.Data)[0] != (changeItem{0, "job-d", "closed", "private"}) {
 			t.Fatalf("after going private: %+v, want job-d closed/private", p.Data)
@@ -234,7 +228,7 @@ func TestJobChangesInterleavedTransactionsKeepPerPostingOrder(t *testing.T) {
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	mountJobsContract(app, h, middleware{})
 	since := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339Nano)
-	mustExec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
+	testdb.Exec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
 	seedJob(t, pool, "job-a", "")
 
 	t100, err := pool.Begin(ctx)
@@ -245,7 +239,7 @@ func TestJobChangesInterleavedTransactionsKeepPerPostingOrder(t *testing.T) {
 	if _, err := t100.Exec(ctx, `SELECT pg_current_xact_id()`); err != nil {
 		t.Fatal(err)
 	}
-	mustExec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'unseen' WHERE public_slug = 'job-a'`) // T101
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'unseen' WHERE public_slug = 'job-a'`) // T101
 	if _, err := t100.Exec(ctx, `UPDATE jobs SET closed_at = NULL, closed_reason = '' WHERE public_slug = 'job-a'`); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +268,7 @@ func TestJobChangesSinceDoesNotSkipALowerXID(t *testing.T) {
 	h := &jobsHandlers{queries: db.New(pool)}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	mountJobsContract(app, h, middleware{})
-	mustExec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
+	testdb.Exec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
 
 	t1, err := pool.Begin(ctx)
 	if err != nil {
@@ -309,7 +303,7 @@ func TestJobChangesStartBoundCoversAWriterInFlight(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	q := db.New(pool)
-	mustExec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
+	testdb.Exec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
 
 	t1, err := pool.Begin(ctx)
 	if err != nil {
@@ -352,7 +346,7 @@ func TestJobChangesStartBoundCoversAWriterInFlight(t *testing.T) {
 func TestJobChangesWithinOneTransactionNetsOut(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	mustExec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
+	testdb.Exec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
 	count := func(slug string) (n int) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM job_changes c JOIN jobs j ON j.id = c.job_id WHERE j.public_slug = $1`, slug).Scan(&n); err != nil {
@@ -413,7 +407,7 @@ func TestJobChangesEmptyFirstPageReturnsAResumableCursor(t *testing.T) {
 	h := &jobsHandlers{queries: db.New(pool)}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	mountJobsContract(app, h, middleware{})
-	mustExec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
+	testdb.Exec(t, pool, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`)
 
 	first := getChanges(t, app, url.Values{"since": {time.Now().UTC().Format(time.RFC3339Nano)}})
 	if len(first.Data) != 0 || first.Meta.NextCursor == "" {

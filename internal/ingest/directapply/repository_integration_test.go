@@ -22,13 +22,8 @@ func TestQueriesRepository(t *testing.T) {
 	ctx := context.Background()
 	repo := directapply.NewQueriesRepository(db.New(pool))
 
-	var employerID, candidateID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('hr@acme.test') RETURNING id`).Scan(&employerID); err != nil {
-		t.Fatalf("seed employer: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('c@example.test', true) RETURNING id`).Scan(&candidateID); err != nil {
-		t.Fatalf("seed candidate: %v", err)
-	}
+	employerID := testdb.User(t, pool, "hr@acme.test")
+	candidateID := testdb.VerifiedUser(t, pool, "c@example.test")
 	seedJob := func(source, externalID, slug string) int64 {
 		t.Helper()
 		var id int64

@@ -3,7 +3,7 @@
 // moderator queue (rendering a stored reason). Kept beside the API client rather
 // than generated, since these reasons live in the report package, not the
 // enrichment contract that cmd/gen-contracts emits.
-import type { ProcessReportKind, ReportPickerValue, ReportReason } from './types';
+import type { ProcessReportKind, Report, ReportPickerValue, ReportReason } from './types';
 
 interface ReasonOption {
   value: ReportPickerValue;
@@ -29,14 +29,17 @@ export function reportReasonLabel(reason: ReportPickerValue): string {
   return reportReasons.find((r) => r.value === reason)?.label ?? reason;
 }
 
-/** What a moderator decided: close the vacancy too, resolve and leave it up, or dismiss. */
-export type DecisionKind = 'close' | 'resolve' | 'dismiss';
+/** What a moderator decided: close the vacancy too, remove it for good because it is a scam,
+ *  resolve and leave it up, or dismiss. */
+export type DecisionKind = 'close' | 'remove' | 'resolve' | 'dismiss';
 
 /** The button label for each decision. */
 export function decisionLabel(kind: DecisionKind): string {
   switch (kind) {
     case 'close':
       return 'Resolve and close job';
+    case 'remove':
+      return 'Remove as a scam';
     case 'resolve':
       return 'Resolve, keep open';
     case 'dismiss':
@@ -80,6 +83,14 @@ export function decisionOutcome({ notifyRequested, notified, reporterEmail, jobT
   const who = reporterEmail ? ` to ${reporterEmail}` : ' to the reporter';
   const about = jobTitle ? ` about "${jobTitle}"` : '';
   return `The decision was recorded, but the email${who}${about} did not go out. Follow up by hand if it matters.`;
+}
+
+/** The queue after a decision: the decided report leaves it, and once a job is removed the other
+ *  reports on it lose their link, because its page is gone. */
+export function queueAfter(queue: Report[], decided: Report, kind: DecisionKind): Report[] {
+  const rest = queue.filter((r) => r.id !== decided.id);
+  if (kind !== 'remove') return rest;
+  return rest.map((r) => (r.job_slug === decided.job_slug ? { ...r, job_slug: '' } : r));
 }
 
 /** Where a picked entry is filed.

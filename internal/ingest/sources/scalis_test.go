@@ -33,12 +33,6 @@ func scalisListingURLFor(page int) string {
 	return fmt.Sprintf("https://boldbusiness.scalis.ai/jobs?page=%d&limit=10&sortBy=SORT_BEST_MATCH", page)
 }
 
-func TestScalisProvider(t *testing.T) {
-	if got := NewScalis(nil).Provider(); got != "scalis" {
-		t.Errorf("Provider() = %q, want %q", got, "scalis")
-	}
-}
-
 func TestScalisFetchSinglePageAndMaps(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route(scalisListingURLFor(1), scalisPage1HTML).
@@ -262,21 +256,5 @@ func TestScalisFetchIgnoresCompanyBackreferenceString(t *testing.T) {
 		if j.Company != "BOLD Business" {
 			t.Errorf("job %q Company = %q, want the configured CompanyEntry.Company", j.ExternalID, j.Company)
 		}
-	}
-}
-
-func TestScalisRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["scalis"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include scalis")
-	}
-}
-
-func TestScalisRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["scalis"]
-	if !ok {
-		t.Fatal("All() missing provider scalis")
-	}
-	if s.Provider() != "scalis" {
-		t.Errorf("All()[scalis].Provider() = %q", s.Provider())
 	}
 }

@@ -79,10 +79,7 @@ func (f *hiristFake) detailCalls() []string {
 
 func hiristCategoryFixture(t *testing.T) string {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/hirist/category.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/hirist/category.json"))
 	// The fixture is the first page of an 830-page walk; one page is the whole category here.
 	var p map[string]any
 	if err := json.Unmarshal(raw, &p); err != nil {
@@ -107,10 +104,7 @@ func TestHiristFetchHydratesNewPostings(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	h := byID["1679176"]
 	if h.Title != "Senior Director" || h.Company != "The Hartford" {
 		t.Errorf("title/company = %q / %q", h.Title, h.Company)

@@ -31,10 +31,7 @@ func liveEmployer(t *testing.T, pool *pgxpool.Pool, companyName, workEmail strin
 	ctx := context.Background()
 	q := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, workEmail).Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, workEmail)
 
 	repo := employer.NewQueriesRepository(q, pool)
 	minter := moderation.New(moderation.NewQueriesRepository(q, pool, 1))

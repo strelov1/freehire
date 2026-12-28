@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	namenorm "github.com/strelov1/freehire/internal/dict/normalize"
 )
 
 // A display name for a canonical the dictionary no longer emits is dead weight that
@@ -23,7 +25,7 @@ func TestDisplayNamesHaveNoOrphans(t *testing.T) {
 // for the cases the machine gets wrong.
 func TestDisplayNamesHoldsOnlyExceptions(t *testing.T) {
 	for slug, name := range displayNames {
-		if name == titleCase(slug) {
+		if name == namenorm.TitleCaseSlug(slug) {
 			t.Errorf("displayNames[%q] = %q is what title-casing gives — drop the entry", slug, name)
 		}
 	}

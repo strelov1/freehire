@@ -69,7 +69,6 @@ var portugueseCategoryTable = []aliasEntry{
 	{"engenharia informatica", "software_engineering"}, // the European degree
 	{"engenharia da computacao", "software_engineering"},
 	{"ciencia da computacao", "software_engineering"},
-	{"analise e desenvolvimento de sistemas", "software_engineering"},
 	{"analise de sistemas", "software_engineering"},
 	{"analista de ti", "software_engineering"}, // the main table's "IT analyst"
 	{"analista de tecnologia", "software_engineering"},
@@ -148,7 +147,6 @@ var portugueseCategoryTable = []aliasEntry{
 	{"engenheiro de vendas", "solutions_engineering"},
 	{"engenheira de vendas", "solutions_engineering"},
 	{"engenheiro de suporte", "it_support"},
-	{"engenheiro de seguranca do trabalho", "occupational_safety"},
 	{"engenheiro civil", "industrial_engineering"},
 	{"engenheira civil", "industrial_engineering"},
 	{"engenharia civil", "industrial_engineering"},
@@ -398,7 +396,6 @@ var portugueseCategoryTable = []aliasEntry{
 	{"cobranca", "finance"},
 	{"recuperador de credito", "finance"},
 	{"analista de credito", "finance"},
-	{"credito e cobranca", "finance"},
 	{"custos", "finance"},
 	{"auditoria", "finance"},
 	{"microcredito", "finance"},

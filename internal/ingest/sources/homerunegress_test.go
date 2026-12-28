@@ -141,7 +141,7 @@ func TestHomerunEgressKeepsTheProxyLaneAfterAProxyRefusal(t *testing.T) {
 // A page the stopped lane did not fetch is deferred, not stored as the bare feed entry: a stored
 // vacancy's page is never read again, so storing it now would lose its address for good.
 func TestHomerunDefersANewVacancyWhenTheLaneHasStopped(t *testing.T) {
-	feed := (&routedHTTP{}).route("feed.homerun.co/autokan", homerunFixture(t, "feed_autokan.xml")).
+	feed := (&routedHTTP{}).route("feed.homerun.co/autokan", readFixture(t, "testdata/homerun/feed_autokan.xml")).
 		routeErr("www.werkenbijautokan.nl/", errHomerunStopped)
 	jobs, err := NewHomerun(feed).(HydratingSource).FetchNew(context.Background(), homerunAutokanEntry,
 		func(id string) bool { return id == "job_W4O6B45ovsKe11fvXCMV" })
@@ -170,9 +170,9 @@ func TestApplyProxyEgressGivesHomerunTheRotatingLane(t *testing.T) {
 	if !ok {
 		t.Fatalf("homerun transport = %T, want the pacer outermost", h.http)
 	}
-	eg, ok := paced.homerunGetter.(*homerunEgress)
+	eg, ok := paced.sitemapBoardHTTP.(*homerunEgress)
 	if !ok || eg.proxy == nil {
-		t.Fatalf("homerun egress = %#v, want a proxy lane", paced.homerunGetter)
+		t.Fatalf("homerun egress = %#v, want a proxy lane", paced.sitemapBoardHTTP)
 	}
 
 	t.Setenv("SOURCES_ROTATING_PROXY_URL", "")
@@ -180,7 +180,7 @@ func TestApplyProxyEgressGivesHomerunTheRotatingLane(t *testing.T) {
 	if err := ApplyProxyEgress(registry); err != nil {
 		t.Fatalf("ApplyProxyEgress: %v", err)
 	}
-	eg = registry["homerun"].(homerun).http.(pacedHomerun).homerunGetter.(*homerunEgress)
+	eg = registry["homerun"].(homerun).http.(pacedHomerun).sitemapBoardHTTP.(*homerunEgress)
 	if eg.proxy != nil {
 		t.Error("without the rotating gateway homerun must not borrow the fixed exit")
 	}

@@ -57,8 +57,3 @@ func (meincheckinProber) probe(ctx context.Context, c httpClient, board string) 
 	}
 	return name, len(ids), nil
 }
-
-// discover enumerates candidate tenants from Common Crawl's index of *.mein-check-in.de.
-func (meincheckinProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.mein-check-in.de", recognizedBoard("meincheckin"))
-}

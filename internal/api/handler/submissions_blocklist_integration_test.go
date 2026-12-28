@@ -18,6 +18,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/submission"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // TestSubmissionDomainBlocklistEndToEnd covers the submission-domain blocklist: a
@@ -33,10 +34,7 @@ func TestSubmissionDomainBlocklistEndToEnd(t *testing.T) {
 		`INSERT INTO users (email, role) VALUES ('mod3@example.test', 'moderator') RETURNING id`).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('u3@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID = testdb.User(t, pool, "u3@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	modCookie, _ := iss.Issue(modID, testTokenVersion)

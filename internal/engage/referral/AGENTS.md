@@ -50,5 +50,5 @@ routes `/me/referrals/*` behind cookie-or-key auth, the moderation queue under
 Wiring is in handler.go:484-513: the SES client (reusing the notify worker's AWSRegion +
 `NotifyEmailFrom`) and the Telegram bot are both optional — nil disables that channel, and
 a referrer with no enabled channel still sees requests in-cabinet. Proof CVs go through
-`cfg.Blob` (the S3_* blob store); `CabinetURL` is `FrontendOrigin` +
+`cfg.Blob` (the S3_* blob store); the cabinet URL is `FrontendOrigin` +
 `/my/referrals/incoming` (handler.go:942; the old `?tab=incoming` address, still in sent emails, redirects there). Request-frequency limits are configured in freehire-ops.

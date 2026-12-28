@@ -11,12 +11,6 @@ import (
 	"testing"
 )
 
-func TestRipplingProvider(t *testing.T) {
-	if got := NewRippling(nil).Provider(); got != "rippling" {
-		t.Errorf("Provider() = %q, want %q", got, "rippling")
-	}
-}
-
 func ripplingDetail(uuid, name, role string) string {
 	return `{
 		"uuid": "` + uuid + `",
@@ -51,10 +45,7 @@ func TestRipplingFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["U1"]
 	if !ok {
 		t.Fatal("job U1 missing")

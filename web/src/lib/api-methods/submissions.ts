@@ -26,11 +26,6 @@ export function submissionsApi({ call, request, requestData }: Http) {
     );
   }
 
-  /** Pause or resume a subscription. */
-  async function setSubscriptionActive(id: number, active: boolean): Promise<Subscription> {
-    return requestData<Subscription>(`/api/v1/me/subscriptions/${id}`, jsonBody('PATCH', { active }));
-  }
-
   /** Unsubscribe by subscription id. */
   async function deleteSubscription(id: number): Promise<void> {
     await call(`/api/v1/me/subscriptions/${id}`, { method: 'DELETE' });
@@ -95,7 +90,6 @@ export function submissionsApi({ call, request, requestData }: Http) {
   return {
     listSubscriptions,
     createSubscription,
-    setSubscriptionActive,
     deleteSubscription,
     telegramStatus,
     telegramLink,

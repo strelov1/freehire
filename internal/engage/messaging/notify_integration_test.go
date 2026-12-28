@@ -17,6 +17,7 @@ import (
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
 	"github.com/strelov1/freehire/internal/engage/messaging"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 type fakeEmail struct {
@@ -104,7 +105,7 @@ func TestNotifyOncePerConversationAcrossRuns(t *testing.T) {
 	if em.sent[0].Subject != "You have a new message" {
 		t.Fatalf("subject = %q", em.sent[0].Subject)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM user_notifications WHERE user_id = $1 AND kind = 'stub_message'`, b); got != 1 {
+	if got := testdb.Count(t, pool, `SELECT count(*) FROM user_notifications WHERE user_id = $1 AND kind = 'stub_message'`, b); got != 1 {
 		t.Fatalf("in-app notifications = %d", got)
 	}
 }
@@ -188,8 +189,8 @@ func TestNotifySkipsDeclinedAndClosed(t *testing.T) {
 func TestStarterNotNotifiedAboutOwnPendingRequest(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hello there")
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +204,7 @@ func TestStarterNotNotifiedAboutOwnPendingRequest(t *testing.T) {
 	if em.sent[0].To != "b@example.test" || em.sent[0].Subject != "You have a new request" {
 		t.Fatalf("mail = %+v", em.sent[0])
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM user_notifications WHERE user_id = $1 AND kind = 'stub_request'`, b); got != 1 {
+	if got := testdb.Count(t, pool, `SELECT count(*) FROM user_notifications WHERE user_id = $1 AND kind = 'stub_request'`, b); got != 1 {
 		t.Fatalf("invitation notifications = %d", got)
 	}
 }

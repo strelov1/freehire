@@ -14,16 +14,12 @@ import (
 // (/v1/<board>/requisition-groups/<uuid>) — themselves one more listing page of the same
 // direct-job-link shape, one level deep. Each job page carries a standard schema.org
 // JobPosting ld+json block, read via the same shared helper breezy/teamtailor use.
-type herpHTTP interface {
-	HTMLGetter
-}
-
 type herp struct {
-	http herpHTTP
+	http HTMLGetter
 }
 
 // NewHerp builds the HERP adapter over the given HTTP client.
-func NewHerp(c herpHTTP) Source { return herp{http: c} }
+func NewHerp(c HTMLGetter) Source { return herp{http: c} }
 
 func (herp) Provider() string { return "herp" }
 

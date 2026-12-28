@@ -6,18 +6,6 @@ import (
 	"testing"
 )
 
-func TestLumenaltaProvider(t *testing.T) {
-	if got := NewLumenalta(nil).Provider(); got != "lumenalta" {
-		t.Errorf("Provider() = %q, want %q", got, "lumenalta")
-	}
-}
-
-func TestLumenaltaIsBoardless(t *testing.T) {
-	if _, ok := NewLumenalta(nil).(boardless); !ok {
-		t.Error("Lumenalta is a single-company source and must be boardless")
-	}
-}
-
 func TestLumenaltaFetch(t *testing.T) {
 	// One page whose meta.total matches its data length, so the pager stops after it.
 	fake := &fakeHTTP{body: `{

@@ -324,8 +324,6 @@ var bcsCategoryTable = []aliasEntry{
 	{"poslasticarn*", "hospitality"},
 	{"gelaterij*", "hospitality"},
 	{"priprem* hran*", "hospitality"},
-	{"hotelsk* operacij*", "hospitality"},
-	{"hotelsk* osoblj*", "hospitality"},
 	{"animacij*", "hospitality"},
 	{"recepcij*", "administration"},
 	{"recepcijsk*", "administration"},

@@ -14,7 +14,7 @@ const { session, getEmployerCompany } = vi.hoisted(() => ({
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => session.userID !== null }));
 vi.mock('#lib/api.js', () => ({ api: { getEmployerCompany } }));
 
-import { markEmployerAccount } from '#lib/employerAccount.svelte.js';
+import { employerAccount } from '#lib/employerAccount.svelte.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import ClaimCompanyLink from './ClaimCompanyLink.svelte';
 
@@ -59,7 +59,7 @@ describe('ClaimCompanyLink', () => {
     let answer!: (v: null) => void;
     getEmployerCompany.mockReturnValue(new Promise((r) => (answer = r)));
     render(ClaimCompanyLink, { slug: 'acme', claimed: false });
-    markEmployerAccount();
+    employerAccount.markAccount();
     answer(null);
     await tick();
     await tick();

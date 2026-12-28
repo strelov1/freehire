@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // oauthAuthorizeApp wires the two authorize routes behind OptionalCookieAuth,
@@ -31,16 +31,6 @@ func oauthAuthorizeApp(h *authHandlers, iss *auth.Issuer) *fiber.App {
 	app.Get("/api/v1/oauth/authorize", optional, h.OAuthAuthorize)
 	app.Post("/api/v1/oauth/authorize", optional, h.OAuthAuthorizeSubmit)
 	return app
-}
-
-func seedOAuthUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
 }
 
 func seedOAuthTestClient(t *testing.T, queries *db.Queries, clientID string, redirectURIs []string) {
@@ -66,7 +56,7 @@ func validAuthorizeQuery(clientID, redirectURI string) string {
 func TestOAuthAuthorize_ShowsConsentWhenSignedIn(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "authorize-1@example.test")
+	userID := testdb.VerifiedUser(t, pool, "authorize-1@example.test")
 	seedOAuthTestClient(t, queries, "client-1", []string{"http://127.0.0.1:9999/callback"})
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
@@ -92,7 +82,7 @@ func TestOAuthAuthorize_ShowsConsentWhenSignedIn(t *testing.T) {
 func TestOAuthAuthorize_RejectsUnregisteredRedirect(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "authorize-2@example.test")
+	userID := testdb.VerifiedUser(t, pool, "authorize-2@example.test")
 	seedOAuthTestClient(t, queries, "client-2", []string{"http://127.0.0.1:9999/callback"})
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
@@ -139,7 +129,7 @@ func TestOAuthAuthorize_SignedOutVisitorIsRedirectedToSignIn(t *testing.T) {
 func TestOAuthAuthorizeSubmit_IssuesCodeOnApproval(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "authorize-4@example.test")
+	userID := testdb.VerifiedUser(t, pool, "authorize-4@example.test")
 	seedOAuthTestClient(t, queries, "client-4", []string{"http://127.0.0.1:9999/callback"})
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
@@ -181,7 +171,7 @@ func TestOAuthAuthorizeSubmit_IssuesCodeOnApproval(t *testing.T) {
 func TestOAuthAuthorizeSubmit_DenialRedirectsAccessDenied(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "authorize-5@example.test")
+	userID := testdb.VerifiedUser(t, pool, "authorize-5@example.test")
 	seedOAuthTestClient(t, queries, "client-5", []string{"http://127.0.0.1:9999/callback"})
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
@@ -225,7 +215,7 @@ func TestOAuthAuthorizeSubmit_DenialRedirectsAccessDenied(t *testing.T) {
 func TestOAuthAuthorizeSubmit_SwitchAccountSignsOutAndRestartsSignIn(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, "authorize-switch@example.test")
+	userID := testdb.VerifiedUser(t, pool, "authorize-switch@example.test")
 	seedOAuthTestClient(t, queries, "client-sw", []string{"http://127.0.0.1:9999/callback"})
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
@@ -276,8 +266,8 @@ func TestOAuthAuthorizeSubmit_AttributesFreshSignupToClient(t *testing.T) {
 	pool := startPostgres(t)
 	queries := db.New(pool)
 	seedOAuthTestClient(t, queries, "client-attr", []string{"https://claude.ai/api/mcp/auth_callback"})
-	fresh := seedOAuthUser(t, pool, "authorize-attr-fresh@example.test")
-	old := seedOAuthUser(t, pool, "authorize-attr-old@example.test")
+	fresh := testdb.VerifiedUser(t, pool, "authorize-attr-fresh@example.test")
+	old := testdb.VerifiedUser(t, pool, "authorize-attr-old@example.test")
 	if _, err := pool.Exec(context.Background(),
 		`UPDATE users SET created_at = now() - interval '1 hour' WHERE id = $1`, old); err != nil {
 		t.Fatalf("age user: %v", err)

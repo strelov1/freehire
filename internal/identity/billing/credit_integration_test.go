@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // creditStub answers the three calls CreditAccount makes, and counts the one that matters.
@@ -43,7 +45,7 @@ func TestCreditCreatesACustomerForSomebodyWhoHasNeverBought(t *testing.T) {
 	var body string
 	s, pool := newService(t, creditStub(&customers, &credits, &body))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "earner@example.com")
+	userID := testdb.User(t, pool, "earner@example.com")
 
 	if err := s.CreditAccount(ctx, userID, 250, "invite_reward_1"); err != nil {
 		t.Fatalf("CreditAccount: %v", err)
@@ -76,7 +78,7 @@ func TestCreditReusesAnExistingCustomer(t *testing.T) {
 	var body string
 	s, pool := newService(t, creditStub(&customers, &credits, &body))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "subscriber@example.com")
+	userID := testdb.User(t, pool, "subscriber@example.com")
 
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET stripe_customer_id = 'cus_existing' WHERE id = $1`, userID); err != nil {
@@ -105,7 +107,7 @@ func TestCreditRefusesANonPositiveAmount(t *testing.T) {
 	var customers, credits int
 	var body string
 	s, pool := newService(t, creditStub(&customers, &credits, &body))
-	userID := insertUser(t, pool, "zero@example.com")
+	userID := testdb.User(t, pool, "zero@example.com")
 
 	if err := s.CreditAccount(context.Background(), userID, 0, "invite_reward_3"); err == nil {
 		t.Fatal("a zero credit was accepted — the sign convention is applied inside the " +

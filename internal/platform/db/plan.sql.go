@@ -57,28 +57,6 @@ func (q *Queries) CountAssistantUserTurns(ctx context.Context, sessionID uuid.UU
 	return count, err
 }
 
-const deleteUsageDailyForUser = `-- name: DeleteUsageDailyForUser :exec
-DELETE FROM usage_daily WHERE user_id = $1
-`
-
-// Erase one user's daily counters. See DeleteUsageForUser.
-func (q *Queries) DeleteUsageDailyForUser(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, deleteUsageDailyForUser, userID)
-	return err
-}
-
-const deleteUsageForUser = `-- name: DeleteUsageForUser :exec
-DELETE FROM usage_ledger WHERE user_id = $1
-`
-
-// Erase one user's consumption ledger. Account deletion does NOT call this: usage_ledger
-// cascades on users (0121), so DeleteUser already erases it, and me_delete's integration
-// test asserts that. These two exist so the plan's own tests can prove the tables empty.
-func (q *Queries) DeleteUsageForUser(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, deleteUsageForUser, userID)
-	return err
-}
-
 const ensureUsageDay = `-- name: EnsureUsageDay :exec
 INSERT INTO usage_daily (user_id, feature, day, used)
 VALUES ($1, $2::text, $3, 0)

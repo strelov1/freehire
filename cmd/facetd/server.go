@@ -303,7 +303,7 @@ type queryReq struct {
 }
 
 // parseFilter turns the wire filter into the shapes facetidx accepts: null -> nil, a
-// string, []string, [][]string, or []any of string / []string when the two are mixed.
+// string, or []any of string / []string.
 func parseFilter(raw json.RawMessage) (any, error) {
 	var v any
 	if len(raw) == 0 {
@@ -316,12 +316,10 @@ func parseFilter(raw json.RawMessage) (any, error) {
 	case nil, string:
 		return t, nil
 	case []any:
-		strs, groups := 0, 0
 		out := make([]any, len(t))
 		for i, e := range t {
 			switch e := e.(type) {
 			case string:
-				strs++
 				out[i] = e
 			case []any:
 				g := make([]string, len(e))
@@ -332,25 +330,10 @@ func parseFilter(raw json.RawMessage) (any, error) {
 					}
 					g[j] = s
 				}
-				groups++
 				out[i] = g
 			default:
 				return nil, fmt.Errorf("%w: element %T", facetidx.ErrUnsupportedFilter, e)
 			}
-		}
-		switch {
-		case groups == 0:
-			ss := make([]string, len(out))
-			for i, o := range out {
-				ss[i] = o.(string)
-			}
-			return ss, nil
-		case strs == 0:
-			gg := make([][]string, len(out))
-			for i, o := range out {
-				gg[i] = o.([]string)
-			}
-			return gg, nil
 		}
 		return out, nil
 	}

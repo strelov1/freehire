@@ -160,12 +160,6 @@ func TestClassify_AbsenceStampAtTheThresholdStillFires(t *testing.T) {
 	}
 }
 
-func TestClassify_CriteriaTotalCountsEveryCriterion(t *testing.T) {
-	if CriteriaTotal != 4 {
-		t.Errorf("CriteriaTotal = %d, want 4 — the scale's denominator", CriteriaTotal)
-	}
-}
-
 // CriterionCodes is what cmd/gen-contracts emits and what the SPA builds its
 // checklist rows from, but Classify appends its own criteria in its own order —
 // two lists free to drift. Firing everything at once pins them together: the

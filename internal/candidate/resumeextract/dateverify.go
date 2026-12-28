@@ -119,16 +119,14 @@ func dateProblems(s Structured, cvText string) (hard, soft int) {
 	return hard, soft
 }
 
-// dropUnsupportedYears removes the dates whose year the CV never prints and returns how
-// many it removed. Soft problems are left alone.
-func dropUnsupportedYears(s *Structured, cvText string) int {
+// dropUnsupportedYears removes the dates whose year the CV never prints. Soft problems are
+// left alone.
+func dropUnsupportedYears(s *Structured, cvText string) {
 	ev := collectDateEvidence(cvText)
-	dropped := 0
 
 	drop := func(d **perioddate.PeriodDate) {
 		if ev.unsupportedYear(*d) {
 			*d = nil
-			dropped++
 		}
 	}
 	for i := range s.Experience {
@@ -138,14 +136,11 @@ func dropUnsupportedYears(s *Structured, cvText string) int {
 		drop(&e.End)
 		if droppedEnd && !e.Current && e.Start != nil {
 			e.Start = nil
-			dropped++
 		}
 	}
 	for i := range s.Education {
 		drop(&s.Education[i].Year)
 	}
-
-	return dropped
 }
 
 func isDigitByte(b byte) bool { return b >= '0' && b <= '9' }

@@ -23,7 +23,7 @@ import type {
 import type { Display } from '#lib/generated/contracts.js';
 import type { JobCopy, Page, RecruiterContact, Slice } from '../api-types';
 import type { components } from '#lib/generated/api.js';
-import { ApiError, jsonBody, query, toSlice } from '../api-core';
+import { ApiError, jsonBody, toSlice } from '../api-core';
 
 export type ToolJob = components['schemas']['ToolJob'];
 type TitleReading = components['schemas']['TitleReading'];
@@ -31,10 +31,6 @@ export type ResumeReviewPosting = components['schemas']['ResumeReviewPosting'];
 export type InterviewPrepSheet = components['schemas']['InterviewPrepSheet'];
 
 export function jobsApi({ call, request, requestData, baseUrl }: Http) {
-  async function listJobs(limit: number, offset: number): Promise<Slice<Job>> {
-    return toSlice(await request<Page<Job>>(`/api/v1/jobs${query(limit, offset)}`), offset);
-  }
-
   /** A job by slug. Four words can never be one: `/jobs/{search,find,facets,sitemap}`
    *  are static API routes declared ahead of `/jobs/:slug`, so they answer 200 with
    *  their own shape instead of the 404 a missing job gives. Reaching /jobs/search in
@@ -125,13 +121,6 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     return requestData<MatchAnalysisResponse>(`/api/v1/jobs/${slug}/match-analysis`);
   }
 
-  /** Run the three-stage match prompt-chain over the caller's CV and this job, cache it
-   *  per (user, job), and return it fresh. Bound to the explicit compute/recompute
-   *  action. With no LLM configured this returns `has_cv` with a null analysis. */
-  async function runMatchAnalysis(slug: string): Promise<MatchAnalysisResponse> {
-    return requestData<MatchAnalysisResponse>(`/api/v1/jobs/${slug}/match-analysis`, { method: 'POST' });
-  }
-
   /** The same-origin URL for the match SSE stream — the tailoring workspace opens an EventSource on
    *  it (EventSource takes a URL, not our fetch wrapper; the session cookie rides along). */
   function matchAnalysisStreamUrl(slug: string): string {
@@ -145,9 +134,9 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
   }
 
   /** Full-text search over jobs. `facets` carries the query text and any facet
-   *  filters (built by the caller); pagination is appended here. Results are the
-   *  same Job wire shape as listJobs, so views render them with the same
-   *  components. `meta.total` is an estimate from the search engine.
+   *  filters (built by the caller); pagination is appended here. Results have the
+   *  same Job wire shape as the catalogue listing, so views render them with the
+   *  same components. `meta.total` is an estimate from the search engine.
    *
    *  Keyword-only: the API has no semantic/hybrid ranking mode (the Meilisearch
    *  semantic index it used to offer via `semantic_ratio` was removed — see
@@ -361,7 +350,6 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
   }
 
   return {
-    listJobs,
     getInterviewPrep,
     getResumeReviewPosting,
     getJob,
@@ -374,7 +362,6 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     getJobCopies,
     getJobMatch,
     getMatchAnalysis,
-    runMatchAnalysis,
     matchAnalysisStreamUrl,
     recentJobsFeedUrl,
     searchJobs,

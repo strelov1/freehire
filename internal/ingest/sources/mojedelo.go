@@ -87,9 +87,6 @@ func (mojedelo) Aggregator() {}
 // reaches the postings of an employer that left the listing entirely (freehire#4412).
 func (mojedelo) FullCatalog() {}
 
-// One country's market (see nationalMarket).
-func (mojedelo) marketCountries(CompanyEntry) []string { return []string{"si"} }
-
 type mojedeloNamed struct {
 	Name        string `json:"name"`
 	Translation string `json:"translation"`

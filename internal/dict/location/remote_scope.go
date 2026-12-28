@@ -2,6 +2,7 @@ package location
 
 import (
 	"html"
+	"maps"
 	"slices"
 	"strings"
 
@@ -84,7 +85,7 @@ func remoteScopeLabel(line string) (countries, regions, statedRegions []string) 
 			regionSet[r] = struct{}{}
 		}
 	}
-	return stringset.Sorted(countrySet), stringset.Sorted(regionSet), stringset.Sorted(statedSet)
+	return slices.Sorted(maps.Keys(countrySet)), slices.Sorted(maps.Keys(regionSet)), slices.Sorted(maps.Keys(statedSet))
 }
 
 var countryExclusion = regexp.MustCompile(
@@ -98,10 +99,10 @@ var countryExclusion = regexp.MustCompile(
 // of the whole country.
 func ExcludedCountriesFromDescription(desc string) []string {
 	lower := strings.ToLower(desc)
-	applicantDenial := containsAny(lower, []string{"candidates", "applicants"}) &&
-		containsAny(lower, []string{"unable", "not", "cannot", "can't", "can’t", "excluding"})
-	worldwideException := containsAny(lower, []string{"worldwide", "globally"}) &&
-		containsAny(lower, []string{"except", "excluding"})
+	applicantDenial := stringset.ContainsAny(lower, []string{"candidates", "applicants"}) &&
+		stringset.ContainsAny(lower, []string{"unable", "not", "cannot", "can't", "can’t", "excluding"})
+	worldwideException := stringset.ContainsAny(lower, []string{"worldwide", "globally"}) &&
+		stringset.ContainsAny(lower, []string{"except", "excluding"})
 	if !applicantDenial && !worldwideException {
 		return nil
 	}
@@ -195,7 +196,7 @@ var worldwideConflict = regexp.MustCompile(
 // alone doesn't assert the scope of the role.
 func WorldwideRemoteFromDescription(desc string) bool {
 	lower := strings.ToLower(desc)
-	if !containsAny(lower, []string{"worldwide", "globally", "the globe", "the world"}) || !strings.Contains(lower, "remote") {
+	if !stringset.ContainsAny(lower, []string{"worldwide", "globally", "the globe", "the world"}) || !strings.Contains(lower, "remote") {
 		return false
 	}
 	text := descriptionScopeText(desc)

@@ -64,16 +64,9 @@ func (e *endpoint) take() []received {
 	return out
 }
 
-func exec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
-	t.Helper()
-	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-}
-
 func seedJob(t *testing.T, pool *pgxpool.Pool, slug, company string) {
 	t.Helper()
-	exec(t, pool, `INSERT INTO jobs (source, external_id, url, title, public_slug, company_slug)
+	testdb.Exec(t, pool, `INSERT INTO jobs (source, external_id, url, title, public_slug, company_slug)
 		VALUES ('test', $1, 'https://e.test/'||$1, 'Engineer', $1, $2)`, slug, company)
 }
 
@@ -134,12 +127,14 @@ func TestDeliveryEndToEnd(t *testing.T) {
 		}
 		t.Fatal("timed out waiting for the feed")
 	}
-	due := func() { exec(t, pool, `UPDATE change_webhooks SET next_attempt_at = now() WHERE id = $1`, sub.ID) }
+	due := func() {
+		testdb.Exec(t, pool, `UPDATE change_webhooks SET next_attempt_at = now() WHERE id = $1`, sub.ID)
+	}
 	start := state()
 
 	seedJob(t, pool, "job-a", "acme")
 	seedJob(t, pool, "job-x", "other") // filtered out, but the position still moves past it
-	exec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'expired' WHERE public_slug = 'job-a'`)
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'expired' WHERE public_slug = 'job-a'`)
 
 	var got []received
 	collect := func(n int) func() bool {
@@ -181,7 +176,7 @@ func TestDeliveryEndToEnd(t *testing.T) {
 		}
 	})
 	t.Run("nothing new is nothing sent", func(t *testing.T) {
-		exec(t, pool, `UPDATE change_webhooks SET consecutive_failures = 3, last_error = 'earlier' WHERE id = $1`, sub.ID)
+		testdb.Exec(t, pool, `UPDATE change_webhooks SET consecutive_failures = 3, last_error = 'earlier' WHERE id = $1`, sub.ID)
 		run()
 		if n := len(ep.take()); n != 0 {
 			t.Fatalf("a caught-up subscription was sent %d delivery(ies)", n)
@@ -190,7 +185,7 @@ func TestDeliveryEndToEnd(t *testing.T) {
 		if s := state(); s.ConsecutiveFailures != 3 {
 			t.Fatalf("failure count after a run that sent nothing = %d, want 3", s.ConsecutiveFailures)
 		}
-		exec(t, pool, `UPDATE change_webhooks SET consecutive_failures = 0, last_error = '' WHERE id = $1`, sub.ID)
+		testdb.Exec(t, pool, `UPDATE change_webhooks SET consecutive_failures = 0, last_error = '' WHERE id = $1`, sub.ID)
 	})
 	t.Run("failure retries the same batch with the same id, then the cursor advances", func(t *testing.T) {
 		seedJob(t, pool, "job-b", "acme")
@@ -223,7 +218,7 @@ func TestDeliveryEndToEnd(t *testing.T) {
 	})
 	t.Run("a lapsed API plan pauses delivery", func(t *testing.T) {
 		seedJob(t, pool, "job-c", "acme")
-		exec(t, pool, `UPDATE users SET api_until_stripe = now() - interval '1 day' WHERE id = $1`, userID)
+		testdb.Exec(t, pool, `UPDATE users SET api_until_stripe = now() - interval '1 day' WHERE id = $1`, userID)
 		due()
 		for range 3 {
 			run()
@@ -232,7 +227,7 @@ func TestDeliveryEndToEnd(t *testing.T) {
 		if n := len(ep.take()); n != 0 {
 			t.Fatalf("delivered %d time(s) for an account without an API plan", n)
 		}
-		exec(t, pool, `UPDATE users SET api_until_stripe = now() + interval '1 day' WHERE id = $1`, userID)
+		testdb.Exec(t, pool, `UPDATE users SET api_until_stripe = now() + interval '1 day' WHERE id = $1`, userID)
 		got = nil
 		until(collect(1))
 		if len(got) != 1 || got[0].event.Changes[0].PublicSlug != "job-c" {
@@ -255,7 +250,7 @@ func TestDeliveryEndToEnd(t *testing.T) {
 		}
 	})
 	t.Run("sustained failure disables", func(t *testing.T) {
-		exec(t, pool, `UPDATE change_webhooks SET disabled_at = NULL, disabled_reason = '', consecutive_failures = $2 WHERE id = $1`, sub.ID, maxFailures-1)
+		testdb.Exec(t, pool, `UPDATE change_webhooks SET disabled_at = NULL, disabled_reason = '', consecutive_failures = $2 WHERE id = $1`, sub.ID, maxFailures-1)
 		ep.status = http.StatusBadGateway
 		due()
 		total = Stats{}
@@ -263,8 +258,8 @@ func TestDeliveryEndToEnd(t *testing.T) {
 	})
 	t.Run("pages accepted before a later page fails are kept", func(t *testing.T) {
 		// One failure short of disabling: the accepted page resets the count, so this failure is the first.
-		exec(t, pool, `UPDATE change_webhooks SET disabled_at = NULL, disabled_reason = '', consecutive_failures = $2, next_attempt_at = now() WHERE id = $1`, sub.ID, maxFailures-1)
-		exec(t, pool, `INSERT INTO jobs (source, external_id, url, title, public_slug, company_slug)
+		testdb.Exec(t, pool, `UPDATE change_webhooks SET disabled_at = NULL, disabled_reason = '', consecutive_failures = $2, next_attempt_at = now() WHERE id = $1`, sub.ID, maxFailures-1)
+		testdb.Exec(t, pool, `INSERT INTO jobs (source, external_id, url, title, public_slug, company_slug)
 			SELECT 'test', 'bulk-'||g, 'https://e.test/bulk-'||g, 'Engineer', 'bulk-'||g, 'acme' FROM generate_series(1, 250) g`)
 		ep.status = http.StatusOK
 		before := state()

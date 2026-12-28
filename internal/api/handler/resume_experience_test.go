@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,8 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
 
+	"github.com/strelov1/freehire/internal/candidate/perioddate"
 	"github.com/strelov1/freehire/internal/candidate/resume"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/identity/userprofile"
 
 	"github.com/strelov1/freehire/internal/candidate/experience"
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
@@ -97,6 +100,111 @@ func TestImportExperienceSkipsAnEmptyStructure(t *testing.T) {
 
 	if bank.calls != 0 {
 		t.Errorf("bank.calls = %d, want 0 — nothing was extracted to bank", bank.calls)
+	}
+}
+
+// titledCV is a parse that lists these job titles, the latest first.
+func titledCV(titles ...string) resumeextract.Structured {
+	var st resumeextract.Structured
+	for i, title := range titles {
+		year := &perioddate.PeriodDate{Year: 2024 - i}
+		st.Experience = append(st.Experience, resumeextract.Experience{Title: title, Start: year, End: year})
+	}
+	return st
+}
+
+func TestFillProfileFromTitles_NamesTheRoleOfABlankProfile(t *testing.T) {
+	cases := map[string]struct {
+		titles    []string
+		wantLevel []string
+	}{
+		"the latest title": {titles: []string{"Senior Backend Engineer", "QA Engineer"}, wantLevel: []string{"senior"}},
+		// The title that names the role can be years old, so its level is not today's.
+		"an older title, the latest states no level": {titles: []string{"Consultant", "Junior Backend Engineer", "QA Engineer"}},
+		"an older title, the latest states a level": {
+			titles:    []string{"Senior Consultant", "Junior Backend Engineer"},
+			wantLevel: []string{"senior"},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+			repo := &fakeProfileRepo{getRet: userprofile.Profile{Skills: []string{"kyc"}, UpdatedAt: &updatedAt}}
+			h := &resumeHandlers{
+				userProfile: userprofile.New(repo),
+				resume:      resume.New(newFakeResumeBlobs(), &fakeResumeRepo{set: true}),
+			}
+
+			h.fillProfileFromTitles(context.Background(), 7, titledCV(tc.titles...), resumeUploadedAt)
+
+			if got, want := repo.upserted.Specializations, []string{"backend"}; !slices.Equal(got, want) {
+				t.Errorf("specializations = %q, want %q from the latest title that names a role", got, want)
+			}
+			if got := repo.upserted.Seniorities; !slices.Equal(got, tc.wantLevel) {
+				t.Errorf("seniorities = %q, want %q", got, tc.wantLevel)
+			}
+			if got, want := repo.upserted.Skills, []string{"kyc"}; !slices.Equal(got, want) {
+				t.Errorf("skills = %q, want %q kept", got, want)
+			}
+		})
+	}
+}
+
+func TestFillProfileFromTitles_LeavesTheProfileAlone(t *testing.T) {
+	cases := map[string]struct {
+		profile    userprofile.Profile
+		cv         resumeextract.Structured
+		uploadedAt time.Time
+	}{
+		"a role is chosen": {
+			profile:    userprofile.Profile{Specializations: []string{"finance"}},
+			cv:         titledCV("Backend Engineer"),
+			uploadedAt: resumeUploadedAt,
+		},
+		"no title names a role": {cv: titledCV("Consultant"), uploadedAt: resumeUploadedAt},
+		"a newer upload replaced the CV": {
+			cv:         titledCV("Backend Engineer"),
+			uploadedAt: resumeUploadedAt.Add(-time.Hour),
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := &fakeProfileRepo{getRet: tc.profile}
+			h := &resumeHandlers{
+				userProfile: userprofile.New(repo),
+				resume:      resume.New(newFakeResumeBlobs(), &fakeResumeRepo{set: true}),
+			}
+			h.fillProfileFromTitles(context.Background(), 7, tc.cv, tc.uploadedAt)
+			if repo.upserted.UserID != 0 {
+				t.Errorf("the profile was written: %+v", repo.upserted)
+			}
+		})
+	}
+}
+
+// A page waiting for the parse re-reads the profile once it is marked done, so the role has to be
+// there by then.
+func TestExtractStructuredResume_FillsTheProfileBeforeTheParseIsDone(t *testing.T) {
+	model := &capturingModel{}
+	h := onboardingHandlersWith(t, model.client(t, `{"experience":[{"title":"Backend Engineer","current":true}]}`), newReadCountingKeys())
+	cv := &fakeResumeRepo{set: true}
+	h.resume = resume.New(newFakeResumeBlobs(), cv)
+	updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	repo := &fakeProfileRepo{getFn: func() (userprofile.Profile, error) {
+		if cv.structured != nil {
+			t.Error("the parse was stored before the profile was filled")
+		}
+		return userprofile.Profile{UpdatedAt: &updatedAt}, nil
+	}}
+	h.userProfile = userprofile.New(repo)
+
+	h.extractStructuredResume(7, "Backend Engineer", &resumeUploadedAt)
+
+	if got, want := repo.upserted.Specializations, []string{"backend"}; !slices.Equal(got, want) {
+		t.Errorf("specializations = %q, want %q", got, want)
+	}
+	if cv.structured == nil {
+		t.Error("the parse was not stored")
 	}
 }
 

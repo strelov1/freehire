@@ -110,10 +110,7 @@ func TestNetEmpregosHydratesNewPostingsNewestFirst(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("pages read = %v", f.pages)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID["16179992"]; ok {
 		t.Error("the anonymous posting was yielded")
 	}

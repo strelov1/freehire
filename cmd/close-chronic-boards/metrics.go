@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -31,6 +33,12 @@ func render(unreachable, emptyFeed, boardGone closeReport, applyUnreachable, app
 		sample("empty_feed", emptyFeed.boardsSkippedAmbiguous),
 		sample("board_gone", boardGone.boardsSkippedAmbiguous))
 
+	family(&b, "freehire_chronic_boards_left",
+		"Boards the pass did not read because it had reached its per-run limit of boards with postings to close.",
+		sample("unreachable", unreachable.boardsLeft),
+		sample("empty_feed", emptyFeed.boardsLeft),
+		sample("board_gone", boardGone.boardsLeft))
+
 	family(&b, "freehire_chronic_board_jobs",
 		"Open postings on those boards — closed when the pass is armed, reported when it is not.",
 		sample("unreachable", int(unreachable.jobsAffected)),
@@ -42,6 +50,14 @@ func render(unreachable, emptyFeed, boardGone closeReport, applyUnreachable, app
 		sample("unreachable", boolGauge(applyUnreachable)),
 		sample("empty_feed", boolGauge(applyEmptyFeed)),
 		sample("board_gone", boolGauge(applyBoardGone)))
+
+	silent := make([]func(string) string, 0, len(emptyFeed.silentSources))
+	for _, source := range slices.Sorted(maps.Keys(emptyFeed.silentSources)) {
+		silent = append(silent, labelled("source", source, emptyFeed.silentSources[source]))
+	}
+	family(&b, "freehire_silent_source_jobs",
+		"Open postings the empty-feed pass left alone because no board of their source has yielded one for a week: an emptied source, or an adapter that stopped reading its site.",
+		silent...)
 
 	return b.String()
 }
@@ -57,10 +73,15 @@ func family(b *strings.Builder, name, help string, samples ...func(string) strin
 	}
 }
 
-// sample renders one labelled value, deferred so family can supply the metric name.
+// sample renders one pass's value.
 func sample(pass string, value int) func(string) string {
+	return labelled("pass", pass, int64(value))
+}
+
+// labelled renders one labelled value, deferred so family can supply the metric name.
+func labelled(label, labelValue string, value int64) func(string) string {
 	return func(name string) string {
-		return fmt.Sprintf("%s{pass=%q} %d\n", name, pass, value)
+		return fmt.Sprintf("%s{%s=%q} %d\n", name, label, labelValue, value)
 	}
 }
 

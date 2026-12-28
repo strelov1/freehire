@@ -92,13 +92,7 @@ func (s jobboardly) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err := s.http.GetJSON(ctx, fmt.Sprintf(jobboardlyListURL, board), &postings); err != nil {
 		return nil, fmt.Errorf("jobboardly: board %s: %w", board, err)
 	}
-	jobs := make([]Job, 0, len(postings))
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, jobboardlyPosting.toJob), nil
 }
 
 // toJob maps a posting to a Job, returning ok=false for one with no posting page (no identity)
@@ -171,7 +165,9 @@ func (p jobboardlyPosting) salary() (salaryMin, salaryMax *int, currency, period
 	return salaryMin, salaryMax, strings.ToUpper(currency), period
 }
 
-// jobboardlySalaryPeriod maps the platform's salary schedule onto vocab.SalaryPeriodValues.
+// jobboardlySalaryPeriod maps a salary schedule spelled "yearly" (also remote.com, WTTJ) onto
+// vocab.SalaryPeriodValues. Anything the vocabulary cannot express (a weekly rate) yields "" and
+// drops the whole salary rather than filing an amount under a wrong period.
 func jobboardlySalaryPeriod(schedule string) string {
 	switch schedule {
 	case "yearly":

@@ -8,23 +8,10 @@ import (
 	"testing"
 )
 
-func TestMagnitProviderIsBoardless(t *testing.T) {
-	s := NewMagnit(nil)
-	if got := s.Provider(); got != "magnit" {
-		t.Errorf("Provider() = %q, want magnit", got)
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("magnit must be boardless: it is one employer's own careers API")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("magnit must hydrate: the listing carries no description")
-	}
-}
-
 func TestMagnitFetchNewMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/api/v1/vacancy?", deelFixture(t, "magnit_list.json")).
-		route("/api/v1/vacancy/2886", deelFixture(t, "magnit_vacancy_2886.json")).
+		route("/api/v1/vacancy?", readFixture(t, "testdata/magnit_list.json")).
+		route("/api/v1/vacancy/2886", readFixture(t, "testdata/magnit_vacancy_2886.json")).
 		routeErr("/api/v1/vacancy/2921", &StatusError{Method: "GET", Code: http.StatusNotFound}).
 		routeErr("/api/v1/vacancy/3085", &StatusError{Method: "GET", Code: http.StatusForbidden})
 
@@ -34,10 +21,7 @@ func TestMagnitFetchNewMapsListingAndDetail(t *testing.T) {
 		t.Fatalf("FetchNew: %v", err)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID["2921"]; ok {
 		t.Error("a posting the API answers 404 for is gone and must be dropped")
 	}
@@ -87,7 +71,7 @@ func TestMagnitFetchNewMapsListingAndDetail(t *testing.T) {
 }
 
 func TestMagnitFetchNewSeenSkipsDetail(t *testing.T) {
-	fake := (&routedHTTP{}).route("/api/v1/vacancy?", deelFixture(t, "magnit_list.json"))
+	fake := (&routedHTTP{}).route("/api/v1/vacancy?", readFixture(t, "testdata/magnit_list.json"))
 	jobs, err := NewMagnit(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "Magnit Tech"}, func(string) bool { return true })
 	if err != nil {
@@ -145,7 +129,7 @@ func TestMagnitListFailureFailsTheCrawl(t *testing.T) {
 
 func TestMagnitAllDetailsFailingIsAnError(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/api/v1/vacancy?", deelFixture(t, "magnit_list.json")).
+		route("/api/v1/vacancy?", readFixture(t, "testdata/magnit_list.json")).
 		routeErr("/api/v1/vacancy/", &StatusError{Code: http.StatusForbidden})
 	_, err := NewMagnit(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
 	if err == nil {

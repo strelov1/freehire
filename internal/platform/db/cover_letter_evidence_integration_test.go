@@ -10,14 +10,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestCoverLetterEvidenceOwnershipAndConcurrentRevisions(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	q := New(pool)
-	user := seedAPIKeyUser(t, pool, "evidence@example.test")
-	other := seedAPIKeyUser(t, pool, "other-evidence@example.test")
+	user := testdb.VerifiedUser(t, pool, "evidence@example.test")
+	other := testdb.VerifiedUser(t, pool, "other-evidence@example.test")
 	job := insertJob(t, pool, "evidence")
 	var wg sync.WaitGroup
 	results := make(chan error, 2)

@@ -2,10 +2,12 @@ package mentorship
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/strelov1/freehire/internal/engage/slots"
 )
 
@@ -205,10 +207,10 @@ func (r *fakeRepo) ListPublishedProfiles(_ context.Context, f DirectoryFilter) (
 		if f.CompanySlug != "" && p.CompanySlug != f.CompanySlug {
 			continue
 		}
-		if f.Topic != "" && !contains(p.Topics, f.Topic) {
+		if f.Topic != "" && !slices.Contains(p.Topics, f.Topic) {
 			continue
 		}
-		if f.Language != "" && !contains(p.Languages, f.Language) {
+		if f.Language != "" && !slices.Contains(p.Languages, f.Language) {
 			continue
 		}
 		if f.Seniority != "" && p.Seniority != f.Seniority {
@@ -485,15 +487,6 @@ func (r *fakeRepo) MarkCalendarGrantNeedsReconsent(_ context.Context, userID int
 type reminderKey struct {
 	booking uuid.UUID
 	offset  time.Duration
-}
-
-func contains(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // fakeNotifier records what would have been delivered, and can be made to fail.

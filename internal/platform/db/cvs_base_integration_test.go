@@ -38,7 +38,7 @@ func TestBaseCVSurvivesAPrunedVacancy(t *testing.T) {
 	truncateCVs(t, pool)
 	ctx := context.Background()
 
-	owner := seedCVUser(t, pool, "pruned-vacancy@example.com")
+	owner := insertUser(t, pool, "pruned-vacancy@example.com")
 	base, err := q.CreateCV(ctx, CreateCVParams{
 		UserID: owner, Title: "Base", TemplateID: "classic-ats",
 		Data: []byte(`{"summary":"the real base"}`),
@@ -87,7 +87,7 @@ func TestBaseCVAbsentWhenOnlyAnOrphanRemains(t *testing.T) {
 	truncateCVs(t, pool)
 	ctx := context.Background()
 
-	owner := seedCVUser(t, pool, "orphan-only@example.com")
+	owner := insertUser(t, pool, "orphan-only@example.com")
 	jobID := seedCVJob(t, pool, "only-vacancy-pruned")
 	if _, err := q.CreateTailoredCV(ctx, CreateTailoredCVParams{
 		UserID: owner, Title: "Tailored", TemplateID: "classic-ats",

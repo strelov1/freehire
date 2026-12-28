@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { JOB_CHALLENGE_VALUES } from './generated/contracts';
 import { challengeTips, MAX_TIPS } from './onboardingChallenge';
-import { JOB_CHALLENGE_OPTIONS } from './surveyOptions';
 
 describe('challengeTips', () => {
   it('answers getting replies with tailoring, form filling, referrals and tracking', () => {
@@ -24,7 +24,7 @@ describe('challengeTips', () => {
   });
 
   it('has tips for every answer', () => {
-    for (const { value } of JOB_CHALLENGE_OPTIONS) {
+    for (const value of JOB_CHALLENGE_VALUES) {
       expect(challengeTips([value]).length).toBeGreaterThan(0);
     }
   });

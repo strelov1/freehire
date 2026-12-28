@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,12 +34,6 @@ func alignerrDetailJSON(id, name, jobType string, active bool) string {
 		`"firstPostDate":"2026-07-07T00:00:01.353Z","createdAt":"2026-06-26T21:41:06.513Z",` +
 		`"jobType":"` + jobType + `","location":"United States"}}}}` +
 		`</script>`
-}
-
-func TestAlignerrProvider(t *testing.T) {
-	if got := NewAlignerr(nil, "").Provider(); got != "alignerr" {
-		t.Errorf("Provider() = %q, want %q", got, "alignerr")
-	}
 }
 
 func TestAlignerrFetchListingThenDetailAndMaps(t *testing.T) {
@@ -139,20 +132,6 @@ func TestAlignerrEmploymentType(t *testing.T) {
 		if got := alignerrEmploymentType(in); got != want {
 			t.Errorf("alignerrEmploymentType(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestAlignerrRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["alignerr"]
-	if !ok {
-		t.Fatal("All() missing provider alignerr")
-	}
-	if s.Provider() != "alignerr" {
-		t.Errorf("All()[alignerr].Provider() = %q", s.Provider())
-	}
-	// Single-company boardless: redundant with the company filter, so excluded from the facet.
-	if slices.Contains(FilterableProviders(), "alignerr") {
-		t.Error("FilterableProviders() should exclude boardless alignerr")
 	}
 }
 

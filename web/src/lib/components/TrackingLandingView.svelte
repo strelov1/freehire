@@ -2,6 +2,7 @@
   import { Clock, Mail } from '@lucide/svelte';
   import { resolve } from '$app/paths';
   import { Badge, Button, EntityLogo, SectionLabel } from '#lib/ui/index.js';
+  import FaqSection from './FaqSection.svelte';
   import HomeFunnel from '#lib/components/HomeFunnel.svelte';
   import { TRACKING_FAQ } from '#lib/trackingFaq.js';
 
@@ -313,18 +314,7 @@ freehire <span class="text-foreground">note &lt;slug&gt; "referred by a former t
   </section>
 
   <!-- FAQ. Visible answers and the FAQPage JSON-LD share TRACKING_FAQ. -->
-  <section class="border-t border-border py-16 sm:py-20">
-    <SectionLabel text="FAQ" />
-    <h2 class="mt-6 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions.</h2>
-    <dl class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
-      {#each TRACKING_FAQ as item (item.question)}
-        <div class="bg-background p-6 sm:p-7">
-          <dt class="text-lg font-semibold tracking-tight">{item.question}</dt>
-          <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">{item.answer}</dd>
-        </div>
-      {/each}
-    </dl>
-  </section>
+  <FaqSection items={TRACKING_FAQ} title="Frequently asked questions." />
 
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">

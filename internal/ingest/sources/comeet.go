@@ -14,17 +14,12 @@ import (
 // public read token; with it, one careers-api call returns every position fully populated
 // (structured location, a workplace_type enum, and a description split into named HTML
 // sections), so no per-posting detail fetch is needed.
-type comeetHTTP interface {
-	HTMLGetter
-	JSONGetter
-}
-
 type comeet struct {
-	http comeetHTTP
+	http HTMLJSONGetter
 }
 
 // NewComeet builds the Comeet adapter over the given HTTP client.
-func NewComeet(c comeetHTTP) Source { return comeet{http: c} }
+func NewComeet(c HTMLJSONGetter) Source { return comeet{http: c} }
 
 func (comeet) Provider() string { return "comeet" }
 

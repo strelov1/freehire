@@ -9,11 +9,7 @@
 package handler
 
 import (
-	"bytes"
 	"context"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
@@ -22,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/tmc/langchaingo/llms"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
@@ -157,11 +154,7 @@ func insertAutoApplyQueueRow(t *testing.T, pool *pgxpool.Pool, userID, jobID int
 
 func autoApplyTailorUser(t *testing.T, pool *pgxpool.Pool, iss *auth.Issuer, email string) (int64, string) {
 	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	id := testdb.User(t, pool, email)
 	// On the pro plan: an unattended tailoring run is a model call made for the entry's
 	// owner, and a free owner is refused before anything else (see the free-owner test).
 	makePro(t, pool, id)
@@ -177,28 +170,6 @@ type autoApplyReviewRequest struct {
 	Decision string `json:"decision"`
 }
 
-func autoApplyRequest(t *testing.T, app *fiber.App, method, path, cookie string, body any) *http.Response {
-	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal body: %v", err)
-		}
-		reader = bytes.NewReader(b)
-	}
-	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
-	req.Header.Set(fiber.HeaderContentType, "application/json")
-	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: cookie})
-	}
-	resp, err := app.Test(req, 10_000)
-	if err != nil {
-		t.Fatalf("request %s %s: %v", method, path, err)
-	}
-	return resp
-}
-
 func TestPostAutoApplyTailor_ForeignEntryIsNotFound(t *testing.T) {
 	pool := startPostgres(t)
 	truncateAutoApplyTailorTables(t, pool)
@@ -210,7 +181,7 @@ func TestPostAutoApplyTailor_ForeignEntryIsNotFound(t *testing.T) {
 	job := insertAutoApplyJob(t, pool, "tailor-foreign")
 	queueID := insertAutoApplyQueueRow(t, pool, owner, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", otherCookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusNotFound {
@@ -233,7 +204,7 @@ func TestPostAutoApplyTailor_AlreadyReviewedEntryIsRefused(t *testing.T) {
 		t.Fatalf("mark reviewed: %v", err)
 	}
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", cookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusConflict {
@@ -268,7 +239,7 @@ func TestPostAutoApplyTailor_SpentAllowanceRefusesBeforeAnyCVOrSession(t *testin
 		t.Fatalf("seed a spent allowance: %v", err)
 	}
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", cookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusPaymentRequired {
@@ -297,7 +268,7 @@ func TestPostAutoApplyTailor_RunsAndRecordsTheTailoredCV(t *testing.T) {
 	job := insertAutoApplyJob(t, pool, "tailor-run")
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", cookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
@@ -375,7 +346,7 @@ func TestPostAutoApplyTailor_ASpentBudgetStillRecordsTheTailoredCV(t *testing.T)
 	job := insertAutoApplyJob(t, pool, "tailor-budget")
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", cookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusOK {
@@ -410,7 +381,7 @@ func TestPostAutoApplyTailor_AFailedRunIsRecordedAndNotified(t *testing.T) {
 	job := insertAutoApplyJob(t, pool, "tailor-fail")
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 
-	resp := autoApplyRequest(t, app, fiber.MethodPost,
+	resp := assistantRequest(t, app, fiber.MethodPost,
 		"/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", cookie, nil)
 	defer resp.Body.Close()
 	if resp.StatusCode == fiber.StatusOK {

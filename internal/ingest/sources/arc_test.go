@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -94,32 +93,17 @@ func (f *arcFake) detailCalls() []string {
 
 func arcFixtures(t *testing.T) *arcFake {
 	t.Helper()
-	read := func(name string) string {
-		b, err := os.ReadFile("testdata/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
 	return &arcFake{
 		lists: map[string]string{
-			"fulltime":  read("arc_list_fulltime.json"),
-			"freelance": read("arc_list_freelance.json"),
+			"fulltime":  readFixture(t, "testdata/arc_list_fulltime.json"),
+			"freelance": readFixture(t, "testdata/arc_list_freelance.json"),
 		},
 		details: map[string]string{
-			"pvbgk22pxc": read("arc_detail_pvbgk22pxc.html"),
-			"pvbutr8j4z": read("arc_detail_pvbutr8j4z.html"),
+			"pvbgk22pxc": readFixture(t, "testdata/arc_detail_pvbgk22pxc.html"),
+			"pvbutr8j4z": readFixture(t, "testdata/arc_detail_pvbutr8j4z.html"),
 		},
 		fail: map[string]error{},
 	}
-}
-
-func arcByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestArcListsBothJobTypesAndHydratesNewPostings(t *testing.T) {
@@ -128,7 +112,7 @@ func TestArcListsBothJobTypesAndHydratesNewPostings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := arcByID(jobs)
+	got := jobsByID(jobs)
 	// Two of the four listed postings have a detail page; the other two answer Arc's
 	// redirect for a posting it no longer carries, and a gone posting is not yielded.
 	if len(got) != 2 {
@@ -203,7 +187,7 @@ func TestArcRefreshesSeenPostingsWithoutADetailRequest(t *testing.T) {
 	if calls := f.detailCalls(); !slices.Equal(calls, []string{"pvbgk22pxc"}) {
 		t.Errorf("detail calls = %v, want only the unseen posting", calls)
 	}
-	got := arcByID(jobs)
+	got := jobsByID(jobs)
 	if len(got) != 4 {
 		t.Fatalf("got %d jobs, want 4", len(got))
 	}
@@ -253,7 +237,7 @@ func TestArcDefersUnreadableDetailsAndFailsWhenNoneAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := arcByID(jobs)["pvbgk22pxc"]; ok {
+	if _, ok := jobsByID(jobs)["pvbgk22pxc"]; ok {
 		t.Error("an unreadable posting was yielded")
 	}
 
@@ -273,7 +257,7 @@ func TestArcDropsAClosedPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := arcByID(jobs)["pvbgk22pxc"]; ok {
+	if _, ok := jobsByID(jobs)["pvbgk22pxc"]; ok {
 		t.Error("a posting Arc marks closed was yielded")
 	}
 }
@@ -292,7 +276,7 @@ func TestArcGatedSkipsTheDetailOfACoveredEmployer(t *testing.T) {
 	if slices.Contains(f.detailCalls(), "pvbgk22pxc") {
 		t.Error("bought the detail of a covered employer's posting")
 	}
-	k, ok := arcByID(jobs)["pvbgk22pxc"]
+	k, ok := jobsByID(jobs)["pvbgk22pxc"]
 	if !ok || k.Description != "" {
 		t.Errorf("covered posting = %+v, want it yielded body-less", k)
 	}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -100,6 +102,11 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 	reader := worker.NewFullScanReader(store)
 	if !win.closedSince.IsZero() {
 		reader = worker.NewLiveScanReader(store, win.closedSince)
+	}
+	if win.titlesOnly {
+		if reader, err = newTitleReader(ctx, store, reader, win, int(concurrency)); err != nil {
+			return backfillRun{}, err
+		}
 	}
 	// Where the reader's own cursor was when it gave up; written by the reader goroutine alone
 	// and read after readerWG.Wait(). Zero means it reached the end. It is a CEILING on the
@@ -231,8 +238,8 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 		Scanned:    int(scannedN),
 		Updated:    int(updatedN),
 		SlugsMoved: int(slugsN),
-		MovedFrom:  moved.sorted(moved.from),
-		MovedTo:    moved.sorted(moved.to),
+		MovedFrom:  slices.Sorted(maps.Keys(moved.from)),
+		MovedTo:    slices.Sorted(maps.Keys(moved.to)),
 		Aliases:    moved.qualifiedAliases(),
 		ResumeID:   resumeID,
 	}, runErr

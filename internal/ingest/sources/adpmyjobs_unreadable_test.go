@@ -32,7 +32,7 @@ func TestADPMyJobsPartialDetailFailureKeepsListedIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		byID := byExternalID(jobs)
+		byID := jobsByID(jobs)
 		if byID["5001"].Description == "" || byID["5001"].Unreadable {
 			t.Fatalf("readable role lost: %+v", jobs)
 		}

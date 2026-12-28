@@ -101,10 +101,7 @@ func TestDiscoverCollapsesEmployersAndSkipsKnownOnes(t *testing.T) {
 		"https://x/jobs/view/c-3":                   ldPosting("999"),
 	}}
 
-	got, stats, err := discover(context.Background(), f.fetch, queries, map[string]bool{"capgemini": true})
-	if err != nil {
-		t.Fatalf("discover: %v", err)
-	}
+	got, stats := discover(context.Background(), f.fetch, queries, map[string]bool{"capgemini": true})
 	if len(got) != 1 {
 		t.Fatalf("got %d candidates (%+v), want 1", len(got), got)
 	}
@@ -132,10 +129,7 @@ func TestDiscoverOmitsACandidateWithNoWebsite(t *testing.T) {
 		"https://x/jobs/view/a-1":           ldPosting("4698693006"),
 		"https://linkedin.com/company/acme": `<html>no structured data</html>`,
 	}}
-	got, _, err := discover(context.Background(), f.fetch, queries, nil)
-	if err != nil {
-		t.Fatalf("discover: %v", err)
-	}
+	got, _ := discover(context.Background(), f.fetch, queries, nil)
 	if len(got) != 0 {
 		t.Errorf("got %+v, want none (nothing for resolve to follow)", got)
 	}
@@ -148,10 +142,7 @@ func TestDiscoverKeepsACandidateWhosePostingFetchFails(t *testing.T) {
 		searchURL(queries[0], 1):            cardMarkup("1", "Acme", "https://linkedin.com/company/acme", "https://x/jobs/view/a-1"),
 		"https://linkedin.com/company/acme": ldProfile("https://acme.com"),
 	}}
-	got, _, err := discover(context.Background(), f.fetch, queries, nil)
-	if err != nil {
-		t.Fatalf("discover: %v", err)
-	}
+	got, _ := discover(context.Background(), f.fetch, queries, nil)
 	if len(got) != 1 || got[0].ExternalID != "" {
 		t.Errorf("got %+v, want one candidate without an id", got)
 	}
@@ -167,10 +158,7 @@ func TestDiscoverCountsEmptyQueries(t *testing.T) {
 		searchURL(queries[0], 1): `<html>no cards</html>`,
 		searchURL(queries[1], 1): `<html>no cards either</html>`,
 	}}
-	_, stats, err := discover(context.Background(), f.fetch, queries, nil)
-	if err != nil {
-		t.Fatalf("discover: %v", err)
-	}
+	_, stats := discover(context.Background(), f.fetch, queries, nil)
 	if stats.emptyQueries != 2 || stats.totalQueries != 2 {
 		t.Errorf("stats = %+v, want every query counted empty", stats)
 	}

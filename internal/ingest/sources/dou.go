@@ -28,15 +28,10 @@ import (
 // states the employer, the title, the place and the salary; a stored one is refreshed by identity
 // and costs no page.
 type dou struct {
-	http           douHTTP
+	http           sitemapBoardHTTP
 	limiter        waiter
 	maxNewPerRun   int
 	deadlineMargin time.Duration
-}
-
-type douHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -60,7 +55,7 @@ const (
 )
 
 // NewDOU builds the adapter over the given client.
-func NewDOU(c douHTTP) Source {
+func NewDOU(c sitemapBoardHTTP) Source {
 	return dou{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(douRequestInterval), 1),
@@ -289,19 +284,19 @@ func douParsePage(root *xhtml.Node) (douPage, bool) {
 			return true
 		}
 		switch {
-		case n.Data == "div" && hasClass(n, "l-n") && company == nil:
+		case n.Data == "div" && HasClass(n, "l-n") && company == nil:
 			for a := n.FirstChild; a != nil && company == nil; a = a.NextSibling {
-				if a.Type == xhtml.ElementNode && a.Data == "a" && !hasClass(a, "all-v") {
+				if a.Type == xhtml.ElementNode && a.Data == "a" && !HasClass(a, "all-v") {
 					company = a
 				}
 			}
-		case n.Data == "h1" && hasClass(n, "g-h2") && title == nil:
+		case n.Data == "h1" && HasClass(n, "g-h2") && title == nil:
 			title = n
-		case n.Data == "span" && hasClass(n, "place") && place == nil:
+		case n.Data == "span" && HasClass(n, "place") && place == nil:
 			place = n
-		case n.Data == "span" && hasClass(n, "salary") && salary == nil:
+		case n.Data == "span" && HasClass(n, "salary") && salary == nil:
 			salary = n
-		case n.Data == "div" && hasClass(n, "vacancy-section") && body == nil:
+		case n.Data == "div" && HasClass(n, "vacancy-section") && body == nil:
 			body = n
 		}
 		return true

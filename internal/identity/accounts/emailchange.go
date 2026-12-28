@@ -3,7 +3,6 @@ package accounts
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"strings"
 )
@@ -62,15 +61,9 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, userID int64, code str
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	stored, consumeErr := s.consumeCodeTx(ctx, s.codes.WithTx(tx), userID, PurposeChangeEmail, code)
-	if consumeErr != nil {
-		if errors.Is(consumeErr, ErrInvalidCode) {
-			// Commit the failed attempt, as ConfirmVerification does.
-			if err := tx.Commit(ctx); err != nil {
-				return 0, fmt.Errorf("commit the failed attempt: %w", err)
-			}
-		}
-		return 0, consumeErr
+	stored, err := s.consumeCodeOrCommit(ctx, tx, userID, PurposeChangeEmail, code)
+	if err != nil {
+		return 0, err
 	}
 	if stored.Target == "" {
 		// A change code is always issued with its address; one without is not ours.

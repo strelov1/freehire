@@ -2,10 +2,7 @@ package sources
 
 import (
 	"context"
-	"strings"
 	"testing"
-
-	"golang.org/x/net/html"
 )
 
 func TestOptiusRefreshReadsDeadlineWithoutFetchingDetail(t *testing.T) {
@@ -15,7 +12,7 @@ func TestOptiusRefreshReadsDeadlineWithoutFetchingDetail(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]string{opProjektant: "2026-11-13", opKrka: "2026-10-31", opKariera: "2026-11-13", opAustria: "2026-11-25"} {
-		j := optiusByID(jobs)[id]
+		j := jobsByID(jobs)[id]
 		if j.ApplicationDeadline == nil || j.ApplicationDeadline.Format("2006-01-02") != want {
 			t.Errorf("%s deadline = %v, want %s from the listing", id, j.ApplicationDeadline, want)
 		}
@@ -37,10 +34,7 @@ func TestOptiusListingDeadlineFormats(t *testing.T) {
 		{"", ""},
 	} {
 		t.Run(tc.value, func(t *testing.T) {
-			root, err := html.Parse(strings.NewReader(`<li class="item" id="job1"><a class="hover-link" href="/iskalci/prosta-delovna-mesta/engineer-1-1/"></a><h3>Engineer</h3><div class="company-name">Acme</div><ul class="job-infos"><li><div class="left">Prijave do</div><div class="right"><span class="date">` + tc.value + `</span><span>Še 15 dni</span></div></li></ul></li>`))
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := parseHTML(t, `<li class="item" id="job1"><a class="hover-link" href="/iskalci/prosta-delovna-mesta/engineer-1-1/"></a><h3>Engineer</h3><div class="company-name">Acme</div><ul class="job-infos"><li><div class="left">Prijave do</div><div class="right"><span class="date">`+tc.value+`</span><span>Še 15 dni</span></div></li></ul></li>`)
 			cards := optiusCards(root)
 			if len(cards) != 1 {
 				t.Fatalf("cards = %v, want one", cards)

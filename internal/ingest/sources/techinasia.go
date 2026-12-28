@@ -24,14 +24,7 @@ import (
 // Every run reads the WHOLE index and fails unless the distinct postings read equal the index's own
 // exhaustive count, which is what earns fullCatalog. See the Tech in Asia traps in AGENTS.md.
 type techInAsia struct {
-	http techInAsiaHTTP
-}
-
-// techInAsiaHTTP is the transport the adapter needs: the search page and the app bundle as
-// text, and the Algolia query as a POST carrying its credential headers.
-type techInAsiaHTTP interface {
-	TextGetter
-	HeaderJSONPoster
+	http TextHeaderPoster
 }
 
 const (
@@ -76,7 +69,7 @@ var techInAsiaTechPositions = map[string]bool{
 }
 
 // NewTechInAsia builds the Tech in Asia adapter over the given HTTP client.
-func NewTechInAsia(c techInAsiaHTTP) Source { return techInAsia{http: c} }
+func NewTechInAsia(c TextHeaderPoster) Source { return techInAsia{http: c} }
 
 func (techInAsia) Provider() string { return "techinasia" }
 func (techInAsia) Boardless()       {}

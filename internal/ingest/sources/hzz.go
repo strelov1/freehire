@@ -25,18 +25,12 @@ import (
 // within a per-run budget; the rest are refreshed by identity. The IT category's feed is read only
 // to mark its vacancies technical.
 type hzz struct {
-	http           hzzGetter
+	// The feeds (ISO-8859-2, served as text/xml) and the print pages both need the session cookie
+	// the site sets on a first request, so the adapter runs over a cookie client (see the registry).
+	http           sitemapBoardHTTP
 	limiter        waiter
 	maxNewPerRun   int
 	deadlineMargin time.Duration
-}
-
-// hzzGetter is the transport the adapter needs: the feeds as XML (ISO-8859-2, served as
-// text/xml) and a print page as an HTML tree. Both need the session cookie the site sets on a
-// first request, so the adapter runs over a cookie client (see the registry).
-type hzzGetter interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -61,7 +55,7 @@ const (
 )
 
 // NewHZZ builds the adapter over the given client, which must keep cookies.
-func NewHZZ(c hzzGetter) Source {
+func NewHZZ(c sitemapBoardHTTP) Source {
 	return hzz{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(hzzRequestInterval), 1),
@@ -83,9 +77,6 @@ func (hzz) Aggregator() {}
 // reaches the vacancies of an employer that left the feeds entirely (3.6k of 10.7k open on
 // 2026-11-15, freehire#4412).
 func (hzz) FullCatalog() {}
-
-// One country's market (see nationalMarket).
-func (hzz) marketCountries(CompanyEntry) []string { return []string{"hr"} }
 
 // hzzPosting is one vacancy the feeds name.
 type hzzPosting struct {

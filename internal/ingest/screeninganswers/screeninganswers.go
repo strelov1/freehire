@@ -45,7 +45,7 @@ type Answers struct {
 // gate-keep. The salary currency is uppercased the same way.
 func (a *Answers) Sanitize() {
 	for i, c := range a.AuthorizedCountries {
-		if code := location.NormalizeCountry(c); code != "" {
+		if code := location.CountryCode(c); code != "" {
 			a.AuthorizedCountries[i] = code
 		}
 	}
@@ -61,7 +61,7 @@ func (a *Answers) Sanitize() {
 // already been normalized.
 func (a Answers) Validate() error {
 	for _, c := range a.AuthorizedCountries {
-		if location.NormalizeCountry(c) == "" {
+		if location.CountryCode(c) == "" {
 			return fmt.Errorf("authorized_countries: %q is not a recognized country code", c)
 		}
 	}

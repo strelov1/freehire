@@ -16,8 +16,8 @@ func TestAssistantSearchContextIsDurableAndOwnerScoped(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	owner := seedAssistantUser(t, pool, "shortlist-owner@example.test")
-	stranger := seedAssistantUser(t, pool, "shortlist-stranger@example.test")
+	owner := insertUser(t, pool, "shortlist-owner@example.test")
+	stranger := insertUser(t, pool, "shortlist-stranger@example.test")
 	id := uuid.New()
 	created, err := q.CreateAssistantSearchSession(ctx, CreateAssistantSearchSessionParams{ID: id, UserID: owner, SearchQuery: pgtype.Text{String: "salary_min=80000&skills=go", Valid: true}})
 	if err != nil {

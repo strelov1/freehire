@@ -31,31 +31,8 @@ const paylocityDetailHTML = `<html><body>
 </div>
 </body></html>`
 
-func TestPaylocityProvider(t *testing.T) {
-	if got := NewPaylocity(nil).Provider(); got != "paylocity" {
-		t.Errorf("Provider() = %q, want %q", got, "paylocity")
-	}
-}
-
-// Paylocity earns fullBoardListing because Fetch's listing GET is a single request whose
-// window.pageData embeds the company's whole Jobs array (no pagination), so a listing
-// failure aborts the whole Fetch. Per-job detail fetches are best-effort (only downgrade the
-// description, never drop the posting).
-func TestPaylocityMarkers(t *testing.T) {
-	s := NewPaylocity(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("paylocity should implement the fullBoardListing marker")
-	}
-}
-
-func TestPaylocityRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["paylocity"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include paylocity")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestPaylocityMarkers' fullBoardListing claim rests on. An unrouted
+// success — the property the fullBoardListing marker rests on. An unrouted
 // fake (no /Recruiting/Jobs/All/ route) fails exactly as a real listing error would.
 func TestPaylocityFetchPropagatesAListingError(t *testing.T) {
 	fake := &routedHTTP{}
@@ -79,10 +56,7 @@ func TestPaylocityFetch(t *testing.T) {
 	}
 
 	// fetchDetails fans out concurrently, so index is not stable — key by ExternalID.
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	tech, ok := byID["4026535"]
 	if !ok {
@@ -177,10 +151,7 @@ func TestPaylocityCountryFromJobLocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	for _, id := range []string{"4594212", "4417556"} {
 		j, ok := byID[id]
 		if !ok {
@@ -239,10 +210,7 @@ func TestPaylocityWorkMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	cases := []struct {
 		id         string

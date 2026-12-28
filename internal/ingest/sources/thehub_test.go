@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,41 +23,6 @@ const thehubIndexXML = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemap><loc>https://thehub.io/sitemap-jobs.xml</loc></sitemap>
 </sitemapindex>`
 
-func thehubJobsXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
-func TestTheHubProvider(t *testing.T) {
-	if got := NewTheHub(nil).Provider(); got != "thehub" {
-		t.Errorf("Provider() = %q, want thehub", got)
-	}
-}
-
-func TestTheHubIsBoardlessAggregator(t *testing.T) {
-	s := NewTheHub(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("thehub should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("thehub should implement the aggregator marker")
-	}
-}
-
-func TestTheHubRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["thehub"]; !ok {
-		t.Error("All() should register provider thehub")
-	}
-	if !slices.Contains(FilterableProviders(), "thehub") {
-		t.Error("FilterableProviders() should include thehub")
-	}
-}
-
 func TestTheHubJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://thehub.io/jobs/6a2c0896f67c01342d0fb744": "6a2c0896f67c01342d0fb744",
@@ -75,7 +39,7 @@ func TestTheHubFetchResolvesJobSitemapThenMaps(t *testing.T) {
 	job := "https://thehub.io/jobs/6a2c0896f67c01342d0fb744"
 	fake := (&routedHTTP{}).
 		route("/jobs/6a2c0896f67c01342d0fb744", thehubDetailHTML).
-		route("/sitemap-jobs.xml", thehubJobsXML(job, "https://thehub.io/startups/acme")).
+		route("/sitemap-jobs.xml", urlsetXML(job, "https://thehub.io/startups/acme")).
 		route("/sitemap.xml", thehubIndexXML)
 
 	jobs, err := NewTheHub(fake).Fetch(context.Background(), CompanyEntry{})

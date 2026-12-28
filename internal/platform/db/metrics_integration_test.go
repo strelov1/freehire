@@ -18,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // queueJob inserts a job and returns its id, so an outbox row has something to point at.
@@ -333,6 +335,34 @@ func TestNewestOpenJobCreatedAtReportsNoRowsForAnEmptyCatalogue(t *testing.T) {
 	}
 }
 
+// A reconstructed day is stamped when the history was filled in, so counting one would show a
+// site whose figures were never measured as freshly measured.
+func TestCatalogueFiguresMeasuredAtCountsMeasuredDaysOnly(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO catalog_size_daily (day, open_jobs, reconstructed) VALUES (current_date - 5, 10, true)`); err != nil {
+		t.Fatalf("insert the reconstructed day: %v", err)
+	}
+	if got, err := q.CatalogueFiguresMeasuredAt(ctx); err != nil || got.Valid {
+		t.Fatalf("with no measured day = %v, %v, want NULL", got, err)
+	}
+
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO catalog_size_daily (day, open_jobs, reconstructed, computed_at)
+		 VALUES (current_date - 3, 10, false, now() - interval '3 days'),
+		        (current_date - 4, 10, false, now() - interval '4 days')`); err != nil {
+		t.Fatalf("insert the measured days: %v", err)
+	}
+	got, err := q.CatalogueFiguresMeasuredAt(ctx)
+	if err != nil {
+		t.Fatalf("CatalogueFiguresMeasuredAt: %v", err)
+	}
+	assertRoughlyAgo(t, got, 72*time.Hour)
+}
+
 // EmploymentBoilerplateCandidates must hand cmd/queue-metrics every stored type
 // jobfacts can call boilerplate — internship included, or the German-boilerplate
 // gauge would read zero forever while its collection test passes on hand-built
@@ -387,11 +417,7 @@ func assertRoughlyAgo(t *testing.T, ts pgtype.Timestamptz, want time.Duration) {
 // AGGREGATE makes of each state, not how a row reaches it.
 func queueAutoApplyEntry(t *testing.T, pool *pgxpool.Pool, externalID string, set string) {
 	t.Helper()
-	var userID int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, externalID+"@example.test").Scan(&userID); err != nil {
-		t.Fatalf("insert user for %s: %v", externalID, err)
-	}
+	userID := testdb.User(t, pool, externalID+"@example.test")
 	jobID := queueJob(t, pool, externalID)
 	if _, err := pool.Exec(context.Background(),
 		`INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2)`, userID, jobID); err != nil {

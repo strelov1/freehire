@@ -16,6 +16,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/engage/bookinglink"
@@ -50,9 +51,7 @@ func TestBookingLinkContractFlow(t *testing.T) {
 
 	seed := func(email string) (user, app int64) {
 		t.Helper()
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&user); err != nil {
-			t.Fatal(err)
-		}
+		user = testdb.VerifiedUser(t, pool, email)
 		if err := pool.QueryRow(ctx,
 			`INSERT INTO applications (user_id, company_slug, role_title, applied_at) VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`,
 			user).Scan(&app); err != nil {

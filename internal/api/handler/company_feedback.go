@@ -54,11 +54,7 @@ func (h *companyFeedbackHandlers) register(api fiber.Router, mw middleware, cont
 
 func toCompanyFeedbackSummary(s companyfeedback.Summary) apigen.CompanyFeedbackSummary {
 	out := apigen.CompanyFeedbackSummary{FeedbackCount: int64(s.Count)}
-	if s.RatingAvg != nil {
-		out.FeedbackRatingAvg = apigen.NewNilFloat32(*s.RatingAvg)
-	} else {
-		out.FeedbackRatingAvg.SetToNull()
-	}
+	out.FeedbackRatingAvg = nilFloat32Ptr(s.RatingAvg)
 	return out
 }
 

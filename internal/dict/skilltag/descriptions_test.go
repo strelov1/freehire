@@ -2,33 +2,8 @@ package skilltag
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
-
-// The assertion tracks a scenario in the change's spec, not the prose's wording for its
-// own sake: rewording this sentence is allowed, dropping what it says dbt IS is not.
-func TestDescriptionResolvesACuratedSkill(t *testing.T) {
-	got := Description("dbt")
-	if got == "" {
-		t.Fatal(`Description("dbt") is empty`)
-	}
-	if !strings.Contains(got, "SQL") {
-		t.Errorf(`Description("dbt") = %q, want it to name SQL`, got)
-	}
-}
-
-// A skill no wave has reached yet, and a slug that is not a skill at all, answer the
-// same way: nothing. Every surface renders a described skill differently from an
-// undescribed one, so the distinction has to be an empty string rather than a
-// placeholder that could reach a reader.
-func TestDescriptionIsEmptyForAnUndescribedSlug(t *testing.T) {
-	for _, slug := range []string{"some-new-thing", ""} {
-		if got := Description(slug); got != "" {
-			t.Errorf("Description(%q) = %q, want empty", slug, got)
-		}
-	}
-}
 
 // The mirror of TestDisplayNamesHaveNoOrphans: a description for a canonical the
 // dictionary no longer emits is dead weight that still reads as curated, and nothing
@@ -108,7 +83,7 @@ func TestEveryCanonicalIsDescribed(t *testing.T) {
 // able to edit the shipped dictionary for every other caller in the process.
 func TestDescriptionsReturnsACopy(t *testing.T) {
 	Descriptions()["dbt"] = "mutated"
-	if Description("dbt") == "mutated" {
+	if descriptions["dbt"] == "mutated" {
 		t.Error("Descriptions() handed out the live map")
 	}
 }

@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/mentorship"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -29,12 +31,7 @@ func TestMentorshipContractFlow(t *testing.T) {
 	ctx := context.Background()
 
 	seedUser := func(email string) int64 {
-		var id int64
-		if err := pool.QueryRow(ctx,
-			`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email,
-		).Scan(&id); err != nil {
-			t.Fatalf("seed user %s: %v", email, err)
-		}
+		id := testdb.VerifiedUser(t, pool, email)
 		return id
 	}
 	mentorID := seedUser("mentor-contract@example.test")
@@ -46,7 +43,7 @@ func TestMentorshipContractFlow(t *testing.T) {
 	}
 
 	h := newMentorshipHandlers(mentorship.New(
-		mentorship.NewQueriesRepository(db.New(pool), pool),
+		mentorship.NewQueriesRepository(db.New(pool)),
 		mentorship.Config{},
 	), nil)
 	iss := auth.NewIssuer("test-secret", time.Hour)

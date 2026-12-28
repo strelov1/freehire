@@ -104,14 +104,15 @@ func (s *Service) overviewFor(ctx context.Context, customer string) (Overview, e
 	return out, nil
 }
 
-// priceOf reads what this subscription actually charges, including a price we no longer
-// sell. It errors rather than returning zeroes when no price resolves, since zero renders as
-// "free". The tier list only sets the order tried: during an upgrade one subscription can
-// carry an item from each tier, and the amount must match the tier shown.
+// priceOf reads what this subscription actually charges, in the currency it is billed in and
+// including a price we no longer sell. It errors rather than returning zeroes when no price
+// resolves, since zero renders as "free". The tier list only sets the order tried: during an
+// upgrade one subscription can carry an item from each tier, and the amount must match the
+// tier shown.
 func (s *Service) priceOf(ctx context.Context, sub subscription, tierPrices []string) (int64, string, string, error) {
 	var lastErr error
 	for _, id := range tierFirst(sub.PriceIDs, tierPrices) {
-		p, err := s.client.price(ctx, id)
+		p, err := s.client.priceIn(ctx, id, sub.Currency)
 		if err == nil {
 			return p.AmountCents, p.Currency, p.Interval, nil
 		}
@@ -121,6 +122,57 @@ func (s *Service) priceOf(ctx context.Context, sub subscription, tierPrices []st
 		lastErr = errors.New("billing: subscription carries no price we could read")
 	}
 	return 0, "", "", lastErr
+}
+
+// HeldPrice is one plan an account pays for by card.
+type HeldPrice struct {
+	PublicPrice
+	// CancelledAt is when the customer cancelled it, zero while it renews. A cancelled plan is
+	// held until the period paid for ends, so without this it looks like one still charged.
+	CancelledAt time.Time
+}
+
+// HeldPrices is what this account pays by card now, one entry per plan it holds in either
+// product, tagged with the plan. PublicPrices cannot answer that: whoever bought at a price since
+// replaced goes on paying it, and it is on no public list.
+//
+// Like SubscriptionOverview it returns ErrNoSubscription for an account that never transacted.
+func (s *Service) HeldPrices(ctx context.Context, userID int64) ([]HeldPrice, error) {
+	if !s.cfg.Enabled() {
+		return nil, ErrDisabled
+	}
+	customer, err := s.stripe().customerOf(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.heldPricesOf(ctx, customer)
+}
+
+// heldPricesOf is HeldPrices once the customer is known, split out so it can be tested without a
+// database. All or nothing: a list missing one price would disown a charge the account does owe.
+func (s *Service) heldPricesOf(ctx context.Context, customer string) ([]HeldPrice, error) {
+	sub, err := s.client.subscriberState(ctx, customer)
+	if err != nil {
+		return nil, err
+	}
+	var out []HeldPrice
+	for _, held := range sub.Subscriptions {
+		if !entitlingStatuses[held.Status] {
+			continue
+		}
+		for _, id := range held.PriceIDs {
+			if !s.cfg.Sells(id) {
+				continue
+			}
+			p, err := s.client.priceIn(ctx, id, held.Currency)
+			if err != nil {
+				return nil, err
+			}
+			p.Tier = s.cfg.listOf(id).tier
+			out = append(out, HeldPrice{PublicPrice: p, CancelledAt: held.CancelledAt})
+		}
+	}
+	return out, nil
 }
 
 // invoices lists this customer's charges, newest first. A failure returns an empty list so

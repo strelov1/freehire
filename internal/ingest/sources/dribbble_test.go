@@ -77,10 +77,7 @@ func TestDribbbleFetch(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	onsite := byID["183719"]
 	if onsite.Title != "Graphic Designer" || onsite.Company != "KAP STRATEGIES" {
 		t.Errorf("onsite = %+v", onsite)

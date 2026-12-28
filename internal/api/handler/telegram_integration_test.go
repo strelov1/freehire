@@ -20,6 +20,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/telegramnotify"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -30,10 +31,7 @@ func TestTelegramLinkAndWebhook(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('tg@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "tg@example.test")
 
 	// Stub Bot API so the webhook's confirmation reply makes no real network call.
 	var replies int
@@ -171,10 +169,7 @@ func TestTelegramLinkAndWebhook(t *testing.T) {
 
 func TestTelegramDisabledWhenUnconfigured(t *testing.T) {
 	pool := startPostgres(t)
-	var userID int64
-	if err := pool.QueryRow(context.Background(), `INSERT INTO users (email) VALUES ('off@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "off@example.test")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookie, _ := iss.Issue(userID, testTokenVersion)
 	// No telegram* fields set → feature disabled.

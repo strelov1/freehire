@@ -97,15 +97,13 @@ metadata is attribution only; it never grants application permissions.
 
 ## Every `/api/v1/me/*` route refuses an anonymous caller (`signed_in_door.go`)
 
-- **This is load-bearing outside the repo.** Cloudflare challenges the hosting/VPN networks the enumeration fleet rents, and a CLI cannot solve a challenge; the edge rule exempts `/api/v1/me/*` precisely because nothing there answers without a credential, so the exemption hands the fleet nothing. A public read added under `/me/` would quietly reopen it to the fleet.
-- The same edge rule also exempts paths starting `/api/v1/mcp` (that is `/api/v1/mcp`; the OJCP server at `/api/v1/ojcp/mcp` is still challenged) and `/.well-known/oauth-*`, since 2026-11-09: an MCP client cannot solve a challenge either, and a VPN user's connector failed with "Couldn't reach". Since 2026-11-13 `/api/v1/mcp` answers an anonymous caller 401, so the exemption no longer opens any catalogue read to the fleet.
-- `/api/v1/me/api/<rest>` is the signed-in door: it checks `RequireAuthOrKey` and serves the request as `/api/v1/<rest>`, which is how a signed-in CLI on a VPN reaches the public reads. The CLI uses it only after the edge has answered a challenge (`cf-mitigated: challenge`). The target route keeps every gate of its own. It rewrites the path and lets routing continue rather than calling `RestartRouting`, which would replay the app-wide middleware and count and log every request twice; so it must stay mounted before every `/api/v1` route.
+Moved to [AGENT-REFERENCE-EDGE.md](AGENT-REFERENCE-EDGE.md#every-apiv1me-route-refuses-an-anonymous-caller-signed_in_doorgo).
 
 ## Account Deletion (`me_delete.go`)
 
 - `DELETE /api/v1/me` erases the caller's account permanently — no soft-delete, no grace period, no restore. Cookie-only (`RequireAuth`), never `keyAuth`: a leaked API key must not destroy the account that issued it.
 - The body confirms the caller's **own** email (case-insensitive, matching the login lookup); a mismatch is 400 and erases nothing. Success is 204 plus an expired session cookie.
-- The orchestration lives in `internal/identity/accountdelete`, not here: object keys are collected, the Gmail grant revoked (best-effort, shared with `GmailDisconnect` via `revokeGmailGrant`), objects deleted, and only then the row — so a storage failure leaves the account whole. That case surfaces as **503**, meaning "nothing was deleted, retry", and is the one status worth knowing: `ErrStorageUnavailable` must not fall through to a 500.
+- The orchestration lives in `internal/identity/accountdelete`, not here: object keys are collected, the web subscriptions ended, the Apple grants released, objects deleted, the Gmail grant revoked (best-effort, shared with `GmailDisconnect` via `revokeGmailGrant`), and only then the row — so a storage or payment provider failure leaves the account whole. Both surface as **503**, meaning "nothing was deleted, retry", and that is the one status worth knowing: neither `ErrStorageUnavailable` nor `ErrBillingUnavailable` may fall through to a 500.
 
 ## User Job Handlers (`user_jobs.go`)
 
@@ -198,7 +196,12 @@ Moved to [AGENT-REFERENCE-ASSISTANT.md](AGENT-REFERENCE-ASSISTANT.md#assistant-a
   the CV's categories and skills into the profile (`userprofile.MergeResume`, creating one
   when there is none), reporting what it added as `profile`. Every web upload goes through
   it, so a CV uploaded anywhere (direct apply, referral, AI search, a /roast carry-over)
-  fills the profile.
+  fills the profile. The categories and grade come from the first lines of the CV only; when
+  they name no role, the background parse does it from the latest job title that names one,
+  with the level the latest title states (`fillProfileFromTitles`), seconds after the
+  response and only on a profile that still states no role. It runs before the parse is
+  stored: `parse_status` turns `ok` with that write, and the profile page re-reads the
+  profile then.
 
 ## Application forms (`apply_form.go`)
 

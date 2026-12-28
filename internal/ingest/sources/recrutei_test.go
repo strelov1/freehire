@@ -39,38 +39,6 @@ func recruteiDetailHTML(title, description, datePosted string) string {
 		`</script></head><body></body></html>`
 }
 
-func TestRecruteiProvider(t *testing.T) {
-	if got := NewRecrutei(nil).Provider(); got != "recrutei" {
-		t.Errorf("Provider() = %q, want %q", got, "recrutei")
-	}
-}
-
-// Recrutei earns fullBoardListing because one POST is a proven-complete listing (verified
-// against a declared total), so a listing failure or a completeness-check mismatch aborts
-// the whole Fetch rather than returning a partial board.
-func TestRecruteiMarkers(t *testing.T) {
-	s := NewRecrutei(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("recrutei should implement the fullBoardListing marker")
-	}
-}
-
-func TestRecruteiRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["recrutei"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include recrutei")
-	}
-}
-
-func TestRecruteiRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["recrutei"]
-	if !ok {
-		t.Fatal("All() missing provider recrutei")
-	}
-	if s.Provider() != "recrutei" {
-		t.Errorf("All()[recrutei].Provider() = %q", s.Provider())
-	}
-}
-
 func TestRecruteiFetchListsAndHydrates(t *testing.T) {
 	board := "digisystem"
 	item1 := recruteiItemJSON(108736, "Analista de Suporte N2 Jr", "CLT", "Digisystem",

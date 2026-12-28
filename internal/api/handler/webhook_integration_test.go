@@ -20,6 +20,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -29,11 +30,7 @@ func TestWebhookEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('webhook@example.test', true) RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "webhook@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookie, _ := iss.Issue(userID, testTokenVersion)
@@ -197,11 +194,7 @@ func TestRecordWebhookDeliverySuccessStampsLastSuccessAt(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('webhook-success@example.test', true) RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "webhook-success@example.test")
 	queries := db.New(pool)
 	if _, err := queries.UpsertWebhookConfig(ctx, db.UpsertWebhookConfigParams{
 		UserID: userID, URL: "https://example.test/hook", Secret: "whsec_test",
@@ -237,11 +230,7 @@ func TestWebhookTestEndpoint(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('webhook-test@example.test', true) RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "webhook-test@example.test")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookie, _ := iss.Issue(userID, testTokenVersion)
 	queries := db.New(pool)
@@ -303,11 +292,7 @@ func TestWebhookTestEndpoint(t *testing.T) {
 func TestCreateOrUpdateWebhook_RejectsURLWhoseProbeFails(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('webhook-refused@example.test', true) RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "webhook-refused@example.test")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookie, _ := iss.Issue(userID, testTokenVersion)
 	queries := db.New(pool)

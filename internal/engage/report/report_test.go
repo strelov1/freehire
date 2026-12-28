@@ -77,15 +77,21 @@ func (f *fakeRepo) MarkDismissed(_ context.Context, id, reviewedBy int64, review
 	return f.dismissRet, f.dismissErr
 }
 
-// fakeCloser stands in for the job-lifecycle soft-close: it records the close call.
+// fakeCloser stands in for taking a job down: it records the call and whether it was for good.
 type fakeCloser struct {
-	jobID  int64
-	called bool
-	err    error
+	jobID   int64
+	called  bool
+	removed bool
+	err     error
 }
 
 func (c *fakeCloser) Close(_ context.Context, jobID int64) error {
 	c.jobID, c.called = jobID, true
+	return c.err
+}
+
+func (c *fakeCloser) Remove(_ context.Context, jobID int64) error {
+	c.jobID, c.called, c.removed = jobID, true, true
 	return c.err
 }
 
@@ -198,6 +204,32 @@ func TestResolve_ClosesJobWhenAsked(t *testing.T) {
 	}
 	if !repo.resolveCalled || repo.resolved.ID != 5 || repo.resolved.ReviewedBy != 3 {
 		t.Errorf("resolve params = %+v, want id=5 reviewer=3", repo.resolved)
+	}
+}
+
+// A closed page still links to the source, so a scam is removed instead. The moderator says which
+// it is: the report's reason is only the reporter's guess.
+func TestResolve_RemovesAJobForGoodOnlyWhenAsked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		in          report.ResolveInput
+		wantRemoved bool
+	}{
+		"close":              {report.ResolveInput{CloseJob: true}, false},
+		"remove":             {report.ResolveInput{RemoveJob: true}, true},
+		"remove beats close": {report.ResolveInput{CloseJob: true, RemoveJob: true}, true},
+	} {
+		repo := &fakeRepo{getRet: report.ReportDetail{Report: report.Report{ID: 5, JobID: 42, Status: "pending", Reason: "fraud"}, JobSlug: "job-1234"}}
+		closer, notifier := &fakeCloser{}, &fakeNotifier{}
+		tc.in.NotifyReporter = true
+		if _, err := report.New(repo, closer).WithNotifier(notifier).Resolve(context.Background(), 3, 5, tc.in); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !closer.called || closer.jobID != 42 || closer.removed != tc.wantRemoved {
+			t.Errorf("%s: closer = %+v, want job 42 taken down, for good: %v", name, closer, tc.wantRemoved)
+		}
+		if linked := notifier.got.JobSlug != ""; linked == tc.wantRemoved || !notifier.got.JobClosed {
+			t.Errorf("%s: notice = %+v, want it closed and linked only while the page is there", name, notifier.got)
+		}
 	}
 }
 

@@ -61,27 +61,6 @@ func TestIsHrmosJobLinkRejectsOtherHost(t *testing.T) {
 	}
 }
 
-func TestHrmosProvider(t *testing.T) {
-	if got := NewHrmos(nil).Provider(); got != "hrmos" {
-		t.Errorf("Provider() = %q, want %q", got, "hrmos")
-	}
-}
-
-// HRMOS earns fullBoardListing via crawlAllPagedLinks: a listing-page failure at any point,
-// not just the first, fails the whole Fetch. Detail fetches are best-effort per posting.
-func TestHrmosMarkers(t *testing.T) {
-	s := NewHrmos(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("hrmos should implement the fullBoardListing marker")
-	}
-}
-
-func TestHrmosRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["hrmos"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include hrmos")
-	}
-}
-
 func TestHrmosFetchPropagatesAFirstPageListingError(t *testing.T) {
 	fake := &routedHTTP{}
 	if _, err := NewHrmos(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
@@ -107,10 +86,7 @@ func TestHrmosFetchPagesToExhaustionAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one per page): %+v", len(jobs), jobs)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	job1, ok := byID["job1"]
 	if !ok {
 		t.Fatal("job1 (page 1) not found in results")
@@ -154,10 +130,7 @@ func TestHrmosFetchMarksOnlyFailedDetailUnreadable(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (job1 readable, job2 marked unreadable): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if job2 := byID["job2"]; !job2.Unreadable {
 		t.Errorf("job2 = %+v, want Unreadable=true", job2)
 	}

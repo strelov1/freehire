@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobCard, MyJob } from '#lib/types.js';
-import { isSaved } from '#lib/savedJobs.svelte.js';
+import { savedJobs } from '#lib/savedJobs.svelte.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import SavedJobs from './SavedJobs.svelte';
 
@@ -111,6 +111,6 @@ describe('SavedJobs removal', () => {
     resetUserStores();
     response.resolve({ items: [first], hasMore: false });
     await response.promise;
-    expect(isSaved('job-1')).toBe(false);
+    expect(savedJobs.has('job-1')).toBe(false);
   });
 });

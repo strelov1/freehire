@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -28,7 +29,13 @@ func TestRotatedFiles(t *testing.T) {
 
 	write("access.log", "LIVE")
 	write("access.log.1", "ONE")
-	writeGz("access.log.2.gz", "TWO")
+	// Being compressed right now: the .gz is not whole yet.
+	write("access.log.2", "TWO")
+	write("access.log.2.gz", "half a gzip")
+	writeGz("access.log.3.gz", "THREE")
+	writeGz("access.log.10.gz", "TEN")
+	// A copy kept by hand: it may hold a day applied under its own number.
+	writeGz("access.log.20261105-kept.gz", "KEPT")
 	write("error.log", "unrelated")
 
 	files, err := RotatedFiles(dir, "access.log")
@@ -36,31 +43,22 @@ func TestRotatedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := map[string]string{}
+	var got []string
 	for _, f := range files {
 		rc, err := f.Open()
 		if err != nil {
 			t.Fatalf("Open(%s): %v", f.Path, err)
 		}
-		b, _ := io.ReadAll(rc)
+		b, err := io.ReadAll(rc)
+		if err != nil {
+			t.Fatalf("read %s: %v", f.Path, err)
+		}
 		rc.Close()
-		got[filepath.Base(f.Path)] = string(b)
+		got = append(got, filepath.Base(f.Path)+"="+string(b))
 	}
-
-	if len(got) != 2 {
-		t.Fatalf("got %d rotated files (%v), want 2", len(got), got)
-	}
-	if got["access.log.1"] != "ONE" {
-		t.Errorf("access.log.1 = %q, want ONE", got["access.log.1"])
-	}
-	if got["access.log.2.gz"] != "TWO" {
-		t.Errorf("access.log.2.gz = %q (gzip not decompressed?), want TWO", got["access.log.2.gz"])
-	}
-	if _, ok := got["access.log"]; ok {
-		t.Errorf("live access.log must be skipped")
-	}
-	if _, ok := got["error.log"]; ok {
-		t.Errorf("unrelated error.log must be skipped")
+	want := []string{"access.log.1=ONE", "access.log.2=TWO", "access.log.3.gz=THREE", "access.log.10.gz=TEN"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v: newest first, each file once, no live file or kept copy", got, want)
 	}
 }
 

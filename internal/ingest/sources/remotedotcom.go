@@ -135,13 +135,7 @@ func (s remotedotcom) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) 
 	if err != nil {
 		return nil, err
 	}
-	jobs := make([]Job, 0, len(postings))
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, remotedotcomPosting.toJob), nil
 }
 
 // FetchNew is the hydrating crawl: it lists the whole board, but fetches a posting page only
@@ -386,7 +380,7 @@ func (p remotedotcomPosting) applySalary(job *Job) {
 	if c == nil || c.Currency.Code == "" {
 		return
 	}
-	period := remotedotcomSalaryPeriod(c.Frequency)
+	period := jobboardlySalaryPeriod(c.Frequency)
 	if period == "" {
 		return
 	}
@@ -407,24 +401,6 @@ func remotedotcomWorkMode(t string) string {
 		return "hybrid"
 	case "on_site":
 		return "onsite"
-	default:
-		return ""
-	}
-}
-
-// remotedotcomSalaryPeriod maps remote.com's compensation frequency onto
-// vocab.SalaryPeriodValues. Anything the vocabulary cannot express (a weekly rate) yields ""
-// and drops the whole salary rather than filing an amount under a wrong period.
-func remotedotcomSalaryPeriod(frequency string) string {
-	switch frequency {
-	case "yearly":
-		return "year"
-	case "monthly":
-		return "month"
-	case "daily":
-		return "day"
-	case "hourly":
-		return "hour"
 	default:
 		return ""
 	}

@@ -82,15 +82,6 @@ var displayNames = map[string]string{
 	"wholesale":               "Wholesale",
 }
 
-// Label returns the display text for a canonical slug. An unknown slug returns
-// itself, so a value stored before a dictionary edit still renders.
-func Label(canonical string) string {
-	if name, ok := displayNames[canonical]; ok {
-		return name
-	}
-	return canonical
-}
-
 // Labels returns a copy of the canonical-to-display-text map, which
 // cmd/gen-contracts emits for the SPA (mirroring skilltag.Labels). The copy keeps
 // callers from mutating the package's table.

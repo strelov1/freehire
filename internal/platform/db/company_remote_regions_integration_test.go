@@ -29,12 +29,6 @@ func insertJobWithMode(t *testing.T, pool *pgxpool.Pool, externalID, companySlug
 	}
 }
 
-func sortedCopy(s []string) []string {
-	out := slices.Clone(s)
-	slices.Sort(out)
-	return out
-}
-
 func TestRefreshCompanyFacetsDerivesRemoteRegions(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
@@ -62,10 +56,10 @@ func TestRefreshCompanyFacetsDerivesRemoteRegions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get globex: %v", err)
 	}
-	if got := sortedCopy(globex.RemoteRegions); !slices.Equal(got, []string{"apac", "eu"}) {
+	if got := slices.Sorted(slices.Values(globex.RemoteRegions)); !slices.Equal(got, []string{"apac", "eu"}) {
 		t.Errorf("globex remote_regions = %v, want [apac eu] (remote jobs only)", got)
 	}
-	if got := sortedCopy(globex.Regions); !slices.Equal(got, []string{"apac", "eu", "north_america"}) {
+	if got := slices.Sorted(slices.Values(globex.Regions)); !slices.Equal(got, []string{"apac", "eu", "north_america"}) {
 		t.Errorf("globex regions = %v, want [apac eu north_america] (all open jobs)", got)
 	}
 

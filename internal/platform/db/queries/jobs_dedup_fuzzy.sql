@@ -4,22 +4,27 @@
 --
 -- RoleClusterCountsAll exists beside this and is not a substitute: it aggregates the
 -- whole catalogue, which is right for a reindex building its lookup once and ruinous
--- for a request. Filtering on role_fingerprint alone would not do either, since
--- jobs_company_role_fingerprint_closed_idx leads with company_slug; leading with the company
--- set keeps the index usable.
+-- for a request.
 --
--- The two sets are matched as a cross product here and narrowed to the exact pairs by
--- the caller. A pair-wise join would need a two-argument unnest the query analyzer
--- cannot type, and the surplus is bounded: a page holds few distinct companies, and a
--- fingerprint belonging to another of them simply has no rows.
-SELECT j.company_slug,
-       j.role_fingerprint,
-       COUNT(*)::bigint AS repost_count,
-       COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
-FROM jobs j
-WHERE j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
-  AND j.role_fingerprint = ANY(sqlc.arg(role_fingerprints)::text[])
-GROUP BY j.company_slug, j.role_fingerprint;
+-- The two arrays are one set of pairs, zipped by position, and each pair is one probe of
+-- jobs_company_role_fingerprint_closed_idx. Matched as two independent sets instead, they are a
+-- cross product: a search wave of 40,000 pairs read every index entry of each of its companies,
+-- 9 minutes of the wave (2026-12-24). A pair with no rows returns none.
+SELECT p.company_slug::text AS company_slug,
+       p.role_fingerprint::text AS role_fingerprint,
+       c.repost_count,
+       c.mass_count
+FROM (
+    SELECT unnest(sqlc.arg(company_slugs)::text[]) AS company_slug,
+           unnest(sqlc.arg(role_fingerprints)::text[]) AS role_fingerprint
+) p
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::bigint AS repost_count,
+           COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
+    FROM jobs j
+    WHERE j.company_slug = p.company_slug AND j.role_fingerprint = p.role_fingerprint
+) c
+WHERE c.repost_count > 0;
 
 -- name: CompaniesWithFuzzyDedupCandidates :many
 -- Company slugs worth running the fuzzy-description pass over: a company that still has more

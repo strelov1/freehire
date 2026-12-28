@@ -2,15 +2,12 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/html"
@@ -39,7 +36,7 @@ import (
 // "Security Clearance:" line, which the clearance dictionary (internal/dict/location) reads into
 // requires_clearance and clearance_levels the same way it reads an employer's own label.
 type clearedjobs struct {
-	http clearedjobsHTTP
+	http sitemapBoardHTTP
 	// limiter paces every request of a run, sitemap, listing and posting page alike.
 	limiter waiter
 	// freshPerRun and backlogPerRun bound one run's posting pages; see clearedjobsFreshPerRun.
@@ -52,11 +49,6 @@ type clearedjobs struct {
 	// retryBackoff is the first pause before a refused request is asked again; it doubles.
 	retryBackoff time.Duration
 	now          func() time.Time
-}
-
-type clearedjobsHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -104,7 +96,7 @@ const (
 )
 
 // NewClearedJobs builds the adapter over the given client.
-func NewClearedJobs(c clearedjobsHTTP) Source {
+func NewClearedJobs(c sitemapBoardHTTP) Source {
 	return clearedjobs{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(clearedjobsRequestInterval), 1),
@@ -163,42 +155,12 @@ func (s clearedjobs) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ext
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []clearedjobsPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, clearedjobsDetailWorkers, func(p clearedjobsPosting) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("clearedjobs: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone (410); postings left for want of time are not failures.
-	if int64(len(picked)) > outOfTime.Load() && answered.Load() == 0 {
-		return nil, fmt.Errorf("clearedjobs: requested %d posting pages and none answered", int64(len(picked))-outOfTime.Load())
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("clearedjobs: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("clearedjobs: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "clearedjobs", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: clearedjobsDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p clearedjobsPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p clearedjobsPosting) any { return p.id },
+		s.detail)
 }
 
 // list returns every posting the sitemap and the newest-postings page name, newest (highest id)
@@ -266,17 +228,12 @@ func (s clearedjobs) list(ctx context.Context) ([]clearedjobsPosting, error) {
 // retry paces and runs call, asking again after a refusal (403/429) or a server failure, which
 // the Scrapling client does not retry itself.
 func (s clearedjobs) retry(ctx context.Context, call func() error) error {
-	return retryWhile(ctx, clearedjobsRetries, s.retryBackoff, clearedjobsRefused, func() error {
+	return retryWhile(ctx, clearedjobsRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
 		return call()
 	})
-}
-
-func clearedjobsRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // clearedjobsLD is the part of the posting page's schema.org JobPosting the adapter reads.
@@ -353,27 +310,11 @@ func clearedjobsJob(ld clearedjobsLD, p clearedjobsPosting) (Job, bool) {
 			strings.TrimSpace(addr.Region),
 			strings.TrimSpace(addr.Country),
 		),
-		EmploymentType: clearedjobsEmploymentType(ld.EmploymentType),
+		EmploymentType: schemaEmploymentType(ld.EmploymentType),
 		PostedAt:       NotFuture(parseRFC3339(strings.TrimSpace(ld.DatePosted))),
 	}
 	if code := location.NormalizeCountry(strings.TrimSpace(addr.Country)); code != "" {
 		j.Countries = []string{code}
 	}
 	return j, true
-}
-
-// clearedjobsEmploymentType maps the JobPosting's employment type; "OTHER", which is half the
-// board, says nothing.
-func clearedjobsEmploymentType(s string) string {
-	switch strings.ToUpper(strings.TrimSpace(s)) {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "CONTRACTOR", "TEMPORARY":
-		return "contract"
-	case "INTERN":
-		return "internship"
-	}
-	return ""
 }

@@ -11,33 +11,55 @@ SELECT id, public_slug
 FROM jobs
 WHERE public_slug = ANY(sqlc.arg('slugs')::text[]);
 
--- name: ApplyDailyView :batchexec
--- Apply one (day, job) unique count additively: upsert the daily rollup and add the
--- total delta to jobs.view_count, in one statement. The data-modifying CTE runs even
--- though the primary query does not read it. Issued as a pgx batch (one call per
--- tuple) so a chunk's rows land in a single round trip; view_count accumulates across
--- a job's day-rows, and additivity lets a day spanning two rotated files sum right.
+-- name: ApplyViews :exec
+-- Add a chunk of per-(day, job) view counts to the daily rollup and to each job's total. The
+-- arrays are parallel, one index per row, and no (day, job) pair may repeat within a chunk.
+-- Both writes ADD, which is what lets a day spanning two rotated files sum right; the caller
+-- runs a file's chunks in the transaction that marks the file processed, so none is added twice.
 --
--- Two deltas, not one plus a breakdown. `total_delta` counts the visitors who
--- produced EITHER signal and is what `uniques` has always held — GET /api/v1/stats/catalog
--- reads it, and jobs.view_count accrues it (plus ApplyDailyAgentView's agent views), so it
--- must not move. `page_delta` counts the visitors who opened the PAGE, the only
--- bot-filtered signal of the two.
--- A visitor who did both is one visitor in each, so the two do not sum with an API
--- count; the only relation between them is page_delta <= total_delta.
-WITH ins AS (
-    INSERT INTO job_daily_views (day, job_id, uniques, page_uniques)
-    VALUES (sqlc.arg('day'), sqlc.arg('job_id'), sqlc.arg('total_delta'), sqlc.arg('page_delta'))
-    ON CONFLICT (day, job_id)
-        DO UPDATE SET uniques      = job_daily_views.uniques + EXCLUDED.uniques,
-                      page_uniques = job_daily_views.page_uniques + EXCLUDED.page_uniques
-)
--- view_count is a sortable attribute of the search document, but it is NOT queued for
--- the drain: cmd/rollup-views writes the new figures to the index itself at the end of
--- the run (search.SetViewCounts). Queuing them re-built ~1.7M whole documents a day and
+-- The nginx pass fills two of the three counts, not one plus a breakdown. `uniques` counts the
+-- visitors who produced EITHER signal and is what GET /api/v1/stats/catalog reads, so it must not
+-- move. `page_uniques` counts the visitors who opened the PAGE, the only bot-filtered signal of
+-- the two. A visitor who did both is one visitor in each, so the two do not sum with an API count;
+-- the only relation between them is page_uniques <= uniques. The agent pass fills `agent_uniques`
+-- alone. A job's total is uniques + agent_uniques.
+--
+-- The new totals are NOT queued for the drain: cmd/rollup-views writes them to the index itself at
+-- the end of the run (search.SetViewCounts). Queuing them re-built ~1.7M whole documents a day and
 -- kept search_outbox from ever emptying (2026-11-14).
-UPDATE jobs SET view_count = view_count + sqlc.arg('total_delta')
-WHERE id = sqlc.arg('job_id');
+WITH v AS (
+    SELECT unnest(sqlc.arg('days')::date[]) AS day,
+           unnest(sqlc.arg('job_ids')::bigint[]) AS job_id,
+           unnest(sqlc.arg('uniques')::integer[]) AS uniques,
+           unnest(sqlc.arg('page_uniques')::integer[]) AS page_uniques,
+           unnest(sqlc.arg('agent_uniques')::integer[]) AS agent_uniques
+), daily AS (
+    INSERT INTO job_daily_views AS d (day, job_id, uniques, page_uniques, agent_uniques)
+    SELECT v.day, v.job_id, v.uniques, v.page_uniques, v.agent_uniques FROM v
+    ON CONFLICT (day, job_id)
+        DO UPDATE SET uniques       = d.uniques + EXCLUDED.uniques,
+                      page_uniques  = d.page_uniques + EXCLUDED.page_uniques,
+                      agent_uniques = d.agent_uniques + EXCLUDED.agent_uniques
+)
+INSERT INTO job_view_counts AS c (job_id, view_count)
+SELECT v.job_id, sum(v.uniques + v.agent_uniques)::integer
+FROM v
+GROUP BY v.job_id
+ORDER BY v.job_id
+ON CONFLICT (job_id)
+    DO UPDATE SET view_count = c.view_count + EXCLUDED.view_count;
+
+-- name: FillJobViewCounts :execrows
+-- Total every job's daily rows into an EMPTY job_view_counts: the first run after migration 0358,
+-- or a rebuild after a TRUNCATE. A table with any row in it is left alone, without reading
+-- job_daily_views.
+INSERT INTO job_view_counts (job_id, view_count)
+SELECT job_id, sum(uniques + agent_uniques)::integer
+FROM job_daily_views
+WHERE NOT EXISTS (SELECT 1 FROM job_view_counts)
+GROUP BY job_id
+HAVING sum(uniques + agent_uniques) > 0
+ORDER BY job_id;
 
 -- name: IsViewLogFileProcessed :one
 -- Cursor read: has this rotated file (by content signature) been applied? The
@@ -48,48 +70,22 @@ SELECT EXISTS(
 
 -- name: MarkViewLogFileProcessed :execrows
 -- Cursor write: mark a rotated file applied. Idempotent — a concurrent/rerun mark
--- is a no-op. It reports whether THIS call claimed the file, so a pass that marks
--- first, inside the transaction that applies the counts, applies a file at most
+-- is a no-op. It reports whether THIS call claimed the file: the worker marks
+-- first, inside the transaction that applies the counts, so a file is applied at most
 -- once even when two runs race past the IsViewLogFileProcessed read.
 INSERT INTO processed_view_logs (signature, filename)
 VALUES (sqlc.arg('signature'), sqlc.arg('filename'))
 ON CONFLICT (signature) DO NOTHING;
 
--- name: ApplyDailyAgentView :batchexec
--- Apply one (day, job) agent-view count additively: upsert job_daily_views.agent_uniques
--- and add the same delta to jobs.view_count. `uniques` is written as 0 on insert (it is
--- NOT NULL with no default) and never touched on conflict, so the nginx figures and
--- GET /api/v1/stats/catalog keep their meaning.
-WITH ins AS (
-    INSERT INTO job_daily_views (day, job_id, uniques, agent_uniques)
-    VALUES (sqlc.arg('day'), sqlc.arg('job_id'), 0, sqlc.arg('delta'))
-    ON CONFLICT (day, job_id)
-        DO UPDATE SET agent_uniques = job_daily_views.agent_uniques + EXCLUDED.agent_uniques
-)
--- Not queued for the drain, for the same reason as ApplyDailyView.
-UPDATE jobs SET view_count = view_count + sqlc.arg('delta')
-WHERE id = sqlc.arg('job_id');
-
 -- name: GetViewLogCursor :one
--- The last (job_id, day) key applied from a part-applied file. No row: nothing applied.
+-- The last (job_id, day) key a version that committed a file in chunks applied from it. Nothing
+-- writes view_log_cursors any more; a file it left half applied still has to resume from here.
 SELECT job_id, day FROM view_log_cursors WHERE signature = sqlc.arg('signature');
 
--- name: AdvanceViewLogCursor :execrows
--- Move a file's cursor from the key this run read to the last key of the chunk it is
--- applying, in the chunk's own transaction. A compare-and-swap: with no previous key it
--- only inserts, and with one it only moves a cursor still standing there — so 0 rows means
--- another run has applied this file since, and the chunk must roll back.
-INSERT INTO view_log_cursors AS c (signature, filename, job_id, day)
-VALUES (sqlc.arg('signature'), sqlc.arg('filename'), sqlc.arg('job_id'), sqlc.arg('day'))
-ON CONFLICT (signature) DO UPDATE
-    SET job_id = EXCLUDED.job_id, day = EXCLUDED.day, updated_at = now()
-    WHERE c.job_id = sqlc.narg('prev_job_id') AND c.day = sqlc.narg('prev_day');
-
 -- name: GetJobViewCounts :many
--- The current view_count of the jobs a rollup run touched, for the index write that
--- replaces the old per-view search_outbox enqueue. Only jobs public search can return:
--- closed and duplicate documents are filtered out of every query, so writing their count
--- only costs index time, and a reopened job is rewritten whole by the drain.
-SELECT id, view_count FROM jobs
-WHERE id = ANY(sqlc.arg('ids')::bigint[])
-  AND closed_at IS NULL AND duplicate_of IS NULL AND NOT is_private;
+-- The totals of the jobs a rollup run touched, for the index write that replaces the old per-view
+-- search_outbox enqueue. Closed and duplicate postings are not left out: telling them apart takes a
+-- random read of jobs per id (82 minutes of the run of 2026-12-24), while the index write skips a
+-- document it does not hold and search never returns a closed one.
+SELECT job_id, view_count FROM job_view_counts
+WHERE job_id = ANY(sqlc.arg('ids')::bigint[]);

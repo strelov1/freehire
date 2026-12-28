@@ -44,7 +44,7 @@ type dbStore struct {
 	seenSets *seenCache
 }
 
-// seenPolicy gathers the three independent reasons a stored posting is offered to a hydrating adapter for another detail fetch; they are one decision, made in ExistingExternalIDs.
+// seenPolicy gathers the independent reasons a stored posting is offered to a hydrating adapter for another detail fetch; they are one decision, made in ExistingExternalIDs.
 type seenPolicy struct {
 	// hydrationWindow is how long a row with NO description stays withheld, so a failed first detail fetch is retried. See hydrationRetryWindowFor.
 	hydrationWindow time.Duration
@@ -53,6 +53,9 @@ type seenPolicy struct {
 	// bodies withholds a row whose stored BODY has gone stale, so an employer's later edit is
 	// re-read. Disabled unless BODY_REFRESH_DAYS is set — see sweeppolicy.BodyRefreshFor.
 	bodies sweeppolicy.BodyRefresh
+	// expired withholds a row still listed long past its stored deadline, so a vacancy republished
+	// under its old id comes back. See sweeppolicy.ExpiredReread.
+	expired sweeppolicy.BodyRefresh
 }
 
 // dbStore is the only non-test implementation of pipeline.Store and must carry every optional capability below: the pipeline finds them by type assertion and silently degrades on a miss. A dropped Touch stops refreshing last_seen_at, and the 48h unseen sweep then closes live jobs.

@@ -19,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/candidate/resume"
@@ -109,7 +110,7 @@ func newSetupFixture(t *testing.T, email string) setupFixture {
 	ctx := context.Background()
 	pool := startPostgres(t)
 	queries := db.New(pool)
-	userID := seedOAuthUser(t, pool, email)
+	userID := testdb.VerifiedUser(t, pool, email)
 	seedOAuthTestClient(t, queries, "client-mcp-setup", []string{"http://127.0.0.1:9999/callback"})
 	version, err := queries.GetUserTokenVersion(ctx, userID)
 	if err != nil {

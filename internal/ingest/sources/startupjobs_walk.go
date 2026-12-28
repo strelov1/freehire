@@ -16,9 +16,9 @@ import (
 // tag is a markup change and must fail loudly, never fall back to a remembered key.
 func startupjobsIndexFromHome(root *html.Node) (startupjobsIndex, error) {
 	idx := startupjobsIndex{
-		AppID:  metaName(root, "current-algolia-application-id"),
-		APIKey: metaName(root, "current-algolia-api-key-search"),
-		Index:  metaName(root, "current-algolia-index-post"),
+		AppID:  metaContent(root, "name", "current-algolia-application-id"),
+		APIKey: metaContent(root, "name", "current-algolia-api-key-search"),
+		Index:  metaContent(root, "name", "current-algolia-index-post"),
 	}
 	if idx.AppID == "" || idx.APIKey == "" || idx.Index == "" {
 		return startupjobsIndex{}, fmt.Errorf("startupjobs: homepage names no Algolia index (app %q, key set %v, index %q)",
@@ -30,22 +30,6 @@ func startupjobsIndexFromHome(root *html.Node) (startupjobsIndex, error) {
 		return startupjobsIndex{}, fmt.Errorf("startupjobs: homepage names an implausible Algolia index (app %q, index %q)", idx.AppID, idx.Index)
 	}
 	return idx, nil
-}
-
-// metaName returns the content of the first <meta name="..."> with that name, or "".
-func metaName(root *html.Node, name string) string {
-	var found string
-	walk(root, func(n *html.Node) bool {
-		if found != "" {
-			return false
-		}
-		if n.Type == html.ElementNode && n.Data == "meta" && Attr(n, "name") == name {
-			found = Attr(n, "content")
-			return false
-		}
-		return true
-	})
-	return found
 }
 
 // sitemap reads every posting the sitemap lists and when the sitemap was generated — the

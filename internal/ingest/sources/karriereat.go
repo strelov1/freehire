@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -73,6 +71,11 @@ func (karriereat) Boardless() {}
 // cross-source duplicate suppression set.
 func (karriereat) Aggregator() {}
 
+// fullCatalog: the one sitemap names every open posting, and a sitemap that fails or names nothing
+// fails the run, so a stored posting it no longer names is gone. Without this the company-scoped
+// sweep never reaches the last postings of an employer that left the sitemap.
+func (karriereat) FullCatalog() {}
+
 // karriereatPostingPath matches a posting URL, /jobs/<id>.
 var karriereatPostingPath = regexp.MustCompile(`^/jobs/(\d+)$`)
 
@@ -103,46 +106,20 @@ func (s karriereat) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew lists the sitemap, refreshes the postings already stored, and reads a bounded slice of
-// the rest. Unreadable details retain their listing identity when at least one attempted detail answers.
+// the rest. What it leaves unread (past the budget, out of time, or a page that failed) keeps its
+// listing identity as a Deferred marker: the seen-set withholds stored postings too under
+// INGEST_REFETCH_ALL or a body refresh, and the close by source must spare the ones still listed.
 func (s karriereat) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	postings, err := s.list(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []karriereatPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.fresh, s.backlog, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, karriereatDetailWorkers, func(p karriereatPosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < s.deadlineMargin {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("karriereat: posting %s failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.id, p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("karriereat: requested %d posting pages and none answered", asked)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("karriereat: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if n := len(unseen) - len(picked); n > 0 {
-		log.Printf("karriereat: %d new postings past this run's bound of %d, deferred to later runs", n, s.fresh+s.backlog)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "karriereat", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.fresh + s.backlog, Backlog: s.backlog, Now: s.now(),
+		Workers: karriereatDetailWorkers, Deadline: s.deadlineMargin, DeferIdentities: true}, postings, seen, DetailGate{}, nil,
+		func(p karriereatPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p karriereatPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads the jobs sitemap, newest first. It failing fails the crawl; so does a sitemap that
@@ -170,6 +147,10 @@ func (s karriereat) list(ctx context.Context) ([]karriereatPosting, error) {
 	return out, nil
 }
 
+// karriereatHiddenEmployer is what the JobPosting of an anonymous posting states as its
+// hiringOrganization: this bare string, where the others carry an object with a name.
+const karriereatHiddenEmployer = "confidential"
+
 // karriereatLD is the part of the posting page's schema.org JobPosting the adapter reads.
 type karriereatLD struct {
 	Title              string                `json:"title"`
@@ -178,13 +159,11 @@ type karriereatLD struct {
 	EmploymentType     json.RawMessage       `json:"employmentType"`
 	JobLocation        schemaPlaces          `json:"jobLocation"`
 	BaseSalary         *schemaMonetaryAmount `json:"baseSalary"`
-	HiringOrganization struct {
-		Name string `json:"name"`
-	} `json:"hiringOrganization"`
+	HiringOrganization sitemapldjsonOrg      `json:"hiringOrganization"`
 }
 
-// detail reads one posting page. ok=false with a nil error is the site's answer that the posting
-// is gone (404/410); an error is the absence of an answer.
+// detail reads one posting page. ok=false with a nil error is the site's answer that there is no
+// posting to take: it is gone (404/410) or hides its employer. An error is the absence of an answer.
 func (s karriereat) detail(ctx context.Context, p karriereatPosting) (Job, bool, error) {
 	if err := s.limiter.Wait(ctx); err != nil {
 		return Job{}, false, err
@@ -198,8 +177,12 @@ func (s karriereat) detail(ctx context.Context, p karriereatPosting) (Job, bool,
 	}
 	var ld karriereatLD
 	if !ldJobPosting(root, &ld) {
-		// Not a gone answer: the site answers a removed posting with a 404.
+		// Not a gone answer: a removed posting redirects to a search page, but a page whose layout
+		// changed reads the same. The sitemap drops what is gone.
 		return Job{}, false, errNoPosting
+	}
+	if strings.EqualFold(strings.TrimSpace(ld.HiringOrganization.Name), karriereatHiddenEmployer) {
+		return Job{}, false, nil
 	}
 	job, ok := karriereatJob(ld, p)
 	if !ok {

@@ -42,15 +42,6 @@ func chat(pool *pgxpool.Pool) *messaging.Service {
 	return messaging.New(messaging.NewQueriesRepository(q), buddy.NewPersona(buddy.NewQueriesRepository(q, pool)))
 }
 
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(), `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	return id
-}
-
 func seedCV(t *testing.T, pool *pgxpool.Pool, id int64) {
 	t.Helper()
 	cv, _ := json.Marshal(map[string]any{
@@ -69,7 +60,7 @@ func seedCV(t *testing.T, pool *pgxpool.Pool, id int64) {
 func TestJoinMintsHandleAndRejoinKeepsIt(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	u := seedUser(t, pool, "a@example.test")
+	u := testdb.User(t, pool, "a@example.test")
 
 	m, err := svc.Join(ctx, u)
 	if err != nil {
@@ -100,7 +91,7 @@ func TestJoinMintsHandleAndRejoinKeepsIt(t *testing.T) {
 func TestNonMemberIsRefused(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a, b := seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	a, b := testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	mb, err := svc.Join(ctx, b)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +119,7 @@ func TestNonMemberIsRefused(t *testing.T) {
 func TestLeaveClosesConversations(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a, b, c := seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test"), seedUser(t, pool, "c@example.test")
+	a, b, c := testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test"), testdb.User(t, pool, "c@example.test")
 	for _, u := range []int64{a, b, c} {
 		if _, err := svc.Join(ctx, u); err != nil {
 			t.Fatal(err)
@@ -168,7 +159,7 @@ func TestLeaveClosesConversations(t *testing.T) {
 func TestProfileCardCarriesNoCVText(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a, b := seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	a, b := testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	seedCV(t, pool, b)
 	if _, err := svc.Join(ctx, a); err != nil {
 		t.Fatal(err)
@@ -198,7 +189,7 @@ func TestProfileCardCarriesNoCVText(t *testing.T) {
 func TestProfileCarriesCardSummary(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a, b := seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	a, b := testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	seedCV(t, pool, b)
 	joinWith(t, pool, svc, a, "", nil, nil)
 	hB := joinWith(t, pool, svc, b, "backend", []string{"pl", "de"}, nil)
@@ -216,7 +207,7 @@ func TestProfileCarriesCardSummary(t *testing.T) {
 func TestEmptyCVGivesEmptyCard(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a, b := seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	a, b := testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	if _, err := svc.Join(ctx, a); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +227,7 @@ func TestEmptyCVGivesEmptyCard(t *testing.T) {
 func TestBuddyHandleDiffersFromTalentHandle(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	u := seedUser(t, pool, "a@example.test")
+	u := testdb.User(t, pool, "a@example.test")
 	const talent = "senior-backend-engineer-0001"
 	if _, err := pool.Exec(ctx, `UPDATE users SET talent_handle = $2 WHERE id = $1`, u, talent); err != nil {
 		t.Fatal(err)
@@ -253,7 +244,7 @@ func TestBuddyHandleDiffersFromTalentHandle(t *testing.T) {
 func TestStaleGeographyFallsBackToBaseCountry(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	u := seedUser(t, pool, "a@example.test")
+	u := testdb.User(t, pool, "a@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO user_profiles (user_id, skills, specializations, location_preferences) VALUES ($1, '{go}', '{backend}','{"base":{"country":"pl"}}')`, u); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +264,7 @@ func TestStaleGeographyFallsBackToBaseCountry(t *testing.T) {
 func TestTouchRefreshesRankingKeys(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	u := seedUser(t, pool, "a@example.test")
+	u := testdb.User(t, pool, "a@example.test")
 	m, err := svc.Join(ctx, u)
 	if err != nil {
 		t.Fatal(err)

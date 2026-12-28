@@ -1,6 +1,8 @@
 package main
 
 import (
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,11 +51,7 @@ func emitVocab[S ~string](typeName, constName string, values []S) string {
 // Keys are emitted in sorted order so the committed output is deterministic despite
 // Go's randomized map iteration.
 func emitMap(typeName, constName string, m map[string]string) string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(m))
 
 	var b strings.Builder
 	if len(keys) == 0 {
@@ -73,11 +71,7 @@ func emitMap(typeName, constName string, m map[string]string) string {
 // arrays plus a type alias. Keys and each value slice are emitted in sorted order
 // so the committed output is deterministic despite Go's randomized map iteration.
 func emitMapOfSlices(typeName, constName string, m map[string][]string) string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(m))
 
 	var b strings.Builder
 	if len(keys) == 0 {

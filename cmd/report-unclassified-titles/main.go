@@ -70,7 +70,7 @@ func run() int {
 		return 1
 	}
 	q := db.New(pool)
-	bounds, err := q.UnclassifiedTitleReportBounds(ctx)
+	bounds, err := q.JobIDBounds(ctx)
 	if err != nil {
 		log.Printf("report-unclassified-titles: bounds: %v", err)
 		return 1

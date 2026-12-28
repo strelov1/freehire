@@ -370,29 +370,13 @@ func TestDerive_CompanySlugStripsLegalForms(t *testing.T) {
 	}
 }
 
-// TestDerive_IsPure guards the reason class 1b resolves in pipeline.Runner and not here.
+// This declaration guards the reason class 1b resolves in pipeline.Runner and not here.
 //
 // Derive is the one derivation every write path shares — ingest, moderator authoring and
 // Telegram all call it, which is what stops the deterministic facets diverging between them.
 // It can only hold that position while it is a function of its input alone. Handing it a
 // context would mean handing it a database, and the next caller would have to be able to fail.
-func TestDerive_IsPure(t *testing.T) {
-	fn := reflect.TypeOf(Derive)
-	if got := fn.NumIn(); got != 1 {
-		t.Fatalf("Derive takes %d arguments, want exactly 1 (Input) — a second argument is "+
-			"almost certainly a context, and Derive must not be able to do I/O", got)
-	}
-	if got := fn.In(0); got != reflect.TypeOf(Input{}) {
-		t.Errorf("Derive's argument is %v, want jobderive.Input", got)
-	}
-	if got := fn.NumOut(); got != 1 {
-		t.Fatalf("Derive returns %d values, want exactly 1 (Derived) — it cannot fail, "+
-			"because it does nothing that can", got)
-	}
-	if got := fn.Out(0); got != reflect.TypeOf(Derived{}) {
-		t.Errorf("Derive returns %v, want jobderive.Derived", got)
-	}
-}
+var _ func(Input) Derived = Derive
 
 // Three producers write experience_years_min and each can overshoot on its own, so the
 // bound sits where they converge rather than in any one of them. Both cases below are

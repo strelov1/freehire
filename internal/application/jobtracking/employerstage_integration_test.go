@@ -22,10 +22,8 @@ func TestEmployerStagesMirror(t *testing.T) {
 	q := db.New(pool)
 	mirror := jobtracking.NewEmployerStages(q)
 
-	var userID, jobID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('c@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	var jobID int64
+	userID := testdb.User(t, pool, "c@example.test")
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
 		VALUES ('employer', 'freehire:1', '', 'Platform Engineer', 'Acme', 'acme', 'acme-platform') RETURNING id`).Scan(&jobID); err != nil {

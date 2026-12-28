@@ -33,8 +33,8 @@ func newScopeFixture(t *testing.T) scopeFixture {
 	f := scopeFixture{
 		pool:   pool,
 		repo:   employer.NewQueriesRepository(db.New(pool), pool),
-		actorA: seedUser(t, pool, "hr@acme.test"),
-		actorB: seedUser(t, pool, "hr@globex.test"),
+		actorA: testdb.User(t, pool, "hr@acme.test"),
+		actorB: testdb.User(t, pool, "hr@globex.test"),
 	}
 	f.account(t, f.actorA, "acme", "Acme")
 	f.account(t, f.actorB, "globex", "Globex")

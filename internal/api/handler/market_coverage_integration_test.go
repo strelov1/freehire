@@ -10,7 +10,6 @@ package handler
 
 import (
 	"bytes"
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -26,15 +26,10 @@ import (
 
 func TestMarketCoverageEndpoint(t *testing.T) {
 	pool := startPostgres(t)
-	ctx := context.Background()
 	queries := db.New(pool)
 
 	// Verified: minting an API key requires a proven address.
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('coverage@example.test', true) RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "coverage@example.test")
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookie, _ := iss.Issue(userID, testTokenVersion)

@@ -71,22 +71,14 @@ func (b *Brief) Sanitize() {
 
 const briefSchemaName = "cv_brief"
 
-var (
-	briefSchemaOnce sync.Once
-	briefSchema     llmschema.Schema
-	briefSchemaErr  error
-)
-
-func briefRequestSchema() (llmschema.Schema, error) {
-	briefSchemaOnce.Do(func() {
-		// total_years as text for the reason requestSchema gives.
-		briefSchema, briefSchemaErr = llmschema.Of[Brief](llmschema.AsText("total_years"))
-		if briefSchemaErr != nil {
-			briefSchemaErr = fmt.Errorf("resumeextract: build brief schema: %w", briefSchemaErr)
-		}
-	})
-	return briefSchema, briefSchemaErr
-}
+var briefRequestSchema = sync.OnceValues(func() (llmschema.Schema, error) {
+	// total_years as text for the reason requestSchema gives.
+	schema, err := llmschema.Of[Brief](llmschema.AsText("total_years"))
+	if err != nil {
+		err = fmt.Errorf("resumeextract: build brief schema: %w", err)
+	}
+	return schema, err
+})
 
 // briefSystemPrompt pairs with the Brief schema as systemPrompt does with Structured's.
 const briefSystemPrompt = `You read raw CV text and return ONLY a JSON object with five fields.

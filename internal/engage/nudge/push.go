@@ -13,7 +13,7 @@ type PushNotifier = notify.Push[[]Message]
 
 // NewPushNotifier builds a PushNotifier resolving devices through tokens and
 // sending through transport.
-func NewPushNotifier(tokens notify.PushTokenLister, transport pushnotify.Notifier) *PushNotifier {
+func NewPushNotifier(tokens pushnotify.TokenLister, transport pushnotify.Notifier) *PushNotifier {
 	return notify.NewPush(tokens, transport, func(ms []Message) (title, body, slug string) {
 		title, body = renderNudgeBatch(ms[0].Kind, ms)
 		// The deep link needs one destination: only a single-job batch carries it.

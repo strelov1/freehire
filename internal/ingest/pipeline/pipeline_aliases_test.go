@@ -152,7 +152,7 @@ func TestRunAppliesTheModeratorAliasDisplayName(t *testing.T) {
 	}
 }
 
-// A streaming board resolves each company as it arrives, and a moderator alias gives those
+// A streaming board resolves its companies batch by batch, and a moderator alias gives those
 // postings the canon's name the same way.
 func TestRunStreamingBoardAppliesTheModeratorAliasDisplayName(t *testing.T) {
 	src := fakeStreamingSource{provider: "jobtech", failAfter: -1, jobs: []sources.Job{

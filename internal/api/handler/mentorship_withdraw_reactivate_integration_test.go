@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/mentorship"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -27,12 +29,7 @@ func TestMentorshipWithdrawAndReactivateHTTPFlow(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('mentor-http@example.test', true) RETURNING id`,
-	).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.VerifiedUser(t, pool, "mentor-http@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO companies (slug, name) VALUES ('httpco', 'httpco') ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatalf("seed company: %v", err)
@@ -40,7 +37,7 @@ func TestMentorshipWithdrawAndReactivateHTTPFlow(t *testing.T) {
 
 	queries := db.New(pool)
 	h := newMentorshipHandlers(mentorship.New(
-		mentorship.NewQueriesRepository(queries, pool),
+		mentorship.NewQueriesRepository(queries),
 		mentorship.Config{},
 	), nil)
 

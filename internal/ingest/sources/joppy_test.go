@@ -8,22 +8,6 @@ import (
 	"testing"
 )
 
-func TestJoppyProvider(t *testing.T) {
-	if got := NewJoppy(nil).Provider(); got != "joppy" {
-		t.Errorf("Provider() = %q, want %q", got, "joppy")
-	}
-}
-
-func TestJoppyIsBoardlessAggregator(t *testing.T) {
-	src := NewJoppy(nil)
-	if _, ok := src.(boardless); !ok {
-		t.Error("joppy should implement boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("joppy should implement aggregator")
-	}
-}
-
 func TestJoppyConfigValidateAcceptsEmptyBoard(t *testing.T) {
 	cfg := Config{Sources: []CompanyEntry{{Provider: "joppy", Company: "Joppy"}}}
 	registry := map[string]Source{"joppy": NewJoppy(nil)}

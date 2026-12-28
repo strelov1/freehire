@@ -41,8 +41,8 @@ func TestDictionaryGapKeepsOneLiveRow(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	user := seedPlanUser(t, pool, "gap-one@example.test")
-	other := seedPlanUser(t, pool, "gap-two@example.test")
+	user := insertUser(t, pool, "gap-one@example.test")
+	other := insertUser(t, pool, "gap-two@example.test")
 	record := func(raw string, by int64) RecordDictionaryGapRow {
 		t.Helper()
 		row, err := q.RecordDictionaryGap(ctx, RecordDictionaryGapParams{
@@ -91,10 +91,10 @@ func TestDictionaryGapConcurrentFirstAsks(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 	users := []int64{
-		seedPlanUser(t, pool, "gap-race-a@example.test"),
-		seedPlanUser(t, pool, "gap-race-b@example.test"),
-		seedPlanUser(t, pool, "gap-race-c@example.test"),
-		seedPlanUser(t, pool, "gap-race-d@example.test"),
+		insertUser(t, pool, "gap-race-a@example.test"),
+		insertUser(t, pool, "gap-race-b@example.test"),
+		insertUser(t, pool, "gap-race-c@example.test"),
+		insertUser(t, pool, "gap-race-d@example.test"),
 	}
 	var wg sync.WaitGroup
 	counts := make([]int32, len(users))

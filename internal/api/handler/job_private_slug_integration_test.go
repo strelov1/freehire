@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -37,10 +38,7 @@ func TestPrivateSlugIs404ExceptForItsCreator(t *testing.T) {
 	if _, err := pool.Exec(ctx, "TRUNCATE jobs, companies, users RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
-	var ownerID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('owner@example.test') RETURNING id`).Scan(&ownerID); err != nil {
-		t.Fatalf("seed owner: %v", err)
-	}
+	ownerID := testdb.User(t, pool, "owner@example.test")
 	slug := seedPrivateSlugJob(t, pool, ownerID)
 
 	h := &jobsHandlers{queries: q}

@@ -18,15 +18,11 @@ const (
 
 var seamlesshiringBoardPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 
-type seamlesshiringHTTP interface {
-	JSONGetter
-}
-
 type seamlesshiring struct {
-	http seamlesshiringHTTP
+	http JSONGetter
 }
 
-func NewSeamlessHiring(c seamlesshiringHTTP) Source { return seamlesshiring{http: c} }
+func NewSeamlessHiring(c JSONGetter) Source { return seamlesshiring{http: c} }
 
 func (seamlesshiring) Provider() string { return "seamlesshiring" }
 

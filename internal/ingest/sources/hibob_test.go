@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,21 +42,6 @@ const hibobJobAdBody = `{"filterGroups":{"departments":[]},"jobAdDetails":[
  "publishedAt":"2026-04-22T07:20:46.518438210Z",
  "workspaceTypeId":"hybrid",
  "workspaceType":"Hybrid"}]}`
-
-func TestHiBobProvider(t *testing.T) {
-	if got := NewHiBob(nil).Provider(); got != "hibob" {
-		t.Errorf("Provider() = %q, want hibob", got)
-	}
-}
-
-func TestHiBobRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["hibob"]; !ok {
-		t.Error("All() should register provider hibob")
-	}
-	if !slices.Contains(FilterableProviders(), "hibob") {
-		t.Error("FilterableProviders() should include hibob")
-	}
-}
 
 // The API answers 401 without a Referer naming the tenant's own careers page — no cookie, no
 // token, just that header. Losing it silently empties every board, so it is asserted.

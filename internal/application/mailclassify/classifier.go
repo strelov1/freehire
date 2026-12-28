@@ -87,7 +87,9 @@ func (c *Classifier) Classify(ctx context.Context, in Input) (Classification, er
 	}
 	out.MatchConfidence = out.Confidence
 	out = out.Sanitize()
-	out.MatchedJobID = validateMatch(out.MatchedJobID, in.Candidates)
+	if !matchAllowed(out.MatchedJobID, in.Candidates) {
+		out.MatchedJobID = 0
+	}
 	return out, nil
 }
 
@@ -96,9 +98,6 @@ func (c *Classifier) classifyWithJev(ctx context.Context, in Input) (Classificat
 		return Classification{}, false, nil
 	}
 	out, err := c.jev.Classify(ctx, in)
-	if err == nil && (!validSignals[out.Signal] || !matchAllowed(out.MatchedJobID, in.Candidates)) {
-		err = fmt.Errorf("mailclassify: jev: unusable answer signal=%q job=%d", out.Signal, out.MatchedJobID)
-	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return Classification{}, false, err
@@ -106,7 +105,7 @@ func (c *Classifier) classifyWithJev(ctx context.Context, in Input) (Classificat
 		log.Printf("mailclassify: jev: %v", err)
 		return Classification{}, false, nil
 	}
-	// matchAllowed already held the id to the offered set; Sanitize only clamps confidence.
+	// jevClient already held the signal and the id to what was offered; Sanitize only clamps.
 	out = out.Sanitize()
 	out.Model = jevModel
 	return out, true, nil
@@ -122,16 +121,6 @@ func matchAllowed(id int64, candidates []Candidate) bool {
 		}
 	}
 	return false
-}
-
-// validateMatch drops a picked id that is not among the offered candidates.
-func validateMatch(id int64, candidates []Candidate) int64 {
-	for _, c := range candidates {
-		if c.JobID == id {
-			return id
-		}
-	}
-	return 0
 }
 
 const systemPrompt = `You classify a single job-application email.

@@ -91,6 +91,13 @@ type SeenLookup interface {
 	ExistingExternalIDs(ctx context.Context, source, board string) (map[string]bool, error)
 }
 
+// CompanyBlocker is the optional Store capability behind DetailGate: whether the Store refuses to
+// write a company's postings from a source, asked before their pages are read. A refused posting
+// is never stored, so it stays unseen and a hydrating crawl would read it again on every run.
+type CompanyBlocker interface {
+	BlocksCompany(source, companySlug string) bool
+}
+
 // PostingReadRecorder is the optional Store capability behind the LinkedIn negative cache: a
 // posting whose detail was read and found not on-site is never stored as a row, so without a
 // record the next crawl would read it again. The Store's seen-set lookup reads the record back
@@ -158,11 +165,12 @@ const CompanyDescriptionRefreshWindow = 7 * 24 * time.Hour
 // permanent retry loop.
 const HydrationRetryWindow = 14 * 24 * time.Hour
 
-// DeadlineRecheckWindow is how long after a stored application deadline passes the posting's
-// detail is still worth re-reading. The deadline lives only on the detail, so a re-listed
+// DeadlineRecheckWindow is how long after a stored application deadline passes every crawl still
+// re-reads the posting's detail. The deadline lives only on the detail, so a re-listed
 // posting would otherwise close on the date stored when it was first seen, even after the
 // employer extended it. Two weeks covers a late extension without paying a detail request on
-// every crawl for each expired posting a source keeps listing.
+// every crawl for each expired posting a source keeps listing; past it the posting is re-read on
+// one day a week (sweep.ExpiredReread).
 const DeadlineRecheckWindow = 14 * 24 * time.Hour
 
 // BoardHealth is the optional per-board health port: it tells the Runner whether a

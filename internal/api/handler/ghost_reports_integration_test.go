@@ -20,21 +20,15 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/job/ghostreport"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestGhostReportsEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var verifiedID, unverifiedID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('gv@example.test', true) RETURNING id`).Scan(&verifiedID); err != nil {
-		t.Fatalf("seed verified user: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('gu@example.test', false) RETURNING id`).Scan(&unverifiedID); err != nil {
-		t.Fatalf("seed unverified user: %v", err)
-	}
+	verifiedID := testdb.VerifiedUser(t, pool, "gv@example.test")
+	unverifiedID := testdb.User(t, pool, "gu@example.test")
 
 	const openSlug, closedSlug = "ghost-open-acme-cccc3333", "ghost-closed-beta-dddd4444"
 	if _, err := pool.Exec(ctx,

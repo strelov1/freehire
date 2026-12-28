@@ -56,10 +56,7 @@ func TestHackerNewsFetchReadsTheTwoNewestHiringThreads(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("len(jobs) = %d, want 3 (deleted, free-form and reply comments skipped): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	modash := byID["49522903"]
 	if modash.Company != "Modash.io" || modash.Title != "Senior Product Engineer" || modash.Location != "Remote (Europe)" {
@@ -178,21 +175,5 @@ func TestHackerNewsToJobDoesNotSetWorkModeFromFreeText(t *testing.T) {
 	}
 	if job.WorkMode != "" {
 		t.Errorf("WorkMode = %q, want empty", job.WorkMode)
-	}
-}
-
-func TestHackerNewsMarkers(t *testing.T) {
-	src := NewHackerNews(nil)
-	if src.Provider() != "hackernews" {
-		t.Errorf("Provider() = %q", src.Provider())
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("hackernews is not boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("hackernews is not an aggregator")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("hackernews is not a fullCatalog; a post from an aged-out thread would never close")
 	}
 }

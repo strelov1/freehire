@@ -8,12 +8,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestBreezyProvider(t *testing.T) {
-	if got := NewBreezy(nil).Provider(); got != "breezy" {
-		t.Errorf("Provider() = %q, want %q", got, "breezy")
-	}
-}
-
 // jobPostingHTML is a position page carrying the schema.org JobPosting ld+json block
 // Breezy server-renders; the adapter reads only the description from it.
 func jobPostingHTML(title, desc string) string {

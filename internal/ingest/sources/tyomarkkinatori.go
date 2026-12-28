@@ -42,13 +42,7 @@ import (
 // it stays unseen and a later run hydrates it once the limit has cooled. In steady state only the
 // daily delta needs a detail request.
 type tyomarkkinatori struct {
-	http tmtClient
-}
-
-// tmtClient is the transport role this adapter needs: a POST search plus a GET JSON detail.
-type tmtClient interface {
-	JSONPoster
-	JSONGetter
+	http JSONGetPoster
 }
 
 const (
@@ -79,7 +73,7 @@ var tmtRegions = []string{
 }
 
 // NewTyomarkkinatori builds the Job Market Finland adapter over the given POST+GET JSON client.
-func NewTyomarkkinatori(c tmtClient) Source { return tyomarkkinatori{http: c} }
+func NewTyomarkkinatori(c JSONGetPoster) Source { return tyomarkkinatori{http: c} }
 
 func (tyomarkkinatori) Provider() string { return "tyomarkkinatori" }
 

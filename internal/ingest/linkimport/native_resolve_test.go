@@ -48,6 +48,21 @@ func TestResolveNativeUsesTheCrawlIdentity(t *testing.T) {
 	}
 }
 
+// An adapter's title is raw, and a stored one may be from before job.New decoded titles.
+func TestSameTitleReadsHTMLCodesOnEitherSide(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"R&amp;D Java Engineer", "R&D  Java engineer"},
+		{"R&D Java Engineer", "R&amp;D Java Engineer"},
+	} {
+		if !sameTitle(pair[0], pair[1]) {
+			t.Errorf("sameTitle(%q, %q) = false", pair[0], pair[1])
+		}
+	}
+	if sameTitle("R&amp;D Java Engineer", "R&amp;D Go Engineer") {
+		t.Error("two different titles compared equal")
+	}
+}
+
 func TestResolveNativeRefusesAnUnverifiedEmployerBoard(t *testing.T) {
 	row := db.Job{Source: "linkedin", Title: "Java Engineer", Company: "Gist Limited"}
 	raw := "https://unrelated.mua.hrdepartment.com/hrsmart/ats/Posting/view/3735"

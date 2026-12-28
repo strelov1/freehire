@@ -31,8 +31,5 @@ func (deelProber) probe(ctx context.Context, c httpClient, slug string) (string,
 			n++
 		}
 	}
-	if n == 0 {
-		return "", 0, nil
-	}
 	return "", n, nil
 }

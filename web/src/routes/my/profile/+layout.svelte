@@ -75,16 +75,26 @@
 
   let status = $state<'loading' | 'error' | 'ready'>('loading');
 
+  // What the cards here show and edit. Another tab may have changed it since this one read it.
+  // The cards follow their stores, so a copy held from before is read again when the section
+  // opens and when the reader returns to this tab. Someone else may have signed in by then, and
+  // have no profile yet: a new load creates it.
+  const ANSWERS = [profileStore, resumeStore, screeningStore];
+  async function reread(stores = ANSWERS) {
+    await Promise.all(stores.map((store) => store.refresh()));
+    if (profileStore.loaded && profileStore.profile === null) void load();
+  }
+
   async function load() {
     status = 'loading';
+    const held = ANSWERS.filter((store) => store.loaded);
     void screeningStore.ensureLoaded();
     void experienceBankStore.ensureLoaded();
     try {
       // The résumé is part of the gate, not a side load: the contact editors (CV summary,
-      // contacts, education) each PUT the WHOLE block built from its copy, so one opened
-      // before that copy arrives would save a partial block over the stored one and wipe
-      // every field it did not carry. ensureLoaded swallows a failure, so `loaded` is
-      // what says whether it arrived.
+      // contacts, education) fill their boxes from it, so one opened without it would show
+      // saved answers as missing. ensureLoaded swallows a failure, so `loaded` is what says
+      // whether it arrived.
       await Promise.all([profileStore.ensureLoaded(), resumeStore.ensureLoaded()]);
       if (!profileStore.loaded || !resumeStore.loaded) {
         status = 'error';
@@ -94,16 +104,24 @@
         await profileStore.createIfMissing();
       }
       status = 'ready';
+      void reread(held);
     } catch {
       status = 'error';
     }
   }
 
-  // (Re)load once the session resolves — and only then. `load` reads every store's
-  // `loaded` flag on its way in, and tracking those would re-run it (back to the spinner,
-  // unmounting the editors and whatever they held) each time a load finished.
+  function onVisibilityChange() {
+    if (document.visibilityState === 'visible' && status === 'ready') void reread();
+  }
+
+  // (Re)load once the session resolves — and only then: a load goes back to the spinner and
+  // unmounts the editors with whatever they hold. The session is read again while they are open
+  // (saving the timezone here does it), which changes `page.data` and not whether someone is
+  // signed in. And `load` reads every store's `loaded` flag on its way in, so it is not tracked:
+  // that would re-run it each time a load finished.
+  const signedIn = $derived(isAuthenticated());
   $effect(() => {
-    if (isAuthenticated()) void untrack(() => load());
+    if (signedIn) void untrack(() => load());
   });
 
   // Honour the URL's anchor once the gate opens. The browser and the router both resolve a
@@ -166,6 +184,8 @@
 <svelte:head>
   <title>Profile — freehire</title>
 </svelte:head>
+
+<svelte:document onvisibilitychange={onVisibilityChange} />
 
 <!-- The account shell (my/+layout) owns the container, auth gate, and noindex. The
      heading sits above the gate so the section is titled while it is still loading and

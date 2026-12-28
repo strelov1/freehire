@@ -54,7 +54,3 @@ func (seamlesshiringProber) probe(ctx context.Context, c httpClient, board strin
 	}
 	return strings.TrimSpace((*jobs.Data)[0].Company.Name), jobs.Total, nil
 }
-
-func (seamlesshiringProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.seamlesshiring.com", recognizedBoard("seamlesshiring"))
-}

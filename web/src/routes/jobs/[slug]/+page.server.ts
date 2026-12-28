@@ -48,14 +48,13 @@ function readCount(facetsResult: FacetCounts | null, key: string, value: string)
 // sequential wave after them.
 async function buildSeeAlso(job: Job, api: Api): Promise<SeeAlsoCard[]> {
   const links = relatedCollectionLinks(jobFacetsFromJob(job));
-  const resolvedLinks = links.map((link) => ({ link, resolved: collectionBySlug(link.slug) }));
+  const resolvedLinks = links.map((link) => ({ link, resolved: must(collectionBySlug(link.slug)) }));
 
   // Each group is one facetCounts() call and each of its cards reads exactly one
   // key off the result, so ask for only those keys. Counting every facet — the
   // endpoint's default — was ~99% of this page's render time.
   const filterGroups = new Map<string, { filter: Record<string, string>; keys: Set<string> }>();
   for (const { resolved } of resolvedLinks) {
-    if (!resolved) continue;
     const { filter, lastKey } = splitParams(resolved.params);
     const groupKey = new URLSearchParams(filter).toString();
     const group = filterGroups.get(groupKey) ?? { filter, keys: new Set<string>() };
@@ -73,17 +72,6 @@ async function buildSeeAlso(job: Job, api: Api): Promise<SeeAlsoCard[]> {
 
   return resolvedLinks.map(({ link, resolved }): SeeAlsoCard => {
     const backerImageSrc = backerBadges([link.slug])[0]?.mark ?? null;
-    // relatedCollectionLinks already resolves every slug it returns via this
-    // same collectionBySlug, so `resolved` is guaranteed here — this is TS
-    // narrowing, not a real fallback path.
-    if (!resolved) {
-      return {
-        slug: link.slug,
-        title: link.title,
-        count: null,
-        mark: resolveSeeAlsoMark(null, backerImageSrc),
-      };
-    }
 
     const { filter, lastKey, lastValue } = splitParams(resolved.params);
     const groupKey = new URLSearchParams(filter).toString();

@@ -44,17 +44,10 @@ import (
 // cover the country's total. That check, and the per-walk check against the total the search
 // states, are what earn the fullBoardListing marker.
 type eures struct {
-	http euresHTTP
+	http kit.JSONGetPoster
 	// depthCap is the deepest result the search pages to (euresDepthCap; a field so tests can
 	// drive the partitioning path without ten thousand postings).
 	depthCap int
-}
-
-// euresHTTP is the transport eures needs: a JSON POST for the paginated search, a JSON GET for
-// the per-posting detail (location and application deadline).
-type euresHTTP interface {
-	kit.JSONPoster
-	kit.JSONGetter
 }
 
 const (
@@ -104,7 +97,7 @@ var euresCountryNames = map[string]string{
 }
 
 // NewEures builds the EURES adapter over the given client. Keyless: registers unconditionally.
-func NewEures(c euresHTTP) kit.Source { return eures{http: c, depthCap: euresDepthCap} }
+func NewEures(c kit.JSONGetPoster) kit.Source { return eures{http: c, depthCap: euresDepthCap} }
 
 func (eures) Provider() string { return "eures" }
 

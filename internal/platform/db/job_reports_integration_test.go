@@ -1,7 +1,7 @@
 //go:build integration
 
 // Integration tests for the job-report decision SQL: GetReport carries the reporter and
-// job context a decision notice needs, and MarkReportResolved stores the moderator's note
+// job context a decision notice needs, and MarkReportDecided stores the moderator's note
 // in the same review_reason column dismiss already writes. Both are joins and column
 // writes, so only a real Postgres proves them. Run with:
 //
@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // seedReport files a pending report by reporter against job, returning its id.
@@ -34,7 +36,7 @@ func TestGetReportCarriesReporterAndJobContext(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	uid := seedAPIKeyUser(t, pool, "reporter@example.test")
+	uid := testdb.VerifiedUser(t, pool, "reporter@example.test")
 	jid := insertJob(t, pool, "report-context-1")
 	rid := seedReport(t, pool, uid, jid)
 
@@ -58,17 +60,17 @@ func TestMarkReportResolvedStoresTheModeratorNote(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	modID := seedAPIKeyUser(t, pool, "note-mod@example.test")
-	uid := seedAPIKeyUser(t, pool, "note-reporter@example.test")
+	modID := testdb.VerifiedUser(t, pool, "note-mod@example.test")
+	uid := testdb.VerifiedUser(t, pool, "note-reporter@example.test")
 	jid := insertJob(t, pool, "report-note-1")
 	rid := seedReport(t, pool, uid, jid)
 
 	const note = "Fixed — the job is now marked hybrid"
-	row, err := q.MarkReportResolved(ctx, MarkReportResolvedParams{
-		ID: rid, ReviewedBy: modID, ReviewReason: note,
+	row, err := q.MarkReportDecided(ctx, MarkReportDecidedParams{
+		Status: "resolved", ID: rid, ReviewedBy: modID, ReviewReason: note,
 	})
 	if err != nil {
-		t.Fatalf("MarkReportResolved: %v", err)
+		t.Fatalf("MarkReportDecided: %v", err)
 	}
 	if row.Status != "resolved" {
 		t.Errorf("Status = %q, want resolved", row.Status)

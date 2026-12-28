@@ -17,7 +17,7 @@ func TestManatalGoesThroughTheCloudAgent(t *testing.T) {
 	if fillProviders["manatal"] {
 		t.Error("manatal is a fill provider; no chromedp DOM-fill path was built for it")
 	}
-	if !browserUseProviders["manatal"] || !browserUseEligible("manatal", Plan{}) {
+	if !browserUseProviders["manatal"] {
 		t.Error("manatal is not routed to the cloud agent, so it would park instead of being submitted")
 	}
 }

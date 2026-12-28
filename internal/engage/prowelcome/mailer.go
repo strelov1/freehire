@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
-	"strings"
 	"time"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
@@ -29,19 +28,12 @@ var ErrNotPaying = errors.New("prowelcome: refusing to welcome a free-tier accou
 // Mailer renders and sends the welcome letter.
 type Mailer struct {
 	*foundermail.Mailer
-	baseURL string
-	layout  *mailtpl.Layout
 }
 
 // NewMailer builds a Mailer. from is the verified sending address; replyTo is the human
 // inbox that answers (blank is a configuration error, see onboarding.NewMailer).
 func NewMailer(sender emailnotify.Sender, from, replyTo, baseURL string, links *emailprefs.Links) *Mailer {
-	base := strings.TrimRight(baseURL, "/")
-	return &Mailer{
-		Mailer:  foundermail.New(sender, from, replyTo, links),
-		baseURL: base,
-		layout:  mailtpl.New(base),
-	}
+	return &Mailer{foundermail.New(sender, from, replyTo, baseURL, links)}
 }
 
 // Send delivers the welcome letter for one newly-paying account. Refuses TierFree — see
@@ -55,14 +47,7 @@ func (m *Mailer) Send(ctx context.Context, userID int64, to string, tier plan.Ti
 	if err != nil {
 		return err
 	}
-	return m.Mailer.Send(ctx, to, unsubscribe, emailnotify.Message{
-		Subject: mail.subject, HTML: mail.html, Text: mail.text,
-	})
-}
-
-// rendered is the letter's three parts.
-type rendered struct {
-	subject, html, text string
+	return m.Mailer.Send(ctx, to, unsubscribe, mail)
 }
 
 // content is what the body template renders from.
@@ -91,37 +76,37 @@ func tierLabel(t plan.Tier) (string, error) {
 	}
 }
 
-func (m *Mailer) render(tier plan.Tier, until time.Time, unsubscribe string) (rendered, error) {
+func (m *Mailer) render(tier plan.Tier, until time.Time, unsubscribe string) (emailnotify.Message, error) {
 	label, err := tierLabel(tier)
 	if err != nil {
-		return rendered{}, err
+		return emailnotify.Message{}, err
 	}
 
 	c := content{
 		TierLabel:    label,
 		UntilLabel:   until.Format("January 2, 2006"),
 		DiscordURL:   mailtpl.DiscordURL,
-		DiscordIcon:  m.baseURL + "/email-icon-discord.png",
+		DiscordIcon:  m.BaseURL + "/email-icon-discord.png",
 		LinkedInURL:  mailtpl.LinkedInURL,
-		LinkedInIcon: m.baseURL + "/email-icon-linkedin.png",
-		PortraitURL:  m.baseURL + "/ilya.jpg",
+		LinkedInIcon: m.BaseURL + "/email-icon-linkedin.png",
+		PortraitURL:  m.BaseURL + "/ilya.jpg",
 	}
 
 	var buf bytes.Buffer
 	if err := body.Execute(&buf, c); err != nil {
-		return rendered{}, fmt.Errorf("prowelcome: rendering welcome letter: %w", err)
+		return emailnotify.Message{}, fmt.Errorf("prowelcome: rendering welcome letter: %w", err)
 	}
 
-	html := m.layout.Render(mailtpl.Body{
+	html := m.Layout.Render(mailtpl.Body{
 		Preheader:      "Thanks for subscribing — a personal note from the founder.",
 		Heading:        "Welcome to " + label,
 		Content:        template.HTML(buf.String()), //nolint:gosec // trusted template over package constants; no user data reaches it
 		Footer:         "You’re getting this because you subscribed to freehire.",
 		UnsubscribeURL: unsubscribe,
 	})
-	return rendered{
-		subject: "Welcome to freehire " + label + "!",
-		html:    html,
-		text:    text(label, c.UntilLabel) + emailprefs.TextFooter(unsubscribe),
+	return emailnotify.Message{
+		Subject: "Welcome to freehire " + label + "!",
+		HTML:    html,
+		Text:    text(label, c.UntilLabel) + emailprefs.TextFooter(unsubscribe),
 	}, nil
 }

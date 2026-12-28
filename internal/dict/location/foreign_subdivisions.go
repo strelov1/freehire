@@ -272,6 +272,7 @@ var regionNotCity = map[string]bool{
 	// as a second city, "David, Panama" Panama City.
 	"mexico": true, "méxico": true, "méjico": true, "panama": true, "panamá": true,
 	"guatemala": true, "paraguay": true, "puerto rico": true, "nicaragua": true,
+	"belize": true, "belice": true,
 }
 
 // init merges polishFrenchSubdivisionNames into the table and the table into nameToCountry. A name already there is a programming

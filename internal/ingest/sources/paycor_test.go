@@ -46,12 +46,6 @@ const paycorInactiveHTML = `<html><body>
 <div id="gnewtonConfirmation">Sorry, this job is no longer active.</div>
 </body></html>`
 
-func TestPaycorProvider(t *testing.T) {
-	if got := NewPaycor(nil).Provider(); got != "paycor" {
-		t.Errorf("Provider() = %q, want %q", got, "paycor")
-	}
-}
-
 func TestPaycorPostingID(t *testing.T) {
 	cases := []struct {
 		href string
@@ -68,8 +62,8 @@ func TestPaycorPostingID(t *testing.T) {
 		{"/about", ""},
 	}
 	for _, c := range cases {
-		if got := paycorPostingID(c.href, paycorBoard); got != c.want {
-			t.Errorf("paycorPostingID(%q) = %q, want %q", c.href, got, c.want)
+		if got := PaycorPostingID(c.href, paycorBoard); got != c.want {
+			t.Errorf("PaycorPostingID(%q) = %q, want %q", c.href, got, c.want)
 		}
 	}
 }

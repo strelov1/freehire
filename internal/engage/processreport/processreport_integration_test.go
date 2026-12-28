@@ -25,16 +25,6 @@ func insertCompany(t *testing.T, pool *pgxpool.Pool, slug string) {
 	}
 }
 
-func insertUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user %q: %v", email, err)
-	}
-	return id
-}
-
 func newTestService(t *testing.T) (*Service, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.Pool(t)
@@ -103,7 +93,7 @@ func TestFileSyncsTheCountOntoTheCompanyJobs(t *testing.T) {
 	insertCompany(t, pool, "synced-co")
 	seedJob(t, pool, "synced-co", "job-one")
 	seedJob(t, pool, "synced-co", "job-two")
-	user := insertUser(t, pool, "syncer@example.com")
+	user := testdb.User(t, pool, "syncer@example.com")
 	ctx := context.Background()
 
 	if _, err := svc.File(ctx, user, "synced-co", "ai_interview"); err != nil {
@@ -133,7 +123,7 @@ func TestFileSyncsTheCountOntoTheCompanyJobs(t *testing.T) {
 func TestFileRaisesTheLabelOnOneReport(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "acme-ai")
-	user := insertUser(t, pool, "one@example.com")
+	user := testdb.User(t, pool, "one@example.com")
 
 	count, err := svc.File(context.Background(), user, "acme-ai", "ai_interview")
 	if err != nil {
@@ -152,7 +142,7 @@ func TestFileRaisesTheLabelOnOneReport(t *testing.T) {
 func TestFileTwiceIsAlreadyReported(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "dupe-co")
-	user := insertUser(t, pool, "dupe@example.com")
+	user := testdb.User(t, pool, "dupe@example.com")
 	ctx := context.Background()
 
 	if _, err := svc.File(ctx, user, "dupe-co", "ai_interview"); err != nil {
@@ -169,7 +159,7 @@ func TestFileTwiceIsAlreadyReported(t *testing.T) {
 func TestRetractLowersTheCountAndRefileRevives(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "revive-co")
-	user := insertUser(t, pool, "revive@example.com")
+	user := testdb.User(t, pool, "revive@example.com")
 	ctx := context.Background()
 
 	if _, err := svc.File(ctx, user, "revive-co", "ai_interview"); err != nil {
@@ -206,7 +196,7 @@ func TestRetractLowersTheCountAndRefileRevives(t *testing.T) {
 func TestRetractingWhatWasNeverFiled(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "quiet-co")
-	user := insertUser(t, pool, "quiet@example.com")
+	user := testdb.User(t, pool, "quiet@example.com")
 
 	if _, err := svc.Retract(context.Background(), user, "quiet-co", "ai_interview"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("want ErrNotFound, got %v", err)
@@ -216,7 +206,7 @@ func TestRetractingWhatWasNeverFiled(t *testing.T) {
 func TestUnknownKindIsRejectedBeforeAnyWrite(t *testing.T) {
 	svc, pool := newTestService(t)
 	insertCompany(t, pool, "checked-co")
-	user := insertUser(t, pool, "checker@example.com")
+	user := testdb.User(t, pool, "checker@example.com")
 
 	if _, err := svc.File(context.Background(), user, "checked-co", "unpaid_test_task"); !errors.Is(err, ErrInvalidKind) {
 		t.Fatalf("want ErrInvalidKind, got %v", err)
@@ -229,7 +219,7 @@ func TestUnknownKindIsRejectedBeforeAnyWrite(t *testing.T) {
 
 func TestUnknownCompanyIsNotFound(t *testing.T) {
 	svc, pool := newTestService(t)
-	user := insertUser(t, pool, "lost@example.com")
+	user := testdb.User(t, pool, "lost@example.com")
 
 	if _, err := svc.File(context.Background(), user, "no-such-company", "ai_interview"); !errors.Is(err, ErrCompanyNotFound) {
 		t.Fatalf("want ErrCompanyNotFound, got %v", err)
@@ -242,7 +232,7 @@ func TestDistinctReportersAccumulate(t *testing.T) {
 	ctx := context.Background()
 
 	for i, email := range []string{"a@example.com", "b@example.com", "c@example.com"} {
-		user := insertUser(t, pool, email)
+		user := testdb.User(t, pool, email)
 		count, err := svc.File(ctx, user, "crowd-co", "ai_interview")
 		if err != nil {
 			t.Fatalf("file %d: %v", i, err)

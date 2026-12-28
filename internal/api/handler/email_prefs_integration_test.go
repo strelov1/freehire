@@ -26,6 +26,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -108,7 +109,7 @@ func mintPrefsToken(t *testing.T, userID int64, group emailprefs.Group) string {
 // the complaint came from.
 func seedPrefsUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 	t.Helper()
-	userID := insertUserForPrefs(t, pool, email)
+	userID := testdb.VerifiedUser(t, pool, email)
 	for _, name := range []string{"Rust in Berlin", "Senior Go, remote"} {
 		var searchID int64
 		if err := pool.QueryRow(context.Background(),
@@ -123,16 +124,6 @@ func seedPrefsUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 		}
 	}
 	return userID
-}
-
-func insertUserForPrefs(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
 }
 
 func TestEmailPrefs_ReadsWithoutASession(t *testing.T) {

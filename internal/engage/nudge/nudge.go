@@ -22,7 +22,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/application/userjob"
 
@@ -87,17 +90,6 @@ type Notifier = notify.Notifier[[]Message]
 // Router is notify.Router over nudge batches.
 type Router = notify.Router[[]Message]
 
-// ErrChannelNotConfigured is returned by Router.Send for a channel with no
-// registered notifier. The engine treats it as a soft-skip, not a delivery failure.
-var ErrChannelNotConfigured = notify.ErrChannelNotConfigured
-
-// ErrRecipientGone is returned by a Notifier whose channel learned from the send
-// that this recipient is permanently closed (e.g. the Telegram bot was blocked).
-// Like ErrChannelNotConfigured it is a soft-skip, and the runner also forgets the
-// link. It is the same sentinel as notify.ErrRecipientGone, so one errors.Is covers
-// every engine.
-var ErrRecipientGone = notify.ErrRecipientGone
-
 var _ Store = (*db.Queries)(nil)
 
 // Store is the persistence the engine needs. *db.Queries satisfies it directly.
@@ -120,7 +112,7 @@ type Store interface {
 	RecordNudgeDeliveryFailure(ctx context.Context, arg db.RecordNudgeDeliveryFailureParams) error
 	ReleaseNudgeClaim(ctx context.Context, id int64) error
 	// DeleteTelegramLink forgets a user's Telegram chat, called when a send
-	// reports it permanently closed (ErrRecipientGone).
+	// reports it permanently closed (notify.ErrRecipientGone).
 	DeleteTelegramLink(ctx context.Context, userID int64) (int64, error)
 	// RecordNotification writes the in-app notification-center row for a delivered
 	// nudge; a failure must never fail the delivery. The returned id only matters to
@@ -263,14 +255,9 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 		if silence.StateFor(stage, days, c.HasPendingSuggestion) != silence.Silent {
 			continue
 		}
-		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: c.UserID, JobID: c.JobID.Int64, Kind: string(KindFollowUp),
-			EpisodeKey: c.LastActivityAt,
-		})
-		if err != nil {
-			return fmt.Errorf("record follow-up nudge: %w", err)
+		if err := r.record(ctx, stats, KindFollowUp, c.UserID, c.JobID.Int64, c.LastActivityAt); err != nil {
+			return err
 		}
-		stats.Matched += int(affected)
 	}
 
 	events, err := r.store.ListInterviewPrepCandidates(ctx, r.cfg.InterviewPrepWindowDays)
@@ -281,14 +268,9 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 		if !e.JobID.Valid || !e.OccurredAt.Valid {
 			continue // defensive: the query's WHERE clause already guarantees both are set
 		}
-		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: e.UserID, JobID: e.JobID.Int64, Kind: string(KindInterviewPrep),
-			EpisodeKey: e.OccurredAt,
-		})
-		if err != nil {
-			return fmt.Errorf("record interview-prep nudge: %w", err)
+		if err := r.record(ctx, stats, KindInterviewPrep, e.UserID, e.JobID.Int64, e.OccurredAt); err != nil {
+			return err
 		}
-		stats.Matched += int(affected)
 	}
 
 	closed, err := r.store.SettleClosedApplications(ctx, r.cfg.JobClosedWindowDays)
@@ -301,6 +283,18 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 		return err
 	}
 	return r.matchApplyPending(ctx, stats)
+}
+
+// record writes one candidate to the ledger and counts it when the episode is new.
+func (r *Runner) record(ctx context.Context, stats *Stats, kind Kind, userID, jobID int64, episode pgtype.Timestamptz) error {
+	affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
+		UserID: userID, JobID: jobID, Kind: string(kind), EpisodeKey: episode,
+	})
+	if err != nil {
+		return fmt.Errorf("record %s nudge: %w", strings.ReplaceAll(string(kind), "_", "-"), err)
+	}
+	stats.Matched += int(affected)
+	return nil
 }
 
 // deliver leases due nudges and fires each.

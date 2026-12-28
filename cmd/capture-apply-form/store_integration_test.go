@@ -33,15 +33,6 @@ func queueOne(t *testing.T, pool *pgxpool.Pool, source, externalID string) (jobI
 	return jobID, outboxID
 }
 
-func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
-	t.Helper()
-	var n int
-	if err := pool.QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
-		t.Fatalf("count: %v", err)
-	}
-	return n
-}
-
 func TestStoreClaimCarriesThePostingIdentity(t *testing.T) {
 	pool := testdb.Pool(t)
 	store := newDBStore(pool)
@@ -83,10 +74,10 @@ func TestStoreSaveStoresTheFormAndRetiresTheCapture(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 
-	if n := countRows(t, pool, `SELECT count(*) FROM apply_forms WHERE job_id = $1`, jobID); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM apply_forms WHERE job_id = $1`, jobID); n != 1 {
 		t.Errorf("stored %d forms, want 1", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM apply_form_outbox WHERE id = $1`, outboxID); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM apply_form_outbox WHERE id = $1`, outboxID); n != 0 {
 		t.Errorf("capture still queued (%d rows), want it retired", n)
 	}
 
@@ -177,7 +168,7 @@ func TestStoreClaimSkipsThrottledProviders(t *testing.T) {
 	if !sawKept {
 		t.Error("a capture from another provider was not claimed")
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM apply_form_outbox WHERE id = $1 AND claimed_at IS NULL`, skipped); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM apply_form_outbox WHERE id = $1 AND claimed_at IS NULL`, skipped); n != 1 {
 		t.Error("the skipped capture's lease was touched")
 	}
 }

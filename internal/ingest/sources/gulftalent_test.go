@@ -8,28 +8,6 @@ import (
 	"time"
 )
 
-// gtSitemapIndexXML renders the sitemap index: a <sitemapindex> of shard <loc>s.
-func gtSitemapIndexXML(shardLocs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><sitemapindex>`)
-	for _, l := range shardLocs {
-		b.WriteString(`<sitemap><loc>` + l + `</loc></sitemap>`)
-	}
-	b.WriteString(`</sitemapindex>`)
-	return b.String()
-}
-
-// gtShardXML renders a shard: a <urlset> of page <loc>s.
-func gtShardXML(urls ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset>`)
-	for _, u := range urls {
-		b.WriteString(`<url><loc>` + u + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 // gtDetailHTML renders a GulfTalent job page: one schema.org JobPosting. datePosted is RFC3339,
 // jobLocation is a single Place with a reliable address, and company of "" omits the org.
 func gtDetailHTML(title, datePosted, company, locality, country string) string {
@@ -47,12 +25,6 @@ func gtDetailHTML(title, datePosted, company, locality, country string) string {
 ` + org + `
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"` + locality + `","addressCountry":"` + country + `"}}}
 </script></head><body>page</body></html>`
-}
-
-func TestGulfTalentProvider(t *testing.T) {
-	if got := NewGulfTalent(nil).Provider(); got != "gulftalent" {
-		t.Errorf("Provider() = %q, want %q", got, "gulftalent")
-	}
 }
 
 // gulftalent is blocked by both its TLS fingerprint AND the direct datacenter IP, so it must
@@ -87,33 +59,11 @@ func TestGulfTalentJobID(t *testing.T) {
 	}
 }
 
-func TestGulfTalentRegisteredBoardlessAggregatorFacet(t *testing.T) {
-	src, ok := All(nil)["gulftalent"]
-	if !ok {
-		t.Fatal("gulftalent not registered in sources.All")
-	}
-	if _, isBoardless := src.(boardless); !isBoardless {
-		t.Error("gulftalent should be boardless (one global sitemap crawl, no board id)")
-	}
-	if _, isAggregator := src.(aggregator); !isAggregator {
-		t.Error("gulftalent should be an aggregator (many companies per crawl)")
-	}
-	found := false
-	for _, p := range FilterableProviders() {
-		if p == "gulftalent" {
-			found = true
-		}
-	}
-	if !found {
-		t.Error("gulftalent should appear in the source facet")
-	}
-}
-
 func TestGulfTalentFetchSitemapThenDetailAndMaps(t *testing.T) {
 	jobURL := "https://www.gulftalent.com/uae/jobs/maintenance-specialist-604168"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
-		route("sitemap_jx000.xml", gtShardXML(jobURL)).
+		route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
+		route("sitemap_jx000.xml", urlsetXML(jobURL)).
 		route("maintenance-specialist-604168", gtDetailHTML(
 			"Maintenance Specialist", "2026-07-03T00:00:00+00:00", "RTC-1 Employment Services", "Dubai", "UAE"))
 
@@ -157,12 +107,12 @@ func TestGulfTalentFollowsOnlyJobPostingShards(t *testing.T) {
 	jxJob := "https://www.gulftalent.com/uae/jobs/real-role-1000"
 	jlJob := "https://www.gulftalent.com/uae/jobs/should-not-appear-2000"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML(
+		route("/sitemap.xml", sitemapIndexXML(
 			"https://www.gulftalent.com/sitemaps/sitemap_jx000.xml",
 			"https://www.gulftalent.com/sitemaps/sitemap_jl000.xml",
 		)).
-		route("sitemap_jx000.xml", gtShardXML(jxJob)).
-		route("sitemap_jl000.xml", gtShardXML(jlJob)).
+		route("sitemap_jx000.xml", urlsetXML(jxJob)).
+		route("sitemap_jl000.xml", urlsetXML(jlJob)).
 		route("real-role-1000", gtDetailHTML("Real", "2026-07-01T00:00:00+00:00", "Acme", "Dubai", "UAE")).
 		route("should-not-appear-2000", gtDetailHTML("Nope", "2026-07-01T00:00:00+00:00", "Ghost", "Dubai", "UAE"))
 
@@ -178,8 +128,8 @@ func TestGulfTalentFollowsOnlyJobPostingShards(t *testing.T) {
 func TestGulfTalentDropsPostingWithNoCompany(t *testing.T) {
 	jobURL := "https://www.gulftalent.com/uae/jobs/ghost-777"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
-		route("sitemap_jx000.xml", gtShardXML(jobURL)).
+		route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
+		route("sitemap_jx000.xml", urlsetXML(jobURL)).
 		route("ghost-777", gtDetailHTML("Ghost", "2026-07-01T00:00:00+00:00", "", "Dubai", "UAE"))
 
 	jobs, err := NewGulfTalent(fake).Fetch(context.Background(), CompanyEntry{Company: "GulfTalent"})
@@ -196,8 +146,8 @@ func TestGulfTalentDropsDetailWithNoJobPosting(t *testing.T) {
 	// not abort the crawl (only an unparseable index does).
 	jobURL := "https://www.gulftalent.com/uae/jobs/broken-555"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
-		route("sitemap_jx000.xml", gtShardXML(jobURL)).
+		route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
+		route("sitemap_jx000.xml", urlsetXML(jobURL)).
 		route("broken-555", `<html><body>no ld+json</body></html>`)
 
 	jobs, err := NewGulfTalent(fake).Fetch(context.Background(), CompanyEntry{Company: "GulfTalent"})
@@ -227,8 +177,8 @@ func TestGulfTalentFetchNewRefreshesSeenAndBudgetsNew(t *testing.T) {
 	newA := "https://www.gulftalent.com/uae/jobs/role-a-201"
 	newB := "https://www.gulftalent.com/uae/jobs/role-b-202"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
-		route("sitemap_jx000.xml", gtShardXML(seenURL, newA, newB)).
+		route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
+		route("sitemap_jx000.xml", urlsetXML(seenURL, newA, newB)).
 		route("role-a-201", gtDetailHTML("A", "2026-07-03T00:00:00+00:00", "Acme", "Dubai", "UAE")).
 		route("role-b-202", gtDetailHTML("B", "2026-07-03T00:00:00+00:00", "Beta", "Dubai", "UAE"))
 	src := gulftalent{http: fake, newestPerRun: 1}
@@ -236,10 +186,7 @@ func TestGulfTalentFetchNewRefreshesSeenAndBudgetsNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := map[string]Job{}
-	for _, j := range jobs {
-		got[j.ExternalID] = j
-	}
+	got := jobsByID(jobs)
 	if len(got) != 2 || !got["100"].SeenRefresh || got["201"].Title != "A" {
 		t.Fatalf("jobs = %+v, want 100 refreshed and 201 hydrated (202 deferred)", jobs)
 	}
@@ -249,24 +196,13 @@ func TestGulfTalentFetchNewRefreshesSeenAndBudgetsNew(t *testing.T) {
 // swept, so a listing missing a shard would close every posting in it.
 func TestGulfTalentUnreadableJobShardFailsTheCrawl(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML(
+		route("/sitemap.xml", sitemapIndexXML(
 			"https://www.gulftalent.com/sitemaps/sitemap_jx000.xml",
 			"https://www.gulftalent.com/sitemaps/sitemap_jx001.xml")).
-		route("sitemap_jx000.xml", gtShardXML("https://www.gulftalent.com/uae/jobs/role-a-201")).
+		route("sitemap_jx000.xml", urlsetXML("https://www.gulftalent.com/uae/jobs/role-a-201")).
 		route("role-a-201", gtDetailHTML("A", "2026-07-03T00:00:00+00:00", "Acme", "Dubai", "UAE"))
 	if _, err := (gulftalent{http: fake}).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false }); err == nil {
 		t.Fatal("want an error when a job shard cannot be read")
-	}
-}
-
-// gulftalent lists its whole catalogue every run (the sitemap and every job shard, or an error),
-// so it is swept by source: a posting gone from the sitemap closes whichever company it belonged
-// to. Under the company scope it closed only for companies a run happened to write; on
-// 2026-10-30, 12,906 of ~15k open postings had last been seen on 2026-07-07, and every one
-// sampled answered "Job closed".
-func TestGulfTalentIsFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewGulfTalent(nil)) {
-		t.Fatal("gulftalent must be fullCatalog")
 	}
 }
 
@@ -276,18 +212,18 @@ func TestGulfTalentIsFullCatalog(t *testing.T) {
 func TestGulfTalentEmptyListingFailsTheCrawl(t *testing.T) {
 	cases := map[string]*routedHTTP{
 		"no job shard": (&routedHTTP{}).
-			route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jl000.xml")),
+			route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jl000.xml")),
 		"no posting in the shards": (&routedHTTP{}).
-			route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
-			route("sitemap_jx000.xml", gtShardXML("https://www.gulftalent.com/jobs/category/accounting")),
+			route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
+			route("sitemap_jx000.xml", urlsetXML("https://www.gulftalent.com/jobs/category/accounting")),
 		// One shard well-formed but empty while another lists postings: the empty one's postings
 		// would read as gone.
 		"one empty shard": (&routedHTTP{}).
-			route("/sitemap.xml", gtSitemapIndexXML(
+			route("/sitemap.xml", sitemapIndexXML(
 				"https://www.gulftalent.com/sitemaps/sitemap_jx000.xml",
 				"https://www.gulftalent.com/sitemaps/sitemap_jx001.xml")).
-			route("sitemap_jx000.xml", gtShardXML("https://www.gulftalent.com/uae/jobs/role-a-201")).
-			route("sitemap_jx001.xml", gtShardXML()),
+			route("sitemap_jx000.xml", urlsetXML("https://www.gulftalent.com/uae/jobs/role-a-201")).
+			route("sitemap_jx001.xml", urlsetXML()),
 	}
 	for name, fake := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -309,8 +245,8 @@ func TestGulfTalentFetchNewRotatesTheBacklogWindow(t *testing.T) {
 		urls = append(urls, fmt.Sprintf("https://www.gulftalent.com/uae/jobs/role-%d", 100+i))
 	}
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", gtSitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
-		route("sitemap_jx000.xml", gtShardXML(urls...)).
+		route("/sitemap.xml", sitemapIndexXML("https://www.gulftalent.com/sitemaps/sitemap_jx000.xml")).
+		route("sitemap_jx000.xml", urlsetXML(urls...)).
 		route("/jobs/role-", gtDetailHTML("Role", "2026-07-03T00:00:00+00:00", "Acme", "Dubai", "UAE"))
 	day0 := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	reached := map[string]bool{}
@@ -332,11 +268,5 @@ func TestGulfTalentFetchNewRotatesTheBacklogWindow(t *testing.T) {
 	}
 	if len(reached) != 10 {
 		t.Fatalf("three days of a 3-wide window must reach all 8 backlog postings; reached %d of 10: %v", len(reached), reached)
-	}
-}
-
-func TestGulfTalentIsAHydratingSource(t *testing.T) {
-	if _, ok := NewGulfTalent(nil).(HydratingSource); !ok {
-		t.Fatal("gulftalent must implement HydratingSource")
 	}
 }

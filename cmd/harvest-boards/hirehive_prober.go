@@ -71,7 +71,3 @@ func hirehiveEmployer(page string) string {
 	}
 	return ""
 }
-
-func (hirehiveProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.hirehive.com", recognizedBoard("hirehive"))
-}

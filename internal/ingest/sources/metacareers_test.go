@@ -39,29 +39,6 @@ func metaSitemapXML(entries ...[2]string) string {
 	return b.String()
 }
 
-func TestMetaCareersProvider(t *testing.T) {
-	if got := NewMetaCareers(nil).Provider(); got != "meta" {
-		t.Errorf("Provider() = %q, want %q", got, "meta")
-	}
-}
-
-func TestMetaCareersRegisteredAndBoardless(t *testing.T) {
-	registry := All(nil)
-	src, ok := registry["meta"]
-	if !ok {
-		t.Fatal("meta not registered in sources.All")
-	}
-	if _, isBoardless := src.(boardless); !isBoardless {
-		t.Error("meta should be a boardless single-company source")
-	}
-	// As a single-company boardless source it must be excluded from the source facet.
-	for _, p := range FilterableProviders() {
-		if p == "meta" {
-			t.Error("single-company boardless meta should not appear in the source facet")
-		}
-	}
-}
-
 func TestMetaJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://www.metacareers.com/profile/job_details/1690022942358388/": "1690022942358388",

@@ -1,6 +1,7 @@
 package sponsored
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -43,7 +44,7 @@ func (s *Service) WithMinCPC(cents int64) *Service {
 // charged: the buyer pays in through a top-up.
 func (s *Service) Create(ctx context.Context, ownerID int64, jobSlug string, cpcCents int64, dailyCapCents *int64) (db.SponsoredCampaign, error) {
 	q := db.New(s.pool)
-	minCPC := cmpDefault(s.minCPC, DefaultMinCPCCents)
+	minCPC := cmp.Or(s.minCPC, DefaultMinCPCCents)
 	switch {
 	case cpcCents < minCPC:
 		return db.SponsoredCampaign{}, fmt.Errorf("%w: the cost per click is at least %d cents", ErrInvalid, minCPC)
@@ -60,11 +61,4 @@ func (s *Service) Create(ctx context.Context, ownerID int64, jobSlug string, cpc
 	return q.CreateSponsoredCampaign(ctx, db.CreateSponsoredCampaignParams{
 		JobID: job.ID, OwnerUserID: ownerID, CpcCents: cpcCents, DailyCapCents: pgconv.Int8(dailyCapCents),
 	})
-}
-
-func cmpDefault(v, def int64) int64 {
-	if v > 0 {
-		return v
-	}
-	return def
 }

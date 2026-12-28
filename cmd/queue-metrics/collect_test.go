@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,6 +40,8 @@ type fakeQueries struct {
 	notify         []db.NotifyBacklogMetricsRow
 	notifyVolume   db.NotifyDigestVolumeMetricsRow
 	newestErr      error
+	figures        pgtype.Timestamptz
+	figuresErr     error
 	searchErr      error
 }
 
@@ -94,6 +97,10 @@ func (f fakeQueries) NewestOpenJobCreatedAt(context.Context) (pgtype.Timestamptz
 	return f.newest, f.newestErr
 }
 
+func (f fakeQueries) CatalogueFiguresMeasuredAt(context.Context) (pgtype.Timestamptz, error) {
+	return f.figures, f.figuresErr
+}
+
 func (f fakeQueries) ProviderIngestHealth(context.Context) ([]db.ProviderIngestHealthRow, error) {
 	return f.health, nil
 }
@@ -136,7 +143,8 @@ func populatedQueries() fakeQueries {
 			{Deliverable: true, PendingSubscriptions: 12, OldestAgeSeconds: 184.25},
 			{Deliverable: false, PendingSubscriptions: 48, OldestAgeSeconds: 259053.5},
 		},
-		newest: pgtype.Timestamptz{Time: time.Unix(1786821346, 0), Valid: true},
+		newest:  pgtype.Timestamptz{Time: time.Unix(1786821346, 0), Valid: true},
+		figures: pgtype.Timestamptz{Time: time.Unix(1786813607, 0), Valid: true},
 		health: []db.ProviderIngestHealthRow{
 			{
 				Provider:      "greenhouse",
@@ -245,12 +253,16 @@ func TestCollectAssemblesEveryQueueInOrder(t *testing.T) {
 	if !got.newestJob.Equal(time.Unix(1786821346, 0)) {
 		t.Errorf("newestJob = %v, want %v", got.newestJob, time.Unix(1786821346, 0))
 	}
+	if !got.figuresMeasured.Equal(time.Unix(1786813607, 0)) {
+		t.Errorf("figuresMeasured = %v, want %v", got.figuresMeasured, time.Unix(1786813607, 0))
+	}
 }
 
 func TestCollectTreatsAnEmptyCatalogueAsAbsentNotAsAFailure(t *testing.T) {
 	q := populatedQueries()
 	q.newest = pgtype.Timestamptz{}
 	q.newestErr = pgx.ErrNoRows
+	q.figures = pgtype.Timestamptz{}
 
 	got, err := collect(context.Background(), q)
 
@@ -262,22 +274,34 @@ func TestCollectTreatsAnEmptyCatalogueAsAbsentNotAsAFailure(t *testing.T) {
 	if !got.newestJob.IsZero() {
 		t.Errorf("newestJob = %v, want the zero time so render omits the sample", got.newestJob)
 	}
+	if !got.figuresMeasured.IsZero() {
+		t.Errorf("figuresMeasured = %v, want the zero time so render omits the sample", got.figuresMeasured)
+	}
 	if len(got.queues) != 10 {
 		t.Errorf("collected %d queues, want all 10 despite the empty catalogue", len(got.queues))
 	}
 }
 
 func TestCollectPropagatesAQueryFailure(t *testing.T) {
-	q := populatedQueries()
-	q.searchErr = errors.New("connection reset")
+	down := errors.New("connection reset")
+	for name, fail := range map[string]func(*fakeQueries){
+		"search outbox":     func(q *fakeQueries) { q.searchErr = down },
+		"newest open job":   func(q *fakeQueries) { q.newestErr = down },
+		"catalogue figures": func(q *fakeQueries) { q.figuresErr = down },
+	} {
+		t.Run(name, func(t *testing.T) {
+			q := populatedQueries()
+			fail(&q)
 
-	_, err := collect(context.Background(), q)
+			_, err := collect(context.Background(), q)
 
-	if err == nil {
-		t.Fatal("collect succeeded, want the query error propagated so the run exits non-zero")
-	}
-	if !errors.Is(err, q.searchErr) {
-		t.Errorf("collect error = %v, want it to wrap the underlying query error", err)
+			if err == nil {
+				t.Fatal("collect succeeded, want the query error propagated so the run exits non-zero")
+			}
+			if !errors.Is(err, down) || !strings.Contains(err.Error(), name) {
+				t.Errorf("collect error = %v, want it to name %q and wrap the query error", err, name)
+			}
+		})
 	}
 }
 

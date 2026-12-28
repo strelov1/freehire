@@ -117,6 +117,6 @@ func newReferralSurface(cfg Config, queries *db.Queries, mail apiMail, telegramH
 	referralPinger := referral.NewChannelPinger(referralEmail, cfg.NotifyEmailFrom, referralTelegram, cfg.FrontendOrigin, mail.links, mail.prefs)
 	referralCabinetURL := strings.TrimRight(cfg.FrontendOrigin, "/") + "/my/referrals/incoming"
 	referralSvc := referral.New(referral.NewQueriesRepository(queries), referralPinger, cfg.Blob,
-		referral.Config{CabinetURL: referralCabinetURL})
+		referralCabinetURL)
 	return newReferralHandlers(referralSvc, cfg.Blob, cvRenderer, cvStore, photoStore, queries, resumeStore)
 }

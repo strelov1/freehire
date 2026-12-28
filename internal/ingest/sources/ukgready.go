@@ -145,7 +145,9 @@ func (p ukgreadyPosting) payBounds() (min, max *int) {
 // bound AND a period our vocabulary has a value for. It gates the one extra request the
 // tenant's currency costs, so a board that never states pay never makes it.
 func (p ukgreadyPosting) statesPay() bool {
-	if ukgreadySalaryPeriod(p.BasePayFrequency) == "" {
+	// UKG states YEAR, MONTH, WEEK or HOUR; the vocabulary has no value for WEEK, so a weekly
+	// amount is dropped with its period.
+	if schemaSalaryPeriod(p.BasePayFrequency) == "" {
 		return false
 	}
 	min, max := p.payBounds()
@@ -162,7 +164,7 @@ func (p ukgreadyPosting) needsBody(seen func(externalID string) bool) bool {
 // statement: an amount whose period or currency is unknown is dropped rather than published
 // half-qualified, since "1200" reads as a wage or a salary depending on which is missing.
 func (p ukgreadyPosting) applySalary(job *Job, currency string) {
-	period := ukgreadySalaryPeriod(p.BasePayFrequency)
+	period := schemaSalaryPeriod(p.BasePayFrequency)
 	if period == "" || currency == "" {
 		return
 	}
@@ -307,23 +309,6 @@ func (s ukgready) currency(ctx context.Context, b ukgreadyBoard, postings []ukgr
 		return ""
 	}
 	return settings.Locale.CurrencyCode
-}
-
-// ukgreadySalaryPeriod maps UKG Ready's base-pay frequency enum onto freehire's salary periods.
-// The enum holds exactly YEAR, MONTH, WEEK and HOUR (the career page localizes those four and
-// no others); WEEK has no value in vocab.SalaryPeriodValues, so it — like any value UKG might
-// add later — yields "" and the amount is dropped with it.
-func ukgreadySalaryPeriod(frequency string) string {
-	switch strings.ToUpper(strings.TrimSpace(frequency)) {
-	case "YEAR":
-		return "year"
-	case "MONTH":
-		return "month"
-	case "HOUR":
-		return "hour"
-	default:
-		return ""
-	}
 }
 
 // ukgreadyEmploymentType maps a posting's employee type onto freehire's vocabulary.

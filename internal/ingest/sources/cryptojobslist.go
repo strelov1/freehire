@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -109,37 +107,12 @@ func (s cryptojobslist) FetchNew(ctx context.Context, _ CompanyEntry, seen func(
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []cryptojobslistPosting
-	for _, p := range postings {
-		if seen(p.slug) {
-			jobs = append(jobs, Job{ExternalID: p.slug, URL: p.url, Title: p.title, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.fresh, s.backlog, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, cryptojobslistDetailWorkers, func(p cryptojobslistPosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < s.deadlineMargin {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("cryptojobslist: posting %s failed; deferring: %v", p.slug, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("cryptojobslist: requested %d posting pages and none answered", asked)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("cryptojobslist: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "cryptojobslist", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.fresh + s.backlog, Backlog: s.backlog, Now: s.now(),
+		Workers: cryptojobslistDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p cryptojobslistPosting) Job { return Job{ExternalID: p.slug, URL: p.url, Title: p.title} },
+		func(p cryptojobslistPosting) any { return p.slug },
+		s.detail)
 }
 
 // list reads the jobs sitemap, newest first. It failing fails the crawl.

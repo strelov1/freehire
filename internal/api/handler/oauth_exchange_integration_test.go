@@ -7,7 +7,6 @@
 package handler
 
 import (
-	"context"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/accounts"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -25,12 +25,8 @@ import (
 
 func TestOAuthExchangeEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
-	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('oauth@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "oauth@example.test")
 
 	queries := db.New(pool)
 	codes := oauth.NewCodeStore(time.Minute)

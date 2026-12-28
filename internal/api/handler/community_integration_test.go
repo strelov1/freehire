@@ -20,6 +20,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/community"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -69,13 +70,8 @@ func TestCommunityThreadsEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var user1, user2 int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('c1@example.test') RETURNING id`).Scan(&user1); err != nil {
-		t.Fatalf("seed user1: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('c2@example.test') RETURNING id`).Scan(&user2); err != nil {
-		t.Fatalf("seed user2: %v", err)
-	}
+	user1 := testdb.User(t, pool, "c1@example.test")
+	user2 := testdb.User(t, pool, "c2@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ('acme', 'Acme', 1)`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}

@@ -17,6 +17,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func insertSavedSearch(t *testing.T, pool *pgxpool.Pool, userID int64, name, query string) int64 {
@@ -123,7 +125,7 @@ func TestGetSubscriptionForDelivery_ResolvesAccountEmail(t *testing.T) {
 	ctx := context.Background()
 
 	truncateSubs(t, pool)
-	uid := insertVerifiedUser(t, pool, "digest@example.test")
+	uid := testdb.VerifiedUser(t, pool, "digest@example.test")
 	ssID := insertSavedSearch(t, pool, uid, "Go remote", "q=go")
 	sub, err := q.CreateSubscription(ctx, CreateSubscriptionParams{
 		Channel: "email", SavedSearchID: ssID, UserID: uid,

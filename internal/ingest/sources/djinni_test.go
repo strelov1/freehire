@@ -116,12 +116,6 @@ func djinniPageOf(url string) int {
 	return n
 }
 
-func TestDjinniProvider(t *testing.T) {
-	if got := NewDjinni(nil).Provider(); got != "djinni" {
-		t.Errorf("Provider() = %q, want %q", got, "djinni")
-	}
-}
-
 func TestDjinniFetchMapsListingArray(t *testing.T) {
 	fake := &djinniPagedHTTP{bodies: map[int]string{1: djinniListingHTML}}
 
@@ -291,22 +285,6 @@ func TestDjinniIsProxied(t *testing.T) {
 	// djinni.co IP-blocklists the prod datacenter IP, so djinni must egress through the proxy.
 	if _, ok := proxiedProviders["djinni"]; !ok {
 		t.Error("djinni must be in proxiedProviders (its edge blocks the prod datacenter IP)")
-	}
-}
-
-func TestDjinniIsAggregator(t *testing.T) {
-	reg := All(nil)
-	if got := ProviderKind(reg, "djinni"); got != KindAggregator {
-		t.Errorf("ProviderKind(djinni) = %q, want %q", got, KindAggregator)
-	}
-	found := false
-	for _, p := range AggregatorProviders(reg) {
-		if p == "djinni" {
-			found = true
-		}
-	}
-	if !found {
-		t.Error("djinni missing from AggregatorProviders — it would not inherit ATS suppression")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -26,9 +27,7 @@ func TestAvailabilityContract(t *testing.T) {
 	ctx := context.Background()
 	seed := func(email string) (id int64) {
 		t.Helper()
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatal(err)
-		}
+		id = testdb.VerifiedUser(t, pool, email)
 		return id
 	}
 	paid, free := seed("avail-paid@example.test"), seed("avail-free@example.test")

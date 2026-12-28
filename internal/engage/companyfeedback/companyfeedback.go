@@ -326,7 +326,7 @@ func (s *Service) ListReported(ctx context.Context) ([]ReportedFeedback, error) 
 // requireCompany reports ErrCompanyNotFound for an unknown slug, giving a clean
 // 404 instead of an opaque FK error from company_feedback.
 func (s *Service) requireCompany(ctx context.Context, slug string) error {
-	ok, err := s.q.CompanySlugExists(ctx, slug)
+	ok, err := s.q.CompanyExists(ctx, slug)
 	if err != nil {
 		return err
 	}

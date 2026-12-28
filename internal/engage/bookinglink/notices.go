@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -33,7 +34,7 @@ func NewNoticeQueries(q *db.Queries) *NoticeQueries { return &NoticeQueries{q: q
 // to "the other side is told". The interviews page already lists the meeting as cancelled.
 // A duplicate (the same booking cancelled twice cannot happen, but a retry can) records
 // nothing more. A failure here never undoes the cancellation; it is logged and returned.
-func (n *NoticeQueries) RecruiterCancelled(ctx context.Context, c Cancelled) error {
+func (n *NoticeQueries) RecruiterCancelled(ctx context.Context, c Booking) error {
 	owner, err := n.q.GetBookingLinkOwner(ctx, c.UserID)
 	if err != nil {
 		return err
@@ -41,7 +42,7 @@ func (n *NoticeQueries) RecruiterCancelled(ctx context.Context, c Cancelled) err
 	_, err = n.q.RecordNotification(ctx, db.RecordNotificationParams{
 		UserID: c.UserID, Kind: notificationCancelled,
 		Title:    "Interview cancelled",
-		Body:     fmt.Sprintf("%s cancelled the interview for %s.", c.RecruiterName, when(c.StartsAt, c.EndsAt, owner.Timezone.String)),
+		Body:     fmt.Sprintf("%s cancelled the interview for %s.", c.RecruiterName, availability.When(c.StartsAt, c.EndsAt, owner.Timezone.String)),
 		DedupKey: pgconv.TextValid(fmt.Sprintf("%s:%d:%d", notificationCancelled, c.ID, c.UserID)),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -215,7 +216,7 @@ func (m *Mailer) Notify(ctx context.Context, in Notice) error {
 			return nil // their own cancellation, through the manage link: nothing to tell them
 		}
 		return m.send(ctx, in.RecruiterEmail, "Interview cancelled", fmt.Sprintf(
-			"The candidate cancelled the interview for %s.", when(in.StartsAt, in.EndsAt, "")),
+			"The candidate cancelled the interview for %s.", availability.When(in.StartsAt, in.EndsAt, "")),
 			"", "")
 	}
 	token, ok, err := m.tokenFor(in.LinkID)
@@ -224,14 +225,11 @@ func (m *Mailer) Notify(ctx context.Context, in Notice) error {
 	}
 	cancelURL := fmt.Sprintf("%s/booking/%s/cancel?b=%d&m=%s", m.origin, token, in.BookingID, m.manageToken(in.BookingID))
 	return m.send(ctx, in.RecruiterEmail, "Interview booked", fmt.Sprintf(
-		"Your interview with the candidate is booked for %s.", when(in.StartsAt, in.EndsAt, "")),
+		"Your interview with the candidate is booked for %s.", availability.When(in.StartsAt, in.EndsAt, "")),
 		m.origin+"/booking/"+token, cancelURL)
 }
 
 func (m *Mailer) send(ctx context.Context, to, subject, line, bookingURL, cancelURL string) error {
-	if m.sender == nil {
-		return nil
-	}
 	var text, body strings.Builder
 	text.WriteString(line + "\n\n")
 	body.WriteString("<p>" + html.EscapeString(line) + "</p>")
@@ -243,23 +241,8 @@ func (m *Mailer) send(ctx context.Context, to, subject, line, bookingURL, cancel
 		text.WriteString("Cancel this meeting: " + cancelURL + "\n")
 		body.WriteString(`<p><a href="` + html.EscapeString(cancelURL) + `">Cancel this meeting</a></p>`)
 	}
-	if err := m.sender.Send(ctx, emailnotify.Message{
+	return m.sender.Send(ctx, emailnotify.Message{
 		From: m.from, To: to, Subject: subject, Text: text.String(), HTML: body.String(),
 		Group: emailprefs.GroupEssential,
-	}); err != nil {
-		return err
-	}
-	return nil
-}
-
-// when states a meeting in the reader's zone, naming the zone. An empty or non-IANA zone
-// falls back to UTC AND SAYS SO, never to the other side's zone: a time labelled with a
-// zone that is not the reader's is undetectably wrong.
-func when(start, end time.Time, zoneName string) string {
-	zone, ok := ianaZone(zoneName)
-	if !ok {
-		zone, zoneName = time.UTC, "UTC"
-	}
-	return fmt.Sprintf("%s – %s (%s)",
-		start.In(zone).Format("Monday 2 January 2006, 15:04"), end.In(zone).Format("15:04"), zoneName)
+	})
 }

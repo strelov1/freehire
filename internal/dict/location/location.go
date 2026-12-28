@@ -94,9 +94,9 @@ func resolveGeoToken(tok, prevTok string, countrySet, regionSet map[string]struc
 		}
 		return true
 	}
-	if r, ok := countryToRegion[tok]; ok {
+	if isBareCode(tok) || codeAfterItsPlace(tok, prevTok) {
 		countrySet[tok] = struct{}{}
-		regionSet[r] = struct{}{}
+		regionSet[countryToRegion[tok]] = struct{}{}
 		return true
 	}
 	return false

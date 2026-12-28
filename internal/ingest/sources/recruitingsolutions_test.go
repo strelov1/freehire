@@ -53,12 +53,6 @@ func rsPage(count int, records ...string) string {
 	return fmt.Sprintf(`{"@odata.count":%d,"value":[%s]}`, count, strings.Join(records, ","))
 }
 
-func TestRecruitingSolutionsProvider(t *testing.T) {
-	if got := NewRecruitingSolutions(nil).Provider(); got != "recruitingsolutions" {
-		t.Errorf("Provider() = %q, want %q", got, "recruitingsolutions")
-	}
-}
-
 func TestRecruitingSolutionsFetchDedupsLocalesAndMaps(t *testing.T) {
 	page := rsPage(3,
 		// base 100: three locales of one posting; en_GB is the English title we want kept.
@@ -83,10 +77,7 @@ func TestRecruitingSolutionsFetchDedupsLocalesAndMaps(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2 (locales deduped, inactive dropped): %+v", len(jobs), jobs)
 	}
 
-	by := map[string]Job{}
-	for _, j := range jobs {
-		by[j.ExternalID] = j
-	}
+	by := jobsByID(jobs)
 
 	j100, ok := by["100"]
 	if !ok {

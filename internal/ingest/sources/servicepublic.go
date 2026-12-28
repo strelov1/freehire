@@ -238,7 +238,7 @@ func (s servicepublic) page(ctx context.Context, n int) ([]servicepublicCard, in
 	}
 	var cards []servicepublicCard
 	walk(root, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && servicepublicHasClass(n, "fr-card--offer") {
+		if n.Type == html.ElementNode && HasClass(n, "fr-card--offer") {
 			if c, ok := servicepublicReadCard(n); ok {
 				cards = append(cards, c)
 			}
@@ -247,15 +247,6 @@ func (s servicepublic) page(ctx context.Context, n int) ([]servicepublicCard, in
 		return true
 	})
 	return cards, pages, nil
-}
-
-func servicepublicHasClass(n *html.Node, class string) bool {
-	for _, c := range strings.Fields(Attr(n, "class")) {
-		if c == class {
-			return true
-		}
-	}
-	return false
 }
 
 func servicepublicText(n *html.Node) string {
@@ -386,7 +377,7 @@ func servicepublicBody(root *html.Node) string {
 		if col != nil {
 			return false
 		}
-		if n.Type == html.ElementNode && servicepublicHasClass(n, "col-left") && servicepublicHasClass(n, "rte") {
+		if n.Type == html.ElementNode && HasClass(n, "col-left") && HasClass(n, "rte") {
 			col = n
 			return false
 		}
@@ -421,7 +412,7 @@ func servicepublicFact(root *html.Node, label string) string {
 		if value != "" {
 			return false
 		}
-		if n.Type == html.ElementNode && n.Data == "li" && servicepublicHasClass(n, "table-cell") {
+		if n.Type == html.ElementNode && n.Data == "li" && HasClass(n, "table-cell") {
 			if strong := firstByTag(n, "strong"); strong != nil && servicepublicText(strong) == label {
 				value = strings.TrimSpace(strings.TrimPrefix(servicepublicText(n), label))
 				return false

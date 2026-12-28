@@ -18,6 +18,8 @@
 //   - a literal "\n" left by double-escaped JSON.
 //   - quote references ("&#39;", "&#34;", and the doubled "&amp;#39;" / "&amp;#34;"): Sanitize now
 //     writes those two as characters, so plain-text readers that only strip tags show them clean.
+//   - Workday's doubly-encoded line break ("&amp;#xa;", sources.RestoreWorkdayLineBreaks). Keyed
+//     on source, like the Himalayas trailer: scope it with `backfill-descriptions workday`.
 //
 // BACKFILL_PAUSE_MS (default 100) is how long the sweep waits after a page in which it wrote
 // rows: descriptions live in TOAST, and rewriting millions back to back saturates disk I/O. Set
@@ -78,6 +80,10 @@ const (
 // himalayasSource is the one provider whose stored bodies carry the aggregator's own branding.
 // That repair is not source-agnostic: the same links under another provider are the employer's.
 const himalayasSource = "himalayas"
+
+// workdaySource is the one provider whose stored bodies carry its doubly-encoded line breaks.
+// The same text under another provider is the employer's own, and not ours to interpret.
+const workdaySource = "workday"
 
 // jobStore is the slice of the data layer the backfill needs. *db.Queries satisfies it; the
 // test uses a fake.
@@ -212,6 +218,11 @@ func repairDescription(source, stored string) string {
 	}
 	if source == himalayasSource {
 		repaired = sources.StripHimalayasSelfPromo(repaired)
+	}
+	// A second Sanitize would be a no-op on a stored body (it is idempotent), so the restored
+	// breaks go straight into the row, as the adapter writes them.
+	if source == workdaySource {
+		repaired = sources.RestoreWorkdayLineBreaks(repaired)
 	}
 	return repaired
 }

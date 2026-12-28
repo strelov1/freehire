@@ -418,7 +418,7 @@ describe('/onboarding', () => {
     expect(h.api.putResume).not.toHaveBeenCalled();
     expect(h.profileStore.save.mock.calls[0]?.slice(0, 3)).toEqual([['backend'], ['go'], ['senior']]);
     // The minimum pay goes to the account as its desired yearly salary.
-    expect(h.screening.save).toHaveBeenCalledWith({
+    expect(h.screening.save.mock.lastCall?.[0]({})).toEqual({
       desired_salary_amount: 120000,
       desired_salary_currency: 'USD',
       desired_salary_period: 'year',

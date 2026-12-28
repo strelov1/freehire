@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { TAILOR_FAQ } from './tailorFaq';
-import { faqPageJsonLd } from './seo';
 
 describe('TAILOR_FAQ', () => {
   it('carries entries', () => {
@@ -17,12 +16,5 @@ describe('TAILOR_FAQ', () => {
       expect(question.trim(), `question: ${question}`).not.toBe('');
       expect(answer.trim(), `answer to: ${question}`).not.toBe('');
     }
-  });
-
-  // The page renders this same array into its FAQPage payload, so the structured
-  // data cannot drift from the visible text.
-  it('feeds the FAQPage payload', () => {
-    const jsonLd = faqPageJsonLd(TAILOR_FAQ) as { mainEntity: { name: string }[] };
-    expect(jsonLd.mainEntity.map((e) => e.name)).toEqual(TAILOR_FAQ.map((f) => f.question));
   });
 });

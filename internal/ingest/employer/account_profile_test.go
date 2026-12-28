@@ -130,6 +130,7 @@ func TestUpdateCompanyProfile_NormalizesOrRefusesHqCountry(t *testing.T) {
 		{in: " Sweden ", want: "se"},
 		{in: "USA", want: "us"},
 		{in: "Stockholm", want: "se"},
+		{in: "GA", want: "ga"},
 		{in: "Mars", invalid: true},
 	} {
 		t.Run(tc.in, func(t *testing.T) {

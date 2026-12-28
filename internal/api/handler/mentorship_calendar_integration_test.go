@@ -16,7 +16,9 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/mentorship"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -27,17 +29,8 @@ func TestGetMyCalendarHTTPFlow(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var mentorUserID, otherUserID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('mentor-cal-http@example.test', true) RETURNING id`,
-	).Scan(&mentorUserID); err != nil {
-		t.Fatalf("seed mentor user: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified) VALUES ('no-profile-cal-http@example.test', true) RETURNING id`,
-	).Scan(&otherUserID); err != nil {
-		t.Fatalf("seed other user: %v", err)
-	}
+	mentorUserID := testdb.VerifiedUser(t, pool, "mentor-cal-http@example.test")
+	otherUserID := testdb.VerifiedUser(t, pool, "no-profile-cal-http@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO companies (slug, name) VALUES ('calhttpco', 'Cal HTTP Co') ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatalf("seed company: %v", err)
@@ -70,7 +63,7 @@ func TestGetMyCalendarHTTPFlow(t *testing.T) {
 	}
 
 	h := newMentorshipHandlers(mentorship.New(
-		mentorship.NewQueriesRepository(queries, pool),
+		mentorship.NewQueriesRepository(queries),
 		mentorship.Config{},
 	), nil)
 

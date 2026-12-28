@@ -8,7 +8,7 @@
  * them silently would have the agent answer them for everyone else.
  */
 
-import { matchFieldKey, normalizeLabel } from './fieldKeys';
+import { asksOfAnother, matchFieldKey, normalizeLabel } from './fieldKeys';
 import type { FramedField } from './protocol';
 
 /** One answer the panel offers to save. */
@@ -32,7 +32,8 @@ const MAX_ANSWER_LEN = 2000;
  * `autofilled` holds the normalised labels freehire wrote on this page: those came from
  * the profile or the bank already. A label the profile vocabulary recognises
  * (`matchFieldKey`) is left out too — name, email, notice period live in typed records,
- * and a free-text copy in the bank would drift from them.
+ * and a free-text copy in the bank would drift from them. So is another person's contact
+ * (`asksOfAnother`): a manager's email is no answer of the candidate's.
  */
 export function answersToOffer(
   fields: FramedField[],
@@ -43,7 +44,7 @@ export function answersToOffer(
     .filter((f) => {
       const answer = f.value.trim();
       if (!answer || [...answer].length > MAX_ANSWER_LEN) return false;
-      if (!f.label.trim() || matchFieldKey(f.label)) return false;
+      if (!f.label.trim() || matchFieldKey(f.label) || asksOfAnother(f.label)) return false;
       return !autofilled.has(normalizeLabel(f.label));
     })
     .map((f) => ({

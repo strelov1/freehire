@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // The first authenticated request of an account's UTC day records the day in
@@ -140,7 +142,7 @@ func TestAuthenticationRecordsActiveDay(t *testing.T) {
 	})
 
 	t.Run("API key", func(t *testing.T) {
-		uid := seedAPIKeyUser(t, pool, "active-key@example.test")
+		uid := testdb.VerifiedUser(t, pool, "active-key@example.test")
 		lastSeenYesterday(t, uid)
 		q, days := inTx(t)
 		if _, err := q.CreateAPIKey(ctx, CreateAPIKeyParams{UserID: uid, Name: "cli", TokenHash: "active-hash", TokenPrefix: "fhk_ad", Scope: "full"}); err != nil {

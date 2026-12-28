@@ -577,6 +577,22 @@ func TestSearchOperatorsOnRealEngine(t *testing.T) {
 		}
 	})
 
+	t.Run("AllWords leaves out a posting that lacks a word", func(t *testing.T) {
+		loose := SearchParams{Query: "product owner golang", Sort: []string{"posted_at:desc"}}
+		if got := slugs(search(t, loose)); len(got) < 2 || got[0] != "po-31" {
+			t.Fatalf("hits = %v, want po-31 and then the postings without golang", got)
+		}
+		strict := loose
+		strict.AllWords = true
+		if got := slugs(search(t, strict)); !reflect.DeepEqual(got, []string{"po-31"}) {
+			t.Fatalf("hits = %v, want [po-31]", got)
+		}
+		strict.Query = "product owner golang OR rust developer berlin"
+		if got := slugs(search(t, strict)); !reflect.DeepEqual(got, []string{"po-31"}) {
+			t.Fatalf("hits = %v, want [po-31]: each alternative needs all of its own words", got)
+		}
+	})
+
 	t.Run("paging walks the merged list", func(t *testing.T) {
 		res := search(t, SearchParams{Query: `produktchef OR golang`, Sort: []string{"posted_at:desc"}, Limit: 1, Offset: 1})
 		if got := slugs(res); !reflect.DeepEqual(got, []string{"pk-32"}) || res.Total != 3 {

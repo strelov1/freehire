@@ -26,14 +26,11 @@ type Push[M any] struct {
 	render func(m M) (title, body, slug string)
 }
 
-// PushTokenLister lists a user's registered push devices.
-type PushTokenLister = pushnotify.TokenLister
-
 // NewPush builds a Push notifier resolving devices through tokens and sending
 // through transport. render names the one item a message deep-links to by its
 // slug, or "" when the message carries none or several — the rule every engine
 // follows, because a deep link needs one destination.
-func NewPush[M any](tokens PushTokenLister, transport pushnotify.Notifier, render func(m M) (title, body, slug string)) *Push[M] {
+func NewPush[M any](tokens pushnotify.TokenLister, transport pushnotify.Notifier, render func(m M) (title, body, slug string)) *Push[M] {
 	return &Push[M]{push: pushnotify.NewUserSender(tokens, transport), render: render}
 }
 

@@ -99,8 +99,8 @@ func TestMatch_CancellationStopsInsteadOfCountingEveryQueryFailed(t *testing.T) 
 		t.Errorf("failed queries = %d, want 0 — a cancellation is one event, not %d broken searches",
 			stats.FailedQueries, stats.FailedQueries)
 	}
-	if len(searcher.calls) != 1 {
-		t.Errorf("search calls = %d, want 1: the loop must break, not run every query into the dead context",
+	if len(searcher.calls) != 0 {
+		t.Errorf("search calls = %d, want 0: the loop must break, not run queries into the dead context",
 			len(searcher.calls))
 	}
 }

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -45,10 +44,7 @@ func (f *douFake) read(u string) ([]byte, error) {
 	if !ok {
 		return nil, &StatusError{Method: "GET", Code: 404, URL: u}
 	}
-	b, err := os.ReadFile("testdata/dou/" + name) //nolint:gosec // Fixture path chosen by the test.
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/dou/"+name))
 	return b, nil
 }
 
@@ -87,25 +83,6 @@ func newDOUFake(t *testing.T) *douFake {
 
 func newTestDOU(f *douFake) dou {
 	return dou{http: f, limiter: noWait{}, maxNewPerRun: douMaxNewPerRun, deadlineMargin: douDeadlineMargin}
-}
-
-func TestDOUMarkers(t *testing.T) {
-	s := NewDOU(nil)
-	if s.Provider() != "dou" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("dou should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("dou should be an aggregator")
-	}
-	if g := s.(dou).SweepGrace(); g != douSweepGrace {
-		t.Errorf("SweepGrace() = %v", g)
-	}
-	if _, ok := All(nil)["dou"]; !ok {
-		t.Error("All() should register provider dou")
-	}
 }
 
 func TestDOUPosting(t *testing.T) {

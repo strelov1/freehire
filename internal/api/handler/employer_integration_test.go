@@ -19,6 +19,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
 	"github.com/strelov1/freehire/internal/identity/accounts"
@@ -547,10 +548,7 @@ func TestEmployerEndToEnd(t *testing.T) {
 		}
 	})
 	t.Run("a claim by slug lands on the catalogue's company, and the company page reports it", func(t *testing.T) {
-		var userDID int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('founder@delta.test') RETURNING id`).Scan(&userDID); err != nil {
-			t.Fatalf("seed user: %v", err)
-		}
+		userDID := testdb.User(t, pool, "founder@delta.test")
 		userDCookie, _ := iss.Issue(userDID, testTokenVersion)
 		for _, slug := range []string{"delta", "echo"} {
 			if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name) VALUES ($1, $2)`, slug, "Co "+slug); err != nil {

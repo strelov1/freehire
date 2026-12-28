@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
@@ -89,10 +90,7 @@ func commonCrawlSnapshots(ctx context.Context, c httpClient) ([]string, error) {
 	if err := c.GetJSON(ctx, commonCrawlCollInfoURL, &collections); err != nil {
 		return nil, err
 	}
-	n := commonCrawlSnapshotCount
-	if len(collections) < n {
-		n = len(collections)
-	}
+	n := min(commonCrawlSnapshotCount, len(collections))
 	apis := make([]string, 0, n)
 	for _, coll := range collections[:n] {
 		if coll.CDXAPI != "" {
@@ -141,9 +139,7 @@ func commonCrawlCandidates(ctx context.Context, c httpClient, urlPattern string,
 			failures++
 			continue
 		}
-		if pages > commonCrawlMaxPages {
-			pages = commonCrawlMaxPages
-		}
+		pages = min(pages, commonCrawlMaxPages)
 		fetched := 0
 		for page := 0; page < pages; page++ {
 			pageURL := fmt.Sprintf("%s?url=%s&output=json&page=%d&pageSize=1", api, urlPattern, page)
@@ -168,10 +164,5 @@ func commonCrawlCandidates(ctx context.Context, c httpClient, urlPattern string,
 		return nil, fmt.Errorf("commoncrawl: all %d snapshots failed", failures)
 	}
 
-	out := make([]string, 0, len(seen))
-	for s := range seen {
-		out = append(out, s)
-	}
-	sort.Strings(out)
-	return out, nil
+	return slices.Sorted(maps.Keys(seen)), nil
 }

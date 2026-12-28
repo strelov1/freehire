@@ -135,13 +135,6 @@ func (p landingjobsPosting) toJob() (Job, bool) {
 	if !ok || p.ID == 0 || p.Title == "" {
 		return Job{}, false
 	}
-	// remote is a structured boolean, so it may set WorkMode, but only in the direction it states:
-	// false means "not flagged remote", not onsite (the board carries hybrid roles too), so the mode
-	// is left for the pipeline to derive.
-	mode := ""
-	if p.Remote {
-		mode = "remote"
-	}
 	return Job{
 		ExternalID:  strconv.FormatInt(p.ID, 10),
 		URL:         p.URL,
@@ -150,8 +143,11 @@ func (p landingjobsPosting) toJob() (Job, bool) {
 		Location:    landingjobsLocation(p),
 		Description: landingjobsDescription(p),
 		Remote:      p.Remote,
-		WorkMode:    mode,
-		Countries:   landingjobsCountries(p.Locations),
+		// remote is a structured boolean, so it may set WorkMode, but only in the direction it states:
+		// false means "not flagged remote", not onsite (the board carries hybrid roles too), so the mode
+		// is left for the pipeline to derive.
+		WorkMode:  workModeFromRemote(p.Remote),
+		Countries: landingjobsCountries(p.Locations),
 		// The board states the employment type in a structured field ("Full-time"), which the shared
 		// schema.org mapper resolves once the separator matches its vocabulary (same hyphen-to-underscore
 		// step as remotli).
@@ -175,11 +171,7 @@ func landingjobsCompanyFromURL(rawURL string) (company string, ok bool) {
 		return "", false
 	}
 	// Trim a query/fragment before splitting so neither lands inside a path segment.
-	after = strings.TrimSpace(after)
-	if i := strings.IndexAny(after, "?#"); i >= 0 {
-		after = after[:i]
-	}
-	parts := strings.Split(strings.Trim(after, "/"), "/")
+	parts := strings.Split(strings.Trim(trimURLSuffix(strings.TrimSpace(after)), "/"), "/")
 	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
 		return "", false
 	}
@@ -239,21 +231,8 @@ func landingjobsCountries(places []landingjobsPlace) []string {
 // unheaded — it is the body proper, and a "Description" heading above the first paragraph reads
 // as chrome.
 func landingjobsDescription(p landingjobsPosting) string {
-	var b strings.Builder
-	section := func(heading, body string) {
-		if strings.TrimSpace(body) == "" {
-			return
-		}
-		if heading != "" {
-			b.WriteString("<h3>")
-			b.WriteString(heading)
-			b.WriteString("</h3>")
-		}
-		b.WriteString(body)
-	}
-	section("", p.RoleDescription)
-	section("Requirements", p.MainRequirements)
-	section("Nice to have", p.NiceToHave)
-	section("Perks", p.Perks)
-	return sanitizeHTML(b.String())
+	return sanitizeHTML(strings.TrimSpace(p.RoleDescription) +
+		headedSection("Requirements", p.MainRequirements) +
+		headedSection("Nice to have", p.NiceToHave) +
+		headedSection("Perks", p.Perks))
 }

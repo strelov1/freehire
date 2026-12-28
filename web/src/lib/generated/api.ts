@@ -3432,7 +3432,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The messages after the given id, oldest first. Params that do not read fall back to their defaults. */
+        /** @description The messages after the given id, oldest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `after` that does not read is 0. */
         get: operations["listConversationMessages"];
         put?: never;
         /** @description Posts a message into an open conversation. */
@@ -5467,8 +5467,8 @@ export interface paths {
         };
         /**
          * Your résumé status (enabled / present / uploaded_at).
-         * @description Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries
-         *     the read-only structured résumé, or null when none is current.
+         * @description Unconfigured storage or no résumé is a normal state, answered with `200`. `structured`
+         *     carries the read-only structured résumé, or null when none is current.
          */
         get: operations["getResume"];
         put?: never;
@@ -6424,7 +6424,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resolve a report, optionally closing the job and telling the reporter.
+         * Resolve a report, optionally taking the job down and telling the reporter.
          * @description Moderators only. The body is optional. 404 for an unknown id, 409 for one already decided.
          */
         post: operations["resolveJobReport"];
@@ -9831,9 +9831,10 @@ export interface components {
             recruiter_contacts_available?: boolean;
             /**
              * @description The caller's own auto-apply status for the posting: `queued` (live, undecided),
-             *     `failed` (given up: dead-lettered, or parked for missing form data) or `declined`
-             *     (the candidate's permanent decision). Served by `getJob` to a signed-in caller with
-             *     an attempt; absent for everyone else.
+             *     `failed` (stopped: dead-lettered, parked for missing form data, or left without a
+             *     tailored CV or an answer preview; the caller can retry it, unless the submission may
+             *     already have reached the employer) or `declined` (the candidate's permanent decision).
+             *     Served by `getJob` to a signed-in caller with an attempt; absent for everyone else.
              * @enum {string}
              */
             auto_apply_status?: "queued" | "failed" | "declined";
@@ -11104,7 +11105,10 @@ export interface components {
             report_reasons: string[];
         };
         ResolveJobReportRequest: {
+            /** @description Close the job. Its page stays and links to the source, and a crawl that lists it again reopens it. */
             close_job?: boolean;
+            /** @description Remove a scam for good: no page, no link to the source, and no crawl brings it back. Wins over `close_job`. */
+            remove_job?: boolean;
             note?: string;
             notify_reporter?: boolean;
         };
@@ -20781,6 +20785,7 @@ export interface operations {
         parameters: {
             query?: {
                 after?: string;
+                /** @description Page size, 1–100 (default 50). */
                 limit?: string;
             };
             header?: never;

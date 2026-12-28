@@ -29,8 +29,5 @@ func (hiringthingProber) probe(ctx context.Context, c httpClient, host string) (
 		return "", 0, nil
 	}
 	n := countMatchingLinks(root, hiringthingJobPattern)
-	if n == 0 {
-		return "", 0, nil
-	}
 	return "", n, nil
 }

@@ -17,7 +17,7 @@ func TestListRecentAssistantMessagesReturnsNewestFirstLimited(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	owner := seedAssistantUser(t, pool, "recent-transcript@example.test")
+	owner := insertUser(t, pool, "recent-transcript@example.test")
 	sess, err := q.CreateAssistantSession(ctx, CreateAssistantSessionParams{UserID: owner, Preset: "chat"})
 	if err != nil {
 		t.Fatalf("CreateAssistantSession: %v", err)

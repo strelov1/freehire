@@ -43,31 +43,6 @@ func fastTheMuse(f *sitemapBoardFake) themuse {
 	return s
 }
 
-func TestTheMuseMarkers(t *testing.T) {
-	s := NewTheMuse(nil)
-	if got := s.Provider(); got != "themuse" {
-		t.Errorf("Provider() = %q, want themuse", got)
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("themuse should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("themuse should implement the aggregator marker")
-	}
-	if !isFullCatalog(s) {
-		t.Error("themuse should implement the fullCatalog marker")
-	}
-}
-
-func TestTheMuseRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["themuse"]; !ok {
-		t.Error("All() should register provider themuse")
-	}
-	if !slices.Contains(FilterableProviders(), "themuse") {
-		t.Error("FilterableProviders() should include themuse")
-	}
-}
-
 func TestTheMuseID(t *testing.T) {
 	for loc, want := range map[string]string{
 		themuseBrexURL:                                           "brex/enterprise-risk-analytics-senior-analyst",
@@ -97,10 +72,7 @@ func TestTheMuseReadsEveryJobSitemapAndMapsPostings(t *testing.T) {
 	if f.fetched("https://www.themuse.com/sitemaps/companies.xml") || f.fetched("https://www.themuse.com/sitemaps/base.xml") {
 		t.Error("read a sitemap that lists no posting")
 	}
-	got := map[string]Job{}
-	for _, j := range jobs {
-		got[j.ExternalID] = j
-	}
+	got := jobsByID(jobs)
 	b := got["brex/enterprise-risk-analytics-senior-analyst"]
 	if b.URL != themuseBrexURL || b.Title != "Enterprise Risk Analytics Senior Analyst" || b.Company != "Brex" {
 		t.Errorf("brex identity = %q / %q / %q", b.URL, b.Title, b.Company)

@@ -33,11 +33,6 @@ export function facetPick(st: FacetState, v: string): FacetState {
   return facetSetSign(st, v, signOf(st, v) === 'off' ? 'include' : 'off');
 }
 
-/** Per-chip toggle: flip a value between include and exclude. */
-export function facetToggleSign(st: FacetState, v: string): FacetState {
-  return facetSetSign(st, v, signOf(st, v) === 'include' ? 'exclude' : 'include');
-}
-
 /** Token-input add: put a value into include; no-op on blank or a value already
  *  present in either set. */
 export function facetAdd(st: FacetState, raw: string): FacetState {

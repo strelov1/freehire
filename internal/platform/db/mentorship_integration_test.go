@@ -20,16 +20,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func seedMentorshipUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
-
 func seedMentorshipCompany(t *testing.T, pool *pgxpool.Pool, slug string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -93,9 +83,9 @@ func TestMentorBookingsCannotOverlap(t *testing.T) {
 	q := New(pool)
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-overlap@example.test")
-	alice := seedMentorshipUser(t, pool, "alice-overlap@example.test")
-	bob := seedMentorshipUser(t, pool, "bob-overlap@example.test")
+	mentorUser := insertUser(t, pool, "mentor-overlap@example.test")
+	alice := insertUser(t, pool, "alice-overlap@example.test")
+	bob := insertUser(t, pool, "bob-overlap@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "overlap-mentor")
 
 	at := func(hour int) time.Time {
@@ -135,7 +125,7 @@ func TestMentorBookingsCannotOverlap(t *testing.T) {
 	})
 
 	t.Run("another mentor may hold the same hour", func(t *testing.T) {
-		otherUser := seedMentorshipUser(t, pool, "mentor2-overlap@example.test")
+		otherUser := insertUser(t, pool, "mentor2-overlap@example.test")
 		other := seedMentor(t, q, otherUser, "acme", "overlap-mentor-2")
 		if _, err := book(t, q, other.ID, alice, at(18)); err != nil {
 			t.Errorf("a different mentor's booking at the same hour was refused: %v", err)
@@ -157,8 +147,8 @@ func TestAWrittenBookingCarriesBothPartiesContactDetails(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "contactco")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-contact@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-contact@example.test")
+	mentorUser := insertUser(t, pool, "mentor-contact@example.test")
+	seeker := insertUser(t, pool, "seeker-contact@example.test")
 	mentor := seedMentor(t, q, mentorUser, "contactco", "contact-mentor")
 
 	created, err := book(t, q, mentor.ID, seeker, time.Now().UTC().Add(72*time.Hour))
@@ -202,8 +192,8 @@ func TestWithdrawalKeepsTheHistory(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "leaveco")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-leave@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-leave@example.test")
+	mentorUser := insertUser(t, pool, "mentor-leave@example.test")
+	seeker := insertUser(t, pool, "seeker-leave@example.test")
 	mentor := seedMentor(t, q, mentorUser, "leaveco", "leaving-mentor")
 	approve(t, q, mentor.ID, mentorUser)
 
@@ -285,7 +275,7 @@ func TestReactivateMentorProfile(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "returnco")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-return@example.test")
+	mentorUser := insertUser(t, pool, "mentor-return@example.test")
 	mentor := seedMentor(t, q, mentorUser, "returnco", "returning-mentor")
 	approve(t, q, mentor.ID, mentorUser)
 
@@ -326,9 +316,9 @@ func TestACancelledBookingFreesItsSlot(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-free@example.test")
-	alice := seedMentorshipUser(t, pool, "alice-free@example.test")
-	bob := seedMentorshipUser(t, pool, "bob-free@example.test")
+	mentorUser := insertUser(t, pool, "mentor-free@example.test")
+	alice := insertUser(t, pool, "alice-free@example.test")
+	bob := insertUser(t, pool, "bob-free@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "free-mentor")
 
 	// Far enough ahead that CancelMentorBooking's starts_at > now() guard passes.
@@ -366,9 +356,9 @@ func TestCancelMentorBookingGuards(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-guard@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-guard@example.test")
-	stranger := seedMentorshipUser(t, pool, "stranger-guard@example.test")
+	mentorUser := insertUser(t, pool, "mentor-guard@example.test")
+	seeker := insertUser(t, pool, "seeker-guard@example.test")
+	stranger := insertUser(t, pool, "stranger-guard@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "guard-mentor")
 
 	future := time.Now().UTC().Add(72 * time.Hour).Truncate(time.Hour)
@@ -443,8 +433,8 @@ func TestReminderClaimIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-remind@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-remind@example.test")
+	mentorUser := insertUser(t, pool, "mentor-remind@example.test")
+	seeker := insertUser(t, pool, "seeker-remind@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "remind-mentor")
 	approve(t, q, mentor.ID, mentorUser)
 
@@ -504,8 +494,8 @@ func TestAMissedReminderDoesNotFireLate(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-late@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-late@example.test")
+	mentorUser := insertUser(t, pool, "mentor-late@example.test")
+	seeker := insertUser(t, pool, "seeker-late@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "late-mentor")
 
 	booking, err := book(t, q, mentor.ID, seeker, time.Now().UTC().Add(-30*time.Minute))
@@ -531,8 +521,8 @@ func TestACancelledBookingIsNotDueForReminders(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-cancel-remind@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-cancel-remind@example.test")
+	mentorUser := insertUser(t, pool, "mentor-cancel-remind@example.test")
+	seeker := insertUser(t, pool, "seeker-cancel-remind@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "cancel-remind-mentor")
 
 	booking, err := book(t, q, mentor.ID, seeker, time.Now().UTC().Add(3*time.Hour))
@@ -565,10 +555,10 @@ func TestOnlyApprovedUnpausedMentorsArePublished(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "publishco")
-	moderator := seedMentorshipUser(t, pool, "moderator-pub@example.test")
-	pendingUser := seedMentorshipUser(t, pool, "pending-pub@example.test")
-	approvedUser := seedMentorshipUser(t, pool, "approved-pub@example.test")
-	pausedUser := seedMentorshipUser(t, pool, "paused-pub@example.test")
+	moderator := insertUser(t, pool, "moderator-pub@example.test")
+	pendingUser := insertUser(t, pool, "pending-pub@example.test")
+	approvedUser := insertUser(t, pool, "approved-pub@example.test")
+	pausedUser := insertUser(t, pool, "paused-pub@example.test")
 
 	seedMentor(t, q, pendingUser, "publishco", "pending-one")
 	approvedMentor := seedMentor(t, q, approvedUser, "publishco", "approved-one")
@@ -628,8 +618,8 @@ func TestDirectoryFiltersTreatNullAsUnfiltered(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "filterco")
-	moderator := seedMentorshipUser(t, pool, "moderator-filter@example.test")
-	user := seedMentorshipUser(t, pool, "mentor-filter@example.test")
+	moderator := insertUser(t, pool, "moderator-filter@example.test")
+	user := insertUser(t, pool, "mentor-filter@example.test")
 	mentor := seedMentor(t, q, user, "filterco", "filter-mentor")
 	approve(t, q, mentor.ID, moderator)
 	if _, err := pool.Exec(ctx, `UPDATE mentors SET seniority = 'senior' WHERE id = $1`, mentor.ID); err != nil {
@@ -692,9 +682,9 @@ func TestDirectoryNoReviewsOnlyExcludesAReviewedMentor(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "reviewedco")
-	moderator := seedMentorshipUser(t, pool, "moderator-reviewed@example.test")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-reviewed@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-reviewed@example.test")
+	moderator := insertUser(t, pool, "moderator-reviewed@example.test")
+	mentorUser := insertUser(t, pool, "mentor-reviewed@example.test")
+	seeker := insertUser(t, pool, "seeker-reviewed@example.test")
 	mentor := seedMentor(t, q, mentorUser, "reviewedco", "reviewed-mentor")
 	approve(t, q, mentor.ID, moderator)
 
@@ -732,8 +722,8 @@ func TestMentorshipUniquenessConstraints(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "uniqueco")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-unique@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-unique@example.test")
+	mentorUser := insertUser(t, pool, "mentor-unique@example.test")
+	seeker := insertUser(t, pool, "seeker-unique@example.test")
 	mentor := seedMentor(t, q, mentorUser, "uniqueco", "unique-mentor")
 
 	t.Run("a second profile for one account is refused", func(t *testing.T) {
@@ -747,7 +737,7 @@ func TestMentorshipUniquenessConstraints(t *testing.T) {
 	})
 
 	t.Run("a profile naming an unknown company is refused", func(t *testing.T) {
-		other := seedMentorshipUser(t, pool, "mentor-nocompany@example.test")
+		other := insertUser(t, pool, "mentor-nocompany@example.test")
 		if _, err := q.CreateMentorProfile(ctx, CreateMentorProfileParams{
 			UserID: other, CompanySlug: pgtype.Text{String: "no-such-company", Valid: true}, Slug: "orphan-mentor",
 			DisplayName: "Nobody", Headline: "Nobody", Timezone: "Europe/Berlin",
@@ -800,7 +790,7 @@ func TestUpdateMentorProfileLeavesTheSlugAndCompanyAlone(t *testing.T) {
 
 	seedMentorshipCompany(t, pool, "stableco")
 	seedMentorshipCompany(t, pool, "othercorp")
-	user := seedMentorshipUser(t, pool, "mentor-stable@example.test")
+	user := insertUser(t, pool, "mentor-stable@example.test")
 	mentor := seedMentor(t, q, user, "stableco", "stable-mentor")
 
 	updated, err := q.UpdateMentorProfile(ctx, UpdateMentorProfileParams{
@@ -844,7 +834,7 @@ func TestUpdateMentorProfileLeavesTheSlugAndCompanyAlone(t *testing.T) {
 	})
 
 	t.Run("a stranger edits nothing", func(t *testing.T) {
-		stranger := seedMentorshipUser(t, pool, "stranger-stable@example.test")
+		stranger := insertUser(t, pool, "stranger-stable@example.test")
 		if _, err := q.UpdateMentorProfile(ctx, UpdateMentorProfileParams{
 			UserID:      stranger,
 			DisplayName: "Hijacked", Headline: "Hijacked",
@@ -883,8 +873,8 @@ func TestASilencedAccountStillHearsAboutItsOwnSession(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "acme")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-silenced@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-silenced@example.test")
+	mentorUser := insertUser(t, pool, "mentor-silenced@example.test")
+	seeker := insertUser(t, pool, "seeker-silenced@example.test")
 	mentor := seedMentor(t, q, mentorUser, "acme", "silenced-mentor")
 
 	// Off EXPLICITLY, not merely absent: an absent row is the never-configured default,
@@ -979,8 +969,8 @@ func TestASeekerListNamesTheMentor(t *testing.T) {
 	ctx := context.Background()
 
 	seedMentorshipCompany(t, pool, "listco")
-	mentorUser := seedMentorshipUser(t, pool, "mentor-list@example.test")
-	seeker := seedMentorshipUser(t, pool, "seeker-list@example.test")
+	mentorUser := insertUser(t, pool, "mentor-list@example.test")
+	seeker := insertUser(t, pool, "seeker-list@example.test")
 	mentor := seedMentor(t, q, mentorUser, "listco", "list-mentor")
 
 	if _, err := book(t, q, mentor.ID, seeker, time.Now().Add(48*time.Hour)); err != nil {

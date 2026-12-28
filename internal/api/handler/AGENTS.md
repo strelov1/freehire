@@ -15,7 +15,7 @@ Read [Auth Handlers (`auth.go`)](AGENT-REFERENCE.md#auth-handlers-authgo) before
 
 ## Every `/api/v1/me/*` route refuses an anonymous caller (`signed_in_door.go`)
 
-Read [Every `/api/v1/me/*` route refuses an anonymous caller (`signed_in_door.go`)](AGENT-REFERENCE.md#every-apiv1me-route-refuses-an-anonymous-caller-signed_in_doorgo) before work involving this topic.
+Read [Every `/api/v1/me/*` route refuses an anonymous caller (`signed_in_door.go`)](AGENT-REFERENCE-EDGE.md#every-apiv1me-route-refuses-an-anonymous-caller-signed_in_doorgo) before work involving this topic.
 
 ## Account Deletion (`me_delete.go`)
 

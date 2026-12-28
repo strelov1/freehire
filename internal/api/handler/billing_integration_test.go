@@ -26,6 +26,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/billing"
@@ -81,10 +82,7 @@ func TestBillingWebhook(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('billing@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "billing@example.test")
 
 	var providerCalls int
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -193,10 +191,7 @@ func TestBillingWebhookNeverDecodesTheBody(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('encoded@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "encoded@example.test")
 
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(customerWithPro))
@@ -259,10 +254,7 @@ func TestBillingWebhookAcknowledgesWhatItCannotApply(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('unreachable@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "unreachable@example.test")
 
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -300,10 +292,7 @@ func TestBillingCheckout(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('buyer@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "buyer@example.test")
 
 	// The provider mints the checkout page; we only ever hand it the account id.
 	var gotForm string
@@ -441,9 +430,7 @@ func TestBillingReadsReportAProviderFault(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO users (email, stripe_customer_id) VALUES ('payer@example.test', 'cus_down') RETURNING id`).Scan(&payer); err != nil {
 		t.Fatalf("seed payer: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('free@example.test') RETURNING id`).Scan(&free); err != nil {
-		t.Fatalf("seed free user: %v", err)
-	}
+	free = testdb.User(t, pool, "free@example.test")
 
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, `{"error":{"message":"provider down"}}`, http.StatusInternalServerError)

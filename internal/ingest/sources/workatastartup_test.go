@@ -14,31 +14,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestWorkAtAStartupProvider(t *testing.T) {
-	if got := NewWorkAtAStartup(nil).Provider(); got != "workatastartup" {
-		t.Errorf("Provider() = %q, want workatastartup", got)
-	}
-}
-
-func TestWorkAtAStartupIsBoardlessAggregator(t *testing.T) {
-	s := NewWorkAtAStartup(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("workatastartup should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("workatastartup should implement the aggregator marker")
-	}
-}
-
-func TestWorkAtAStartupRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["workatastartup"]; !ok {
-		t.Error("All() should register provider workatastartup")
-	}
-	if !slices.Contains(FilterableProviders(), "workatastartup") {
-		t.Error("FilterableProviders() should include workatastartup")
-	}
-}
-
 func TestWorkAtAStartupMissingKeyErrors(t *testing.T) {
 	t.Setenv(waasKeyEnv, "")
 	t.Setenv(waasSSOEnv, "")

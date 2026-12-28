@@ -3,6 +3,7 @@ package location
 import (
 	"strings"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -11,7 +12,7 @@ import (
 // terms do not establish that contradiction. Conflicting fully remote prose leaves
 // the structured signal intact rather than choosing between two arrangements.
 func HybridArrangementStated(desc string) bool {
-	text := dropAccents(foldMarkup(desc))
+	text := normalize.DropMarks(foldMarkup(desc))
 	remoteGuards := phraseGuards{
 		negations:      []string{"not ", "no ", "never ", "experience ", "previous ", "prior "},
 		refusals:       []string{"not offered", "not available", "not possible", "not an option"},

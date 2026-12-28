@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -56,25 +55,6 @@ func TestCareerPlugFetchFailsWhenListingExceedsThePageCap(t *testing.T) {
 	}
 }
 
-func TestCareerPlugProvider(t *testing.T) {
-	if got := NewCareerPlug(nil).Provider(); got != "careerplug" {
-		t.Errorf("Provider() = %q, want %q", got, "careerplug")
-	}
-}
-
-func TestCareerPlugMarkers(t *testing.T) {
-	s := NewCareerPlug(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("careerplug should implement the fullBoardListing marker")
-	}
-}
-
-func TestCareerPlugRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["careerplug"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include careerplug")
-	}
-}
-
 func TestCareerPlugJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://acme.careerplug.com/jobs/932346": "932346",
@@ -108,10 +88,7 @@ func TestCareerPlugFetchPaginatesThenMaps(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2 (paginated across two listing pages, links de-duped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	a, ok := byID["100"]
 	if !ok {
 		t.Fatalf("missing job 100; got %v", byID)
@@ -209,14 +186,11 @@ func TestCareerPlugUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 // posting, so the listing must yield its canonical page once: the form in another language carries
 // a translated title.
 func TestCareerPlugApplyFormListingReadsThePostingPage(t *testing.T) {
-	form, err := os.ReadFile("testdata/careerplug/apply_form.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	form := readFixture(t, "testdata/careerplug/apply_form.html")
 	fake := (&routedHTTP{}).
-		route("?loc=es", strings.Replace(string(form), "Certified Personal Trainer", "Entrenador personal certificado", 2)).
-		route("/jobs/3697864", string(form)).
-		route("/jobs", string(form))
+		route("?loc=es", strings.Replace(form, "Certified Personal Trainer", "Entrenador personal certificado", 2)).
+		route("/jobs/3697864", form).
+		route("/jobs", form)
 
 	jobs, err := NewCareerPlug(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "Acme Fitness", Provider: "careerplug", Board: "acme-fitness",

@@ -40,7 +40,7 @@ func TestSearchRejectsValuesOutsideTheVocabularies(t *testing.T) {
 		{"link state", Query{Link: "maybe"}, "link"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := New(&fakeQueries{}, nil).Search(context.Background(), 7, tc.query)
+			_, err := New(&fakeQueries{}, nil, nil).Search(context.Background(), 7, tc.query)
 
 			var invalid *InvalidError
 			if !errors.As(err, &invalid) {
@@ -62,7 +62,7 @@ func TestSearchRejectsValuesOutsideTheVocabularies(t *testing.T) {
 func TestSearchOmitsBodiesUnlessAsked(t *testing.T) {
 	q := &fakeQueries{list: []db.ListEmailsRow{{ID: 1, BodyText: "plain", BodyHtml: "<p>rich</p>"}}}
 
-	page, err := New(q, nil).Search(context.Background(), 7, Query{})
+	page, err := New(q, nil, nil).Search(context.Background(), 7, Query{})
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestSearchOmitsBodiesUnlessAsked(t *testing.T) {
 func TestSearchReadsTheReadableBodyOfHTMLOnlyMail(t *testing.T) {
 	q := &fakeQueries{list: []db.ListEmailsRow{{ID: 1, BodyText: "", BodyHtml: "<p>We would like to talk</p>"}}}
 
-	page, err := New(q, nil).Search(context.Background(), 7, Query{WithBody: true})
+	page, err := New(q, nil, nil).Search(context.Background(), 7, Query{WithBody: true})
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestSearchCarriesTheClassificationWithoutBodies(t *testing.T) {
 		LinkedSlug:   pgtype.Text{String: "go-dev-acme", Valid: true},
 	}}, total: 1}
 
-	page, err := New(q, nil).Search(context.Background(), 7, Query{Status: "interview_invitation"})
+	page, err := New(q, nil, nil).Search(context.Background(), 7, Query{Status: "interview_invitation"})
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestLinkStatePartitionsTheMailbox(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := &fakeQueries{list: []db.ListEmailsRow{{ID: 1, JobID: tc.job, SuggestedJobID: tc.sugg}}}
-			page, err := New(q, nil).Search(context.Background(), 7, Query{})
+			page, err := New(q, nil, nil).Search(context.Background(), 7, Query{})
 			if err != nil {
 				t.Fatalf("Search: %v", err)
 			}

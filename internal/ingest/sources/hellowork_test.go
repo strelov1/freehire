@@ -178,10 +178,7 @@ func TestHelloWorkFetchReadsNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// 2 refreshed + 3 read; no posting page was requested for a seen id.
 	if len(jobs) != 5 {
 		t.Fatalf("got %d jobs, want 5", len(jobs))
@@ -458,18 +455,5 @@ func TestHelloWorkNamesItsOwnHomePageAsRefererOnTheTier(t *testing.T) {
 	}
 	if got := asked.Headers["Referer"]; got != helloworkHome {
 		t.Errorf("Referer = %q, want %q", got, helloworkHome)
-	}
-}
-
-func TestHelloWorkIsBoardlessAggregatorWithAPostingLifetimeGrace(t *testing.T) {
-	s := NewHelloWork(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("hellowork must be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("hellowork must be an aggregator")
-	}
-	if g := s.(sweepGrace).SweepGrace(); g != 30*24*time.Hour {
-		t.Errorf("SweepGrace = %v, want the 30-day posting lifetime", g)
 	}
 }

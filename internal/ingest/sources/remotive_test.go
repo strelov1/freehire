@@ -2,34 +2,8 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"testing"
 )
-
-func TestRemotiveProvider(t *testing.T) {
-	if got := NewRemotive(nil).Provider(); got != "remotive" {
-		t.Errorf("Provider() = %q, want remotive", got)
-	}
-}
-
-func TestRemotiveIsBoardlessAggregator(t *testing.T) {
-	s := NewRemotive(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("remotive should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("remotive should implement the aggregator marker")
-	}
-}
-
-func TestRemotiveRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["remotive"]; !ok {
-		t.Error("All() should register provider remotive")
-	}
-	if !slices.Contains(FilterableProviders(), "remotive") {
-		t.Error("FilterableProviders() should include remotive")
-	}
-}
 
 func TestRemotiveFetchSingleRequestAndMaps(t *testing.T) {
 	feed := `{"jobs":[

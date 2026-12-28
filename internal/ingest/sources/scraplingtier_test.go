@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -24,20 +23,6 @@ func scraplingEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("SCRAPLING_FETCH_URL", "http://127.0.0.1:8098")
 	t.Setenv("SCRAPLING_FETCH_TOKEN", "tok")
-}
-
-// The allowlist is the spike's measured answer, one row per provider, and nothing else: a
-// provider a plain client serves must not pay a browser for it.
-func TestScraplingTierCarriesTheMeasuredProviders(t *testing.T) {
-	var got []string
-	for name := range scraplingProviders {
-		got = append(got, name)
-	}
-	sort.Strings(got)
-	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hellowork", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "tenstreet", "themuse", "turijobs", "vagas", "viterbit", "wellfound", "wuzzuf"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("scraplingProviders = %v, want %v", got, want)
-	}
 }
 
 func TestApplyScraplingEgressIsANoOpWithoutAURL(t *testing.T) {
@@ -86,7 +71,8 @@ func TestApplyScraplingEgressRewiresOnlyRegisteredProviders(t *testing.T) {
 }
 
 // Each row's mode and proxy flag are what the spike measured; a wrong flag sends a provider
-// down a path that is refused (gulftalent's sitemap to http+proxy got a challenge).
+// down a path that is refused (gulftalent's sitemap to http+proxy got a challenge). Nothing else is
+// in the table: a provider a plain client serves must not pay a browser for it.
 func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 	want := map[string]scraplingRoute{
 		"clinch":         {scraplingfetch.ModeHTTP, true},
@@ -136,6 +122,9 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"themuse":        {scraplingfetch.ModeHTTP, false},
 		"jobgether":      {scraplingfetch.ModeBrowser, true},
 		"sitemapldjson":  {scraplingfetch.ModeHTTP, false},
+	}
+	if len(scraplingProviders) != len(want) {
+		t.Errorf("%d providers are routed, want %d", len(scraplingProviders), len(want))
 	}
 	for name, p := range scraplingProviders {
 		if p.route != want[name] {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 
 	"github.com/strelov1/freehire/internal/candidate/matchanalysis"
 )
@@ -34,19 +35,11 @@ func (live Stamps) Fresh(stored Stamps) bool {
 // judged by one rule.
 func StoredStamps(model string, cvUploadedAt pgtype.Timestamptz, jobHash pgtype.Text, language string) Stamps {
 	return Stamps{
-		CVUploadedAt:   timePtr(cvUploadedAt),
+		CVUploadedAt:   pgconv.TimePtr(cvUploadedAt),
 		JobContentHash: jobHash,
 		Model:          model,
 		Language:       language,
 	}
-}
-
-func timePtr(ts pgtype.Timestamptz) *time.Time {
-	if !ts.Valid {
-		return nil
-	}
-	t := ts.Time
-	return &t
 }
 
 func sameTime(stored, live *time.Time) bool {

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // joinWith joins u and then pins the ranking keys, so a test controls the score exactly.
@@ -68,7 +69,7 @@ func TestSimilarRanksCloserFirstAndKeepsZeroOverlap(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name) VALUES ('acme', 'Acme Corp'), ('globex', 'Globex')`); err != nil {
 		t.Fatal(err)
 	}
-	viewer, a, b, none := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test"), seedUser(t, pool, "n@example.test")
+	viewer, a, b, none := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test"), testdb.User(t, pool, "n@example.test")
 	joinWith(t, pool, svc, viewer, "backend", []string{"de"}, []string{"eu"})
 	hA := joinWith(t, pool, svc, a, "backend", []string{"de"}, []string{"eu"})
 	hB := joinWith(t, pool, svc, b, "backend", []string{"fr"}, nil)
@@ -101,7 +102,7 @@ func TestSimilarRanksCloserFirstAndKeepsZeroOverlap(t *testing.T) {
 // turn the whole score NULL (it would sort first and fail the int scan).
 func TestSimilarViewerWithoutCategory(t *testing.T) {
 	pool, svc := setup(t)
-	viewer, a, b := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "b@example.test")
+	viewer, a, b := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "b@example.test")
 	joinWith(t, pool, svc, viewer, "", []string{"de"}, nil)
 	hA := joinWith(t, pool, svc, a, "backend", []string{"de"}, nil)
 	hB := joinWith(t, pool, svc, b, "backend", []string{"fr"}, nil)
@@ -117,7 +118,7 @@ func TestSimilarViewerWithoutCategory(t *testing.T) {
 func TestSimilarTieBreaksOnNewestJoinAndPages(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, old, fresh := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "o@example.test"), seedUser(t, pool, "f@example.test")
+	viewer, old, fresh := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "o@example.test"), testdb.User(t, pool, "f@example.test")
 	joinWith(t, pool, svc, viewer, "backend", nil, nil)
 	hOld := joinWith(t, pool, svc, old, "backend", nil, nil)
 	hFresh := joinWith(t, pool, svc, fresh, "backend", nil, nil)
@@ -140,8 +141,8 @@ func TestSimilarTieBreaksOnNewestJoinAndPages(t *testing.T) {
 func TestSimilarExcludesLeftAndBlockedBothWays(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, left, blockedByMe, blockedMe, ok := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "l@example.test"),
-		seedUser(t, pool, "b1@example.test"), seedUser(t, pool, "b2@example.test"), seedUser(t, pool, "ok@example.test")
+	viewer, left, blockedByMe, blockedMe, ok := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "l@example.test"),
+		testdb.User(t, pool, "b1@example.test"), testdb.User(t, pool, "b2@example.test"), testdb.User(t, pool, "ok@example.test")
 	hViewer := joinWith(t, pool, svc, viewer, "backend", nil, nil)
 	for _, u := range []int64{left, blockedByMe, blockedMe} {
 		joinWith(t, pool, svc, u, "backend", nil, nil)
@@ -175,7 +176,7 @@ func TestSimilarExcludesLeftAndBlockedBothWays(t *testing.T) {
 func TestSimilarSharedCompanyWindowHidingAndRetraction(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, other := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "o@example.test")
+	viewer, other := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "o@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, other, "", nil, nil)
 
@@ -209,7 +210,7 @@ func TestSimilarSharedCompanyWindowHidingAndRetraction(t *testing.T) {
 
 func TestSimilarCapsSharedCompanies(t *testing.T) {
 	pool, svc := setup(t)
-	viewer, other := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "o@example.test")
+	viewer, other := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "o@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	joinWith(t, pool, svc, other, "", nil, nil)
 	for i := range buddy.SharedCompanyCap + 2 {
@@ -229,7 +230,7 @@ func TestSimilarCapsSharedCompanies(t *testing.T) {
 func TestSimilarRefusesNonMembers(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	u := seedUser(t, pool, "u@example.test")
+	u := testdb.User(t, pool, "u@example.test")
 	if _, err := svc.Similar(ctx, u, 10, 0); !errors.Is(err, buddy.ErrNotMember) {
 		t.Fatalf("never joined: %v", err)
 	}

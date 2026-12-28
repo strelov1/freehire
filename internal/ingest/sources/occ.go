@@ -31,7 +31,7 @@ import (
 // fullBoardListing: a full walk reads fewer distinct postings than the stated total (off by one
 // in practice), so the stated total cannot serve as the proof. See the OCC traps in AGENTS.md.
 type occ struct {
-	http occHTTP
+	http HTMLJSONGetter
 	// maxNewPerBoard bounds how many new postings one board hydrates per run; non-positive
 	// takes occMaxNewPerBoard.
 	maxNewPerBoard int
@@ -39,11 +39,6 @@ type occ struct {
 
 // occSplit serves the listing and the posting JSON from different clients.
 type occSplit struct {
-	HTMLGetter
-	JSONGetter
-}
-
-type occHTTP interface {
 	HTMLGetter
 	JSONGetter
 }
@@ -70,7 +65,7 @@ var (
 	occPostingPathRE = regexp.MustCompile(`^/empleo/oferta/[0-9]+-[A-Za-z0-9-]+$`)
 )
 
-func NewOCC(c occHTTP) Source { return occ{http: c} }
+func NewOCC(c HTMLJSONGetter) Source { return occ{http: c} }
 
 func (occ) Provider() string { return "occ" }
 

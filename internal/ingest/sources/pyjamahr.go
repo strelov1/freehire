@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/strelov1/freehire/internal/dict/skilltag"
 )
 
 // pyjamahr adapts PyjamaHR (jobs.pyjamahr.com), an Indian multi-tenant ATS. The board is the
@@ -129,7 +127,7 @@ func (s pyjamahr) detail(ctx context.Context, e CompanyEntry, it pyjamahrItem) (
 		Remote:             d.Remote || isRemote(it.Title+" "+it.Location),
 		WorkMode:           workMode,
 		EmploymentType:     pyjamahrEmploymentType(d.JobType),
-		Skills:             pyjamahrSkills(d.Skill),
+		Skills:             minedSkills(d.Skill),
 		SalaryMin:          salaryMin,
 		SalaryMax:          salaryMax,
 		SalaryCurrency:     salaryCurrency,
@@ -173,11 +171,4 @@ func pyjamahrEmploymentType(t string) string {
 	default:
 		return ""
 	}
-}
-
-// pyjamahrSkills canonicalizes PyjamaHR's raw skill strings through the shared skilltag
-// dictionary. Entries are compound phrases ("stakeholder management"), which need mining rather
-// than whole-string matching.
-func pyjamahrSkills(skills []string) []string {
-	return skilltag.Parse(strings.Join(skills, "\n"), skilltag.WithSkillList())
 }

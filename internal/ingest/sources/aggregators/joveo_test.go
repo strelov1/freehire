@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -34,17 +33,8 @@ func (f *joveoHTTP) GetXMLResolved(ctx context.Context, u string, v any) (string
 
 const joveoTestFeedURL = "https://joveo-test.s3-accelerate.amazonaws.com/feed.xml"
 
-func joveoFixture(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/joveo_feed.xml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func TestJoveoCollapsesCityCopiesIntoOnePosting(t *testing.T) {
-	h := &joveoHTTP{body: joveoFixture(t)}
+	h := &joveoHTTP{body: readFixture(t, "testdata/joveo_feed.xml")}
 	jobs, err := NewJoveo(h).Fetch(context.Background(), kit.CompanyEntry{Board: joveoTestFeedURL})
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +76,7 @@ func TestJoveoCollapsesCityCopiesIntoOnePosting(t *testing.T) {
 }
 
 func TestJoveoIDIsStableWhenTheFeedReshufflesItsCopies(t *testing.T) {
-	feed := joveoFixture(t)
+	feed := readFixture(t, "testdata/joveo_feed.xml")
 	first, err := NewJoveo(&joveoHTTP{body: feed}).Fetch(context.Background(), kit.CompanyEntry{Board: joveoTestFeedURL})
 	if err != nil {
 		t.Fatal(err)

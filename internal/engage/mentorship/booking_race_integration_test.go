@@ -58,7 +58,7 @@ func (b *bookingBarrier) CreateBooking(ctx context.Context, row BookingRow) (Boo
 func seedBookableMentor(t *testing.T, pool *pgxpool.Pool, svc *Service, repo Repository, slug string) time.Time {
 	t.Helper()
 	ctx := context.Background()
-	mentorUser := seedUser(t, pool, slug+"@example.test")
+	mentorUser := testdb.User(t, pool, slug+"@example.test")
 	mentor, err := db.New(pool).CreateMentorProfile(ctx, db.CreateMentorProfileParams{
 		UserID: mentorUser, Slug: slug, DisplayName: "Race M.",
 		Topics: []string{"career"}, Languages: []string{"en"},
@@ -100,10 +100,10 @@ func seedBookableMentor(t *testing.T, pool *pgxpool.Pool, svc *Service, repo Rep
 
 func TestConcurrentBookingsOfOneSlotConfirmExactlyOne(t *testing.T) {
 	pool := testdb.Pool(t)
-	repo := newBookingBarrier(NewQueriesRepository(db.New(pool), pool), 2)
+	repo := newBookingBarrier(NewQueriesRepository(db.New(pool)), 2)
 	svc := New(repo, Config{})
 	at := seedBookableMentor(t, pool, svc, repo, "race-mentor")
-	seekers := []int64{seedUser(t, pool, "s1-race@example.test"), seedUser(t, pool, "s2-race@example.test")}
+	seekers := []int64{testdb.User(t, pool, "s1-race@example.test"), testdb.User(t, pool, "s2-race@example.test")}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
@@ -172,9 +172,9 @@ func (d *deadlockOnce) QueryRow(ctx context.Context, sql string, args ...any) pg
 func TestCreateBookingRetriesADeadlock(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	base := NewQueriesRepository(db.New(pool), pool)
+	base := NewQueriesRepository(db.New(pool))
 	at := seedBookableMentor(t, pool, New(base, Config{}), base, "retry-mentor")
-	seeker := seedUser(t, pool, "seeker-retry@example.test")
+	seeker := testdb.User(t, pool, "seeker-retry@example.test")
 
 	for _, tc := range []struct {
 		name      string
@@ -189,7 +189,7 @@ func TestCreateBookingRetriesADeadlock(t *testing.T) {
 				t.Fatal(err)
 			}
 			conn := &deadlockOnce{DBTX: pool, left: tc.deadlocks}
-			svc := New(NewQueriesRepository(db.New(conn), pool), Config{})
+			svc := New(NewQueriesRepository(db.New(conn)), Config{})
 			_, err := svc.Book(ctx, BookingInput{MentorSlug: "retry-mentor", SeekerUserID: seeker, StartsAt: at, SeekerTimezone: "UTC"})
 			if tc.wantErr {
 				if !pgerr.IsDeadlock(err) || conn.inserts != createBookingAttempts {

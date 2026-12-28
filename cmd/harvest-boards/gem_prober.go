@@ -31,8 +31,5 @@ func (gemProber) probe(ctx context.Context, c httpClient, slug string) (string, 
 		return "", 0, nil
 	}
 	n := len(resp.Data.Postings.JobPostings)
-	if n == 0 {
-		return "", 0, nil
-	}
 	return "", n, nil
 }

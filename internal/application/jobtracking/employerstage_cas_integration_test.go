@@ -21,10 +21,8 @@ func TestMirrorEmployerStage_ComparesTheAuthorToo(t *testing.T) {
 	q := db.New(pool)
 	repo := employerStageQueries{q: q}
 
-	var userID, jobID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('c@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	var jobID int64
+	userID := testdb.User(t, pool, "c@example.test")
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
 		VALUES ('employer', 'freehire:cas', '', 'Platform Engineer', 'Acme', 'acme', 'acme-cas') RETURNING id`).Scan(&jobID); err != nil {

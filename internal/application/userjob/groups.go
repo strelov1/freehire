@@ -28,22 +28,6 @@ var Groups = []Group{
 	{ID: "closed", Label: "Closed", Stages: []Stage{StageAccepted, StageRejected, StageWithdrawn, StageExpired}},
 }
 
-// GroupOf reports the group a stage belongs to, or "" for a stage outside the vocabulary.
-//
-// Unknown reports nothing rather than falling back to `applied`: an unplaceable stage
-// is not evidence the employer went quiet, which the board's silence badge reads from
-// the applied group.
-func GroupOf(stage Stage) string {
-	for _, g := range Groups {
-		for _, s := range g.Stages {
-			if s == stage {
-				return g.ID
-			}
-		}
-	}
-	return ""
-}
-
 // Label reports the one text a person reads for a stage, or "" for one outside the vocabulary.
 //
 // Spelled out rather than title-cased from the key: these are the product's words and

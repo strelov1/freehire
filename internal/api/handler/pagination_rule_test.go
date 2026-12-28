@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,5 +64,16 @@ func TestOffsetIsParsedOnlyByTheSharedHelper(t *testing.T) {
 	if population < 5 {
 		t.Fatalf("only %d paginating files found — the scan is not seeing the package, so a "+
 			"violation would pass unnoticed", population)
+	}
+}
+
+// The offset is clamped by pageOffset and not by its reader, because the same reader serves a
+// conversation's "after", a bigint message id: cut to int4, it would answer with messages the
+// caller has already read.
+func TestQueryIntOrKeepsABigintCursorWhole(t *testing.T) {
+	for raw, want := range map[string]int{"": 9, "xyz": 9, "4294967296x": 9, "7": 7, "3000000000": 3000000000} {
+		if got := queryIntOr(url.Values{"after": {raw}}, "after", 9); got != want {
+			t.Errorf("after=%q = %d, want %d", raw, got, want)
+		}
 	}
 }

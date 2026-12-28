@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import FaqSection from './FaqSection.svelte';
   import BuddiesHeroDemo from './BuddiesHeroDemo.svelte';
   import { Button, NumberedGrid, SectionLabel } from '#lib/ui/index.js';
   import { BUDDIES_FAQ } from '#lib/buddiesFaq.js';
@@ -196,20 +197,7 @@
   </section>
 
   <!-- FAQ. Visible answers and the FAQPage JSON-LD share BUDDIES_FAQ. -->
-  <section class="border-t border-border py-16 sm:py-20">
-    <SectionLabel text="FAQ" />
-    <h2 class="mt-6 text-balance max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
-      Questions people ask before joining.
-    </h2>
-    <dl class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
-      {#each BUDDIES_FAQ as item (item.question)}
-        <div class="bg-background p-6 sm:odd:last:col-span-2 sm:p-7">
-          <dt class="text-balance text-lg font-semibold tracking-tight">{item.question}</dt>
-          <dd class="mt-2 leading-relaxed text-muted-foreground text-pretty">{item.answer}</dd>
-        </div>
-      {/each}
-    </dl>
-  </section>
+  <FaqSection items={BUDDIES_FAQ} title="Questions people ask before joining." large />
 
   <!-- Closing CTA -->
   <section class="border-t border-border py-16 sm:py-20">

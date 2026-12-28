@@ -93,6 +93,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   recruiting: 'Recruiting',
   hr: 'HR',
   finance: 'Finance',
+  financial_services: 'Banking & Financial Services',
   legal: 'Legal',
   operations: 'Operations',
   customer_success: 'Customer Success',

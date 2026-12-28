@@ -50,6 +50,14 @@ ON CONFLICT (job_id) DO NOTHING;
 --
 -- Returns failed_at so the caller reads the dead-letter decision back rather than recomputing
 -- it, which is what keeps the threshold in one place. Mirrors RecordSearchOutboxFailure.
+--
+-- Dead letters are never reaped, as in every outbox here: the row is the only record that a
+-- removal was abandoned (freehire_queue_dead_letters{queue="search_delete_outbox"}), and a
+-- vanished job row is no reason either, since its document still has to leave the index. While
+-- the row sits, ON CONFLICT (job_id) DO NOTHING keeps the posting from being queued again; the
+-- next full `make reindex` streams only OPEN jobs, so the stale document leaves regardless. If
+-- the gauge ever shows this, re-arm in the closing queries in jobs.sql (ON CONFLICT ... DO
+-- UPDATE clearing failed_at) rather than deleting rows.
 UPDATE search_delete_outbox
 SET attempts   = attempts + 1,
     claimed_at = NULL,
@@ -57,36 +65,6 @@ SET attempts   = attempts + 1,
     failed_at  = CASE WHEN attempts + 1 >= sqlc.arg(max_attempts)::int THEN now() ELSE NULL END
 WHERE id = sqlc.arg(id)
 RETURNING failed_at;
-
--- name: DeleteDeadSearchDeleteOutbox :execrows
--- Housekeeping: drop dead-lettered entries older than the cutoff.
---
--- Note what this does NOT reap: entries whose job row is gone. For search_outbox that is
--- garbage, since a vanished job cannot be indexed. Here it is the whole point — a
--- hard-deleted job's document still has to leave the index.
---
--- **It has no Go caller, and that is the decision, not an oversight.** No outbox in this
--- repository reaps its dead letters — there is no DeleteDead… for search_outbox,
--- enrichment_outbox or semantic_outbox — so scheduling this one would answer the
--- give-up question differently for one queue than for the other nine. Worse, running it
--- would delete the only record that a removal was abandoned, which is exactly what
--- `freehire_queue_dead_letters{queue="search_delete_outbox"}` now publishes. Reaping is
--- how a stranded population stops being visible, not how it gets fixed.
---
--- What it would ALSO not fix: every enqueue is `ON CONFLICT (job_id) DO NOTHING` against
--- a UNIQUE key, so while a dead-lettered entry sits here that posting cannot be re-queued
--- for removal — not by a later close, and not by a hard delete. Deleting the
--- entry would re-open that door only for a posting something closes AGAIN, which a
--- closed posting is not. The bounded harm is the reason this is left as it stands: a
--- full `make reindex` streams only OPEN jobs into the fresh index, so the stale document
--- leaves on the next scheduled rebuild regardless. Re-arming the row (an `ON CONFLICT …
--- DO UPDATE` that clears failed_at where it is set) is the fix if the gauge ever shows
--- this happening; it is the identical CTE in the closing queries in jobs.sql (all but
--- CloseMisattributedSourceJobs, which queues nothing on purpose), and worth
--- doing on evidence rather than on the strength of the reading above.
-DELETE FROM search_delete_outbox
-WHERE failed_at IS NOT NULL
-  AND failed_at < sqlc.arg(cutoff);
 
 -- name: PrepareSearchDeletions :many
 -- Cancel obsolete removals and requeue their current content before acknowledging

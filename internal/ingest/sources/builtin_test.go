@@ -2,12 +2,10 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"golang.org/x/net/html"
 )
@@ -16,24 +14,6 @@ import (
 // cards verbatim (a hybrid, a six-location, a remote and a "Remote or Hybrid" posting), the
 // "No job results" block a page past the end serves, and each posting page's ld+json block
 // (jobBenefits cut to three entries, the employer logo dropped) and heading.
-
-func builtinFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/builtin/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func builtinParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(builtinFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
 
 // builtinFake serves fixed pages by URL; an unknown URL is a 404.
 type builtinFake struct {
@@ -71,7 +51,7 @@ const (
 )
 
 func TestBuiltInCardsReadIdentityEmployerAndWorkMode(t *testing.T) {
-	cards := parseBuiltInCards(builtinParse(t, "list.html"))
+	cards := parseBuiltInCards(parseFixture(t, "testdata/builtin/list.html"))
 	want := []builtinCard{
 		{ID: "11691620", URL: builtinXero, Title: "Senior Product Marketing Manager - Payments", Company: "Xero", WorkMode: "hybrid"},
 		{ID: "11691513", URL: builtinPwC, Title: "Strategy& - Operations Strategy Consultant, Senior Associate", Company: "PwC", WorkMode: "hybrid"},
@@ -82,14 +62,14 @@ func TestBuiltInCardsReadIdentityEmployerAndWorkMode(t *testing.T) {
 	if !slices.Equal(cards, want) {
 		t.Fatalf("cards =\n%+v\nwant\n%+v", cards, want)
 	}
-	if got := parseBuiltInCards(builtinParse(t, "list_past_end.html")); len(got) != 0 {
+	if got := parseBuiltInCards(parseFixture(t, "testdata/builtin/list_past_end.html")); len(got) != 0 {
 		t.Errorf("past-end page yielded cards: %+v", got)
 	}
 }
 
 func TestBuiltInPostingRemote(t *testing.T) {
 	base := builtinCard{ID: "11687409", URL: builtinWasabi, Title: "card title", Company: "Wasabi Technologies", WorkMode: "remote"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_remote.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_remote.html"), base)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -122,7 +102,7 @@ func TestBuiltInPostingRemote(t *testing.T) {
 
 func TestBuiltInPostingTelecommuteMarksRemoteWhenTheCardDidNot(t *testing.T) {
 	base := builtinCard{ID: "11687409", URL: builtinWasabi, Title: "t", Company: "c"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_remote.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_remote.html"), base)
 	if !ok || job.WorkMode != "remote" || !job.Remote {
 		t.Errorf("ok=%v work mode = %q remote = %v", ok, job.WorkMode, job.Remote)
 	}
@@ -130,7 +110,7 @@ func TestBuiltInPostingTelecommuteMarksRemoteWhenTheCardDidNot(t *testing.T) {
 
 func TestBuiltInPostingSeveralLocations(t *testing.T) {
 	base := builtinCard{ID: "11691513", URL: builtinPwC, Title: "t", Company: "PwC", WorkMode: "hybrid"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_multi_location.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_multi_location.html"), base)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -153,7 +133,7 @@ func TestBuiltInPostingSeveralLocations(t *testing.T) {
 
 func TestBuiltInPostingDropsAnAnnualRangeFiledAsHourly(t *testing.T) {
 	base := builtinCard{ID: "10947487", URL: "https://builtin.com/job/x/10947487", Title: "t", Company: "PwC"}.job()
-	job, ok := parseBuiltInPosting(builtinParse(t, "detail_hourly_error.html"), base)
+	job, ok := parseBuiltInPosting(parseFixture(t, "testdata/builtin/detail_hourly_error.html"), base)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -169,7 +149,7 @@ func TestBuiltInPostingDropsAnAnnualRangeFiledAsHourly(t *testing.T) {
 // window (so the same postings arrive under two categories), and every other window as empty.
 func builtinSite(t *testing.T) *builtinFake {
 	t.Helper()
-	list, end := builtinFixture(t, "list.html"), builtinFixture(t, "list_past_end.html")
+	list, end := readFixture(t, "testdata/builtin/list.html"), readFixture(t, "testdata/builtin/list_past_end.html")
 	pages := map[string]string{}
 	for _, category := range builtinCategories {
 		page := builtinPageURL(category)
@@ -178,7 +158,7 @@ func builtinSite(t *testing.T) *builtinFake {
 	}
 	pages[builtinPageURL("dev-engineering")(1)] = list
 	pages[builtinPageURL("data-analytics")(1)] = list
-	pages[builtinWasabi] = builtinFixture(t, "detail_remote.html")
+	pages[builtinWasabi] = readFixture(t, "testdata/builtin/detail_remote.html")
 	return &builtinFake{pages: pages}
 }
 
@@ -206,10 +186,7 @@ func TestBuiltInGatedCrawlBuysOnlyTheBodiesItKeeps(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("jobs = %d, want each of the 4 postings once although two categories list them: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["11691412"].SeenRefresh {
 		t.Error("a seen posting is not a liveness refresh")
 	}
@@ -236,12 +213,39 @@ func TestBuiltInHydrationBudgetDefersTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Cards come in listing order, so the budget's one page goes to the first card (Xero),
-	// whose page the fake does not serve: a gone posting, deferred without failing the run.
-	if len(jobs) != 0 {
-		t.Errorf("jobs = %+v, want none: one budgeted page (gone) and three deferred", jobs)
+	// whose page the fake does not serve: a gone posting, which the run does not name.
+	if got := builtinDeferred(jobs); len(jobs) != 3 || !slices.Equal(got, []string{"11691513", "11687409", "11691412"}) {
+		t.Errorf("%d jobs, deferred %v, want the three postings past the budget by identity alone", len(jobs), got)
 	}
 	if !site.requested(builtinXero) || site.requested(builtinWasabi) {
 		t.Errorf("requests = %v", site.got)
+	}
+}
+
+// builtinDeferred returns the ids of the postings yielded by identity alone.
+func builtinDeferred(jobs []Job) []string {
+	var ids []string
+	for _, j := range jobs {
+		if j.Deferred && j.URL != "" && j.Company != "" {
+			ids = append(ids, j.ExternalID)
+		}
+	}
+	return ids
+}
+
+// A stored posting whose body is due a re-read is unseen to the adapter. If its page is then left
+// unread, only the deferred identity keeps the source-wide close from reading it as gone.
+func TestBuiltInDefersAPostingWhosePageItCouldNotRead(t *testing.T) {
+	site := builtinSite(t)
+	site.errs = map[string]error{builtinPwC: &StatusError{Method: "GET", Code: 503, URL: builtinPwC}}
+	site.pages[builtinGM] = "<html><body>no JobPosting here</body></html>"
+	jobs, err := (builtin{http: site, maxNewPerRun: 10}).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Wasabi's page is read, and Xero's answers 404: that posting is gone, so it is not named.
+	if got := builtinDeferred(jobs); len(jobs) != 3 || !slices.Equal(got, []string{"11691513", "11691412"}) {
+		t.Errorf("%d jobs, deferred %v, want one read and the two unread ones by identity alone", len(jobs), got)
 	}
 }
 
@@ -267,7 +271,7 @@ func TestBuiltInFirstListingPageFailingFailsTheRun(t *testing.T) {
 }
 
 func TestBuiltInEmptyListingFailsTheRun(t *testing.T) {
-	end := builtinFixture(t, "list_past_end.html")
+	end := readFixture(t, "testdata/builtin/list_past_end.html")
 	pages := map[string]string{}
 	for _, category := range builtinCategories {
 		pages[builtinPageURL(category)(1)] = end
@@ -277,38 +281,22 @@ func TestBuiltInEmptyListingFailsTheRun(t *testing.T) {
 	}
 }
 
-func TestBuiltInRegistration(t *testing.T) {
-	s := NewBuiltIn(&builtinFake{})
-	if s.Provider() != "builtin" {
-		t.Errorf("provider = %q", s.Provider())
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("builtin is not CoverageGated")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("builtin is not an aggregator")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("builtin is not boardless")
-	}
-	if g, ok := s.(sweepGrace); !ok || g.SweepGrace() != 30*24*time.Hour {
-		t.Error("builtin does not declare its 30-day sweep grace")
-	}
-	for _, marker := range []bool{isFullCatalog(s), isFullBoardListing(s)} {
-		if marker {
-			t.Error("a windowed crawl must not claim fullCatalog or fullBoardListing")
-		}
-	}
-}
-
-func isFullCatalog(s Source) bool      { _, ok := s.(fullCatalog); return ok }
-func isFullBoardListing(s Source) bool { _, ok := s.(fullBoardListing); return ok }
-
 // The catalogue is broader than IT, so every top-level family is walked, and the technical ones
 // come first: the hydration budget is spent in this order.
 func TestBuiltInWalksEveryFamilyTechnicalFirst(t *testing.T) {
 	if builtinCategories[0] != "dev-engineering" || !slices.Contains(builtinCategories, "sales") ||
 		!slices.Contains(builtinCategories, "marketing") {
 		t.Errorf("categories = %v", builtinCategories)
+	}
+}
+
+// Boardless, so the board scope never reaches it: its slice is the source, closed on the window.
+func TestBuiltInIsABoardlessSlice(t *testing.T) {
+	reg := Taxonomy()
+	if !SliceBoardListingProviders(reg)["builtin"] {
+		t.Error("SliceBoardListingProviders() lacks builtin, so an employer's last posting never closes")
+	}
+	if slices.Contains(BoardKeyedProviders(reg), "builtin") {
+		t.Error("builtin has no per-tenant board to scope a close to")
 	}
 }

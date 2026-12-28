@@ -182,7 +182,9 @@ func (k kontur) detail(ctx context.Context, e CompanyEntry, c konturCard) (Job, 
 // tasks, requirements, offer); the ld+json description is a lead that, for some vacancies, is a
 // single sentence. The ld+json text is the fallback when the column is missing.
 func konturDescription(root *html.Node, ld string) string {
-	if block := konturTextColumn(root); block != nil {
+	// The main column is the first element whose class is exactly "text". The page also carries
+	// "js-successMessage text none" form messages further down, which a class-token match would accept.
+	if block := firstByAttr(root, "class", "text"); block != nil {
 		if body := strings.TrimSpace(innerHTML(block)); body != "" {
 			return body
 		}
@@ -190,38 +192,10 @@ func konturDescription(root *html.Node, ld string) string {
 	return plainTextToHTML(html.UnescapeString(ld))
 }
 
-// konturTextColumn is the first element whose class is exactly "text" — the main column. The page
-// also carries "js-successMessage text none" form messages further down, which a class-token match
-// would accept.
-func konturTextColumn(root *html.Node) *html.Node {
-	var found *html.Node
-	walk(root, func(n *html.Node) bool {
-		if found != nil {
-			return false
-		}
-		if n.Type == html.ElementNode && Attr(n, "class") == "text" {
-			found = n
-			return false
-		}
-		return true
-	})
-	return found
-}
-
 // konturLocation joins each jobLocation place's city, deduplicated, in page order. The country
 // goes to Countries rather than repeating "RU" after every city.
 func konturLocation(places schemaPlaces) string {
-	var out []string
-	seen := make(map[string]bool)
-	for _, pl := range places {
-		city := strings.TrimSpace(pl.Address.AddressLocality)
-		if city == "" || seen[city] {
-			continue
-		}
-		seen[city] = true
-		out = append(out, city)
-	}
-	return strings.Join(out, "; ")
+	return distinctJoin(places, "; ", func(pl schemaPlace) string { return pl.Address.AddressLocality })
 }
 
 // konturCountries collects the structured countries: each place's addressCountry, plus the

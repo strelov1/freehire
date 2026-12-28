@@ -14,7 +14,7 @@ reports the whole graph at once, including imports that exist only in test files
 
 ## Packages
 
-`aigateway` `arch/layering` `blobstore` `cache` `config` `database` `db` `externalid` `flexjson` `htmltext` `isoweek` `jev` `json` `llm` `llmschema` `mailmeta` `migrate` `modroot` `observability` `outbox` `pgconv` `pgerr` `regexp` `safehttp` `stringset` `testdb` `tokencrypt` `tracerlink` `worker`
+`aigateway` `arch/layering` `blobstore` `cache` `config` `database` `db` `externalid` `flexjson` `htmltext` `isoweek` `jev` `json` `llm` `llmschema` `llmschematest` `mailmeta` `migrate` `modroot` `observability` `outbox` `pgconv` `pgerr` `regexp` `safehttp` `stringset` `testdb` `tokencrypt` `tracerlink` `worker`
 
 `regexp` and `json` are the only place the repository picks its regexp engine and JSON codec
 (moego today); every other package imports them instead of `regexp`, `encoding/json` or moego,

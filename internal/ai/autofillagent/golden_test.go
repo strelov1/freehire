@@ -13,6 +13,7 @@ package autofillagent
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/evalkit"
@@ -115,7 +116,7 @@ func scoreGolden(c goldenCase, raw string) (evalkit.Case, error) {
 		}
 		for _, label := range c.Expect.LeftOut {
 			_, wrote := written[label]
-			out.Add("left_out:"+label, b2f(!wrote && !contains(driven, label)))
+			out.Add("left_out:"+label, b2f(!wrote && !slices.Contains(driven, label)))
 		}
 		if len(c.Expect.Widgets) > 0 {
 			out.Add("widgets", evalkit.Set(c.Expect.Widgets, driven))
@@ -131,15 +132,6 @@ func b2f(ok bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-func contains(list []string, v string) bool {
-	for _, item := range list {
-		if item == v {
-			return true
-		}
-	}
-	return false
 }
 
 // TestGolden_RecordedAnswers is the offline gate: every recorded answer must parse and

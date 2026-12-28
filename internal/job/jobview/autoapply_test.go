@@ -9,34 +9,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// TestAutoApplyProviders_ExactExpectedSet is a local snapshot check, not a
-// cross-package one: it cannot see atsapply's real fillProviders/
-// browserUseProviders (jobview, layer 5, cannot import atsapply, in api,
-// layer 8), so it only catches an accidental edit to this literal, not
-// atsapply's own maps drifting away from it unnoticed.
-// TestAutoApplyFacetProvidersMatchThisPackagesOwnMaps in
-// internal/api/atsapply is what closes that real gap, from the side that
-// can see both.
-func TestAutoApplyProviders_ExactExpectedSet(t *testing.T) {
-	want := map[string]bool{
-		"greenhouse": true,
-		"lever":      true,
-		"ashby":      true,
-		"workable":   true,
-		"recruitee":  true,
-		"teamtailor": true,
-		"manatal":    true,
-	}
-	if len(AutoApplyProviders) != len(want) {
-		t.Fatalf("AutoApplyProviders = %v, want exactly %v", AutoApplyProviders, want)
-	}
-	for provider := range want {
-		if !AutoApplyProviders[provider] {
-			t.Errorf("AutoApplyProviders missing expected provider %q", provider)
-		}
-	}
-}
-
 // The facet is served only when the posting's source is one of the
 // eligible ATS providers. A non-eligible source carries no key at all, so a
 // consumer cannot mistake "not one of the providers we can drive" for "this

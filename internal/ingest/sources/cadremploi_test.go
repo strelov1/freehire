@@ -119,10 +119,7 @@ func TestCadremploiHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want one hydrated and one refreshed (one expired, one 404): %+v", len(jobs), jobs)
 	}
@@ -253,14 +250,8 @@ func TestCadremploiAllChallengedFailsTheCrawl(t *testing.T) {
 
 // A real salary-bearing page, read the way production reads it: through the page's JSON-LD.
 func TestCadremploiSalaryFromThePage(t *testing.T) {
-	raw, err := os.ReadFile("testdata/cadremploi/posting_salary.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, err := html.Parse(strings.NewReader(string(raw)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := readFixture(t, "testdata/cadremploi/posting_salary.html")
+	root := parseHTML(t, raw)
 	var ld cadremploiLD
 	if !ldJobPosting(root, &ld) {
 		t.Fatal("fixture carries no JobPosting")

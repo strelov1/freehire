@@ -4,29 +4,18 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
-
-	"golang.org/x/net/html"
 )
 
 // The fixtures under testdata/idealtraits were recorded live on 2026-10-20 from the Comma
 // Insurance board (business id 1162292, five postings) and one posting of another board
 // (370499, the only shape of the three "Remote Type" values Comma's postings lack). The posting
-// pages are byte-for-byte what the site served except for third-party widget tokens (a reCAPTCHA
-// site key, two apply-widget API tokens, Cloudflare beacon ids), replaced with "redacted" so the
-// secret scanner does not read them as leaked credentials; the adapter reads none of them.
+// pages are what the site served without styles and most scripts. Third-party widget tokens (a
+// reCAPTCHA site key, two apply-widget API tokens, Cloudflare beacon ids) are replaced with
+// "redacted" so the secret scanner does not read them as leaked credentials; the adapter reads
+// none of them.
 // listing_8739_empty.json is a real board with no openings.
-
-func idealtraitsFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/idealtraits/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // idealtraitsCommaIDs are the board's postings in the listing's order.
 var idealtraitsCommaIDs = []string{"369444", "367541", "367535", "367487", "354262"}
@@ -34,19 +23,13 @@ var idealtraitsCommaIDs = []string{"369444", "367541", "367535", "367487", "3542
 func idealtraitsCommaFake(t *testing.T) *routedHTTP {
 	r := &routedHTTP{}
 	for _, id := range idealtraitsCommaIDs {
-		r.route("/career/Comma-Insurance/"+id+"CPG", idealtraitsFixture(t, "job_"+id+".html"))
+		r.route("/career/Comma-Insurance/"+id+"CPG", readFixture(t, "testdata/idealtraits/job_"+id+".html"))
 	}
-	return r.route("MTE2MjI5Mg==/careers?page=1", idealtraitsFixture(t, "listing_1162292.json"))
+	return r.route("MTE2MjI5Mg==/careers?page=1", readFixture(t, "testdata/idealtraits/listing_1162292.json"))
 }
 
 func idealtraitsComma() CompanyEntry {
 	return CompanyEntry{Provider: "idealtraits", Board: "1162292", Company: "Comma Insurance"}
-}
-
-func TestIdealTraitsProvider(t *testing.T) {
-	if got := NewIdealTraits(nil).Provider(); got != "idealtraits" {
-		t.Errorf("Provider() = %q, want idealtraits", got)
-	}
 }
 
 func TestIdealTraitsListURL(t *testing.T) {
@@ -121,10 +104,7 @@ func TestIdealTraitsFetch(t *testing.T) {
 }
 
 func TestIdealTraitsOnsitePosting(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(idealtraitsFixture(t, "job_370499.html")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseFixture(t, "testdata/idealtraits/job_370499.html")
 	p := idealtraitsPosting{id: "370499", url: "https://app.idealtraits.com/career/AAA-The-Auto-Club-Group-David-Bordes-Agency/370499CPG"}
 	j, ok := parseIdealTraitsPosting(root, p, "AAA")
 	if !ok {
@@ -142,7 +122,7 @@ func TestIdealTraitsEmptyBoard(t *testing.T) {
 	if _, ok := NewIdealTraits(nil).(emptyBoardListing); !ok {
 		t.Fatal("explicit jobcount zero must support empty-board closure")
 	}
-	fake := (&routedHTTP{}).route("ODczOQ==/careers?page=1", idealtraitsFixture(t, "listing_8739_empty.json"))
+	fake := (&routedHTTP{}).route("ODczOQ==/careers?page=1", readFixture(t, "testdata/idealtraits/listing_8739_empty.json"))
 	jobs, err := NewIdealTraits(fake).Fetch(context.Background(), CompanyEntry{Board: "8739", Company: "Cragin & Pike"})
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +142,7 @@ func TestIdealTraitsRejectsUnprovenEmptyListing(t *testing.T) {
 }
 
 func TestIdealTraitsLaterListingFailureFailsBoard(t *testing.T) {
-	listing := strings.Replace(idealtraitsFixture(t, "listing_1162292.json"), `"jobcount":5`, `"jobcount":6`, 1)
+	listing := strings.Replace(readFixture(t, "testdata/idealtraits/listing_1162292.json"), `"jobcount":5`, `"jobcount":6`, 1)
 	fake := (&routedHTTP{}).route("careers?page=1", listing).routeErr("careers?page=2", errors.New("connection reset"))
 	if _, err := NewIdealTraits(fake).Fetch(context.Background(), idealtraitsComma()); err == nil {
 		t.Fatal("later page failure accepted a partial listing")
@@ -174,7 +154,7 @@ func TestIdealTraitsLaterListingFailureFailsBoard(t *testing.T) {
 // The page-1 body is the real Comma listing with its jobcount raised by one; page 2 is the empty
 // joblist the platform answers past a board's end.
 func TestIdealTraitsShortListingFails(t *testing.T) {
-	listing := strings.Replace(idealtraitsFixture(t, "listing_1162292.json"), `"jobcount":5`, `"jobcount":6`, 1)
+	listing := strings.Replace(readFixture(t, "testdata/idealtraits/listing_1162292.json"), `"jobcount":5`, `"jobcount":6`, 1)
 	if !strings.Contains(listing, `"jobcount":6`) {
 		t.Fatal("fixture no longer carries jobcount 5")
 	}

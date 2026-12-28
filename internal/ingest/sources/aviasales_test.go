@@ -6,18 +6,6 @@ import (
 	"testing"
 )
 
-func TestAviasalesProvider(t *testing.T) {
-	if got := NewAviasales(nil).Provider(); got != "aviasales" {
-		t.Errorf("Provider() = %q, want %q", got, "aviasales")
-	}
-}
-
-func TestAviasalesIsBoardless(t *testing.T) {
-	if _, ok := NewAviasales(nil).(boardless); !ok {
-		t.Error("aviasales should implement the boardless marker")
-	}
-}
-
 func TestAviasalesFetchListsAndMapsDetail(t *testing.T) {
 	// One remote vacancy (kept, flagged remote) and one office vacancy; both come from
 	// the single list, each body from its own loader detail.
@@ -49,10 +37,7 @@ func TestAviasalesFetchListsAndMapsDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["111"]
 	if !ok {

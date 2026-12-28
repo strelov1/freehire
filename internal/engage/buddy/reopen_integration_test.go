@@ -13,6 +13,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 	"github.com/strelov1/freehire/internal/engage/messaging"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // chatThenLeaveAndRejoin leaves A and B with an open conversation holding two messages,
@@ -53,7 +54,7 @@ func TestInviteReopensConversationClosedByLeaving(t *testing.T) {
 	if c.ID != convID || c.Status != messaging.StatusPending || !c.Starter || c.AcceptedAt != nil {
 		t.Fatalf("reopened = %+v, want conversation %d pending, initiated by A", c, convID)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
 		t.Fatalf("conversations = %d, want 1", n)
 	}
 	msgs, err := chat(pool).Messages(ctx, b, convID, 0, 50)
@@ -92,7 +93,7 @@ func TestInviteReopenedConversationCountsAgainstTheCap(t *testing.T) {
 	if _, err := svc.Invite(ctx, a, bHandle, "again"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM conversations WHERE starter_id = $1 AND created_at > now() - interval '1 minute'`, a); got != 1 {
+	if got := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE starter_id = $1 AND created_at > now() - interval '1 minute'`, a); got != 1 {
 		t.Fatalf("recent invitations by A = %d, want 1", got)
 	}
 }

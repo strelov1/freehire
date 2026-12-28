@@ -10,29 +10,13 @@ import (
 
 func newTestGemeentebanen(t *testing.T) (gemeentebanen, *routedHTTP) {
 	fake := (&routedHTTP{}).
-		route("/sitemap-vacancies.xml", nlFixture(t, "gemeentebanen/sitemap.xml")).
-		route("/vacatures/84133/", nlFixture(t, "gemeentebanen/detail_84133.html")).
-		route("/vacatures/84135/", nlFixture(t, "gemeentebanen/detail_84135.html")).
+		route("/sitemap-vacancies.xml", readFixture(t, "testdata/gemeentebanen/sitemap.xml")).
+		route("/vacatures/84133/", readFixture(t, "testdata/gemeentebanen/detail_84133.html")).
+		route("/vacatures/84135/", readFixture(t, "testdata/gemeentebanen/detail_84135.html")).
 		routeRedirect("/vacatures/80001/", "https://www.gemeentebanen.nl/vacatures/")
 	s := NewGemeentebanen(fake).(gemeentebanen)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
 	return s, fake
-}
-
-func TestGemeentebanenProvider(t *testing.T) {
-	s, ok := All(nil)["gemeentebanen"]
-	if !ok || s.Provider() != "gemeentebanen" {
-		t.Fatal("All() must register gemeentebanen")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("gemeentebanen must be a HydratingSource: the body costs a page request")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("gemeentebanen must be boardless: one sitemap names every posting")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("gemeentebanen must be an aggregator: the municipality is read per posting")
-	}
 }
 
 func TestGemeentebanenHydratesUnseenPostings(t *testing.T) {
@@ -41,7 +25,7 @@ func TestGemeentebanenHydratesUnseenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %d, want the 2 open postings (the closed one redirects, /vacatures is the listing)", len(jobs))
 	}

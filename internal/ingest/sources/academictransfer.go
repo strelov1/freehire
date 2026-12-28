@@ -18,14 +18,9 @@ import (
 // The posting set is one sitemap naming only each posting's URL; the body is the posting page's
 // schema.org JobPosting, so the adapter hydrates only the postings the catalogue lacks.
 type academicTransfer struct {
-	http         academicTransferHTTP
+	http         sitemapBoardHTTP
 	limiter      waiter
 	maxNewPerRun int
-}
-
-type academicTransferHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const academicTransferSitemapURL = "https://www.academictransfer.com/sitemap-vacancies.xml"
@@ -39,7 +34,7 @@ const academicTransferRequestInterval = 10 * time.Second
 const academicTransferMaxNewPerRun = 240
 
 // NewAcademicTransfer builds the adapter over the given client.
-func NewAcademicTransfer(c academicTransferHTTP) Source {
+func NewAcademicTransfer(c sitemapBoardHTTP) Source {
 	return academicTransfer{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(academicTransferRequestInterval), 1),

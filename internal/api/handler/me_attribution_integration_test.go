@@ -14,6 +14,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/ga4mp"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -37,10 +38,8 @@ func TestSignupAttributionEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var freshID, oldID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ('fresh-attr@example.test', true) RETURNING id`).Scan(&freshID); err != nil {
-		t.Fatal(err)
-	}
+	var oldID int64
+	freshID := testdb.VerifiedUser(t, pool, "fresh-attr@example.test")
 	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified, created_at) VALUES ('old-attr@example.test', true, now() - interval '3 days') RETURNING id`).Scan(&oldID); err != nil {
 		t.Fatal(err)
 	}
@@ -120,10 +119,7 @@ func TestSignupAttributionEndToEnd(t *testing.T) {
 		{"collector refused", errors.New("collect answered 400"), false},
 		{"outcome unknown", errors.Join(ga4mp.ErrUncertain, errors.New("timeout")), true},
 	} {
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, tc.name+"@example.test").Scan(&id); err != nil {
-			t.Fatal(err)
-		}
+		id := testdb.VerifiedUser(t, pool, tc.name+"@example.test")
 		cookie, _ := iss.Issue(id, testTokenVersion)
 		failing := &authHandlers{queries: db.New(pool), ga4: &fakeGA4{err: tc.err}}
 		app2 := fiber.New(fiber.Config{ErrorHandler: RenderError})

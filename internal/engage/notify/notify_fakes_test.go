@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,6 +17,7 @@ import (
 // --- fakes ---------------------------------------------------------------
 
 type fakeSearcher struct {
+	mu sync.Mutex // matching searches from several goroutines
 	// byQuery maps a query's "q" value to the hits it should return; queries are
 	// keyed by the parsed q so a test can return different hits per query.
 	results []search.SearchResult
@@ -28,6 +30,8 @@ type fakeSearcher struct {
 }
 
 func (f *fakeSearcher) Search(ctx context.Context, p search.SearchParams) (search.SearchResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, p)
 	// A real index client fails a cancelled call rather than serving it, which is what
 	// makes a cancelled pass look like every query failing.
@@ -47,9 +51,32 @@ func (f *fakeSearcher) Search(ctx context.Context, p search.SearchParams) (searc
 	return search.SearchResult{}, nil
 }
 
+// indexSearcher answers every query from one list of hits by offset and limit, as the
+// index does. Each request takes `took`, and fails if the pass was stopped meanwhile.
+type indexSearcher struct {
+	mu    sync.Mutex
+	hits  []search.JobDocument
+	took  time.Duration
+	calls []search.SearchParams
+}
+
+func (s *indexSearcher) Search(ctx context.Context, p search.SearchParams) (search.SearchResult, error) {
+	time.Sleep(s.took)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, p)
+	if err := ctx.Err(); err != nil {
+		return search.SearchResult{}, err
+	}
+	from := min(p.Offset, len(s.hits))
+	return search.SearchResult{Hits: s.hits[from:min(from+p.Limit, len(s.hits))]}, nil
+}
+
 type recordedMatch struct{ sub, job int64 }
 
 type fakeStore struct {
+	recordMu sync.Mutex // matching records from several goroutines
+
 	// unlinkedTelegram records the user ids a delivery forgot the Telegram chat
 	// for, so a test can assert the 403 path unlinks exactly once per user.
 	unlinkedTelegram  []int64
@@ -197,6 +224,8 @@ func (s *fakeStore) ListWatchlistSlugsForUsers(_ context.Context, userIDs []int6
 }
 
 func (s *fakeStore) RecordSubscriptionMatches(_ context.Context, a db.RecordSubscriptionMatchesParams) (int64, error) {
+	s.recordMu.Lock()
+	defer s.recordMu.Unlock()
 	s.recordCalls++
 	var n int64
 	for i, subID := range a.SubscriptionIds {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/vote"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -35,11 +36,7 @@ func TestVoteEndpoints(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('voter@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "voter@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO companies (slug, name) VALUES ('acme', 'Acme')`); err != nil {
 		t.Fatalf("seed company: %v", err)
@@ -168,15 +165,8 @@ func TestVotePrivateJobNonOwner(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var owner, other int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('owner@example.test') RETURNING id`).Scan(&owner); err != nil {
-		t.Fatalf("seed owner: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('other@example.test') RETURNING id`).Scan(&other); err != nil {
-		t.Fatalf("seed other: %v", err)
-	}
+	owner := testdb.User(t, pool, "owner@example.test")
+	other := testdb.User(t, pool, "other@example.test")
 	const slug = "secret-role-secret-co-y6n25ddy"
 	var jobID int64
 	if err := pool.QueryRow(ctx,

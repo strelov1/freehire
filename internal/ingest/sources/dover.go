@@ -263,7 +263,7 @@ func (d doverDetailResponse) toJob(e CompanyEntry, url string) Job {
 		WorkMode:       mode,
 		Remote:         mode == "remote",
 		Countries:      doverCountriesFromLocations(d.Locations),
-		EmploymentType: doverEmploymentType(d.Compensation.EmploymentType),
+		EmploymentType: gemEmploymentType(d.Compensation.EmploymentType),
 	}
 	if d.Compensation.OpenToSharingComp && (d.Compensation.LowerBound != nil || d.Compensation.UpperBound != nil) {
 		job.SalaryMin = d.Compensation.LowerBound
@@ -289,7 +289,7 @@ func (d doverDetailResponse) ToJob() Job {
 		WorkMode:       mode,
 		Remote:         mode == "remote",
 		Countries:      doverCountriesFromLocations(d.Locations),
-		EmploymentType: doverEmploymentType(d.Compensation.EmploymentType),
+		EmploymentType: gemEmploymentType(d.Compensation.EmploymentType),
 	}
 	if d.Compensation.OpenToSharingComp && (d.Compensation.LowerBound != nil || d.Compensation.UpperBound != nil) {
 		job.SalaryMin = d.Compensation.LowerBound
@@ -298,24 +298,6 @@ func (d doverDetailResponse) ToJob() Job {
 		job.SalaryPeriod = "year"
 	}
 	return job
-}
-
-// doverEmploymentType maps Dover's compensation.employment_type enum onto freehire's
-// employment-type vocabulary, returning "" for an unset/unrecognized value so the description
-// parser decides — structured signal only, never a guess.
-func doverEmploymentType(t string) string {
-	switch t {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "CONTRACT", "TEMPORARY":
-		return "contract"
-	case "INTERN", "INTERNSHIP":
-		return "internship"
-	default:
-		return ""
-	}
 }
 
 // doverDescriptionExtras renders the posting facts Job has no dedicated field for — equity

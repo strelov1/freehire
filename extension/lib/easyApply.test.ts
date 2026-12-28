@@ -10,7 +10,7 @@ import {
 } from './easyApply';
 import { extractForm, extractUploads, fillByLabel, numericAnswer } from './form';
 import { buildPlan } from './applyPlan';
-import { looksLikeApplication } from './fillPlan';
+import { looksLikeApplication, planLabelFills } from './fillPlan';
 import { easyApplyUploadButtonExpression } from './tools/attachCv';
 import { must } from './test-utils';
 
@@ -32,6 +32,12 @@ describe('LinkedIn Easy Apply', () => {
   it('reads only the dialog, not the page around it', () => {
     load('step1-contact');
     expect(extractForm(document).map((f) => f.label)).toEqual(['Email*', 'Phone country code*', 'Teléfono móvil*']);
+  });
+
+  it('has a phone number for a contact step in another language', () => {
+    load('step1-contact');
+    const fills = planLabelFills(extractForm(document), { email: 'ada@example.com', phone: '+351 900 000 000' });
+    expect(fills).toContainEqual(expect.objectContaining({ label: 'Teléfono móvil*', value: '+351 900 000 000' }));
   });
 
   it('leaves the stored-resume picker out of the questions', () => {

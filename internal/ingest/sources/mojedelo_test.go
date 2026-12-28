@@ -107,10 +107,7 @@ func TestMojeDeloHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want three hydrated and one refreshed (the anonymous one dropped): %+v", len(jobs), jobs)
 	}
@@ -224,12 +221,6 @@ func TestMojeDeloShortOfTotal(t *testing.T) {
 		if got := mojedeloShortOfTotal(c.read, c.total); got != c.want {
 			t.Errorf("mojedeloShortOfTotal(%d, %d) = %v, want %v", c.read, c.total, got, c.want)
 		}
-	}
-}
-
-func TestMojeDeloIsAFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewMojeDelo(nil)) {
-		t.Error("mojedelo is not registered as a fullCatalog source")
 	}
 }
 

@@ -3,8 +3,6 @@ package atsapply
 import (
 	"testing"
 	"time"
-
-	"github.com/strelov1/freehire/internal/application/autoapply"
 )
 
 // Measured 2026-09-15 across every cloud run this deployment has made. The useful ones — the
@@ -54,14 +52,5 @@ func TestCloudCaptchaRefusal_CarriesItsOwnSmallerRetryBudget(t *testing.T) {
 	}
 	if result.RetryBudget >= 20 {
 		t.Errorf("RetryBudget = %d, want fewer than the free path's twenty", result.RetryBudget)
-	}
-}
-
-// The free path says nothing, and keeps its measured twenty.
-func TestChromePathCaptchaRefusal_NamesNoBudget(t *testing.T) {
-	var free autoapply.SidecarResult
-
-	if free.RetryBudget != 0 {
-		t.Errorf("zero value RetryBudget = %d, want 0 so the runner uses its own default", free.RetryBudget)
 	}
 }

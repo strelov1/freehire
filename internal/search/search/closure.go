@@ -2,28 +2,22 @@ package search
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"strconv"
-	"time"
-
-	"github.com/meilisearch/meilisearch-go"
 )
 
 // openJobsFilter also accepts legacy documents that have no visibility markers.
 const openJobsFilter = "NOT is_closed = true AND NOT is_duplicate = true"
 
-// CloseJobs marks existing documents closed, keeping their text and vectors. Unlike a
-// partial-document upsert it cannot create skeletal documents for jobs never indexed.
-// Needs the engine's edit-documents-by-function feature enabled.
+// CloseJobs is Async.CloseJobs with the wait.
 func (c *Client) CloseJobs(ctx context.Context, ids []int64) error {
-	closedTS := strconv.FormatInt(time.Now().Unix(), 10)
-	return c.markJobs(ctx, ids, "is_closed", "doc.closed_ts = "+closedTS+"; ")
+	a := c.Async()
+	return a.settle(ctx, a.CloseJobs(ctx, ids))
 }
 
-// MarkDuplicateJobs hides existing copies without replacing their text or vectors.
+// MarkDuplicateJobs is Async.MarkDuplicateJobs with the wait.
 func (c *Client) MarkDuplicateJobs(ctx context.Context, ids []int64) error {
-	return c.markJobs(ctx, ids, "is_duplicate", "")
+	a := c.Async()
+	return a.settle(ctx, a.MarkDuplicateJobs(ctx, ids))
 }
 
 // retireDescVectors drops the stale `_vectors.desc` chunk vectors of the retired desc
@@ -32,22 +26,6 @@ func (c *Client) MarkDuplicateJobs(ctx context.Context, ids []int64) error {
 // untouched. The key is overwritten with unit first because `remove` alone trips the
 // same guard on its own return value.
 const retireDescVectors = `if "_vectors" in doc { doc._vectors.desc = (); doc._vectors.remove("desc"); } `
-
-// markJobs sets marker on existing documents. Each marker has its own idempotency guard
-// (a closed duplicate still needs both), so the public-search predicate cannot gate it.
-func (c *Client) markJobs(ctx context.Context, ids []int64, marker, extraFields string) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	task, err := c.facet.UpdateDocumentsByFunction(ctx, &meilisearch.UpdateDocumentByFunctionRequest{
-		Filter:   "(" + In("id", ids) + ") AND NOT " + marker + " = true",
-		Function: retireDescVectors + extraFields + "doc." + marker + " = true;",
-	})
-	if err != nil {
-		return fmt.Errorf("search: update %s status: %w", marker, err)
-	}
-	return c.awaitTask(ctx, c.facet, task.TaskUID)
-}
 
 // withOpenJobs adds the open-jobs predicate to filter; see AndFragment.
 func withOpenJobs(filter any) any { return AndFragment(filter, openJobsFilter) }

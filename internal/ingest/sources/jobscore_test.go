@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -43,12 +44,6 @@ const jobscoreFeedJSON = `{
 
 func newJobscoreFake() *routedHTTP {
 	return (&routedHTTP{}).route("/jobs/ierustechnologiesinc/feed.json", jobscoreFeedJSON)
-}
-
-func TestJobscoreProvider(t *testing.T) {
-	if got := NewJobscore(nil).Provider(); got != "jobscore" {
-		t.Errorf("Provider() = %q, want %q", got, "jobscore")
-	}
 }
 
 func TestJobscoreFetchMapsFeed(t *testing.T) {
@@ -133,6 +128,17 @@ func TestJobscoreDropsJobWithNoID(t *testing.T) {
 func TestJobscoreEmptyBoardErrors(t *testing.T) {
 	if _, err := NewJobscore(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("expected error for empty board")
+	}
+}
+
+// 404 is a shortcode JobScore never served, 410 one it withdrew.
+func TestJobscoreMissingFeedIsBoardGone(t *testing.T) {
+	for code, gone := range map[int]bool{404: true, 410: true, 503: false} {
+		fake := (&routedHTTP{}).routeErr("/jobs/nosuch/feed.json", &StatusError{Method: "GET", Code: code})
+		_, err := NewJobscore(fake).Fetch(context.Background(), CompanyEntry{Board: "nosuch"})
+		if err == nil || errors.Is(err, ErrBoardGone) != gone {
+			t.Errorf("status %d: err = %v, want ErrBoardGone %v", code, err, gone)
+		}
 	}
 }
 

@@ -188,21 +188,13 @@ func newTestGlints(f *glintsFake) glints {
 	return g
 }
 
-func glintsByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestGlintsReadsEveryPostingOfEveryCountryShard(t *testing.T) {
 	f := newGlintsFake(t)
 	jobs, err := newTestGlints(f).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	got := glintsByID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 3 || got[glintsITID].ExternalID == "" || got[glintsVNID].ExternalID == "" || got[glintsOtherID].ExternalID == "" {
 		t.Fatalf("jobs = %+v, want the Indonesian developer, the kitchen posting and the Vietnamese developer once each", jobs)
 	}
@@ -221,7 +213,7 @@ func TestGlintsMapsAPosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := glintsByID(jobs)[glintsITID]
+	j := jobsByID(jobs)[glintsITID]
 	if j.URL != glintsITURL || j.Title != "Software Developer" || j.Company != "MSBU" {
 		t.Errorf("identity = %q %q %q", j.URL, j.Title, j.Company)
 	}
@@ -261,7 +253,7 @@ func TestGlintsRefreshesASeenPostingWithoutBuyingItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := glintsByID(jobs)
+	got := jobsByID(jobs)
 	if !got[glintsITID].SeenRefresh || got[glintsITID].Title != "" {
 		t.Errorf("seen posting = %+v, want a bare liveness refresh", got[glintsITID])
 	}
@@ -293,10 +285,10 @@ func TestGlintsSkipsWhatIsNotAnOpenPostingWithABodyAndAnEmployer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, ok := glintsByID(jobs)[glintsITID]; ok {
+			if _, ok := jobsByID(jobs)[glintsITID]; ok {
 				t.Error("the posting was stored")
 			}
-			if _, ok := glintsByID(jobs)[glintsVNID]; !ok {
+			if _, ok := jobsByID(jobs)[glintsVNID]; !ok {
 				t.Error("the good posting beside it was lost")
 			}
 		})
@@ -314,7 +306,7 @@ func TestGlintsReadsRemoteAndHiddenSalaryFromTheStructuredFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := glintsByID(jobs)[glintsITID]
+	j := jobsByID(jobs)[glintsITID]
 	if j.WorkMode != "remote" || !j.Remote || j.EmploymentType != "contract" {
 		t.Errorf("WorkMode = %q Remote = %v EmploymentType = %q", j.WorkMode, j.Remote, j.EmploymentType)
 	}
@@ -334,7 +326,7 @@ func TestGlintsSalaryInAnUnknownModeIsLeftOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := glintsByID(jobs)[glintsITID]; j.SalaryMin != nil || j.SalaryPeriod != "" {
+	if j := jobsByID(jobs)[glintsITID]; j.SalaryMin != nil || j.SalaryPeriod != "" {
 		t.Errorf("salary = %v %q, want none for a mode the table does not know", j.SalaryMin, j.SalaryPeriod)
 	}
 }

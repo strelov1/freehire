@@ -1,8 +1,8 @@
 // Package report is the job-report moderation queue: any authenticated user can flag a
 // live vacancy with a reason and details, and a moderator resolves the report (optionally
-// soft-closing the job) or dismisses it. It owns reason validation and the review state
+// taking the job down) or dismisses it. It owns reason validation and the review state
 // machine; the Repository owns persistence. A report never creates a job; resolving
-// may close it through the JobCloser seam.
+// may take it down through the JobCloser seam.
 package report
 
 import (
@@ -105,10 +105,13 @@ type Repository interface {
 	MarkDismissed(ctx context.Context, id, reviewedBy int64, reviewReason string) (Report, error)
 }
 
-// JobCloser soft-closes one job. QueriesRepository satisfies it; the seam keeps
-// Resolve testable without a database.
+// JobCloser takes one job down. The seam keeps Resolve testable without a database.
 type JobCloser interface {
+	// Close soft-closes the job: its page stays and links to the source, and a crawl that
+	// lists the posting again reopens it.
 	Close(ctx context.Context, jobID int64) error
+	// Remove hides the job for good: no page, no link, no reopening.
+	Remove(ctx context.Context, jobID int64) error
 }
 
 // The outcomes a decision notice describes.
@@ -118,7 +121,8 @@ const (
 )
 
 // Decision is what the reporter is told: who to reach, what they reported, and what the
-// moderator did. Note is the resolve note or dismissal reason and may be empty.
+// moderator did. Note is the resolve note or dismissal reason and may be empty. JobSlug is
+// empty when the job has no page left.
 type Decision struct {
 	// UserID is the reporter's account, used to sign their unsubscribe link. It is
 	// never null, so this is activity mail the user may decline, not transactional.
@@ -174,11 +178,14 @@ func (s *Service) ListPending(ctx context.Context) ([]ReportDetail, error) {
 	return s.repo.ListPending(ctx)
 }
 
-// ResolveInput is a moderator's resolve decision: whether to soft-close the reported job,
+// ResolveInput is a moderator's resolve decision: whether to take the reported job down,
 // the note explaining what was done, and whether to tell the reporter. The note is
 // stored as the review reason and quoted in the notice, so write it for the reporter.
 type ResolveInput struct {
-	CloseJob       bool
+	CloseJob bool
+	// RemoveJob is for a scam and wins over CloseJob: a closed page still leads people to the
+	// scammer. The moderator says so, not the report's reason, which is only the reporter's guess.
+	RemoveJob      bool
 	NotifyReporter bool
 	Note           string
 }
@@ -198,18 +205,23 @@ type Review struct {
 }
 
 // Resolve marks a pending report resolved, recording the reviewing moderator and their note.
-// When in.CloseJob is set, the reported job is soft-closed first; a close failure aborts
-// before the mark, so the report stays pending and the action is safe to retry. A missing
-// report is ErrReportNotFound; one no longer pending is ErrAlreadyDecided.
+// When in.CloseJob or in.RemoveJob is set, the reported job is taken down first; a failure
+// aborts before the mark, so the report stays pending and the action is safe to retry. A
+// missing report is ErrReportNotFound; one no longer pending is ErrAlreadyDecided.
 func (s *Service) Resolve(ctx context.Context, reviewerID, id int64, in ResolveInput) (Review, error) {
 	rep, err := s.pending(ctx, id)
 	if err != nil {
 		return Review{}, err
 	}
-	if in.CloseJob {
-		if err := s.closer.Close(ctx, rep.JobID); err != nil {
-			return Review{}, err
-		}
+	switch {
+	case in.RemoveJob:
+		err = s.closer.Remove(ctx, rep.JobID)
+		rep.JobSlug = "" // no page left for the notice to link to
+	case in.CloseJob:
+		err = s.closer.Close(ctx, rep.JobID)
+	}
+	if err != nil {
+		return Review{}, err
 	}
 	decided, err := s.repo.MarkResolved(ctx, id, reviewerID, in.Note)
 	if err != nil {
@@ -218,7 +230,7 @@ func (s *Service) Resolve(ctx context.Context, reviewerID, id int64, in ResolveI
 	notified := s.notify(ctx, in.NotifyReporter, rep, Decision{
 		Note:      in.Note,
 		Outcome:   OutcomeResolved,
-		JobClosed: in.CloseJob,
+		JobClosed: in.CloseJob || in.RemoveJob,
 	})
 	return Review{Report: decided, Notified: notified}, nil
 }

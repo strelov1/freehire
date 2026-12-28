@@ -62,5 +62,6 @@ be restored, and what is erased.
 #### Scenario: A subscription in force is named before deletion
 
 - **WHEN** a member whose `pro_until` is in the future opens the delete-account surface
-- **THEN** the surface states that deleting the account does not cancel a subscription held
-  by the payment provider, and that they must cancel it there
+- **THEN** the surface states that a subscription bought on the web is cancelled together with
+  the account and that its remaining days are not refunded automatically, and that one bought
+  in the iPhone app must be cancelled at Apple first

@@ -12,19 +12,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// seedAssistantUser creates an account a session can belong to.
-func seedAssistantUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
 
 // A rehearsal session records the 'interview' preset, so the CHECK has to admit it —
 // otherwise every rehearsal fails at creation with a 23514.
@@ -33,7 +21,7 @@ func TestAssistantSessionsAdmitTheInterviewPreset(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedAssistantUser(t, pool, "rehearsal@example.test")
+	user := insertUser(t, pool, "rehearsal@example.test")
 	jobID := insertJob(t, pool, "rehearsal-vacancy")
 
 	sess, err := q.CreateAssistantSession(ctx, CreateAssistantSessionParams{
@@ -62,7 +50,7 @@ func TestAssistantSessionsStillRejectAnUnknownPreset(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedAssistantUser(t, pool, "unknown-preset@example.test")
+	user := insertUser(t, pool, "unknown-preset@example.test")
 
 	_, err := q.CreateAssistantSession(ctx, CreateAssistantSessionParams{
 		UserID: user, Preset: "negotiation",
@@ -85,7 +73,7 @@ func TestListAssistantChatSessionsExcludesTailorAndBrowse(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	user := seedAssistantUser(t, pool, "rail-scope@example.test")
+	user := insertUser(t, pool, "rail-scope@example.test")
 	jobID := insertJob(t, pool, "rail-scope-vacancy")
 	cv, err := q.CreateCV(ctx, CreateCVParams{
 		UserID: user, Title: "Rail scope", TemplateID: "classic-ats", Data: []byte(`{}`),

@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   // The candidate's own contact details, autosaving: a field saves a second after typing
   // stops, or at once when focus leaves the card. Writes go through resumeStore's queue,
-  // which builds each save from the block the one before it saved (see saveContacts).
+  // which changes only these fields of the stored block (see saveContacts).
   import type { CandidateContacts } from '#lib/types.js';
   import { Input } from '#lib/ui/index.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import { resumeStore } from '#lib/resume.svelte.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
-  import { TextAutosave } from '#lib/textAutosave.js';
+  import { TextAutosave } from '#lib/textAutosave.svelte.js';
   import SaveStatusLine from './SaveStatus.svelte';
   import { messages } from './CandidateContactsEditor.messages';
 
@@ -60,26 +59,24 @@
   const autosave = new TextAutosave<Identity>({
     status,
     read: fromFields,
-    saved: () => fromSaved(resumeStore.meta?.contacts ?? contacts),
-    save: (value) => resumeStore.saveContacts(value),
+    save: (edit) => resumeStore.saveContacts((stored) => edit(fromSaved(stored))),
     valid: (value) => looksLikeEmail(value.email ?? ''),
   });
 
-  // Follow the saved block when it changes elsewhere (an Undo, a CV parse filling an empty
-  // field), but only a field whose saved value differs from what the box holds: a save of
-  // this card's own text comes back trimmed, and copying that over the box would eat the
-  // space just typed before the next word. The boxes are read untracked on purpose: a
-  // keystroke must never re-run this, because the browser runs it between the value
-  // update and the `oninput` that marks the edit, when it would still look unedited.
+  // Follow the saved block when it changes elsewhere (an Undo, another tab, a CV parse filling
+  // an empty field), but only a field whose saved value differs from what the box holds: a save
+  // of this card's own text comes back trimmed, and copying that over the box would eat the
+  // space just typed before the next word.
   $effect(() => {
     const saved = fromSaved(contacts);
-    if (autosave.holding) return;
-    const now = untrack(fromFields);
-    if (saved.full_name !== now.full_name) fullName = saved.full_name ?? '';
-    if (saved.email !== now.email) email = saved.email ?? '';
-    if (saved.phone !== now.phone) phone = saved.phone ?? '';
-    if (saved.location !== now.location) location = saved.location ?? '';
-    if ((saved.links ?? []).join('\n') !== (now.links ?? []).join('\n')) linksText = (saved.links ?? []).join('\n');
+    autosave.follow(() => {
+      const now = fromFields();
+      if (saved.full_name !== now.full_name) fullName = saved.full_name ?? '';
+      if (saved.email !== now.email) email = saved.email ?? '';
+      if (saved.phone !== now.phone) phone = saved.phone ?? '';
+      if (saved.location !== now.location) location = saved.location ?? '';
+      if ((saved.links ?? []).join('\n') !== (now.links ?? []).join('\n')) linksText = (saved.links ?? []).join('\n');
+    });
   });
 
   function edited() {

@@ -24,7 +24,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/llm"
 	"github.com/strelov1/freehire/internal/platform/tokencrypt"
 	"github.com/strelov1/freehire/internal/search/embedprogress"
-	"github.com/strelov1/freehire/internal/search/feed"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/suggest"
 )
@@ -52,9 +51,7 @@ type Config struct {
 	OAuthRegistry           *oauth.Registry
 	AuthV2Enabled           bool
 	// MeFeedEnabled registers GET /me/feed; off, the route does not exist.
-	MeFeedEnabled bool
-	// FeedIndexSnapshot holds the latest confirmed search index cutoff for a new feed.
-	FeedIndexSnapshot   *feed.IndexSnapshot
+	MeFeedEnabled       bool
 	MobileAuthCallbacks map[string]string
 	RecentAuthTTL       time.Duration
 	AppleNative         *appleauth.Client
@@ -109,9 +106,6 @@ type Config struct {
 	// TypesafeAPIKey backs the Jev provider for the autofill agent's Choose call
 	// (autofillagent.JevPlanner). Empty disables it: Choose answers through LLM alone.
 	TypesafeAPIKey string
-	// AssistantMaxSteps bounds the tool-calling rounds of one turn; zero uses the
-	// assistant package's default.
-	AssistantMaxSteps int
 	// AssistantMaxPrompt bounds the rune length of one user message. Zero falls
 	// back to the handler default (8000).
 	AssistantMaxPrompt int

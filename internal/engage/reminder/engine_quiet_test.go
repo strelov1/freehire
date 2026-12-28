@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/engage/notify"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -82,7 +84,7 @@ func TestRun_RecipientGoneUnlinksTelegramInsteadOfFailing(t *testing.T) {
 		due:  []int64{1},
 		rows: map[int64]db.GetReminderForDeliveryRow{1: actionableRow(1, []string{"telegram"}, &chat, "a@b.c")},
 	}
-	stats := run(t, store, &fakeNotifier{err: ErrRecipientGone})
+	stats := run(t, store, &fakeNotifier{err: notify.ErrRecipientGone})
 
 	if len(store.unlinkedTelegram) != 1 || store.unlinkedTelegram[0] != 42 {
 		t.Errorf("unlinkedTelegram = %v, want [42]", store.unlinkedTelegram)
@@ -104,7 +106,7 @@ func TestRun_RecipientGoneOnOneChannelStillDeliversTheOther(t *testing.T) {
 		rows: map[int64]db.GetReminderForDeliveryRow{1: actionableRow(1, []string{"telegram", "email"}, &chat, "a@b.c")},
 	}
 	// Telegram is gone; email works.
-	notifier := &fakeNotifier{errByChannel: map[string]error{"telegram": ErrRecipientGone}}
+	notifier := &fakeNotifier{errByChannel: map[string]error{"telegram": notify.ErrRecipientGone}}
 	stats := run(t, store, notifier)
 
 	if len(store.delivered) != 1 {

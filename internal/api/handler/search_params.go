@@ -12,6 +12,11 @@ import (
 // window. search.UnknownParams owns the filter vocabulary and nothing else, so
 // each endpoint declares its own transport params beside itself (see
 // facetsParams in facets.go, companiesParams in companies.go).
+//
+// The params neither the filter nor the endpoint reads are echoed in the response meta instead
+// of being refused: rejecting them would break saved searches and shared links that still carry
+// retired params, while staying silent is what let a mistyped `country=it` pass for a search of
+// Italy.
 var searchParams = []string{"q", "sort", "order", "limit", "offset"}
 
 // jobSearchParams is searchParams plus q_fields and q_prefix, the field-scoping and
@@ -31,22 +36,13 @@ var publicJobSearchParams = slices.Concat(jobSearchParams, []string{hideSeenPara
 // response-format selector.
 var agentSearchParams = slices.Concat(jobSearchParams, []string{"description_format"})
 
-// ignoredParams reports the query params of this request that neither the filter
-// nor the endpoint itself reads. They are echoed in the response meta instead of
-// being refused: rejecting them would break saved searches and shared links that
-// still carry retired params, while staying silent is what let a mistyped
-// `country=it` pass for a search of Italy.
-func ignoredParams(vals url.Values, own []string) []search.UnknownParam {
-	return search.UnknownParams(vals, own)
-}
-
 // mergedJobSearchIgnored combines runJobSearch's value-level ignored-param report
 // (q_fields naming a field outside the searchable vocabulary, filter params the
-// Meilisearch-rejection degrade dropped) with the name-level ignoredParams(vals, own)
+// Meilisearch-rejection degrade dropped) with the name-level search.UnknownParams(vals, own)
 // report, into one sorted, capped list. Shared so both job-search endpoints apply it
 // identically.
 func mergedJobSearchIgnored(vals url.Values, own []string, fromSearch []search.UnknownParam) []search.UnknownParam {
-	return search.SortAndCap(append(fromSearch, ignoredParams(vals, own)...))
+	return search.SortAndCap(append(fromSearch, search.UnknownParams(vals, own)...))
 }
 
 // searchSortable is the allowlist of sort params mapped to their index attribute;

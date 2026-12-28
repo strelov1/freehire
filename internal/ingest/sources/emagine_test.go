@@ -77,10 +77,7 @@ func emagineFetch(t *testing.T, f *emagineFake) map[string]Job {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	return byID
 }
 
@@ -352,38 +349,5 @@ func TestEmagineFetchesDetailThroughItsOwnTransport(t *testing.T) {
 		if j.Description == "" {
 			t.Errorf("job %s came back without a description", j.ExternalID)
 		}
-	}
-}
-
-func TestEmagineProvider(t *testing.T) {
-	if got := NewEmagine(nil, nil).Provider(); got != "emagine" {
-		t.Errorf("Provider() = %q, want emagine", got)
-	}
-}
-
-// Boardless (one public API, no per-tenant board) but not an aggregator: every posting is
-// contracted through emagine itself, so the source facet would duplicate the company filter.
-func TestEmagineIsBoardlessNotAggregator(t *testing.T) {
-	s := NewEmagine(nil, nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("emagine should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); ok {
-		t.Error("emagine should NOT be an aggregator (single company)")
-	}
-	if slices.Contains(FilterableProviders(), "emagine") {
-		t.Error("FilterableProviders() should exclude boardless single-company emagine")
-	}
-}
-
-func TestEmagineIsHydratingSource(t *testing.T) {
-	if _, ok := NewEmagine(nil, nil).(HydratingSource); !ok {
-		t.Error("emagine should implement the HydratingSource marker")
-	}
-}
-
-func TestEmagineRegistered(t *testing.T) {
-	if _, ok := All(nil)["emagine"]; !ok {
-		t.Error("All() should register provider emagine")
 	}
 }

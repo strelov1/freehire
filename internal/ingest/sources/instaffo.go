@@ -19,18 +19,12 @@ import (
 // ld+json — the locale only swaps the surrounding chrome. instaffoJobID answers for the
 // canonical /de/ URL alone, which drops each /en/ twin before it costs a fetch.
 
-// instaffoHTTP is the transport instaffo needs: an XML sitemap plus HTML detail pages.
-type instaffoHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type instaffo struct {
-	http instaffoHTTP
+	http sitemapBoardHTTP
 }
 
 // NewInstaffo builds the Instaffo adapter over the given HTTP client.
-func NewInstaffo(c instaffoHTTP) Source { return instaffo{http: c} }
+func NewInstaffo(c sitemapBoardHTTP) Source { return instaffo{http: c} }
 
 func (instaffo) Provider() string { return "instaffo" }
 

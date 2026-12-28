@@ -9,6 +9,7 @@ import (
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/job/jobview"
+	"github.com/strelov1/freehire/internal/search/search"
 )
 
 // onboardingMatchesLimit is how many postings the onboarding results screen shows. The
@@ -61,7 +62,7 @@ func (h *searchHandlers) OnboardingMatches(ctx context.Context, req *apigen.Onbo
 		Meta: apigen.ListMeta{
 			Total: res.Total, Limit: onboardingMatchesLimit,
 			IgnoredParams: contractIgnoredParams(mergedJobSearchIgnored(vals, jobSearchParams, out.dropped)),
-			IgnoredValues: contractIgnoredValues(ignoredJobValues(vals)),
+			IgnoredValues: contractIgnoredValues(search.IgnoredValues(vals)),
 		},
 	}, nil
 }

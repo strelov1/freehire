@@ -16,9 +16,9 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// adzunaHTTP is a paging-aware test JSONGetter, mirroring echojobsHTTP: it serves pages[i] for a
-// request whose URL path ends in /search/<i+1> (Adzuna encodes the page number in the path, not a
-// query param) and records every URL requested so a test can assert credentials and routing.
+// adzunaHTTP is a paging-aware test JSONGetter: it serves pages[i] for a request whose URL path
+// ends in /search/<i+1> (Adzuna encodes the page number in the path, not a query param) and
+// records every URL requested so a test can assert credentials and routing.
 type adzunaHTTP struct {
 	pages    []string
 	failPage int // 0 = never fail

@@ -59,9 +59,9 @@ type wantapplyPage struct {
 }
 
 type wantapplyJob struct {
-	ID      string  `json:"id"`
-	Title   string  `json:"title"`
-	Summary *string `json:"summary"`
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
 	Company struct {
 		Name string `json:"name"`
 	} `json:"company"`
@@ -77,8 +77,8 @@ type wantapplyJob struct {
 	Remote          bool     `json:"remote"`
 	Salary          string   `json:"salary"`
 	SalaryCurrency  string   `json:"salaryCurrency"`
-	SalaryMin       *float64 `json:"salaryMin"`
-	SalaryMax       *float64 `json:"salaryMax"`
+	SalaryMin       float64  `json:"salaryMin"`
+	SalaryMax       float64  `json:"salaryMax"`
 	SalaryUnit      string   `json:"salaryUnit"`
 	PublishedAt     string   `json:"publishedAt"`
 	WantapplyURL    string   `json:"wantapplyUrl"`
@@ -175,12 +175,7 @@ func (p wantapplyJob) toJob() (kit.Job, bool) {
 		j.WorkMode = "remote"
 	}
 	if period := strings.ToLower(p.SalaryUnit); kit.IsSalaryPeriod(period) && p.SalaryCurrency != "" {
-		if p.SalaryMin != nil {
-			j.SalaryMin = kit.RoundSalaryPart(*p.SalaryMin)
-		}
-		if p.SalaryMax != nil {
-			j.SalaryMax = kit.RoundSalaryPart(*p.SalaryMax)
-		}
+		j.SalaryMin, j.SalaryMax = kit.RoundSalaryPart(p.SalaryMin), kit.RoundSalaryPart(p.SalaryMax)
 		if j.SalaryMin != nil || j.SalaryMax != nil {
 			j.SalaryCurrency, j.SalaryPeriod = strings.ToUpper(p.SalaryCurrency), period
 		}
@@ -192,10 +187,7 @@ func (p wantapplyJob) toJob() (kit.Job, bool) {
 // pipeline answers an empty body with the stored one, which would keep a full description the feed's
 // terms no longer allow, and search hides a posting without a body.
 func (p wantapplyJob) description() string {
-	summary := ""
-	if p.Summary != nil {
-		summary = strings.TrimSpace(*p.Summary)
-	}
+	summary := strings.TrimSpace(p.Summary)
 	if summary == "" {
 		summary = "Read the full description on WantApply."
 	}

@@ -1,5 +1,16 @@
 # Knowledge update history
 
+## 2026-12-28
+
+- Documented optional SearchDB reads in the
+  [catalogue flow](catalogue.md) and [architecture](architecture.md).
+  The native client and API tests describe the supported path.
+
+## 2026-12-25
+
+- Matches opens at the newest indexed job instead of below the oldest queued one. Evidence is
+  `feed.IndexedUpTo`, its drain integration test and counts from the live index and queue.
+
 ## 2026-12-23
 
 - Replaced the two WantApply site inventories with its keyed partner feed. Evidence is the
@@ -193,3 +204,9 @@ Recorded the [publication-date rollup and comparison window](../agents/public-fi
 Linked the [sign-in telemetry flow](../error-telemetry.md#sign-in-exceptions-and-session-recovery)
 from operations ownership. The browser emits the incident and session outcome,
 and the production Vector receiver normalizes both.
+
+## Banking split from finance — 2026-12-26
+
+Added the category `financial_services` beside `finance` and recorded the
+[money-word table](catalogue.md#title-classification) that files the titles no other
+table placed.

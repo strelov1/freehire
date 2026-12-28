@@ -46,12 +46,6 @@ func (f *rckFake) GetJSONWithHeaders(_ context.Context, u string, _ map[string]s
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestRecruiterCoKRProvider(t *testing.T) {
-	if got := NewRecruiterCoKR(nil).Provider(); got != "recruiter_co_kr" {
-		t.Errorf("Provider() = %q", got)
-	}
-}
-
 func TestRecruiterCoKRFetch(t *testing.T) {
 	f := &rckFake{
 		pages: map[int]string{

@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-func TestTrakstarProvider(t *testing.T) {
-	if got := NewTrakstar(nil).Provider(); got != "trakstar" {
-		t.Errorf("Provider() = %q, want %q", got, "trakstar")
-	}
-}
-
 func TestTrakstarFetch(t *testing.T) {
 	fake := &fakeHTTP{body: `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:job="https://recruiterbox.com/rss/job/">

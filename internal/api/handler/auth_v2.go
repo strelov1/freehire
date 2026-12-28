@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/url"
+	"slices"
 	"sort"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,10 +17,6 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth/oauth"
 	"github.com/strelov1/freehire/internal/identity/auth/recentauth"
 )
-
-type oauthV2Registry interface {
-	ProviderV2(name, origin string) (oauth.Provider, bool)
-}
 
 const oauthV2StateCookieName = "hire_oauth_v2_state"
 
@@ -162,12 +159,8 @@ func (h *authHandlers) currentBinding(c *fiber.Ctx, purpose string) (*mobileauth
 }
 
 func (h *authHandlers) OAuthStartV2(c *fiber.Ctx) error {
-	registry, ok := h.oauth.(oauthV2Registry)
-	if !ok {
-		return authError(503, "oauth_unavailable", "sign-in unavailable")
-	}
 	provider := c.Params("provider")
-	p, ok := registry.ProviderV2(provider, h.requestOrigin(c))
+	p, ok := h.oauth.Provider(provider, h.requestOrigin(c))
 	if !ok {
 		return authError(404, "unknown_provider", "unknown provider")
 	}
@@ -210,14 +203,13 @@ func callbackWith(raw, key, value string) (string, error) {
 }
 
 func (h *authHandlers) OAuthCallbackV2(c *fiber.Ctx) error {
-	registry, ok := h.oauth.(oauthV2Registry)
-	// mobileAuth is checked too: the shared sign-in callback hands over here, and a
+	// mobileAuth is checked: the shared sign-in callback hands over here, and a
 	// deployment without the attempt store must answer rather than dereference nil.
-	if !ok || h.mobileAuth == nil {
+	if h.mobileAuth == nil {
 		return authError(503, "oauth_unavailable", "sign-in unavailable")
 	}
 	provider := c.Params("provider")
-	p, ok := registry.ProviderV2(provider, h.requestOrigin(c))
+	p, ok := h.oauth.Provider(provider, h.requestOrigin(c))
 	if !ok {
 		return authError(404, "unknown_provider", "unknown provider")
 	}
@@ -453,14 +445,7 @@ func (h *authHandlers) AppleExchangeV2(c *fiber.Ctx) error {
 	if !ok {
 		return authError(401, "invalid_apple_token", "invalid Apple identity token")
 	}
-	attemptAudience := false
-	for _, allowed := range attempt.AllowedAudiences {
-		if allowed == clientID {
-			attemptAudience = true
-			break
-		}
-	}
-	if !attemptAudience {
+	if !slices.Contains(attempt.AllowedAudiences, clientID) {
 		return authError(401, "invalid_apple_token", "invalid Apple identity token")
 	}
 	email, verified := claims.VerifiedEmail()

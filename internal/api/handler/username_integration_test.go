@@ -20,6 +20,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/accounts"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func newUsernameTestApp(t *testing.T) (*fiber.App, *auth.Issuer, func() (int64, string)) {
@@ -40,12 +41,7 @@ func newUsernameTestApp(t *testing.T) (*fiber.App, *auth.Issuer, func() (int64, 
 	seedUser := func() (int64, string) {
 		t.Helper()
 		nextEmail++
-		var userID int64
-		if err := pool.QueryRow(context.Background(),
-			`INSERT INTO users (email) VALUES ($1) RETURNING id`,
-			"u"+strconv.Itoa(nextEmail)+"@example.test").Scan(&userID); err != nil {
-			t.Fatalf("seed user: %v", err)
-		}
+		userID := testdb.User(t, pool, "u"+strconv.Itoa(nextEmail)+"@example.test")
 		cookie, _ := iss.Issue(userID, testTokenVersion)
 		return userID, cookie
 	}

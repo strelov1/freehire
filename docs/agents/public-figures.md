@@ -16,6 +16,11 @@ jobs list's `meta.total`, the `/about` and `/open` strips — reads ONE snapshot
   the planner estimate with `exact: false`, which zeroes the figures that exist only in the
   database — pass `exact` through to whatever renders them, because a zero must not reach a
   page as if it were a measurement.
+- **A failed publication is silent.** `cmd/rollup-stats` logs it and still ends green, and
+  every surface keeps the last figures until they expire, 7 days after they were stored. What
+  reports it is their age, `freehire_catalogue_figures_measured_timestamp_seconds` from
+  `cmd/queue-metrics`. The age is read from Postgres, so it does not see an unreachable Redis:
+  that shows only as `exact: false`.
 - **Two open counts.** `open_jobs` is `CountCatalogueScale` from Postgres (open, public,
   `duplicate_of IS NULL`); the index starts from the same predicate but also withholds
   what `search.Withheld` names (no resolved category, no description, unseen too long), so

@@ -1,9 +1,9 @@
 //go:build integration
 
-// Integration tests for the materialized engagement counters (jobs.view_count /
-// jobs.applied_count). The counters are bumped inside the RecordJobView /
-// MarkJobApplied upserts on a first-time transition only, which can only be
-// verified against a real Postgres. Run with: go test -tags=integration ./internal/platform/db/
+// Integration tests for the materialized engagement counters: views (job_view_counts, before it
+// jobs.view_count) and jobs.applied_count, which MarkJobApplied bumps on a first-time transition
+// only. Both can only be verified against a real Postgres.
+// Run with: go test -tags=integration ./internal/platform/db/
 package db
 
 import (
@@ -20,6 +20,35 @@ func jobCounts(t *testing.T, pool *pgxpool.Pool, jobID int64) (view, applied int
 		t.Fatalf("read counts: %v", err)
 	}
 	return view, applied
+}
+
+// cmd/rollup-views keeps the totals in job_view_counts and has stopped moving jobs.view_count. A
+// posting shows the old column until the first fill and the new total after it, so its figure
+// never drops.
+func TestJobsReadServesTheGreaterViewCount(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	jid := insertJob(t, pool, "viewed")
+
+	for _, step := range []struct {
+		sql  string
+		want int32
+	}{
+		{"UPDATE jobs SET view_count = 7 WHERE id = $1", 7},
+		{"INSERT INTO job_view_counts (job_id, view_count) VALUES ($1, 5)", 7},
+		{"UPDATE job_view_counts SET view_count = 9 WHERE job_id = $1", 9},
+	} {
+		if _, err := pool.Exec(ctx, step.sql, jid); err != nil {
+			t.Fatalf("%s: %v", step.sql, err)
+		}
+		var got int32
+		if err := pool.QueryRow(ctx, "SELECT view_count FROM jobs_read WHERE id = $1", jid).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != step.want {
+			t.Errorf("after %s: jobs_read.view_count = %d, want %d", step.sql, got, step.want)
+		}
+	}
 }
 
 func TestJobEngagementCounts(t *testing.T) {
@@ -41,8 +70,8 @@ func TestJobEngagementCounts(t *testing.T) {
 		jid := insertJob(t, pool, "view-count-job")
 
 		// RecordJobView records the per-user view (user_jobs.viewed_at) but must not
-		// touch jobs.view_count — that counter is now maintained solely by the
-		// nginx-log aggregation worker, across all traffic.
+		// count it: views are counted solely by the nginx-log aggregation worker,
+		// across all traffic.
 		for _, u := range []int64{u1, u1, u2} {
 			if _, err := q.RecordJobView(ctx, RecordJobViewParams{UserID: u, JobID: jid}); err != nil {
 				t.Fatalf("RecordJobView u=%d: %v", u, err)

@@ -8,12 +8,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestWorkableMarketplaceProvider(t *testing.T) {
-	if got := NewWorkableMarketplace(nil).Provider(); got != "workablemarketplace" {
-		t.Errorf("Provider() = %q, want %q", got, "workablemarketplace")
-	}
-}
-
 func TestWorkableMarketplaceFetch(t *testing.T) {
 	fake := &fakeHTTP{body: `{
 		"totalSize": 2,

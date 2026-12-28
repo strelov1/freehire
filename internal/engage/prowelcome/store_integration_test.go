@@ -32,10 +32,7 @@ func startPostgres(t *testing.T) *pgxpool.Pool {
 func makePayingUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	var id int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	id := testdb.User(t, pool, email)
 	q := db.New(pool)
 	if err := q.SetProUntilGranted(ctx, db.SetProUntilGrantedParams{
 		ID: id, Until: pgtype.Timestamptz{Time: time.Now().Add(24 * time.Hour), Valid: true},
@@ -130,10 +127,7 @@ func TestRunnerAgainstPostgres_FreeAccountIsNeverACandidate(t *testing.T) {
 func TestRunnerAgainstPostgres_ResolvesUltraOverPro(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	var id int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('ultra-upgrade@example.test') RETURNING id`).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	id := testdb.User(t, pool, "ultra-upgrade@example.test")
 	q := db.New(pool)
 	// An upgrade leaves both live, Pro reaching further — plan.TierOf still resolves
 	// Ultra, and the candidate query (which OR's the two columns) must still surface

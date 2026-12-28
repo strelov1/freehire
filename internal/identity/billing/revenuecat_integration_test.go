@@ -77,7 +77,7 @@ func TestAStorePurchaseConfersPro(t *testing.T) {
 	s, pool, _ := newRevenueCat(t, entitledUntil(`"`+until.Format(time.RFC3339)+`"`))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "store-buyer@example.com")
+	userID := testdb.User(t, pool, "store-buyer@example.com")
 	body := rcDelivery("evt_purchase", userID)
 
 	ev, err := s.Accept(body, signRevenueCat(t, body, time.Now()), time.Now())
@@ -108,7 +108,7 @@ func TestReadingASubscriberNeedsAFootprint(t *testing.T) {
 	s, pool, calls := newRevenueCat(t, entitledUntil(`"2030-01-01T00:00:00Z"`))
 	ctx := context.Background()
 
-	stranger := insertUser(t, pool, "never-bought@example.com")
+	stranger := testdb.User(t, pool, "never-bought@example.com")
 
 	err := s.SyncUser(ctx, stranger)
 	if !errors.Is(err, ErrNoSubscription) {
@@ -125,7 +125,7 @@ func TestARecordedDeliveryIsAFootprint(t *testing.T) {
 	s, pool, calls := newRevenueCat(t, entitledUntil(`"2030-01-01T00:00:00Z"`))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "has-footprint@example.com")
+	userID := testdb.User(t, pool, "has-footprint@example.com")
 	body := rcDelivery("evt_footprint", userID)
 	ev, err := s.Accept(body, signRevenueCat(t, body, time.Now()), time.Now())
 	if err != nil {
@@ -156,7 +156,7 @@ func TestEventIdsDoNotCollideAcrossProviders(t *testing.T) {
 	t.Setenv("REVENUECAT_ENTITLEMENT", "pro")
 	rcSvc := NewRevenueCatWithBase(RevenueCatConfigFromEnv(), db.New(pool), "http://127.0.0.1:1")
 
-	userID := insertUser(t, pool, "same-id@example.com")
+	userID := testdb.User(t, pool, "same-id@example.com")
 	const shared = "evt_collision"
 
 	if _, recorded, err := stripeSvc.Record(ctx, event(shared, "cus_x", fmt.Sprint(userID))); err != nil || !recorded {
@@ -182,7 +182,7 @@ func TestEventIdsDoNotCollideAcrossProviders(t *testing.T) {
 // leave the reconciler as the only path, silently.
 func TestTheStoreWindowAdmitsALateRetry(t *testing.T) {
 	s, pool, _ := newRevenueCat(t, entitledUntil(`"2030-01-01T00:00:00Z"`))
-	userID := insertUser(t, pool, "late-retry@example.com")
+	userID := testdb.User(t, pool, "late-retry@example.com")
 
 	body := rcDelivery("evt_late", userID)
 	signedAt := time.Now().Add(-80 * time.Minute)
@@ -206,7 +206,7 @@ func TestARenewalWithNoStoreWebhookIsRepaired(t *testing.T) {
 	s, pool, _ := newRevenueCat(t, entitledUntil(`"`+renewedUntil.Format(time.RFC3339)+`"`))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "silent-renewal@example.com")
+	userID := testdb.User(t, pool, "silent-renewal@example.com")
 
 	// The state after a purchase whose renewal webhook never arrived: the account holds a
 	// store entitlement, and it is about to lapse as far as we know.
@@ -238,7 +238,7 @@ func TestANonExpiringEntitlementIsRenewedRatherThanSentinelled(t *testing.T) {
 	s, pool, _ := newRevenueCat(t, entitledUntil(`null`))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "lifetime@example.com")
+	userID := testdb.User(t, pool, "lifetime@example.com")
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET pro_until_revenuecat = now() + interval '1 hour' WHERE id = $1`, userID); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -275,7 +275,7 @@ func TestAFirstPurchaseWhoseWebhookWasLostIsRecoverable(t *testing.T) {
 	ctx := context.Background()
 
 	// Exactly the state after a purchase whose INITIAL_PURCHASE delivery never arrived.
-	buyer := insertUser(t, pool, "first-purchase-lost@example.com")
+	buyer := testdb.User(t, pool, "first-purchase-lost@example.com")
 
 	if err := s.SyncCaller(ctx, buyer); err != nil {
 		t.Fatalf("the caller's own sync failed: %v", err)
@@ -288,7 +288,7 @@ func TestAFirstPurchaseWhoseWebhookWasLostIsRecoverable(t *testing.T) {
 	}
 
 	// And the guard still binds the path that can reach accounts in bulk.
-	stranger := insertUser(t, pool, "still-a-stranger@example.com")
+	stranger := testdb.User(t, pool, "still-a-stranger@example.com")
 	before := calls.Load()
 	if err := s.SyncUser(ctx, stranger); !errors.Is(err, ErrNoSubscription) {
 		t.Fatalf("the bulk path synced a stranger (%v); that read would have enrolled them with the provider", err)
@@ -306,7 +306,7 @@ func TestADeliveryNamingAVanishedAccountIsRecordedNotRejected(t *testing.T) {
 	s, pool, _ := newRevenueCat(t, entitledUntil(`"2030-01-01T00:00:00Z"`))
 	ctx := context.Background()
 
-	gone := insertUser(t, pool, "deleted-between@example.com")
+	gone := testdb.User(t, pool, "deleted-between@example.com")
 	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, gone); err != nil {
 		t.Fatalf("delete the account: %v", err)
 	}
@@ -334,7 +334,7 @@ func TestAReplayWithNoStoredUserStillResolves(t *testing.T) {
 	s, pool, _ := newRevenueCat(t, entitledUntil(`"`+until.Format(time.RFC3339)+`"`))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "replay-no-stored-user@example.com")
+	userID := testdb.User(t, pool, "replay-no-stored-user@example.com")
 
 	body := rcDelivery("evt_replay", userID)
 	ev, err := s.Accept(body, signRevenueCat(t, body, time.Now()), time.Now())

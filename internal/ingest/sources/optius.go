@@ -68,9 +68,6 @@ func (optius) Aggregator() {}
 // reaches the postings of an employer that left the listing entirely (freehire#4412).
 func (optius) FullCatalog() {}
 
-// One country's market (see nationalMarket).
-func (optius) marketCountries(CompanyEntry) []string { return []string{"si"} }
-
 // optiusCard is one listing card: what the gate and the job need before the page is bought.
 type optiusCard struct {
 	id       string

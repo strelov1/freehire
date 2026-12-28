@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // The Gmail callback stores the token and the scopes Google reported for it together; a
@@ -15,10 +16,7 @@ import (
 func TestSaveGmailGrantRecordsScopesWithTheToken(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('grant@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "grant@example.test")
 	h := newInboxHandlers(db.New(pool), pool, nil, nil, "", false, "")
 
 	read := func() (string, []string) {

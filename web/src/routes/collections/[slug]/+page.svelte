@@ -59,12 +59,13 @@
   );
 </script>
 
-<Seo title={pageTitle} description={data.collection.description} {canonical} robots={collectionPageRobots(data.slug)} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo
+  title={pageTitle}
+  description={data.collection.description}
+  {canonical}
+  robots={collectionPageRobots(data.slug)}
+  {jsonLd}
+/>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <header class="mb-8">

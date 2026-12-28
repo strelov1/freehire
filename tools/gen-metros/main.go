@@ -8,7 +8,6 @@
 package main
 
 import (
-	"archive/zip"
 	"bufio"
 	"bytes"
 	"context"
@@ -20,40 +19,22 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/strelov1/freehire/tools/internal/geonames"
 )
 
 const (
-	geonamesURL  = "https://download.geonames.org/export/dump/cities1000.zip"
-	geonamesFile = "cities1000.txt"
-	fuaURL       = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_FUA_UCDB2015_GLOBE_R2019A/V1-0/GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.zip"
-	fuaFile      = "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.gpkg"
-	fuaTable     = "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0"
-	outputPath   = "../internal/dict/location/metros.tsv"
+	fuaURL     = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_FUA_UCDB2015_GLOBE_R2019A/V1-0/GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.zip"
+	fuaFile    = "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.gpkg"
+	fuaTable   = "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0"
+	outputPath = "../internal/dict/location/metros.tsv"
 
 	admin1URL = "https://download.geonames.org/export/dump/admin1CodesASCII.txt"
 	admin2URL = "https://download.geonames.org/export/dump/admin2Codes.txt"
-
-	// statingPopulation matches cmd/gen-cities: only places that large reach the city
-	// dictionary, so naming uses the same set and a metro is never named after a place the
-	// parser cannot read.
-	statingPopulation = 15000
-)
-
-// GeoNames geoname-table column indices.
-const (
-	colName       = 1
-	colLat        = 4
-	colLon        = 5
-	colCountry    = 8
-	colAdmin1     = 10
-	colAdmin2     = 11
-	colPopulation = 14
-	minColumns    = 15
 )
 
 // metroOverrides renames a FUA whose most-populous-place name misleads a job seeker.
@@ -72,13 +53,6 @@ var metroOverrides = map[int]string{
 	429: "Kuwait City",
 }
 
-// caAdmin1 maps GeoNames' numeric Canadian admin1 codes to postal codes, the form
-// the location parser reads. US admin1 codes are already postal.
-var caAdmin1 = map[string]string{
-	"01": "AB", "02": "BC", "03": "MB", "04": "NB", "05": "NL", "07": "NS",
-	"08": "ON", "09": "PE", "10": "QC", "11": "SK", "12": "YT", "13": "NT", "14": "NU",
-}
-
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "gen-metros:", err)
@@ -93,7 +67,7 @@ func run() error {
 	}
 	defer os.RemoveAll(tmp)
 
-	gn, err := fetchMember(geonamesURL, geonamesFile)
+	gn, err := geonames.FetchMember(geonames.CitiesURL, geonames.CitiesFile)
 	if err != nil {
 		return err
 	}
@@ -109,7 +83,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	gpkg, err := fetchMember(fuaURL, fuaFile)
+	gpkg, err := geonames.FetchMember(fuaURL, fuaFile)
 	if err != nil {
 		return err
 	}
@@ -132,41 +106,6 @@ func run() error {
 	}
 	fmt.Fprintf(os.Stderr, "gen-metros: qualified %d by admin1, %d by admin2\n", qualifyStats["admin1"], qualifyStats["admin2"])
 	return writeTSV(outputPath, as, names)
-}
-
-func fetchMember(url, member string) ([]byte, error) {
-	c := http.Client{Timeout: 5 * time.Minute}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
-	}
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range zr.File {
-		if f.Name == member {
-			rc, err := f.Open()
-			if err != nil {
-				return nil, err
-			}
-			defer rc.Close()
-			return io.ReadAll(rc)
-		}
-	}
-	return nil, fmt.Errorf("%s: no member %s", url, member)
 }
 
 // fetchNames reads a GeoNames admin-code table into code → name (the accented column).
@@ -202,40 +141,15 @@ func parsePlaces(txt []byte, admin1Names, admin2Names map[string]string) ([]gnPl
 	sc := bufio.NewScanner(bytes.NewReader(txt))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
-		f := strings.Split(sc.Text(), "\t")
-		if len(f) < minColumns || f[colCountry] == "" {
+		p, ok := geonames.ParsePlace(sc.Text())
+		if !ok {
 			continue
 		}
-		pop, _ := strconv.ParseInt(f[colPopulation], 10, 64)
-		if pop < statingPopulation {
-			continue
-		}
-		lat, err1 := strconv.ParseFloat(f[colLat], 64)
-		lon, err2 := strconv.ParseFloat(f[colLon], 64)
-		if err1 != nil || err2 != nil {
-			continue
-		}
-		cc := strings.ToLower(f[colCountry])
-		admin1 := ""
-		switch cc {
-		case "us":
-			admin1 = f[colAdmin1]
-		case "ca":
-			admin1 = caAdmin1[f[colAdmin1]]
-		}
-		// A GeoNames name can itself carry commas ("Mianzhu, Deyang, Sichuan"); Parse
-		// splits a location line on them, so such a key could never match, and a comma
-		// in a metro value would shred it in a comma-joined filter. Keep the leading part.
-		name, _, _ := strings.Cut(f[colName], ",")
-		name = strings.TrimSpace(name)
-		if name == "" {
-			continue
-		}
-		a1 := strings.ToUpper(cc) + "." + f[colAdmin1]
+		a1 := strings.ToUpper(p.Country) + "." + p.Admin1Code
 		out = append(out, gnPlace{
-			name: name, country: cc, admin1: admin1, lat: lat, lon: lon, pop: pop,
+			name: p.Name, country: p.Country, admin1: p.Admin1, lat: p.Lat, lon: p.Lon, pop: p.Pop,
 			region:   admin1Names[a1],
-			district: admin2Names[a1+"."+f[colAdmin2]],
+			district: admin2Names[a1+"."+p.Admin2Code],
 		})
 	}
 	return out, sc.Err()

@@ -16,26 +16,6 @@ type AppearanceDefaults struct {
 	Margins    Margins
 }
 
-func marshalStyle(s Style) ([]byte, error) { return json.Marshal(s) }
-
-func unmarshalStyle(data []byte) (Style, error) {
-	var s Style
-	if err := json.Unmarshal(data, &s); err != nil {
-		return Style{}, err
-	}
-	return s, nil
-}
-
-func marshalMargins(m Margins) ([]byte, error) { return json.Marshal(m) }
-
-func unmarshalMargins(data []byte) (Margins, error) {
-	var m Margins
-	if err := json.Unmarshal(data, &m); err != nil {
-		return Margins{}, err
-	}
-	return m, nil
-}
-
 // GetAppearanceDefaults returns the user's saved appearance defaults, or the system's
 // standard defaults with ok=false when none were saved, never a zero shape. It is the one
 // place every base-CV creation site reads from, so they cannot drift.
@@ -51,12 +31,12 @@ func (s *Store) GetAppearanceDefaults(ctx context.Context, userID int64) (Appear
 		}
 		return AppearanceDefaults{}, false, err
 	}
-	style, err := unmarshalStyle(row.Style)
-	if err != nil {
+	var style Style
+	if err := json.Unmarshal(row.Style, &style); err != nil {
 		return AppearanceDefaults{}, false, err
 	}
-	margins, err := unmarshalMargins(row.Margins)
-	if err != nil {
+	var margins Margins
+	if err := json.Unmarshal(row.Margins, &margins); err != nil {
 		return AppearanceDefaults{}, false, err
 	}
 	templateID := row.TemplateID
@@ -76,11 +56,11 @@ func (s *Store) SetAppearanceDefaults(ctx context.Context, userID int64, default
 		return AppearanceDefaults{}, err
 	}
 	saved := AppearanceDefaults{TemplateID: tmpl.ID, Style: defaults.Style.sanitized(), Margins: defaults.Margins.sanitized()}
-	style, err := marshalStyle(saved.Style)
+	style, err := json.Marshal(saved.Style)
 	if err != nil {
 		return AppearanceDefaults{}, err
 	}
-	margins, err := marshalMargins(saved.Margins)
+	margins, err := json.Marshal(saved.Margins)
 	if err != nil {
 		return AppearanceDefaults{}, err
 	}

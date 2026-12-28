@@ -103,10 +103,7 @@ func TestWatchlist_AliasThatIsALiveCompanyIsNotTheCanonicalOne(t *testing.T) {
 	ctx := context.Background()
 	svc := companywatch.New(db.New(pool))
 
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('live@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "live@example.test")
 	for _, slug := range []string{"alpha", "beta"} {
 		if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ($1, $1, 1)`, slug); err != nil {
 			t.Fatal(err)
@@ -136,10 +133,7 @@ func TestWatchlist_CapIsAllOrNothingAndNeverRefusesWhatIsAlreadyThere(t *testing
 	ctx := context.Background()
 	svc := companywatch.New(db.New(pool))
 
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('cap@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "cap@example.test")
 	// Fill the list to one short of the limit directly, then drive the service across it.
 	if _, err := pool.Exec(ctx, `INSERT INTO company_watchlist (user_id, company_slug)
 		SELECT $1, 'co-' || g FROM generate_series(1, $2::int) g`, user, companywatch.MaxEntries-1); err != nil {
@@ -187,10 +181,7 @@ func TestWatchlist_ImportResolvesNamesAgainstTheCatalogue(t *testing.T) {
 	ctx := context.Background()
 	svc := companywatch.New(db.New(pool))
 
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('imp@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "imp@example.test")
 	for _, c := range [][2]string{{"acme", "Acme"}, {"dollar-tree", "Dollar Tree"}} {
 		if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ($1, $2, 2)`, c[0], c[1]); err != nil {
 			t.Fatal(err)

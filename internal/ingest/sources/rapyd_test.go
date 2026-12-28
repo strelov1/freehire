@@ -129,19 +129,3 @@ func TestRapydFailedDetailDropsOnlyThatPosting(t *testing.T) {
 		t.Fatalf("got %v, want only the kept posting", jobs)
 	}
 }
-
-func TestRapydProvider(t *testing.T) {
-	if got := NewRapyd(nil).Provider(); got != "rapyd" {
-		t.Errorf("Provider() = %q, want %q", got, "rapyd")
-	}
-}
-
-func TestRapydRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["rapyd"]
-	if !ok {
-		t.Fatal("All() missing provider rapyd")
-	}
-	if s.Provider() != "rapyd" {
-		t.Errorf("All()[rapyd].Provider() = %q", s.Provider())
-	}
-}

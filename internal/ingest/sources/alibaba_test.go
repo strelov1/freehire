@@ -114,13 +114,3 @@ func TestCNPlaces(t *testing.T) {
 		t.Errorf("got %q %v", loc, countries)
 	}
 }
-
-func TestAlibabaIsBoardlessFullBoardListing(t *testing.T) {
-	s := NewAlibaba(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("alibaba must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("alibaba must be fullBoardListing")
-	}
-}

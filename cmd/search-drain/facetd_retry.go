@@ -45,12 +45,6 @@ type facetdRetry struct {
 	mirror *facetdMirror // for the failure tally
 }
 
-// facetdRetryResult is what a pass did, for the log and the metrics.
-type facetdRetryResult struct {
-	Sent   int
-	Failed int
-}
-
 // classifyForFacetd splits the queued job ids by what facetd must be told about each, from the
 // rows as they stand: gone or private -> delete; closed -> close (and duplicate when it is
 // also a repost, as the deletion wave does); an open repost -> duplicate. The open canonical
@@ -82,14 +76,13 @@ func classifyForFacetd(ids []int64, jobs []db.Job) (open []db.Job, w search.Face
 // Run drains the retry queue while facetd stays ready and healthy. Stop and MaxPerRun are
 // the run's, like the Meilisearch passes. A failed batch ends the pass: facetd is unwell, and
 // the failure released the lease, so continuing would only reclaim the same entries.
-func (r facetdRetry) Run(ctx context.Context, opt searchdrain.RunOptions) facetdRetryResult {
-	var res facetdRetryResult
+func (r facetdRetry) Run(ctx context.Context, opt searchdrain.RunOptions) {
 	rctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	err := r.facetd.Ready(rctx)
 	cancel()
 	if err != nil {
 		log.Printf("search-drain: facetd retry skipped, facetd not ready: %v", err)
-		return res
+		return
 	}
 	claimed := 0
 	for ctx.Err() == nil && (opt.Stop == nil || !opt.Stop()) {
@@ -110,8 +103,6 @@ func (r facetdRetry) Run(ctx context.Context, opt searchdrain.RunOptions) facetd
 		}
 		claimed += len(entries)
 		sent, rejected, err := r.deliver(ctx, opt, entries)
-		res.Sent += sent
-		res.Failed += rejected
 		if err != nil && ctx.Err() != nil {
 			// The run ended (a stop, a SIGTERM), not facetd: spend no attempt, the lease
 			// expires and the next run retries the entries.
@@ -122,7 +113,6 @@ func (r facetdRetry) Run(ctx context.Context, opt searchdrain.RunOptions) facetd
 			// deliver settles entries in order, so the first sent+rejected are done: completed
 			// or dead-lettered. Failing a dead letter again would revive it (attempts < max).
 			unsettled := entries[sent+rejected:]
-			res.Failed += len(unsettled)
 			r.mirror.failures.Add(1)
 			log.Printf("search-drain: facetd retry of %d jobs failed: %v", len(unsettled), err)
 			// Detached: release the lease and count the attempt even if the run is ending.
@@ -136,7 +126,6 @@ func (r facetdRetry) Run(ctx context.Context, opt searchdrain.RunOptions) facetd
 			break
 		}
 	}
-	return res
 }
 
 // deliver sends the entries as one write. When facetd rejects the batch (an unreadable

@@ -5,7 +5,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -81,5 +83,32 @@ func TestSignedInDoor(t *testing.T) {
 				t.Errorf("GET %s: body %q, want %q", tc.path, body, tc.wantBody)
 			}
 		})
+	}
+}
+
+// TestEdgeExemptRoutesRefuseAnonymous pins the same property for the paths the edge exempts for
+// the browser extension. It walks the app as Register builds it, so a public route that any
+// handler adds under them fails here instead of answering the networks the edge challenges.
+func TestEdgeExemptRoutesRefuseAnonymous(t *testing.T) {
+	app := fiber.New()
+	Register(app, Config{FrontendOrigin: "http://localhost", JWTSecret: "test-secret", JWTTTL: time.Hour})
+
+	seen := map[string]bool{}
+	for _, route := range app.GetRoutes(true) {
+		if route.Path != "/api/v1/tools/ws" && !strings.HasPrefix(route.Path, "/api/v1/assistant/") {
+			continue
+		}
+		seen[route.Path] = true
+		resp, err := app.Test(httptest.NewRequestWithContext(context.Background(), route.Method, route.Path, nil))
+		if err != nil {
+			t.Fatalf("%s %s: %v", route.Method, route.Path, err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != fiber.StatusUnauthorized {
+			t.Errorf("%s %s: status %d for an anonymous caller, want 401", route.Method, route.Path, resp.StatusCode)
+		}
+	}
+	if !seen["/api/v1/tools/ws"] || !seen["/api/v1/assistant/sessions"] {
+		t.Fatalf("checked %v, want the socket and the assistant among them", seen)
 	}
 }

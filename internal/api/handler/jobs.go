@@ -21,7 +21,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/catalogstats"
 	"github.com/strelov1/freehire/internal/ingest/moderation"
 	"github.com/strelov1/freehire/internal/ingest/sources"
-	"github.com/strelov1/freehire/internal/job/ghost"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/cache"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -153,7 +152,7 @@ var listJobsParams = []string{"limit", "offset"}
 
 // ignoredListJobsParams reports the query params this listing did not read.
 //
-// It deliberately does not go through ignoredParams, whose SEARCH-filter vocabulary would
+// It deliberately does not go through search.UnknownParams, whose SEARCH-filter vocabulary would
 // call `countries=de` legitimate on an endpoint that never reads a facet. No suggestions
 // either: every facet name is equally ignored here. Reported, not refused, so old links
 // with a retired param keep working.
@@ -229,7 +228,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 		RealityClass: reality.Class,
 		ATSAbsentAt:  job.AtsAbsentAt.Time,
 		HasATSAbsent: job.AtsAbsentAt.Valid,
-		Evidence:     h.ghostEvidence(ctx, job.ID),
+		Evidence:     ghostEvidenceFor(ctx, h.queries, []int64{job.ID})[job.ID],
 	})
 
 	// The application form's required-question count, the same figure the posting's search
@@ -275,7 +274,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 		if entry, err := h.queries.GetAutoApplyQueueEntryForJob(ctx, db.GetAutoApplyQueueEntryForJobParams{
 			UserID: userID, JobID: job.ID,
 		}); err == nil {
-			status := string(autoapply.EntryStatusOf(entry.ReviewDecision, entry.FailedAt, entry.BlockedAt))
+			status := string(autoapply.EntryStatusOf(entry))
 			view.AutoApplyStatus = &status
 		}
 	}
@@ -288,11 +287,6 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 		return nil, err
 	}
 	return &apigen.GetJobOK{Data: jx.Raw(raw)}, nil
-}
-
-// ghostEvidence gathers the outcome evidence for one job.
-func (h *jobsHandlers) ghostEvidence(ctx context.Context, jobID int64) ghost.Evidence {
-	return ghostEvidenceFor(ctx, h.queries, []int64{jobID})[jobID]
 }
 
 // attachGhostToRows attaches the ghost signal to a page served from Postgres: the closed
@@ -330,9 +324,7 @@ func (h *jobsHandlers) attachGhostToRows(ctx context.Context, rows []db.Job, vie
 	}
 }
 
-// clusterKey identifies one role cluster. The bulk count query matches its two sets
-// as a cross product, so the caller keys by the exact pair rather than trusting that
-// every returned row belongs to a card on this page.
+// clusterKey identifies one role cluster.
 type clusterKey struct {
 	companySlug     string
 	roleFingerprint string
@@ -371,7 +363,7 @@ func (h *jobsHandlers) roleClusterCounts(ctx context.Context, rows []db.Job) map
 	}
 	out := make(map[clusterKey]clusterCount, len(rowsOut))
 	for _, r := range rowsOut {
-		out[clusterKey{r.CompanySlug, r.RoleFingerprint.String}] = clusterCount{int(r.RepostCount), int(r.MassCount)}
+		out[clusterKey{r.CompanySlug, r.RoleFingerprint}] = clusterCount{int(r.RepostCount), int(r.MassCount)}
 	}
 	return out
 }

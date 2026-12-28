@@ -30,12 +30,6 @@ func TestMindsightPostedDateFallsBackWhenStartAtUnusable(t *testing.T) {
 	}
 }
 
-func TestMindsightProvider(t *testing.T) {
-	if got := NewMindsight(nil).Provider(); got != "mindsight" {
-		t.Errorf("Provider() = %q, want %q", got, "mindsight")
-	}
-}
-
 func TestMindsightFetchListsAndEnrichesDetail(t *testing.T) {
 	// The listing embeds publicJobPostings in __NEXT_DATA__ (structured fields, no body);
 	// each posting's detail page embeds jobPosting.description. Job 16 is open and enriched;

@@ -26,6 +26,46 @@ an overlay sibling of the card link, like the save control).
 - **THEN** the sign-in dialog opens
 - **AND** no dismiss request is sent and the card stays in the feed
 
+### Requirement: Hiding a job from its own page
+
+The job page SHALL offer the same hide control among its quiet actions, at every
+width. While the job is hidden, the page SHALL say so under the title and offer to
+undo it in place of the control. The page and the feed SHALL show the same state:
+a hide or an undo at once, and what the server has when it refuses one. Requests
+about one job SHALL reach the server in the order the user made them. A signed-out
+user who activates the control SHALL be routed to sign-in and the job SHALL NOT be
+hidden.
+
+#### Scenario: Authenticated user hides the job being read
+
+- **WHEN** an authenticated user activates the hide control on a job page
+- **THEN** the system records the job as dismissed for that user
+- **AND** the page stays open and says that the job is hidden, with an undo
+- **AND** the job is no longer shown in the browse feed
+
+#### Scenario: Undo on the job page
+
+- **WHEN** the user activates the undo on the page of a hidden job
+- **THEN** the job's dismissed mark is cleared
+- **AND** the hide control is offered again
+
+#### Scenario: Undo of a hide that is still on its way
+
+- **WHEN** the user undoes a hide the server has not answered yet
+- **THEN** the undo is sent after that answer
+- **AND** the job ends up not hidden
+
+#### Scenario: The server refuses the hide
+
+- **WHEN** the request to hide the job fails
+- **THEN** the page offers the hide control again
+- **AND** the job stays in the browse feed
+
+#### Scenario: Opening a job that was hidden before
+
+- **WHEN** a signed-in user opens the page of a job they hid earlier
+- **THEN** the page says that the job is hidden and offers to undo it
+
 ### Requirement: Hidden jobs are excluded from the browse feed
 
 The system SHALL exclude a signed-in user's hidden (dismissed) jobs from the

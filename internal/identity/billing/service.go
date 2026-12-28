@@ -213,11 +213,6 @@ func nullable(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t, Valid: !t.IsZero()}
 }
 
-// stamp converts a time to the pgtype the queries take.
-func stamp(t time.Time) pgtype.Timestamptz {
-	return pgconv.Instant(t)
-}
-
 // Service is Stripe: the shared engine plus the web-only surface (checkout, portal, prices,
 // receipts). Those have no RevenueCat counterpart, so they live here, not behind the provider
 // seam; store subscriptions are managed entirely inside the App Store or Google Play.

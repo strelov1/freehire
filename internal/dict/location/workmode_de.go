@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // germanWorkModePhrases is the German counterpart of descriptionWorkModePhrases, built
@@ -142,7 +144,7 @@ var germanWorkModeTriggers = []string{"home", "hause", "mobil", "hybrid", "remot
 // germanWorkMode derives a work mode from German arrangement prose, "" when none of
 // germanWorkModePhrases is stated. lower is the description already lowercased.
 func germanWorkMode(desc, lower string) string {
-	if !containsAny(lower, germanWorkModeTriggers) {
+	if !stringset.ContainsAny(lower, germanWorkModeTriggers) {
 		return ""
 	}
 	text := foldMarkup(desc)
@@ -185,7 +187,7 @@ func germanPhraseMatches(text, p, mode string) bool {
 				continue
 			}
 		}
-		if !refusal && containsAny(text[max(0, start-germanNegationWindow):start], germanNegations) {
+		if !refusal && stringset.ContainsAny(text[max(0, start-germanNegationWindow):start], germanNegations) {
 			continue
 		}
 		if mode != "onsite" && refusedAfter(text, end) {

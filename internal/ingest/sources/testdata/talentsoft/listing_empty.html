@@ -409,38 +409,6 @@ var multiSelectConfiguration  = {
                         <div id="divJsCookieError">
 </div>
 
-<script type="text/javascript">
-    (function ($) {
-        $(function () {
-            Cookies.set('rflex_cookie', '1', { path: '/', sameSite: 'None', secure: true });
-            var divJsCookie = $("#divJsCookieError");
-            $.ajax({
-                url: '/Handlers/CookieTest.ashx',
-                statusCode: {
-                    200: function () {
-                        divJsCookie.hide();
-                    },
-                    202: function () {
-                        divJsCookie.addClass("erreur");
-                        divJsCookie.append("<table><tr><td valign='top'><img alt='Erreur' src='/DynamicContent/Images/Picto/picto_erreur.gif' /></td><td><ul><li>Pour naviguer sur le site, il est nécessaire d'autoriser les cookies sur votre navigateur.<br /><b>Internet Explorer</b><br />Aller dans le menu Outils / Options Internet / Confidentialité / Avancé et accepter les cookies.<br />Pour plus d'informations : <a target=\"_blank\" href=\"http://windows.microsoft.com/fr-FR/windows7/How-to-manage-cookies-in-Internet-Explorer-9\">Gestion des cookies dans Internet Explorer 9</a><br /><b>Firefox</b><br />Aller dans le menu Outils / Options / Vie privée, choisir utiliser les paramètres personnalisés pour l’historique et accepter les cookies.<br />Pour plus d'informations : <a target=\"_blank\" href=\"http://support.mozilla.org/fr/kb/Activer%20et%20d%C3%A9sactiver%20les%20cookies\">Aide de Firefox – Activer et désactiver les cookies</a><br /><b>Chrome</b><br />Aller dans Outils / Paramètres / Afficher les paramètres avancés / Paramètres de contenu. Autoriser le stockage des données locales (recommandé).<br />Pour plus d'informations : <a target=\"_blank\" href=\"http://support.google.com/chrome/bin/answer.py?hl=fr&answer=95647\">Chrome – Gérer les cookies</a><br /><b>Safari</b><br />Aller dans Outils / Préférences / Confidentialité. Dans Bloquer les cookies choisir Jamais.<br />Pour plus d'informations : <a target=\"_blank\" href=\"http://support.apple.com/kb/HT1677?viewlocale=fr_FR\">iOS – réglages Web de Safari</a>)</li></ul></td></tr></table>");
-                        divJsCookie.show();
-
-                        var btnConnexionBox = $("#btnConnexion");
-                        btnConnexionBox.disabled = true;
-                        btnConnexionBox.attr('title', 'Merci d’activer les cookies dans votre navigateur pour continuer');
-
-                        if (typeof (disableCreateAccountBtn) == 'function') {
-                            disableCreateAccountBtn();
-                        }
-                        if (typeof (disableConnexionViaPageBtn) == 'function') {
-                            disableConnexionViaPageBtn();
-                        }
-                    }
-                }
-            });
-        });
-    })(jQuery);
-</script>
                         
     
 
@@ -542,27 +510,6 @@ var multiSelectConfiguration  = {
 <input type="hidden" name="ctl00$ctl00$corpsRoot$corps$HiddenMapControlState$txtLatitude" id="txtLatitude" /><br />
 <input type="hidden" name="ctl00$ctl00$corpsRoot$corps$HiddenMapControlState$txtLongitude" id="txtLongitude" /><br />
 <input type="hidden" name="ctl00$ctl00$corpsRoot$corps$HiddenMapControlState$txtZoom" id="txtZoom" /><br />
-<script type="text/javascript">
-    /**
-     * Event handler for the map center value changes event.
-     * @type {google.maps.map} map The google map object.
-     */
-    function hiddenMapControlState_mapCenterChanged(map) {
-        var txtLatitude = document.getElementById('txtLatitude');
-        txtLatitude.value = map.getCenter().lat();
-
-        var txtLongitude = document.getElementById('txtLongitude');
-        txtLongitude.value = map.getCenter().lng();
-    }
-    /**
-     * Event handler for the map zoom value changes event.
-     * @type {google.maps.map} map The google map object.
-     */
-    function hiddenMapControlState_mapZoomChanged(map) {
-        var zoom = document.getElementById('txtZoom');
-        zoom.value = map.getZoom();
-    }
-</script>
 </div>
 
 
@@ -598,24 +545,6 @@ var multiSelectConfiguration  = {
                             </div>
                         </div>
                     
-<script type="text/javascript">
-//<![CDATA[
-var theForm = document.forms['aspnetForm'];
-if (!theForm) {
-    theForm = document.aspnetForm;
-}
-function __doPostBack(eventTarget, eventArgument) {
-    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
-        theForm.__EVENTTARGET.value = eventTarget;
-        theForm.__EVENTARGUMENT.value = eventArgument;
-        theForm.submit();
-    }
-}
-//]]>
-</script>
-
-
-<script src="/WebResource.axd?d=pynGkmcFUV13He1Qd6_TZL9UNJ1M9LqeFPaxbwVH85AJ9mCSrQ72vlVJQ-o4U9mVxAIinA2&amp;t=639190905332169432" type="text/javascript"></script>
 </form>
                     <div class="baseline-seo">
                     </div>
@@ -645,28 +574,6 @@ function __doPostBack(eventTarget, eventArgument) {
 <a accesskey="0" href="/accessibilite.aspx" id="lnkAccessAccessibilite" rel="nofollow">Accessibilit&#233; : partiellement conforme</a>        </li>
         <li class="BT_plan" id="lnkPlanSite">
 <a accesskey="3" href="/plan-site.aspx" id="lnkAccessPlanSite">Plan du site</a>        </li>
-<script type="text/javascript">
-    jQuery(document).ready(function () {
-        var isManageCookiesEnabled = true;
-        var companyName = "";
-        var cookiesLinkElements = jQuery('.cookies-link');
-        if (cookiesLinkElements.length && typeof TsCookies !== 'undefined' && isManageCookiesEnabled) {
-            TsCookies.getCookiesPrivacyPolicyURL().then(function(response) {
-                if (companyName) {
-                    var url = response + "?name=" + companyName;
-                    cookiesLinkElements.attr('href', url);
-                } else {
-                    cookiesLinkElements.attr('href', response);
-                }
-                cookiesLinkElements.attr('target', '_blank');
-            });
-        }
-        var manageCookiesLinkElement = jQuery('[id=lnkManageCookies]');
-        if (manageCookiesLinkElement !== null && typeof TsCookies !== 'undefined' && isManageCookiesEnabled) {
-            manageCookiesLinkElement.click(function() { TsCookies.showCookiesPreferences(); });
-        }
-    });
-</script>
                </ul>
                 <a title="Aller en haut du site" class="ts-footer__cta retourhaut" href="#ancrehaut"><span>Aller en haut</span>
                     <i class="cta__icon icon icon-top"></i>
@@ -686,28 +593,9 @@ function __doPostBack(eventTarget, eventArgument) {
     <script src="/Scripts/assets?v=-xdW8azTWPiG7g3tOyE30yO1dScnmjTVdGLgKN52crQ1"></script>
 
         <!--[if lte IE 6]>
-        <script language="javascript" type="text/javascript">
-            (function($){
-                $(function () {
-                    if (window.attachEvent) {
-                        window.attachEvent('onload', pngfix);
-                    } else {
-                        window.addEventListener('load', pngfix, false);
-                    }
-                });
-            })(jQuery);
-        </script>
         <![endif]-->
     
 
     
-    <script type="text/javascript">
-        if (typeof TsCookies !== 'undefined') {
-            var webAnalyticsScriptUrl = '/WebAnalyticsScript?culture=fr-FR';
-            var isSocialSharingEnabled = false;
-            var isGTMScriptManagementEnabled = false;
-            TsCookies.run(webAnalyticsScriptUrl, isSocialSharingEnabled, isGTMScriptManagementEnabled);
-        }
-    </script>
 </body>
 </html>

@@ -131,6 +131,8 @@ export interface JobFilters {
    *  outlives the search it was scoped to. Mirrors `q_fields` in
    *  internal/search/search/query_params.go. */
   qFields: string[] | null;
+  /** Allow the last word of this query to match a prefix. Reset with new search text. */
+  qPrefix: boolean;
   /** Leave out the postings the signed-in caller has already opened — the cards the
    *  feed would otherwise dim. Serialized as `hide_seen=true`, true-or-absent.
    *

@@ -22,13 +22,13 @@ are matched; `cmd/import-collections` writes `companies.collections`, and the se
   `Dataset.Records` source must read completely and error otherwise — a partial read is
   indistinguishable from a shrunken source (collections.go:34-59). `Dataset.Valid` enforces
   exactly one of URL / embedded Data / ResolveURL / Records (collections.go:61-79).
-- **Both kinds match on `normalize.CompanySlug`** — `RegisterSlug` is now a thin caller of it
-  (register.go). Editorial matching used `normalize.Slug` until the catalogue began stripping
-  corporate forms; a dataset naming "Acme Robotics Limited" then asked for a slug ingest can no
-  longer produce, matched nothing, and said nothing. The rule has to be ONE rule because
-  `Members` looks its output up in a map keyed by the catalogue's own company slug — see
-  [docs/agents/company-identity.md](../../../docs/agents/company-identity.md). What still separates
-  a credential is `DropAmbiguous` and the gates, not the spelling.
+- **Both kinds match on `normalize.CompanySlug`**. Editorial matching used `normalize.Slug`
+  until the catalogue began stripping corporate forms; a dataset naming "Acme Robotics Limited"
+  then asked for a slug ingest can no longer produce, matched nothing, and said nothing. The
+  rule has to be ONE rule because `Members` looks its output up in a map keyed by the
+  catalogue's own company slug — see
+  [docs/agents/company-identity.md](../../../docs/agents/company-identity.md). What still
+  separates a credential is `DropAmbiguous` and the gates, not the spelling.
 - **A name match is refused when the two websites disagree** (`sameSite`, site.go). A source
   that publishes its members' sites puts them in `Record.Meta[MetaWebsite]`; `Members` compares
   that against the company's `company_info` website and refuses the pair when both are known and

@@ -18,7 +18,16 @@ func (sitesGetter) GetJSON(_ context.Context, _ string, out any) error {
 type recordRepo struct{ fakeRepo }
 
 func (recordRepo) InsertRow(_ context.Context, in InsertInput, st Status, reason string) (Board, error) {
-	return Board{Board: in.Board, Status: st, RejectedReason: reason}, nil
+	return Board{Board: in.Board, Company: in.Company, Status: st, RejectedReason: reason}, nil
+}
+
+// The board's postings are stored with the codes decoded, and a rename finds them by this name.
+func TestInsertDecodesHTMLCodesInTheCompany(t *testing.T) {
+	in := InsertInput{Provider: "greenhouse", Company: "Cousin &amp; Co. Inc", Board: "cousinco"}
+	b, err := NewInserter(&recordRepo{}, sources.Taxonomy()).Insert(context.Background(), in, StatusActive)
+	if err != nil || b.Status != StatusActive || b.Company != "Cousin & Co. Inc" {
+		t.Errorf("Insert = %+v, %v; want the company as Cousin & Co. Inc", b, err)
+	}
 }
 
 func TestInsertCanonicalisesAndRefusesOracleSite(t *testing.T) {

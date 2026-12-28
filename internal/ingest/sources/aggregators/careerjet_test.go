@@ -5,8 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,10 +33,7 @@ func (f *careerjetHTTP) GetJSONWithHeaders(_ context.Context, u string, h map[st
 	if err := f.errs[page]; err != nil {
 		return err
 	}
-	b, err := os.ReadFile(filepath.Join("testdata", "careerjet", f.pages[page-1]))
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/careerjet/"+f.pages[page-1]))
 	return json.Unmarshal(b, v)
 }
 

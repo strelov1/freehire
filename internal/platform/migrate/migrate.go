@@ -15,6 +15,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -348,7 +349,7 @@ func (r *Runner) Run(ctx context.Context, migs []Migration, forceBaseline bool) 
 
 	p := decide(migs, appliedSet, legacy, forceBaseline)
 	for v := range appliedSet {
-		if !onDisk(migs, v) {
+		if !slices.ContainsFunc(migs, func(m Migration) bool { return m.Version == v }) {
 			log.Printf("migrate: %s recorded as applied but missing on disk", v)
 		}
 	}
@@ -522,14 +523,4 @@ func recordBaseline(ctx context.Context, conn *pgxpool.Conn, migs []Migration) e
 		return fmt.Errorf("commit baseline: %w", err)
 	}
 	return nil
-}
-
-// onDisk reports whether version is among the loaded migrations.
-func onDisk(migs []Migration, version string) bool {
-	for _, m := range migs {
-		if m.Version == version {
-			return true
-		}
-	}
-	return false
 }

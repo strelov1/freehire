@@ -152,10 +152,7 @@ func TestHirebridgeFetchNewHydratesUnseenOnly(t *testing.T) {
 	if len(fake.detailURLs) != 1 || !strings.Contains(fake.detailURLs[0], "jid=NEW") {
 		t.Fatalf("detail should be fetched for jid=NEW only, got %v", fake.detailURLs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	seenJob, ok := byID["7866_SEEN"]
 	if !ok || !seenJob.SeenRefresh {
 		t.Errorf("seen posting must be a SeenRefresh, got %+v", seenJob)
@@ -181,10 +178,7 @@ func TestHirebridgeFetchNewDetailFailureIngestsListOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if bad, ok := byID["7866_BAD"]; !ok || bad.Description != "" {
 		t.Fatalf("a failed detail must still ingest list-only, got %+v", jobs)
 	}

@@ -1,13 +1,6 @@
 package answertopic
 
-import (
-	"os"
-	"path/filepath"
-	"slices"
-	"testing"
-
-	"github.com/strelov1/freehire/internal/platform/regexp"
-)
+import "testing"
 
 func TestRecallable_RefusesWorkAuthorizationOnly(t *testing.T) {
 	refused := []string{
@@ -18,36 +11,26 @@ func TestRecallable_RefusesWorkAuthorizationOnly(t *testing.T) {
 		"Are you authorised to work in the UK?",
 		"Do you hold a valid work permit for Germany?",
 		"Are you legally entitled to work in Australia?",
+		"Are you legally allowed to work in the country where this job is located?",
+		"Are you able to legally work in the United States without restrictions?",
+		"Are you allowed to work here?",
+		"Working Rights",
+		"Do you require immigration support either now OR in the future?",
+		"What is your current right-to-work status?",
 	}
 	for _, q := range refused {
 		if Recallable(q) {
 			t.Errorf("Recallable(%q) = true, want a work-authorization question refused", q)
 		}
 	}
-	allowed := []string{"What is your desired salary?", "Gender", "Have you interviewed with us before?"}
+	allowed := []string{"What is your desired salary?", "Gender", "Have you interviewed with us before?",
+		"Do you have an active non-compete that might prevent you from being permitted to work with Axogen?",
+		"Do you have an active non-compete that might prevent you from being allowed to work with Axogen?",
+		"What is your immigration status for the Cayman Islands?",
+		"How many years of experience do you have in immigration law?", "Are you a U.S. citizen?"}
 	for _, q := range allowed {
 		if !Recallable(q) {
 			t.Errorf("Recallable(%q) = false, want it recalled", q)
 		}
-	}
-}
-
-// The review screen decides from its own copy of the list whether to offer an input. A term
-// missing there asks the candidate for an answer the server never reads.
-func TestWorkAuthorizationTermsMatchTheReviewScreen(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "..", "web", "src", "lib", "answerBank.ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	list := regexp.MustCompile(`const WORK_AUTHORIZATION_TERMS = \[([^\]]*)\]`).FindSubmatch(src)
-	if list == nil {
-		t.Fatal("WORK_AUTHORIZATION_TERMS not found in web/src/lib/answerBank.ts")
-	}
-	var screen []string
-	for _, term := range regexp.MustCompile(`'([^']*)'`).FindAllSubmatch(list[1], -1) {
-		screen = append(screen, string(term[1]))
-	}
-	if !slices.Equal(screen, workAuthorizationTerms) {
-		t.Errorf("web WORK_AUTHORIZATION_TERMS = %q, want %q", screen, workAuthorizationTerms)
 	}
 }

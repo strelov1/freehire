@@ -37,12 +37,7 @@
     });
 </script>
 
-<Seo title="Contributors — the people who build freehire" {description} {canonical} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo title="Contributors — the people who build freehire" {description} {canonical} {jsonLd} />
 
 {#snippet contributorCard(entry: ContributorEntry)}
   <a

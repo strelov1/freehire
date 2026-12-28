@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/slots"
 )
 
@@ -146,7 +147,7 @@ type Mock struct {
 // validateMockSettings refuses settings no slot or notice could be computed from, and
 // normalises the rest: the link trimmed, the topics deduplicated into vocabulary order.
 func validateMockSettings(in MockSettings) (MockSettings, error) {
-	if _, ok := ianaZone(in.Timezone); !ok {
+	if _, ok := availability.Zone(in.Timezone); !ok {
 		return MockSettings{}, fmt.Errorf("%w: %q is not an IANA time zone", ErrInvalidMockSettings, in.Timezone)
 	}
 	link := strings.TrimSpace(in.MeetingURL)
@@ -176,20 +177,6 @@ func validateMockSettings(in MockSettings) (MockSettings, error) {
 		return MockSettings{}, fmt.Errorf("%w: choose at least one topic", ErrInvalidMockSettings)
 	}
 	return MockSettings{Timezone: in.Timezone, MeetingURL: link, Topics: topics, Paused: in.Paused}, nil
-}
-
-// ianaZone loads an IANA zone name, refusing what time.LoadLocation accepts but is not a
-// place: "Local" is the SERVER's zone, and "EST" or "Factory" are not where anybody lives.
-// Requiring a slash, or exactly "UTC", is the rule mentorship's validateMentorZone states.
-func ianaZone(name string) (*time.Location, bool) {
-	if name != "UTC" && !strings.Contains(name, "/") {
-		return nil, false
-	}
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		return nil, false
-	}
-	return loc, true
 }
 
 // mockSlots runs the shared engine with the mock shape.

@@ -100,21 +100,7 @@ func (s *Service) File(ctx context.Context, userID int64, slug, kind string) (in
 		return 0, err
 	}
 
-	count, err := q.RecountCompanyProcessReports(ctx, slug)
-	if err != nil {
-		return 0, err
-	}
-	// Copy the count onto the company's postings in the same transaction, so a job
-	// card never disagrees with the company page about a fact filed a second ago.
-	if err := q.SyncJobsAIInterviewReports(ctx, db.SyncJobsAIInterviewReportsParams{
-		CompanySlug: slug, AiInterviewReports: count,
-	}); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
-	}
-	return count, nil
+	return recountAndCommit(ctx, tx, q, slug)
 }
 
 // Retract withdraws the caller's own report and returns the company's resulting count.
@@ -151,6 +137,11 @@ func (s *Service) Retract(ctx context.Context, userID int64, slug, kind string) 
 		return 0, err
 	}
 
+	return recountAndCommit(ctx, tx, q, slug)
+}
+
+// recountAndCommit recomputes the company's counter and commits the transaction.
+func recountAndCommit(ctx context.Context, tx pgx.Tx, q *db.Queries, slug string) (int32, error) {
 	count, err := q.RecountCompanyProcessReports(ctx, slug)
 	if err != nil {
 		return 0, err
@@ -190,7 +181,7 @@ func (s *Service) Mine(ctx context.Context, userID int64, slug string) ([]string
 // requireCompany returns ErrCompanyNotFound for an unknown slug, for a clean 404 before
 // the transaction opens (the FK would otherwise surface an opaque constraint violation).
 func (s *Service) requireCompany(ctx context.Context, slug string) error {
-	ok, err := s.q.CompanySlugExists(ctx, slug)
+	ok, err := s.q.CompanyExists(ctx, slug)
 	if err != nil {
 		return err
 	}

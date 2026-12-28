@@ -2,6 +2,7 @@ package reqextract
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -299,7 +300,7 @@ func TestDerive(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := Derive(tt.html)
-			if !equal(got, tt.want) {
+			if !slices.Equal(got, tt.want) {
 				t.Errorf("Derive() = %v, want %v", got, tt.want)
 			}
 		})
@@ -339,16 +340,4 @@ func TestDeriveObeysTheEnrichmentBounds(t *testing.T) {
 				len([]rune(got[0].Text)), len([]rune(bounded[0].Text)))
 		}
 	})
-}
-
-func equal(a, b []enrich.Requirement) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

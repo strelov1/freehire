@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"path"
 	"strings"
@@ -60,37 +59,12 @@ func (s charityjob) FetchNew(ctx context.Context, _ CompanyEntry, seen func(stri
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var pending []charityjobCard
-	for _, card := range cards {
-		if seen(card.id) {
-			jobs = append(jobs, Job{ExternalID: card.id, URL: card.url, SeenRefresh: true})
-		} else {
-			pending = append(pending, card)
-		}
-	}
-	backlog := min(charityjobBacklogLane, s.maxNewPerRun)
-	queued := hydrationLanes(pending, s.maxNewPerRun-backlog, backlog, time.Now())
-	if deferred := len(pending) - len(queued); deferred > 0 {
-		log.Printf("charityjob: %d pending postings deferred by the detail budget", deferred)
-	}
-	answered := false
-	for _, card := range queued {
-		job, ok, err := s.detail(ctx, card)
-		if err != nil {
-			log.Printf("charityjob: posting %s unreadable: %v", card.id, err)
-			jobs = append(jobs, unreadableDetail(card.id, card.url, card.employer))
-			continue
-		}
-		answered = true
-		if ok {
-			jobs = append(jobs, job)
-		}
-	}
-	if len(queued) > 0 && !answered {
-		return nil, fmt.Errorf("charityjob: attempted %d details and none answered", len(queued))
-	}
-	return jobs, nil
+	return hydrateNew(ctx, hydration{Provider: "charityjob", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Backlog: charityjobBacklogLane,
+		Workers: 1, MarkUnreadable: true}, cards, seen, DetailGate{}, nil,
+		func(c charityjobCard) Job { return Job{ExternalID: c.id, URL: c.url, Company: c.employer} },
+		func(c charityjobCard) any { return c.id },
+		s.detail)
 }
 
 func charityjobListingURL(page int) string {

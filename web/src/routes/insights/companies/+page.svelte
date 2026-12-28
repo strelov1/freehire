@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import Seo from '#lib/components/Seo.svelte';
   import { breadcrumbJsonLd, datasetJsonLd, jsonLdScript } from '#lib/seo.js';
+  import { growthTone } from '#lib/insights.js';
   import { Table } from '#lib/ui/index.js';
   import type { InsightCompany } from '#lib/api.js';
   import type { PageData } from './$types';
@@ -27,11 +28,7 @@
   );
 </script>
 
-<Seo {title} {description} {canonical} />
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD from jsonLdScript, which escapes `<` -->
-  {@html jsonLd}
-</svelte:head>
+<Seo {title} {description} {canonical} {jsonLd} />
 
 {#snippet board(heading: string, blurb: string, rows: InsightCompany[])}
   <section class="rounded-lg border border-border p-4 sm:p-5">
@@ -49,12 +46,6 @@
           </tr>
         {/snippet}
         {#each rows as c, i (c.company_slug)}
-          {@const growthTone =
-            c.growth_30d > 0
-              ? 'text-success-strong'
-              : c.growth_30d < 0
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-muted-foreground'}
           <tr class="border-b border-border">
             <td class="py-2 pr-3">
               <span class="mr-1.5 tabular-nums text-muted-foreground">{i + 1}.</span>
@@ -68,7 +59,7 @@
             <td class="py-2 pr-3 text-right tabular-nums text-foreground">
               {c.open_now.toLocaleString('en-US')}
             </td>
-            <td class="py-2 text-right font-medium tabular-nums {growthTone}">
+            <td class="py-2 text-right font-medium tabular-nums {growthTone(c.growth_30d)}">
               {c.growth_30d > 0 ? '+' : ''}{c.growth_30d.toLocaleString('en-US')}
             </td>
           </tr>

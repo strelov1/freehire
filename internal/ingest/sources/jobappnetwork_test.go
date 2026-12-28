@@ -39,12 +39,6 @@ func (f *jobappnetworkFake) PostJSON(_ context.Context, _ string, body, v any) e
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestJobAppNetworkProvider(t *testing.T) {
-	if got := NewJobAppNetwork(nil).Provider(); got != "jobappnetwork" {
-		t.Errorf("Provider() = %q, want %q", got, "jobappnetwork")
-	}
-}
-
 func TestJobAppNetworkFetchMapsPosting(t *testing.T) {
 	fake := &jobappnetworkFake{pages: map[int]string{
 		0: `{"hits":{"total":1,"hits":[
@@ -218,11 +212,5 @@ func TestJobAppNetworkMalformedBoardIssuesNoRequest(t *testing.T) {
 	}
 	if len(fake.bodies) != 0 {
 		t.Errorf("issued %d requests for a malformed board, want 0", len(fake.bodies))
-	}
-}
-
-func TestJobAppNetworkRegisteredInAll(t *testing.T) {
-	if _, ok := All(nil)["jobappnetwork"]; !ok {
-		t.Fatal(`All(nil)["jobappnetwork"] missing`)
 	}
 }

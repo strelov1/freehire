@@ -33,8 +33,12 @@
 -- only on the detail), so a re-listed posting's touch would close it on the stored date even
 -- when the employer has since extended it; re-reading the detail lets the upsert store the
 -- current date and reopen the row. Bounded, because a source that keeps listing an expired
--- posting would otherwise cost a detail request on every crawl for good. Written as an OR over
--- the kept cases rather than NOT over the withheld one: a NULL deadline (every source but EURES)
+-- posting would otherwise cost a detail request on every crawl for good. Past the bound the row
+-- is withheld on one day of the week, expired_reread_slot (hashed as the body slot is), until it
+-- has been read that day (expired_reread_cutoff): employers republish a vacancy under its old id
+-- weeks after the deadline. That stamp is read by a scalar subquery and not EXISTS, which the
+-- planner may turn into a hash of all of job_activity (42M rows) for a large source. Written as an
+-- OR over the kept cases rather than NOT over the withheld ones: a NULL deadline (most sources)
 -- would make the NOT form NULL and drop the row from the set.
 --
 -- The read is shaped to stay index-only, because it covers the provider's every stored row
@@ -45,7 +49,7 @@
 -- hydration_cutoff) are collected once from the small partial jobs_bodyless_source_created_idx
 -- (0342) and excluded by id. description is NOT NULL and id never is, so that is exactly the
 -- (description <> '' OR created_at < hydration_cutoff) it replaces. The
--- body-refresh arm probes job_activity only for a row in this run's slot: hydrated_at
+-- body-refresh and expired arms probe job_activity only for a row in this run's slot: hydrated_at
 -- is job_activity's, and a missing activity row reads as never checked (stale), as the LEFT JOIN
 -- this replaced did. Keep every predicate on j to indexed columns, or each row goes back to the
 -- heap; re-EXPLAIN on linkedin-sized data.
@@ -61,7 +65,11 @@ WHERE j.source = sqlc.arg(source)
                   WHERE a.job_id = j.id AND a.hydrated_at >= sqlc.arg(body_refresh_cutoff)))
   AND (j.application_deadline IS NULL
        OR j.application_deadline >= (now() AT TIME ZONE 'UTC')::date
-       OR j.application_deadline < sqlc.arg(deadline_recheck_from)::date);
+       OR (j.application_deadline < sqlc.arg(deadline_recheck_from)::date
+           AND (abs(hashtext(j.external_id)::bigint) % sqlc.arg(expired_reread_slices)::bigint
+                   <> sqlc.arg(expired_reread_slot)::bigint
+                OR (SELECT a.hydrated_at FROM job_activity a
+                    WHERE a.job_id = j.id) >= sqlc.arg(expired_reread_cutoff))));
 
 -- name: ExistingExternalIDsByBoard :many
 -- Seen-set of ONE board of a multi-board provider. The lookup runs once per crawled board, so a
@@ -78,8 +86,8 @@ WHERE j.source = sqlc.arg(source)
 --
 -- hydration_cutoff withholds a still-body-less row from the seen-set so its detail is retried,
 -- and the body_refresh_* arm withholds one whose stored body has gone stale so an employer's
--- edit is re-read, and the deadline arm re-reads a posting whose stored deadline has just
--- passed; see ExistingExternalIDs for all three.
+-- edit is re-read, and the deadline arm re-reads a posting whose stored deadline has passed;
+-- see ExistingExternalIDs for all three.
 --
 -- Index-only for the same reasons and in the same shape as ExistingExternalIDs; keep the two
 -- predicates identical.
@@ -97,5 +105,9 @@ WHERE j.source = sqlc.arg(source)
                   WHERE a.job_id = j.id AND a.hydrated_at >= sqlc.arg(body_refresh_cutoff)))
   AND (j.application_deadline IS NULL
        OR j.application_deadline >= (now() AT TIME ZONE 'UTC')::date
-       OR j.application_deadline < sqlc.arg(deadline_recheck_from)::date);
+       OR (j.application_deadline < sqlc.arg(deadline_recheck_from)::date
+           AND (abs(hashtext(j.external_id)::bigint) % sqlc.arg(expired_reread_slices)::bigint
+                   <> sqlc.arg(expired_reread_slot)::bigint
+                OR (SELECT a.hydrated_at FROM job_activity a
+                    WHERE a.job_id = j.id) >= sqlc.arg(expired_reread_cutoff))));
 

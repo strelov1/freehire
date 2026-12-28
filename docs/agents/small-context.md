@@ -2,7 +2,7 @@
 
 Start with a single observable change. Keep the task, its code and its test small
 enough to leave room for a patch and a failed check. The [repository rules](../../AGENTS.md)
-apply throughout. For background, see the [earlier workflow audit](ai-coding-audit.md).
+apply throughout.
 
 ## Working on one change
 

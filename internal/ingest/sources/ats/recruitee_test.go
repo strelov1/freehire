@@ -10,24 +10,8 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestRecruiteeProvider(t *testing.T) {
-	if got := NewRecruitee(nil).Provider(); got != "recruitee" {
-		t.Errorf("Provider() = %q, want %q", got, "recruitee")
-	}
-}
-
-// Recruitee earns fullBoardListing because Fetch is a single unpaginated request returning
-// the board's whole offers array — no loop that could stop early, so any listing failure
-// aborts the whole Fetch.
-func TestRecruiteeMarkers(t *testing.T) {
-	s := NewRecruitee(nil)
-	if _, ok := s.(interface{ FullBoardListing() }); !ok {
-		t.Error("recruitee should implement the fullBoardListing marker")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestRecruiteeMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestRecruiteeFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewRecruitee(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {

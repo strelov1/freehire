@@ -4,91 +4,6 @@
 <link rel="stylesheet" type="text/css" href="../../assets/css/career.css">
 <link rel="stylesheet" type="text/css" href="../../assets/css/jobBoard.css">
 
-<script>
-    let baseDomainName = `https://api.gohire.io`;
-    let assetsDomainVal = `jobs.gohire.io`;
-
-    function syncSearchFields() {
-        var titleInput = document.getElementById('searchJobTitleId');
-        var cityInput = document.getElementById('searchCityCtryId');
-        var hiddenTitle = document.getElementById('jobTitleSearchedId');
-        var hiddenCity = document.getElementById('cityOrCountrySearchedId');
-
-        if (titleInput && hiddenTitle) {
-            hiddenTitle.value = titleInput.value;
-        }
-
-        if (hiddenCity) {
-            hiddenCity.value = cityInput ? cityInput.value : '';
-        }
-    }
-
-    function toggleCombinedDropdown() {
-        var container = document.getElementById('combinedDropDownId');
-        if (!container) {
-            return;
-        }
-        container.classList.toggle('gohire-filter-open');
-    }
-
-    function selectCombinedValue(type, value) {
-        syncSearchFields();
-
-        if (type === 'remote') {
-            document.querySelectorAll('input[name="remoteDdValue"]').forEach(function (el) {
-                el.value = value;
-            });
-
-            document.querySelectorAll('input[name="typeDdValue"]').forEach(function (el) {
-                el.value = '0';
-            });
-        }
-
-        if (type === 'type') {
-            document.querySelectorAll('input[name="typeDdValue"]').forEach(function (el) {
-                el.value = value;
-            });
-
-            document.querySelectorAll('input[name="remoteDdValue"]').forEach(function (el) {
-                el.value = 'all_Id';
-            });
-        }
-
-        document.getElementById('searchFilterForm').submit();
-    }
-
-    function submitSearchForm() {
-        syncSearchFields();
-        document.getElementById('searchFilterForm').submit();
-    }
-
-    document.addEventListener('click', function (event) {
-        var container = document.getElementById('combinedDropDownId');
-        if (!container) {
-            return;
-        }
-
-        if (!container.contains(event.target)) {
-            container.classList.remove('gohire-filter-open');
-        }
-    });
-
-    document.addEventListener('keyup', function (event) {
-        if (event.target && event.target.id === 'searchJobTitleId' && event.key === 'Enter') {
-            submitSearchForm();
-        }
-
-        if (
-            event.target &&
-            event.target.getAttribute &&
-            event.target.getAttribute('role') === 'button' &&
-            (event.key === 'Enter' || event.key === ' ')
-        ) {
-            event.preventDefault();
-            event.target.click();
-        }
-    });
-</script>
 
 <form name="searchFilterForm" id="searchFilterForm" method="post" action="">
     <input type="hidden" name="remoteDdValue" id="remoteDdValueId" value="all_Id" />
@@ -114,14 +29,6 @@
     <meta property="og:description" content="" />
     <meta property="og:image" content="https://api.gohire-partner.com/image/19265/image.png" />
 
-    <style type="text/css">
-        .client-brand-background { background-color:#000000 !important; }
-        .gohire-pagination-active { background-color:#000000 !important; }
-    </style>
-
-    <script>
-        function applyPool(){ gohire("open",0,"generalApplication"); }
-    </script>
 
     <div id="session-data" data-language="en"></div>
     <script src="../../assets/js/translate.js" crossorigin="anonymous"></script>
@@ -157,16 +64,6 @@
 <meta name="msapplication-square150x150logo" content="https://gohire-website.s3.amazonaws.com/img/favicon/mstile-150x150.png" />
 <meta name="msapplication-wide310x150logo" content="https://gohire-website.s3.amazonaws.com/img/favicon/mstile-310x150.png" />
 <meta name="msapplication-square310x310logo" content="https://gohire-website.s3.amazonaws.com/img/favicon/mstile-310x310.png" />
-<style type="text/css">
-
-
-  
-  .jp-text a,.client-brand-text { color:#000000 !important; }
-	.job-title,.client-brand-text { color:#000000 !important; }
-	.client-brand-background { background-color:#000000 !important; }
-	
-
-</style>
 
 <meta property="og:locale" content="en_gb" />
 <meta property="fb:app_id" content="222515341511920" />
@@ -175,14 +72,6 @@
 <meta property="og:url" content="https://jobs.gohire.io/dexerto-de5jlhjo/" />
 
 <!-- Global site tag (gtag.js) - Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=UA-82230856-4"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag("js", new Date());
-
-  gtag("config", "UA-82230856-4",{"page_path":"\/dexerto-19265\/"});
-</script>
 
 
 </head>

@@ -8,7 +8,6 @@ export const messages = defineMessages(
     today: 'Today',
     weekLabel: 'Week',
     loadError: "Couldn't load this week's events.",
-    interviewCancelled: 'Interview — cancelled',
     interview: 'Interview',
     entries: plurals({ one: '{count} entry', other: '{count} entries' }),
     interviewScheduledSuffix: ', interview scheduled',
@@ -32,7 +31,6 @@ export const messages = defineMessages(
       today: 'Сегодня',
       weekLabel: 'Неделя',
       loadError: 'Не удалось загрузить события этой недели.',
-      interviewCancelled: 'Собеседование — отменено',
       interview: 'Собеседование',
       entries: plurals({
         one: '{count} запись',

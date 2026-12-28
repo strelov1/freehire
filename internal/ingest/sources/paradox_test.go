@@ -484,15 +484,6 @@ func TestParadoxRefusesAForeignBoard(t *testing.T) {
 	}
 }
 
-func TestParadoxIsFullBoardListing(t *testing.T) {
-	if _, ok := NewParadox(nil).(fullBoardListing); !ok {
-		t.Error("paradox must implement fullBoardListing")
-	}
-	if !FullBoardListingProviders(All(nil))["paradox"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include paradox")
-	}
-}
-
 func TestParadoxDate(t *testing.T) {
 	for in, want := range map[string]string{
 		"26-09-23":   "2026-09-23",

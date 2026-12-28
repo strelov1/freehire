@@ -9,40 +9,22 @@ import (
 	"context"
 )
 
-const classifyDriftReportBounds = `-- name: ClassifyDriftReportBounds :one
+const jobIDBounds = `-- name: JobIDBounds :one
 SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
        COALESCE(MAX(id), 0)::bigint AS max_id
 FROM jobs
 `
 
-type ClassifyDriftReportBoundsRow struct {
+type JobIDBoundsRow struct {
 	MinID int64 `json:"min_id"`
 	MaxID int64 `json:"max_id"`
 }
 
-// The id span cmd/report-classify-drift walks. Same shape as SkillGapReportBounds.
-func (q *Queries) ClassifyDriftReportBounds(ctx context.Context) (ClassifyDriftReportBoundsRow, error) {
-	row := q.db.QueryRow(ctx, classifyDriftReportBounds)
-	var i ClassifyDriftReportBoundsRow
-	err := row.Scan(&i.MinID, &i.MaxID)
-	return i, err
-}
-
-const geoGapReportBounds = `-- name: GeoGapReportBounds :one
-SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
-       COALESCE(MAX(id), 0)::bigint AS max_id
-FROM jobs
-`
-
-type GeoGapReportBoundsRow struct {
-	MinID int64 `json:"min_id"`
-	MaxID int64 `json:"max_id"`
-}
-
-// The id span cmd/report-geo-gaps walks. Same shape as ClassifyDriftReportBounds.
-func (q *Queries) GeoGapReportBounds(ctx context.Context) (GeoGapReportBoundsRow, error) {
-	row := q.db.QueryRow(ctx, geoGapReportBounds)
-	var i GeoGapReportBoundsRow
+// The id span the report commands (cmd/report-*) walk. Same MIN/MAX-over-the-primary-key shape as
+// RequirementsDerivedBackfillBounds — two index probes, deliberately unfiltered.
+func (q *Queries) JobIDBounds(ctx context.Context) (JobIDBoundsRow, error) {
+	row := q.db.QueryRow(ctx, jobIDBounds)
+	var i JobIDBoundsRow
 	err := row.Scan(&i.MinID, &i.MaxID)
 	return i, err
 }
@@ -329,44 +311,4 @@ func (q *Queries) ListTitlesForUnclassifiedReport(ctx context.Context, arg ListT
 		return nil, err
 	}
 	return items, nil
-}
-
-const skillGapReportBounds = `-- name: SkillGapReportBounds :one
-SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
-       COALESCE(MAX(id), 0)::bigint AS max_id
-FROM jobs
-`
-
-type SkillGapReportBoundsRow struct {
-	MinID int64 `json:"min_id"`
-	MaxID int64 `json:"max_id"`
-}
-
-// The id span cmd/report-skill-gaps walks. Same MIN/MAX-over-the-primary-key shape as
-// RequirementsDerivedBackfillBounds — two index probes, deliberately unfiltered.
-func (q *Queries) SkillGapReportBounds(ctx context.Context) (SkillGapReportBoundsRow, error) {
-	row := q.db.QueryRow(ctx, skillGapReportBounds)
-	var i SkillGapReportBoundsRow
-	err := row.Scan(&i.MinID, &i.MaxID)
-	return i, err
-}
-
-const unclassifiedTitleReportBounds = `-- name: UnclassifiedTitleReportBounds :one
-SELECT COALESCE(MIN(id), 0)::bigint AS min_id,
-       COALESCE(MAX(id), 0)::bigint AS max_id
-FROM jobs
-`
-
-type UnclassifiedTitleReportBoundsRow struct {
-	MinID int64 `json:"min_id"`
-	MaxID int64 `json:"max_id"`
-}
-
-// The id span cmd/report-unclassified-titles walks. Same shape as
-// ClassifyDriftReportBounds.
-func (q *Queries) UnclassifiedTitleReportBounds(ctx context.Context) (UnclassifiedTitleReportBoundsRow, error) {
-	row := q.db.QueryRow(ctx, unclassifiedTitleReportBounds)
-	var i UnclassifiedTitleReportBoundsRow
-	err := row.Scan(&i.MinID, &i.MaxID)
-	return i, err
 }

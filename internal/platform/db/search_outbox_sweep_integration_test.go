@@ -34,7 +34,21 @@ func TestReapIneligibleSearchOutboxAfterWalksByCursorBelowTheCeiling(t *testing.
 		return job.ID
 	}
 	open := enqueue("open", false)
+	canon := enqueue("canon", false)
 	enqueue("closed-1", true)
+	repost := enqueue("repost", false)
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET duplicate_of_role = $1 WHERE id = $2`, canon, repost); err != nil {
+		t.Fatalf("mark repost as duplicate: %v", err)
+	}
+	// An open, canonical, private job (a user's pasted JD): claim skips it, so only the
+	// reaper can ever remove its entry.
+	private := enqueue("private", false)
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET is_private = true WHERE id = $1`, private); err != nil {
+		t.Fatalf("mark private: %v", err)
+	}
+	// A dead-lettered entry whose job ALSO closed is ineligible on both counts and must still
+	// survive: failed_at is the record of repeated failure that freehire_queue_dead_letters
+	// reports, so reaping it would erase the evidence rather than the garbage.
 	dead := enqueue("dead", true)
 	if _, err := pool.Exec(ctx, `UPDATE search_outbox SET failed_at = now() WHERE job_id = $1`, dead); err != nil {
 		t.Fatalf("dead-letter: %v", err)
@@ -48,8 +62,9 @@ func TestReapIneligibleSearchOutboxAfterWalksByCursorBelowTheCeiling(t *testing.
 	// Enqueued after the ceiling was taken: this run leaves it for the next one.
 	late := enqueue("late", true)
 
-	// Two live entries per step: (open, closed-1), then (closed-2) since the dead-lettered
-	// entry is never a candidate, then nothing below the ceiling.
+	// Two live entries per step: (open, closed-1), (repost, canon), since marking the repost
+	// re-queues its canonical job under a new id, then (private, closed-2) since the
+	// dead-lettered entry is never a candidate, then nothing below the ceiling.
 	var cursor int64
 	var steps []string
 	for range 4 {
@@ -68,7 +83,7 @@ func TestReapIneligibleSearchOutboxAfterWalksByCursorBelowTheCeiling(t *testing.
 		}
 		cursor = step.LastID
 	}
-	want := []string{"reaped=1 done=false", "reaped=1 done=false", "reaped=0 done=true"}
+	want := []string{"reaped=1 done=false", "reaped=1 done=false", "reaped=2 done=false", "reaped=0 done=true"}
 	if !slices.Equal(steps, want) {
 		t.Fatalf("steps = %v, want %v", steps, want)
 	}
@@ -86,7 +101,7 @@ func TestReapIneligibleSearchOutboxAfterWalksByCursorBelowTheCeiling(t *testing.
 		}
 		surviving = append(surviving, id)
 	}
-	if wantLeft := []int64{open, dead, late}; !slices.Equal(surviving, wantLeft) {
-		t.Fatalf("surviving jobs = %v, want %v (open, dead-lettered, enqueued after the ceiling)", surviving, wantLeft)
+	if wantLeft := []int64{open, canon, dead, late}; !slices.Equal(surviving, wantLeft) {
+		t.Fatalf("surviving jobs = %v, want %v (open, canonical, dead-lettered, enqueued after the ceiling)", surviving, wantLeft)
 	}
 }

@@ -59,10 +59,7 @@ func TestAwwwardsFetch(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3: %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	dev := byID["creative-developer-12"]
 	if dev.Title != "Creative Developer" || dev.Company != "Frontify" || dev.Location != "United Kingdom" {
 		t.Errorf("dev = %+v", dev)

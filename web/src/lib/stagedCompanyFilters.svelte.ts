@@ -65,7 +65,6 @@ export class StagedCompanyFilters implements FacetStore {
   }
 
   // Inert — the companies endpoint has no exclude/AND-OR modes (FacetStore contract).
-  toggleSign(): void {}
   setMatchAll(): void {}
 
   /** Reset every staged filter. */

@@ -25,11 +25,7 @@
   );
 </script>
 
-<Seo title="Jobs by Role and Country · freehire" {description} {canonical} />
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD from jsonLdScript, which escapes `<` -->
-  {@html jsonLd}
-</svelte:head>
+<Seo title="Jobs by Role and Country · freehire" {description} {canonical} {jsonLd} />
 
 <div class="mx-auto w-full max-w-5xl px-4 py-6">
   <header class="mb-8">

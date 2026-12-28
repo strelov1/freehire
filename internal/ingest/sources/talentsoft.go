@@ -35,7 +35,8 @@ import (
 // Pacing: each site is read at most once a second, and the provider as a whole at most
 // talentsoftVendorRate requests a second, since most sites share the vendor's hosting.
 type talentsoft struct {
-	http talentsoftHTTP
+	// Pages come with their final URL, because a withdrawn posting answers by redirecting home.
+	http HTMLResolvedGetter
 	// vendor spaces every request of the run across all sites.
 	vendor waiter
 	// siteInterval spaces one site's requests; zero disables per-site pacing (tests).
@@ -44,14 +45,8 @@ type talentsoft struct {
 	deadlineMargin time.Duration
 }
 
-// talentsoftHTTP is the transport talentsoft needs: HTML with the final URL after redirects,
-// because a withdrawn posting answers by redirecting home.
-type talentsoftHTTP interface {
-	HTMLResolvedGetter
-}
-
 // NewTalentsoft builds the Talentsoft adapter over the given HTTP client.
-func NewTalentsoft(c talentsoftHTTP) Source {
+func NewTalentsoft(c HTMLResolvedGetter) Source {
 	return talentsoft{
 		http:           c,
 		vendor:         rate.NewLimiter(talentsoftVendorRate, 1),

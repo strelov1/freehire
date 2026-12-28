@@ -46,12 +46,9 @@ func (h *inboxHandlers) DraftEmailReply(ctx context.Context, params apigen.Draft
 	if err != nil {
 		return nil, err
 	}
-	ref, refusal, err := h.chargeReply(ctx, userID, msg.ID)
+	ref, refusal := h.chargeReply(ctx, userID, msg.ID)
 	if refusal != nil {
 		return refusal.cv()
-	}
-	if err != nil {
-		return nil, err
 	}
 	company := msg.LinkedCompany
 	if company == "" {
@@ -85,21 +82,21 @@ func (h *inboxHandlers) DraftEmailReply(ctx context.Context, params apigen.Draft
 // chargeReply takes one mail-reply allowance. A deployment with no meter and an unreadable
 // ledger both let the draft run (the rule every meter here follows); a reached ceiling
 // returns the refusal to answer with.
-func (h *inboxHandlers) chargeReply(ctx context.Context, userID, emailID int64) (string, *planRefusal, error) {
+func (h *inboxHandlers) chargeReply(ctx context.Context, userID, emailID int64) (string, *planRefusal) {
 	if h.plans == nil {
-		return "", nil, nil
+		return "", nil
 	}
 	ref := "mail-reply#" + strconv.FormatInt(emailID, 10) + "#" + uuid.NewString()
 	d, err := h.plans.Consume(ctx, userID, plan.FeatureMailReply, ref)
 	switch {
 	case err == nil:
-		return ref, nil, nil
+		return ref, nil
 	case isRefusal(err):
 		r := decisionRefusal(d)
-		return "", &r, nil
+		return "", &r
 	default:
 		log.Printf("plan: charging a reply draft for user %d: %v", userID, err)
-		return "", nil, nil
+		return "", nil
 	}
 }
 

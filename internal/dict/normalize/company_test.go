@@ -54,6 +54,7 @@ func TestBoardNameSlug(t *testing.T) {
 		{"tail mid-name is not a tail", "Spa Holiday Systems", "spa-holiday-systems"},
 		{"single word is never stripped", "Spa", "spa"},
 		{"no tail", "Datapizza", "datapizza"},
+		{"a coded ampersand is no word of the name", "Smith &amp; Sons SpA", "smith-sons"},
 		// A board id carries no corporate form, so the Japanese mark the company key keeps
 		// would only make the guess miss.
 		{"japanese form is dropped, not marked", "株式会社Speee", "speee"},

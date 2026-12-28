@@ -35,7 +35,8 @@ That choice shapes everything downstream. Because workers do not share memory wi
 
 That batching is not a micro-optimisation. Meilisearch re-merges its inverted index across the *whole* live index on every push regardless of batch size — measured at 90–180 seconds per push on a ~2.7M-document index — so the earlier design, where ~169 independent per-board processes each pushed directly, saturated host disk IO. The outbox collapses many small pushes into few fat ones.
 
-**Search.** The `jobs` Meilisearch index holds the public job shape, keyword/facet fields
+**Search.** Meilisearch is the default backend. The API also supports reads from
+[SearchDB](agents/workers/search.md#optional-searchdb-backend). The `jobs` index holds the public job shape, keyword/facet fields
 and skill vectors (the match sort). Similar jobs query that index at request time by
 keywords on the source's title, always within the source's known location and
 specialization. Current visibility is checked in Postgres before returning recommendations.
@@ -137,5 +138,3 @@ This document is a map; the files below are the territory. [`AGENTS.md`](../AGEN
 | The browser extension | [`extension/AGENTS.md`](../extension/AGENTS.md) |
 | What a feature does, rather than how | [`docs/features.md`](features.md) |
 | Endpoints and parameters | [freehire.me/docs/api](https://freehire.me/docs/api) |
-
-An older hand-drawn view of the ingest path is kept at [`docs/diagrams/job-pipeline.excalidraw`](diagrams/job-pipeline.excalidraw); the diagrams above supersede it.

@@ -1,6 +1,6 @@
 // Which of a page's forms is the application, and which label fills go to which frame.
 
-import { matchFieldKey, normalizeLabel } from './fieldKeys';
+import { matchFieldKeys, normalizeLabel } from './fieldKeys';
 import type { LabelFill } from './protocol';
 
 /**
@@ -56,9 +56,9 @@ export function planLabelFills(
 ): LabelFill[] {
   const asked = new Set<string>();
   const fills: LabelFill[] = [];
-  for (const { label, frame, form } of fields) {
-    const key = matchFieldKey(label);
-    const value = key ? (values[key] ?? '') : '';
+  const keys = matchFieldKeys(fields);
+  for (const [i, { label, frame, form }] of fields.entries()) {
+    const value = values[keys[i] ?? ''] ?? '';
     if (!value || asked.has(normalizeLabel(label))) continue;
     asked.add(normalizeLabel(label));
     fills.push({ label, value, frame, form });

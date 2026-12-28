@@ -46,8 +46,8 @@
   import { backerBadges } from '#lib/backers.js';
   import { timeAgo } from '#lib/utils.js';
   import { cardFreshnessBadges } from '#lib/freshness.js';
-  import { hasViewed } from '#lib/viewedJobs.svelte.js';
-  import { ensureSavedLoaded, isSaved } from '#lib/savedJobs.svelte.js';
+  import { viewedJobs } from '#lib/viewedJobs.svelte.js';
+  import { savedJobs } from '#lib/savedJobs.svelte.js';
   import { hasAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
 
   // Single source of truth for how a job appears in any list (jobs list and
@@ -67,7 +67,7 @@
     clientMatch,
   }: JobRowProps = $props();
 
-  const isViewed = $derived(dimViewed && hasViewed(job.public_slug));
+  const isViewed = $derived(dimViewed && viewedJobs.has(job.public_slug));
   // Whether the reader has applied to this employer before, through any of its postings.
   // Only the catalogue's full posting carries `company_slug`; the tracking listing's card
   // does not, and every row there is the reader's own tracked job anyway.
@@ -175,9 +175,9 @@
   // Whether the signed-in user has saved this job, read from the shared saved set
   // (loaded once and shared across cards). The bookmark reflects this and updates the
   // set on toggle, so every card for the same job stays in sync.
-  const saved = $derived(isSaved(job.public_slug));
+  const saved = $derived(savedJobs.has(job.public_slug));
   $effect(() => {
-    if (isAuthenticated()) void ensureSavedLoaded();
+    if (isAuthenticated()) void savedJobs.ensureLoaded();
   });
   let showApplyGate = $state(false);
 

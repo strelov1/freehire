@@ -159,10 +159,10 @@
 <div class="landing">
   <!-- Hero. Left: the pitch. Right: a live-feeling feed of normalized postings
        that *is* the product. The dotted background fades out via a radial mask. -->
-  <section class="grid-bg relative -mx-4 px-4 pb-16 pt-14 sm:pt-20">
+  <section class="dot-grid relative -mx-4 px-4 pb-16 pt-14 sm:pt-20">
     <div class="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
       <div>
-        <SectionLabel text="Open-source · free &amp; transparent" class="reveal" style="--d:0ms" />
+        <SectionLabel text="Open-source · free &amp; transparent" />
 
         <h1
           class="reveal mt-6 max-w-2xl text-balance text-5xl font-semibold leading-[0.95] tracking-tighter sm:text-7xl"
@@ -397,21 +397,6 @@
 {/snippet}
 
 <style>
-  /* Dotted background, faded toward the edges with a radial mask so it frames
-     the hero without competing with the copy. --muted-foreground at low opacity
-     keeps the dots visible in both light and dark. */
-  .grid-bg::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image: radial-gradient(var(--muted-foreground) 1px, transparent 1.2px);
-    background-size: 22px 22px;
-    opacity: 0.16;
-    -webkit-mask-image: radial-gradient(ellipse 90% 75% at 25% 0%, #000 18%, transparent 80%);
-    mask-image: radial-gradient(ellipse 90% 75% at 25% 0%, #000 18%, transparent 80%);
-  }
-
   /* Vertical job feed: a doubled list scrolling up forever. The loop is seamless
      because each card carries its own bottom margin, so 2N cards split exactly in
      half at translateY(-50%). Top/bottom are faded with a mask (not overlays, so
@@ -460,31 +445,10 @@
     }
   }
 
-  /* One orchestrated page-load: each .reveal rises in, staggered by its --d. */
-  .reveal {
-    opacity: 0;
-    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-    animation-delay: var(--d, 0ms);
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .reveal,
     .feed-track,
     .marquee-track {
       animation: none;
-    }
-    .reveal {
-      opacity: 1;
     }
   }
 </style>

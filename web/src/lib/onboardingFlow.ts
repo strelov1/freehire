@@ -293,7 +293,8 @@ export interface ProfileDraft {
  *  shape `filtersFromProfile` flattens to exactly `countries=<code>`, which is the flow's
  *  search: a base alone would be withheld (it is folded in only for physical work modes),
  *  and naming the physical modes would turn on the remote-anywhere modifier. The base is
- *  recorded too, because that is where the candidate is. */
+ *  recorded too, because that is where the candidate is. Anywhere records the base alone,
+ *  which bounds nothing. */
 function locationFor(where: WhereId, country: string, region: string): LocationPreferences | null {
   const none = { remote: {}, base: {}, relocation: { open: false } };
   if (where === 'remote' && country) {
@@ -313,6 +314,7 @@ function locationFor(where: WhereId, country: string, region: string): LocationP
   if (where === 'country' && country) {
     return { ...none, remote: { countries: [country] }, base: { country } };
   }
+  if (where === 'anywhere' && country) return { ...none, base: { country } };
   return null;
 }
 

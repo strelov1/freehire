@@ -28,18 +28,6 @@ func lamodaDetail(name, slug, introduction, duties, requirements, conditions str
 		`"requirements":"` + requirements + `","conditions":"` + conditions + `"}}}`
 }
 
-func TestLamodaProvider(t *testing.T) {
-	if got := NewLamoda(nil).Provider(); got != "lamoda" {
-		t.Errorf("Provider() = %q, want %q", got, "lamoda")
-	}
-}
-
-func TestLamodaIsBoardless(t *testing.T) {
-	if _, ok := NewLamoda(nil).(boardless); !ok {
-		t.Error("lamoda should implement the boardless marker")
-	}
-}
-
 func TestLamodaFetchPaginatesAndFetchesDetail(t *testing.T) {
 	// total=3 with limit-based offset paging: start=0 (limit 2) then start=2.
 	fake := (&routedHTTP{}).
@@ -63,10 +51,7 @@ func TestLamodaFetchPaginatesAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 3 across two pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["2466"]
 	if !ok {

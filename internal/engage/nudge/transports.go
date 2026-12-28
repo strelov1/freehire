@@ -22,7 +22,7 @@ import (
 type TelegramNotifier = batchnotify.Telegram[Message]
 
 // NewTelegramNotifier builds a TelegramNotifier sending through client, with links
-// rooted at origin (the frontend origin). A 403 is translated to ErrRecipientGone
+// rooted at origin (the frontend origin). A 403 is translated to notify.ErrRecipientGone
 // (telegramnotify.SendToChat) so the runner unlinks the chat instead of retrying a
 // send that cannot land.
 func NewTelegramNotifier(client *telegramnotify.Client, origin string) *TelegramNotifier {
@@ -366,133 +366,100 @@ func stoppedAttempt(kind Kind) bool {
 	return kind == KindAutoApplyBlocked || kind == KindAutoApplyFailed
 }
 
-// nudgeBody is what the body templates render from. Job carries the source data,
+// nudgeBody is what the body template renders from. Job carries the source data,
 // escaped in context by html/template. Job.URL is the job's own page, while URL is
-// where the call to action leads, usually the tracking board.
+// where the call to action leads, usually the tracking board. An empty Lead leaves
+// the sentence out.
 type nudgeBody struct {
-	Job        mailtpl.Job
-	DaysSilent int
-	URL        string
-	CTA        string
+	Job  mailtpl.Job
+	Lead string
+	URL  string
+	CTA  string
 }
 
-// bodies holds one block per nudge kind, selected by name in render; the heading
-// and chrome belong to the shell.
-var bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`
-{{define "followup"}}{{template "job-row" .Job}}
+// bodies is the one body every single nudge shares; the kinds differ in the lead
+// sentence, and the heading and chrome belong to the shell.
+var bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`{{template "job-row" .Job}}
 <div style="height:18px;"></div>
-{{template "p" (printf "Nothing has moved here in %d days." .DaysSilent)}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "interview"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "Your interview is coming up. A rehearsal beats a re-read."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "closed"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "This listing was closed. It is off the board, so it is one less thing to wait on."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "plain"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "auto_apply_submitted"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "Auto-apply submitted this application for you."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "auto_apply_blocked"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "Auto-apply couldn't finish this application — a required question needs your own answer. Answer it in the chat and auto-apply picks the application back up."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "auto_apply_failed"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "Auto-apply couldn't submit this application, and won't try again."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "auto_apply_review_ready"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "Auto-apply tailored your CV for this job. Nothing is sent until you approve it."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-
-{{define "apply_pending"}}{{template "job-row" .Job}}
-<div style="height:18px;"></div>
-{{template "p" "You started an application for this job, and it's still open. Already applied? Mark it on your tracking board so we stop asking."}}
-{{template "button" (mailLink .URL .CTA)}}{{end}}
-`))
+{{if .Lead}}{{template "p" .Lead}}
+{{end}}{{template "button" (mailLink .URL .CTA)}}`))
 
 func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
 	trackingURL := n.origin + "/my/tracking?utm_source=email&utm_medium=email"
 	jobURL := n.origin + "/jobs/" + m.Slug + "?utm_source=email&utm_medium=email"
 	applicationURL := n.origin + "/my/tracking/" + m.Slug + "?utm_source=email&utm_medium=email"
 
-	// block names the body template; head and pre are the heading and inbox preview.
-	var block, head, pre string
+	// head and pre are the heading and inbox preview.
+	var head, pre string
 	// The tracking board is the default destination; job-closed overrides it.
 	data := nudgeBody{
-		Job:        mailtpl.NewJob(m.JobTitle, m.Company, "", jobURL),
-		DaysSilent: m.DaysSilent,
-		URL:        trackingURL,
-		CTA:        "Open your tracking board",
+		Job: mailtpl.NewJob(m.JobTitle, m.Company, "", jobURL),
+		URL: trackingURL,
+		CTA: "Open your tracking board",
 	}
 
 	switch m.Kind {
 	case KindFollowUp:
-		block, head, pre = "followup", "Worth a follow-up?", "Nothing has moved on this application"
+		head, pre = "Worth a follow-up?", "Nothing has moved on this application"
+		data.Lead = fmt.Sprintf("Nothing has moved here in %d days.", m.DaysSilent)
 		subject = fmt.Sprintf("Time to follow up: %s at %s", m.JobTitle, m.Company)
 		textBody = fmt.Sprintf("It's been %d days since anything moved on %s at %s.\n\nOpen your tracking board: %s\n",
 			m.DaysSilent, m.JobTitle, m.Company, trackingURL)
 	case KindInterviewPrep:
-		block, head, pre = "interview", "Ready to rehearse?", "Your interview is coming up"
+		head, pre = "Ready to rehearse?", "Your interview is coming up"
+		data.Lead = "Your interview is coming up. A rehearsal beats a re-read."
 		subject = fmt.Sprintf("Prepare for your interview: %s at %s", m.JobTitle, m.Company)
 		textBody = fmt.Sprintf("You're interviewing for %s at %s.\n\nOpen your tracking board: %s\n",
 			m.JobTitle, m.Company, trackingURL)
 	case KindJobClosed:
-		block, head, pre = "closed", "This job was closed", "A job you were tracking has closed"
+		head, pre = "This job was closed", "A job you were tracking has closed"
+		data.Lead = "This listing was closed. It is off the board, so it is one less thing to wait on."
 		subject = fmt.Sprintf("Closed: %s at %s", m.JobTitle, m.Company)
 		data.URL, data.CTA = jobURL, "Open the job"
 		textBody = fmt.Sprintf("%s at %s was closed.\n\nOpen the job: %s\n", m.JobTitle, m.Company, jobURL)
 	case KindAutoApplySubmitted:
-		block, head, pre = "auto_apply_submitted", "Application submitted", "Auto-apply submitted your application"
+		head, pre = "Application submitted", "Auto-apply submitted your application"
+		data.Lead = "Auto-apply submitted this application for you."
 		subject = fmt.Sprintf("Submitted: %s at %s", m.JobTitle, m.Company)
 		data.URL, data.CTA = applicationURL, "Open your application"
 		textBody = fmt.Sprintf("Auto-apply submitted your application to %s at %s.\n\nOpen your application: %s\n",
 			m.JobTitle, m.Company, data.URL)
 	case KindAutoApplyBlocked:
-		block, head, pre = "auto_apply_blocked", "Needs your attention", "Auto-apply couldn't finish this application"
+		head, pre = "Needs your attention", "Auto-apply couldn't finish this application"
+		data.Lead = "Auto-apply couldn't finish this application — a required question needs your own answer. Answer it in the chat and auto-apply picks the application back up."
 		subject = fmt.Sprintf("Needs your attention: %s at %s", m.JobTitle, m.Company)
 		data.URL, data.CTA = applicationURL+"&tab=auto_apply", "Answer it in the chat"
 		textBody = fmt.Sprintf("Auto-apply couldn't finish %s at %s — a required question needs your own answer.\n\nAnswer it in the chat: %s\n",
 			m.JobTitle, m.Company, data.URL)
 	case KindAutoApplyFailed:
-		block, head, pre = "auto_apply_failed", "Auto-apply couldn't submit this application", "Auto-apply couldn't submit this application"
+		head, pre = "Auto-apply couldn't submit this application", "Auto-apply couldn't submit this application"
+		data.Lead = "Auto-apply couldn't submit this application, and won't try again."
 		subject = fmt.Sprintf("Couldn't submit: %s at %s", m.JobTitle, m.Company)
 		data.URL, data.CTA = applicationURL+"&tab=auto_apply", "Open the chat"
 		textBody = fmt.Sprintf("Auto-apply couldn't submit %s at %s, and won't try again.\n\nOpen the chat: %s\n",
 			m.JobTitle, m.Company, data.URL)
 	case KindAutoApplyReviewReady:
-		block, head, pre = "auto_apply_review_ready", "Ready to send", "Your application is waiting for your OK"
+		head, pre = "Ready to send", "Your application is waiting for your OK"
+		data.Lead = "Auto-apply tailored your CV for this job. Nothing is sent until you approve it."
 		subject = fmt.Sprintf("Ready to send: %s at %s", m.JobTitle, m.Company)
 		data.URL, data.CTA = applicationURL, "Review and send"
 		textBody = fmt.Sprintf("Auto-apply tailored your CV for %s at %s. Nothing is sent until you approve it.\n\nReview and send: %s\n",
 			m.JobTitle, m.Company, data.URL)
 	case KindApplyPending:
-		block, head, pre = "apply_pending", "Your application is waiting to be sent", "This job is still open"
+		head, pre = "Your application is waiting to be sent", "This job is still open"
+		data.Lead = "You started an application for this job, and it's still open. Already applied? Mark it on your tracking board so we stop asking."
 		subject = fmt.Sprintf("You haven't applied yet: %s at %s", m.JobTitle, m.Company)
 		data.URL, data.CTA = jobURL, "Apply now"
 		textBody = fmt.Sprintf("You started an application for %s at %s, and it's still open.\n\nApply now: %s\n\nAlready applied? Mark it on your tracking board: %s\n",
 			m.JobTitle, m.Company, jobURL, trackingURL)
 	default:
-		block, head, pre = "plain", fmt.Sprintf("%s at %s", m.JobTitle, m.Company), "An update on a job you are tracking"
+		head, pre = fmt.Sprintf("%s at %s", m.JobTitle, m.Company), "An update on a job you are tracking"
 		subject = fmt.Sprintf("%s at %s", m.JobTitle, m.Company)
 		textBody = fmt.Sprintf("Open your tracking board: %s\n", trackingURL)
 	}
 
 	var content bytes.Buffer
-	if err := bodies.ExecuteTemplate(&content, block, data); err != nil {
+	if err := bodies.Execute(&content, data); err != nil {
 		return "", "", "", fmt.Errorf("nudge: render %s nudge for job %s: %w", m.Kind, m.Slug, err)
 	}
 

@@ -38,20 +38,12 @@ func sweepOnce(t *testing.T, q *db.Queries, maxRows int32) db.SweepUnlistedJobMa
 	return res
 }
 
-// execSweepSQL runs one statement in its own transaction. Each listing change has to commit
-// on its own: job_changes drops an entry that the same transaction reverses.
-func execSweepSQL(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
-	t.Helper()
-	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-}
-
 // backdateLatestChange moves the job's newest job_changes entry to ago in the past, so a
-// test can stand a change on either side of the grace period.
+// test can stand a change on either side of the grace period. Each listing change has to commit
+// on its own: job_changes drops an entry that the same transaction reverses.
 func backdateLatestChange(t *testing.T, pool *pgxpool.Pool, jobID int64, ago time.Duration) {
 	t.Helper()
-	execSweepSQL(t, pool, `UPDATE job_changes SET at = now() - make_interval(secs => $2)
+	testdb.Exec(t, pool, `UPDATE job_changes SET at = now() - make_interval(secs => $2)
 		WHERE id = (SELECT max(id) FROM job_changes WHERE job_id = $1)`, jobID, ago.Seconds())
 }
 
@@ -66,7 +58,7 @@ func insertOldSweepJob(t *testing.T, pool *pgxpool.Pool, name string) int64 {
 // closeSweepJob closes a job and dates the closing ago in the past.
 func closeSweepJob(t *testing.T, pool *pgxpool.Pool, jobID int64, ago time.Duration) {
 	t.Helper()
-	execSweepSQL(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'unseen' WHERE id = $1`, jobID)
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = now(), closed_reason = 'unseen' WHERE id = $1`, jobID)
 	backdateLatestChange(t, pool, jobID, ago)
 }
 
@@ -83,7 +75,7 @@ func insertSweepMatch(t *testing.T, pool *pgxpool.Pool, subscriptionID, jobID in
 		t.Fatalf("unknown match state %q", state)
 	}
 	insertNotifyPendingMatch(t, pool, subscriptionID, jobID)
-	execSweepSQL(t, pool, `UPDATE subscription_matches SET `+set+` WHERE subscription_id = $1 AND job_id = $2`,
+	testdb.Exec(t, pool, `UPDATE subscription_matches SET `+set+` WHERE subscription_id = $1 AND job_id = $2`,
 		subscriptionID, jobID)
 }
 
@@ -127,11 +119,11 @@ func TestSweepDeletesOnlyRowsOfPostingsGonePastTheGrace(t *testing.T) {
 	}
 	// In time order, so job_changes ids follow the dates as they do on prod.
 	closeSweepJob(t, pool, jobs["closed"], 10*24*time.Hour)
-	execSweepSQL(t, pool, `UPDATE jobs SET duplicate_of_role = $2 WHERE id = $1`, jobs["duplicate"], jobs["owner"])
+	testdb.Exec(t, pool, `UPDATE jobs SET duplicate_of_role = $2 WHERE id = $1`, jobs["duplicate"], jobs["owner"])
 	backdateLatestChange(t, pool, jobs["duplicate"], 10*24*time.Hour)
 	closeSweepJob(t, pool, jobs["reopened"], 10*24*time.Hour)
 	closeSweepJob(t, pool, jobs["leased"], 10*24*time.Hour)
-	execSweepSQL(t, pool, `UPDATE jobs SET closed_at = NULL, closed_reason = '' WHERE id = $1`, jobs["reopened"])
+	testdb.Exec(t, pool, `UPDATE jobs SET closed_at = NULL, closed_reason = '' WHERE id = $1`, jobs["reopened"])
 	backdateLatestChange(t, pool, jobs["reopened"], 9*24*time.Hour)
 	closeSweepJob(t, pool, jobs["recent"], 2*24*time.Hour)
 
@@ -157,7 +149,7 @@ func TestSweepDeletesOnlyRowsOfPostingsGonePastTheGrace(t *testing.T) {
 	}
 
 	// The send finishes: the row is history now.
-	execSweepSQL(t, pool, `UPDATE subscription_matches SET notified_at = now() WHERE subscription_id = $1 AND job_id = $2`,
+	testdb.Exec(t, pool, `UPDATE subscription_matches SET notified_at = now() WHERE subscription_id = $1 AND job_id = $2`,
 		subB, jobs["leased"])
 	second := sweepOnce(t, q, 1000)
 	if want := latestChangeID(t, pool, jobs["reopened"]); second.Deleted != 1 || second.Held || second.AfterID != want {
@@ -275,7 +267,7 @@ func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 	user := insertNotifyIntegrationUser(t, pool, "stats@example.test")
-	execSweepSQL(t, pool, `UPDATE notification_settings SET digest_frequency = 'instant' WHERE user_id = $1`, user)
+	testdb.Exec(t, pool, `UPDATE notification_settings SET digest_frequency = 'instant' WHERE user_id = $1`, user)
 	instant := insertNotifyPushSubscription(t, pool, user, insertNotifySavedSearch(t, pool, user, "instant", "q=go"))
 	insertNotifyPushToken(t, pool, user, "ExponentPushToken[stats]")
 	search := insertNotifySavedSearch(t, pool, user, "older", "q=rust")
@@ -300,7 +292,7 @@ func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 
 	earlier := insertOldSweepJob(t, pool, "stats-earlier")
 	insertSweepMatch(t, pool, older, earlier, "notified")
-	execSweepSQL(t, pool, `UPDATE subscription_matches SET notified_at = now() - interval '15 days'
+	testdb.Exec(t, pool, `UPDATE subscription_matches SET notified_at = now() - interval '15 days'
 		WHERE subscription_id = $1 AND job_id = $2`, older, earlier)
 	closeSweepJob(t, pool, earlier, 10*24*time.Hour)
 	if res := sweepOnce(t, q, 1000); res.Deleted != 1 {
@@ -346,7 +338,7 @@ func TestSweepRemovesTheKeptTimeOfADeletedSubscription(t *testing.T) {
 	if st, err := SweepUnlistedMatches(ctx, q, cfg); err != nil || st.Deleted != 2 || st.Orphans != 0 {
 		t.Fatalf("first run = %+v, %v; want both rows deleted and nothing orphaned", st, err)
 	}
-	execSweepSQL(t, pool, `DELETE FROM subscriptions WHERE id = $1`, gone)
+	testdb.Exec(t, pool, `DELETE FROM subscriptions WHERE id = $1`, gone)
 	if st, err := SweepUnlistedMatches(ctx, q, cfg); err != nil || st.Orphans != 1 {
 		t.Fatalf("second run = %+v, %v; want the deleted subscription's kept time removed", st, err)
 	}
@@ -376,7 +368,7 @@ func TestDeleteOrphanSweptDeliveriesStopsAtItsLimit(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 	// Ids no subscription has: the sequence's far end is never reached by a test database.
-	execSweepSQL(t, pool, `INSERT INTO subscription_swept_deliveries (subscription_id, last_notified_at)
+	testdb.Exec(t, pool, `INSERT INTO subscription_swept_deliveries (subscription_id, last_notified_at)
 		SELECT -g, now() FROM generate_series(1, 3) g`)
 	for _, want := range []int64{2, 1, 0} {
 		got, err := q.DeleteOrphanSweptDeliveries(ctx, 2)

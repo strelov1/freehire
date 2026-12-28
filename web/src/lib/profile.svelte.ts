@@ -1,25 +1,45 @@
-// The signed-in user's single profile — one specialization + skills set. Read once from
-// GET /api/v1/me/profile (null when the user has none yet); save (PUT) and clear (DELETE)
-// call the API and keep the local copy in sync so the view updates without a reload.
+// The signed-in user's single profile — one specialization + skills set. Read from
+// GET /api/v1/me/profile (null when the user has none yet); every save keeps the local copy
+// in sync so the view updates without a reload.
+//
+// PUT /me/profile replaces the whole row, and this tab is not its only writer: another tab,
+// a CV upload and the assistant write it too. So no save is built from the copy held here.
+// Each one reads the row first and changes only what the user changed.
 //
 // SSR-safe and auth-agnostic (see UserResource): the load is a browser-only no-op and
 // the profile stays null for signed-out users. Mutations surface API errors to the
 // caller (a bad specialization or an over-cap set is a 400) so the UI can show them.
 
 import { api } from '#lib/api.js';
-import {
-  withSkill,
-  withSkills,
-  withoutSkill,
-  withAvoidedSkill,
-  withoutAvoidedSkill,
-  type ProfileSkillSets,
-} from '#lib/profileSkills.js';
+import { withSkill, withSkills, withoutSkill, withAvoidedSkill, withoutAvoidedSkill } from '#lib/profileSkills.js';
 import { withExcluded, withoutExcluded } from '#lib/profileExclusions.js';
 import { capSpecializations } from '#lib/profileLimits.js';
 import { serialQueue } from '#lib/serialQueue.js';
 import { UserResource } from '#lib/userResource.svelte.js';
+import { withValue } from '#lib/values.js';
 import type { LocationPreferences, ResumeProfile, UserProfile } from '#lib/types.js';
+
+/** What PUT /me/profile writes. The companies to avoid and the titles have their own endpoints. */
+type ProfileFields = Pick<
+  UserProfile,
+  | 'specializations'
+  | 'skills'
+  | 'seniorities'
+  | 'excluded_skills'
+  | 'excluded_sources'
+  | 'location_preferences'
+  | 'job_languages'
+>;
+
+const EMPTY: ProfileFields = {
+  specializations: [],
+  skills: [],
+  seniorities: [],
+  excluded_skills: [],
+  excluded_sources: [],
+  location_preferences: null,
+  job_languages: [],
+};
 
 class ProfileStore extends UserResource<UserProfile | null> {
   // Reassigned (never mutated in place) on every change, so $state.raw is enough and
@@ -27,32 +47,45 @@ class ProfileStore extends UserResource<UserProfile | null> {
   // reactive too, so the filter modal can wait for the load to settle before showing
   // its "Apply my profile" action.
   #profile = $state.raw<UserProfile | null>(null);
-  #reads = $state(0);
 
-  // Single-skill edits go one at a time: the endpoint replaces the whole row, so two
-  // claims made a moment apart would otherwise both be assembled from the same
-  // pre-claim skill list and the second would drop the first.
+  // Writes go one at a time: two made a moment apart would otherwise read the same row, and
+  // the second would drop what the first added.
   #queue = serialQueue();
-  #needsRefresh = false;
 
-  #edit<T>(write: () => Promise<T>): Promise<T> {
+  /** Run one write after those queued before it. A write belongs to the account that made it:
+   *  one still waiting when the session ends must not go out on the next account's cookie, so
+   *  it checks `gen` before it sends anything. */
+  #write<T>(job: (gen: number) => Promise<T>): Promise<T> {
     const gen = this.generation;
     return this.#queue(async () => {
-      if (gen !== this.generation) throw new Error('The session changed.');
-      if (this.#needsRefresh && !(await this.reload())) throw new Error('The profile could not be refreshed.');
-      return write();
+      this.#check(gen);
+      return job(gen);
+    });
+  }
+
+  #check(gen: number) {
+    if (gen !== this.generation) throw new Error('The session changed.');
+  }
+
+  /** The profile as the server holds it now, for a write to build on. */
+  async #fresh(gen: number): Promise<UserProfile | null> {
+    const row = await this.load();
+    this.#check(gen);
+    return row;
+  }
+
+  /** Change some fields of the profile, given the row as it is now. Rejects when there is no
+   *  profile or the write is refused, leaving the copy held as it was. */
+  #edit(change: (current: UserProfile) => Partial<ProfileFields>): Promise<UserProfile> {
+    return this.#write(async (gen) => {
+      const current = await this.#fresh(gen);
+      if (!current) throw new Error('No profile to edit.');
+      return this.#put(gen, { ...current, ...change(current) });
     });
   }
 
   get profile(): UserProfile | null {
     return this.#profile;
-  }
-
-  /** Counts the profile reads from the server (the first load and every refresh), but not
-   *  this tab's own writes. A form that seeds its edit state once keys on this to reseed
-   *  when the profile changed elsewhere, without remounting under its own autosave. */
-  get reads(): number {
-    return this.#reads;
   }
 
   protected load(): Promise<UserProfile | null> {
@@ -61,76 +94,70 @@ class ProfileStore extends UserResource<UserProfile | null> {
 
   protected apply(row: UserProfile | null) {
     this.#profile = row;
-    this.#needsRefresh = false;
-    this.#reads++;
   }
 
   protected clearState() {
     this.#profile = null;
-    this.#needsRefresh = false;
   }
 
-  /** Create-or-replace the profile. `seniorities` are the desired experience levels (may be
-   *  empty). `excludedSkills`/`excludedSources` are what to avoid (each may be empty); the
-   *  companies to avoid are never sent here, see avoidCompany. `location` is the optional location-preferences block (null clears it).
-   *  Empty role and skill lists are allowed while filling in the profile. Throws
-   *  on a bad specialization, an unknown seniority, an over-cap
-   *  excluded set, or an out-of-vocabulary location value (the caller shows the error). */
-  async save(
+  /** Save the answers onboarding asks for, creating the profile when there is none. What it
+   *  does not ask for (the skills and sources to avoid, the languages) stays as saved.
+   *  Throws on a bad specialization, an unknown seniority or an out-of-vocabulary location
+   *  value (the caller shows the error). */
+  save(
     specializations: string[],
     skills: string[],
     seniorities: string[],
-    excludedSkills: string[],
-    excludedSources: string[],
     location: LocationPreferences | null,
-    jobLanguages: string[] = this.#profile?.job_languages ?? [],
   ): Promise<UserProfile> {
-    return this.#edit(() =>
-      this.#save(specializations, skills, seniorities, excludedSkills, excludedSources, location, jobLanguages),
+    return this.#write(async (gen) =>
+      this.#put(gen, {
+        ...EMPTY,
+        ...(await this.#fresh(gen)),
+        specializations,
+        skills,
+        seniorities,
+        location_preferences: location,
+      }),
     );
   }
 
+  /** The profile, created empty when the server has none. */
   createIfMissing(): Promise<UserProfile> {
-    return this.#edit(async () => this.#profile ?? this.#save([], [], [], [], [], null, []));
+    return this.#write(async (gen) => {
+      const current = await this.#fresh(gen);
+      if (!current) return this.#put(gen, EMPTY);
+      this.#keep(gen, current);
+      return current;
+    });
   }
 
-  async #save(
-    specializations: string[],
-    skills: string[],
-    seniorities: string[],
-    excludedSkills: string[],
-    excludedSources: string[],
-    location: LocationPreferences | null,
-    jobLanguages: string[],
-  ): Promise<UserProfile> {
-    const gen = this.generation;
+  async #put(gen: number, next: ProfileFields): Promise<UserProfile> {
     const row = await api.saveProfile(
-      specializations,
-      skills,
-      seniorities,
-      excludedSkills,
-      excludedSources,
-      location,
-      jobLanguages,
+      next.specializations,
+      next.skills,
+      next.seniorities,
+      next.excluded_skills,
+      next.excluded_sources,
+      next.location_preferences,
+      next.job_languages ?? [],
     );
-    this.#applyWrite(gen, row);
+    this.#keep(gen, row);
     return row;
   }
 
-  /** Keep a write's answer unless the session ended while it was in flight: a reset() must
+  /** Hold a write's answer unless the session ended while it was in flight: a reset() must
    *  not be undone by the previous user's reply landing afterwards. */
-  #applyWrite(gen: number, row: UserProfile | null) {
+  #keep(gen: number, row: UserProfile | null) {
     if (gen !== this.generation) return;
     this.#profile = row;
     this.markLoaded();
   }
 
   /** Add one skill to the profile — what the job-match block writes when the viewer says
-   *  they have a skill it listed as missing. Also stops excluding that skill. Rejects when
-   *  there is no profile to add to (the block only offers this to a profiled viewer) or
-   *  when the write is refused, leaving the stored copy untouched either way. */
+   *  they have a skill it listed as missing. Also stops excluding that skill. */
   addSkill(skill: string): Promise<UserProfile> {
-    return this.#edit(() => this.#writeSkills((sets) => withSkill(sets, skill)));
+    return this.#edit((sets) => withSkill(sets, skill));
   }
 
   /** Merge a CV's skills and roles into the latest profile inside the write queue.
@@ -144,19 +171,17 @@ class ProfileStore extends UserResource<UserProfile | null> {
     addedSpecializations: number;
     droppedSpecializations: number;
   }> {
-    return this.#edit(async () => {
-      const current = this.#profile;
+    return this.#write(async (gen) => {
+      const current = await this.#fresh(gen);
       if (!current) throw new Error('No profile to edit.');
       const sets = withSkills(current, newSkills);
       const { kept, dropped } = capSpecializations(current.specializations, newSpecializations);
       const addedSkills = sets.skills.length - current.skills.length;
       const addedSpecializations = kept.length - current.specializations.length;
       if (addedSkills > 0 || addedSpecializations > 0) {
-        await this.#saveFrom(current, {
-          specializations: kept,
-          skills: sets.skills,
-          excluded_skills: sets.excluded_skills,
-        });
+        await this.#put(gen, { ...current, ...sets, specializations: kept });
+      } else {
+        this.#keep(gen, current);
       }
       return { addedSkills, addedSpecializations, droppedSpecializations: dropped };
     });
@@ -165,29 +190,29 @@ class ProfileStore extends UserResource<UserProfile | null> {
   /** Take one skill back out — undoing a claim. Subtracts only that skill, so a claim made
    *  after it survives. */
   removeSkill(skill: string): Promise<UserProfile> {
-    return this.#edit(() => this.#writeSkills((sets) => withoutSkill(sets, skill)));
+    return this.#edit((sets) => withoutSkill(sets, skill));
   }
 
   /** Record a skill as one to avoid — the match block's other answer to a missing skill. Also
    *  drops it from the held skills, so the profile never claims and avoids the same token. */
   avoidSkill(skill: string): Promise<UserProfile> {
-    return this.#edit(() => this.#writeSkills((sets) => withAvoidedSkill(sets, skill)));
+    return this.#edit((sets) => withAvoidedSkill(sets, skill));
   }
 
   /** Stop avoiding a skill. Lifts the exclusion only — it does not claim the skill. */
   unavoidSkill(skill: string): Promise<UserProfile> {
-    return this.#edit(() => this.#writeSkills((sets) => withoutAvoidedSkill(sets, skill)));
+    return this.#edit((sets) => withoutAvoidedSkill(sets, skill));
   }
 
   /** Record a source (a `jobs.source` value) as one to avoid. Unlike skills, there is no
    *  "wanted sources" list to reconcile against — this only ever adds to the one list. */
   avoidSource(source: string): Promise<UserProfile> {
-    return this.#edit(() => this.#writeExcludedSources((sources) => withExcluded(sources, source)));
+    return this.#edit((p) => ({ excluded_sources: withExcluded(p.excluded_sources, source) }));
   }
 
   /** Stop avoiding a source. */
   unavoidSource(source: string): Promise<UserProfile> {
-    return this.#edit(() => this.#writeExcludedSources((sources) => withoutExcluded(sources, source)));
+    return this.#edit((p) => ({ excluded_sources: withoutExcluded(p.excluded_sources, source) }));
   }
 
   /** Hide a company (by slug) from the matches. Goes through its own endpoint, not the
@@ -202,20 +227,21 @@ class ProfileStore extends UserResource<UserProfile | null> {
     return this.#writeApart(() => api.restoreCompany(company));
   }
 
-  /** Replace the exact job titles the Roles card follows. Like the companies, its own
-   *  endpoint, and it works with no profile yet. Keeps the profile alert in step. */
-  updateTitles(titles: string[]): Promise<UserProfile> {
-    return this.#writeApart(() => api.putProfileTitles(titles));
+  /** Follow or stop following one exact job title. Like the companies, its own endpoint, and
+   *  it works with no profile yet. Keeps the profile alert in step. */
+  setTitle(title: string, on: boolean): Promise<UserProfile> {
+    return this.#writeApart(async (gen) => {
+      const current = await this.#fresh(gen);
+      return api.putProfileTitles(withValue(current?.titles ?? [], title, on));
+    });
   }
 
   /** A write through a list's own endpoint (the companies, the titles), applied and then
    *  followed by the profile alert. */
-  #writeApart<T extends UserProfile | null>(write: () => Promise<T>): Promise<T> {
-    const gen = this.generation;
-    return this.#queue(async () => {
-      if (gen !== this.generation) throw new Error('The session changed.');
-      const row = await write();
-      this.#applyWrite(gen, row);
+  #writeApart<T extends UserProfile | null>(write: (gen: number) => Promise<T>): Promise<T> {
+    return this.#write(async (gen) => {
+      const row = await write(gen);
+      this.#keep(gen, row);
       if (gen === this.generation) {
         // The alert reads the updated store. A sync failure must not undo a saved preference.
         try {
@@ -229,101 +255,32 @@ class ProfileStore extends UserResource<UserProfile | null> {
     });
   }
 
-  /** Re-save the profile with an edited specializations list — what the Roles card
-   *  writes when you add or remove one. Rejects when there is no profile. */
-  updateSpecializations(specializations: string[]): Promise<UserProfile> {
-    return this.#edit(() => {
-      const current = this.#profile;
-      if (!current) return Promise.reject(new Error('No profile to edit.'));
-      return this.#saveFrom(current, { specializations });
-    });
+  /** Add or drop one specialization — what the Roles card writes. */
+  setSpecialization(value: string, on: boolean): Promise<UserProfile> {
+    return this.#edit((p) => ({ specializations: withValue(p.specializations, value, on) }));
   }
 
-  /** Re-save the profile with an edited seniority list — what the Roles card's Level row
-   *  writes when you add or remove one. Rejects when there is no profile. */
-  updateSeniorities(seniorities: string[]): Promise<UserProfile> {
-    return this.#edit(() => {
-      const current = this.#profile;
-      if (!current) return Promise.reject(new Error('No profile to edit.'));
-      return this.#saveFrom(current, { seniorities });
-    });
+  /** Add or drop one desired level — what the Roles card's Level row writes. */
+  setSeniority(value: string, on: boolean): Promise<UserProfile> {
+    return this.#edit((p) => ({ seniorities: withValue(p.seniorities, value, on) }));
   }
 
-  /** Save preferred posting languages through the same queue as other profile edits. */
-  updateJobLanguages(jobLanguages: string[]): Promise<UserProfile> {
-    return this.#edit(() => {
-      const current = this.#profile;
-      if (!current) return Promise.reject(new Error('No profile to edit.'));
-      return this.#saveFrom(current, { job_languages: jobLanguages });
-    });
+  /** Add or drop one preferred posting language. */
+  setJobLanguage(code: string, on: boolean): Promise<UserProfile> {
+    return this.#edit((p) => ({ job_languages: withValue(p.job_languages ?? [], code, on) }));
   }
 
-  /** Re-save the profile with an edited location-preferences block — what the Location
-   *  view writes on every change. Rejects when there is no profile. */
-  updateLocation(location: LocationPreferences | null): Promise<UserProfile> {
-    return this.#edit(() => {
-      const current = this.#profile;
-      if (!current) return Promise.reject(new Error('No profile to edit.'));
-      return this.#saveFrom(current, { location_preferences: location });
-    });
+  /** Save what `edit` makes of the location preferences — what the Location view writes on
+   *  every change. */
+  updateLocation(edit: (stored: LocationPreferences | null) => LocationPreferences | null): Promise<UserProfile> {
+    return this.#edit((p) => ({ location_preferences: edit(p.location_preferences) }));
   }
 
-  /** Re-save the profile with edited skill sets. Reads `#profile` at call time — inside the
-   *  queue — so it sees whatever the preceding write applied rather than a copy that
-   *  predates it. */
-  #writeSkills(edit: (sets: ProfileSkillSets) => ProfileSkillSets): Promise<UserProfile> {
-    const current = this.#profile;
-    if (!current) return Promise.reject(new Error('No profile to edit.'));
-    const next = edit(current);
-    return this.#saveFrom(current, { skills: next.skills, excluded_skills: next.excluded_skills });
-  }
-
-  /** Re-save the profile with an edited excluded_sources list. Mirrors `#writeSkills`. */
-  #writeExcludedSources(edit: (sources: string[]) => string[]): Promise<UserProfile> {
-    const current = this.#profile;
-    if (!current) return Promise.reject(new Error('No profile to edit.'));
-    return this.#saveFrom(current, { excluded_sources: edit(current.excluded_sources) });
-  }
-
-  /** Re-saves `current` with `overrides` applied field by field — the shared tail every
-   *  write method above ends with, so `save()`'s positional argument list has exactly one
-   *  place that maps it from a profile shape, not one per caller. */
-  #saveFrom(
-    current: UserProfile,
-    overrides: Partial<
-      Pick<
-        UserProfile,
-        | 'specializations'
-        | 'skills'
-        | 'seniorities'
-        | 'excluded_skills'
-        | 'excluded_sources'
-        | 'location_preferences'
-        | 'job_languages'
-      >
-    >,
-  ): Promise<UserProfile> {
-    const next = { ...current, ...overrides };
-    return this.#save(
-      next.specializations,
-      next.skills,
-      next.seniorities,
-      next.excluded_skills,
-      next.excluded_sources,
-      next.location_preferences,
-      next.job_languages ?? [],
-    );
-  }
+  /** See uploadCvIntoProfile. */
   uploadCv(input: File | string): Promise<ResumeProfile> {
-    const gen = this.generation;
-    return this.#queue(async () => {
-      if (gen !== this.generation) throw new Error('The session changed.');
+    return this.#write(async (gen) => {
       const cv = await api.extractResumeProfile(input);
-      if (cv.profile && gen === this.generation) {
-        // A failed read-back must leave later whole-profile writes waiting for a fresh copy.
-        this.#needsRefresh = true;
-        await this.refresh();
-      }
+      if (cv.profile && gen === this.generation) await this.refresh();
       return cv;
     });
   }
@@ -332,9 +289,8 @@ class ProfileStore extends UserResource<UserProfile | null> {
 export const profileStore = new ProfileStore();
 
 /** Upload a CV through POST /me/resume/extract, then read back the profile the server filled
- *  from it (a signed-in upload adds the CV's roles and skills, or creates the profile). Without
- *  the read-back the store keeps its pre-upload copy, and the next whole-row save from it (an
- *  edit, or the profile layout creating a "missing" profile) would undo the merge. */
+ *  from it (a signed-in upload adds the CV's roles and skills, or creates the profile), so the
+ *  page shows them. */
 export function uploadCvIntoProfile(input: File | string): Promise<ResumeProfile> {
   return profileStore.uploadCv(input);
 }

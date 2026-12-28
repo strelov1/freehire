@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
@@ -61,7 +62,7 @@ func TestReferralEndpoints(t *testing.T) {
 		// A nil blob store stands in for a deployment without object storage: withdrawing
 		// then has no proof object to erase, which is the same path these cases exercise.
 		referral: referral.New(referral.NewQueriesRepository(queries),
-			referral.NewChannelPinger(nil, "", nil, "", emailprefs.NewLinks("referral-test-secret-padded-to-32b", ""), nil), nil, referral.Config{}),
+			referral.NewChannelPinger(nil, "", nil, "", emailprefs.NewLinks("referral-test-secret-padded-to-32b", ""), nil), nil, ""),
 	}
 	contract := newContract(contractHandlers{referralHandlers: h})
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})

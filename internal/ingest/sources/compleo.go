@@ -20,18 +20,12 @@ import (
 // itself is (an IT consultancy, say), which is why boards are curated rather than harvested
 // wholesale.
 
-// compleoHTTP is the transport compleo needs: an XML sitemap plus HTML detail pages.
-type compleoHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type compleo struct {
-	http compleoHTTP
+	http sitemapBoardHTTP
 }
 
 // NewCompleo builds the Compleo adapter over the given HTTP client.
-func NewCompleo(c compleoHTTP) Source { return compleo{http: c} }
+func NewCompleo(c sitemapBoardHTTP) Source { return compleo{http: c} }
 
 func (compleo) Provider() string { return "compleo" }
 

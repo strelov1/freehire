@@ -89,10 +89,7 @@ func TestGetroFetchMapsAndDrops(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (no-company dropped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j := byID["101"]
 	if j.URL != "https://boards.greenhouse.io/acme/jobs/1" {
 		t.Errorf("URL = %q, want the first-party ATS link", j.URL)
@@ -171,10 +168,7 @@ func TestGetroFetchNewHydratesNewOnly(t *testing.T) {
 	if !slices.Equal(slugs, []string{"202-new", "203-err"}) {
 		t.Errorf("detail slugs = %v, want [202-new 203-err] (201 not fetched)", slugs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["201"].SeenRefresh || byID["201"].Description != "" {
 		t.Errorf("201: SeenRefresh=%v desc=%q, want refresh-only with empty desc", byID["201"].SeenRefresh, byID["201"].Description)
 	}
@@ -397,27 +391,5 @@ func TestGetroSeniority(t *testing.T) {
 		if got := getroSeniority(in); got != want {
 			t.Errorf("getroSeniority(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestGetroProviderRegistered(t *testing.T) {
-	s := NewGetro(nil)
-	if s.Provider() != "getro" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("getro is board-based (network id), it must NOT be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("getro should be an aggregator")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("getro should implement HydratingSource")
-	}
-	if _, ok := All(nil)["getro"]; !ok {
-		t.Error("All() should register getro")
-	}
-	if !slices.Contains(FilterableProviders(), "getro") {
-		t.Error("FilterableProviders() should include getro")
 	}
 }

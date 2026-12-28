@@ -137,13 +137,13 @@ func (s *Structured) Sanitize() {
 		s.TotalYears = maxYears
 	}
 
-	s.Experience = llm.Limit(mapEntries(s.Experience, sanitizeExperience), maxExperience)
-	s.Education = llm.Limit(mapEntries(s.Education, sanitizeEducation), maxEducation)
-	s.Languages = llm.Limit(llm.NonEmpty(mapStrings(s.Languages, maxShortRunes)), maxLanguages)
-	s.Links = llm.Limit(llm.NonEmpty(mapStrings(s.Links, maxShortRunes)), maxLinks)
-	s.Skills = llm.Limit(llm.NonEmpty(mapStrings(s.Skills, maxShortRunes)), maxSkills)
-	s.Certifications = llm.Limit(llm.NonEmpty(mapStrings(s.Certifications, maxShortRunes)), maxCertifications)
-	s.Projects = llm.Limit(mapEntries(s.Projects, sanitizeProject), maxProjects)
+	s.Experience = llm.Limit(llm.MapEntries(s.Experience, sanitizeExperience), maxExperience)
+	s.Education = llm.Limit(llm.MapEntries(s.Education, sanitizeEducation), maxEducation)
+	s.Languages = llm.Limit(llm.NonEmpty(llm.MapStrings(s.Languages, maxShortRunes)), maxLanguages)
+	s.Links = llm.Limit(llm.NonEmpty(llm.MapStrings(s.Links, maxShortRunes)), maxLinks)
+	s.Skills = llm.Limit(llm.NonEmpty(llm.MapStrings(s.Skills, maxShortRunes)), maxSkills)
+	s.Certifications = llm.Limit(llm.NonEmpty(llm.MapStrings(s.Certifications, maxShortRunes)), maxCertifications)
+	s.Projects = llm.Limit(llm.MapEntries(s.Projects, sanitizeProject), maxProjects)
 }
 
 func sanitizeExperience(e Experience) (Experience, bool) {
@@ -153,8 +153,8 @@ func sanitizeExperience(e Experience) (Experience, bool) {
 	e.Start = perioddate.Sanitize(e.Start)
 	e.End = perioddate.Sanitize(e.End)
 	e.Summary = llm.TrimTruncateRunes(e.Summary, maxEntrySummaryRunes)
-	e.Highlights = llm.Limit(llm.NonEmpty(mapStrings(e.Highlights, maxEntrySummaryRunes)), maxHighlights)
-	e.Stack = llm.Limit(llm.NonEmpty(mapStrings(e.Stack, maxShortRunes)), maxSkills)
+	e.Highlights = llm.Limit(llm.NonEmpty(llm.MapStrings(e.Highlights, maxEntrySummaryRunes)), maxHighlights)
+	e.Stack = llm.Limit(llm.NonEmpty(llm.MapStrings(e.Stack, maxShortRunes)), maxSkills)
 	keep := e.Title != "" || e.Company != "" || e.Location != "" ||
 		e.Start != nil || e.End != nil || e.Summary != "" || len(e.Highlights) > 0
 	return e, keep
@@ -163,7 +163,7 @@ func sanitizeExperience(e Experience) (Experience, bool) {
 func sanitizeProject(p Project) (Project, bool) {
 	p.Name = llm.TrimTruncateRunes(p.Name, maxShortRunes)
 	p.Link = llm.TrimTruncateRunes(p.Link, maxShortRunes)
-	p.Highlights = llm.Limit(llm.NonEmpty(mapStrings(p.Highlights, maxEntrySummaryRunes)), maxHighlights)
+	p.Highlights = llm.Limit(llm.NonEmpty(llm.MapStrings(p.Highlights, maxEntrySummaryRunes)), maxHighlights)
 	return p, p.Name != "" || p.Link != "" || len(p.Highlights) > 0
 }
 
@@ -173,24 +173,4 @@ func sanitizeEducation(e Education) (Education, bool) {
 	e.Year = perioddate.Sanitize(e.Year)
 	keep := e.Degree != "" || e.Institution != "" || e.Year != nil
 	return e, keep
-}
-
-// mapEntries applies fn to each entry, keeping only those fn marks as non-empty.
-func mapEntries[T any](in []T, fn func(T) (T, bool)) []T {
-	var out []T
-	for _, v := range in {
-		if cleaned, keep := fn(v); keep {
-			out = append(out, cleaned)
-		}
-	}
-	return out
-}
-
-// mapStrings clips each string to max runes.
-func mapStrings(in []string, max int) []string {
-	out := make([]string, len(in))
-	for i, v := range in {
-		out[i] = llm.TrimTruncateRunes(v, max)
-	}
-	return out
 }

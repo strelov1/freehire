@@ -28,7 +28,6 @@
     kind,
     heading,
     intro,
-    updated,
     covered,
     children,
   }: {
@@ -37,10 +36,11 @@
     kind: Kind;
     heading: string;
     intro: string;
-    updated: string;
     covered: CoveredCategory[];
     children: Snippet;
   } = $props();
+
+  const updated = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   const KIND_LABEL: Record<Kind, string> = {
     salary: 'Salaries',

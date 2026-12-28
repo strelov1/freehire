@@ -25,12 +25,7 @@ import (
 // (Mercedes-Benz's PositionFormattedDescription) and most do not; for those the body is read
 // from the posting page's schema.org JobPosting, only for postings the catalogue lacks.
 type beesite struct {
-	http beesiteHTTP
-}
-
-type beesiteHTTP interface {
-	JSONGetter
-	HTMLGetter
+	http HTMLJSONGetter
 }
 
 const (
@@ -40,7 +35,7 @@ const (
 )
 
 // NewBeeSite builds the BeeSite adapter over the shared client.
-func NewBeeSite(c beesiteHTTP) Source { return beesite{http: c} }
+func NewBeeSite(c HTMLJSONGetter) Source { return beesite{http: c} }
 
 func (beesite) Provider() string { return "beesite" }
 

@@ -35,7 +35,7 @@ func (h *trackingHandlers) SwipeDeck(c *fiber.Ctx) error {
 
 	res, err := h.search.Search(c.Context(), search.SearchParams{
 		Query:  c.Query("q"),
-		Filter: withExcludedIDs(buildSearchFilter(queryValues(c)), excluded),
+		Filter: withExcludedIDs(search.FilterFromValues(queryValues(c)), excluded),
 		// false: the deck sends no match vector and keeps attribute sorting (match-sorting it is a product decision).
 		Sort:   searchSortValues(queryValues(c), false),
 		Limit:  limit,
@@ -50,12 +50,12 @@ func (h *trackingHandlers) SwipeDeck(c *fiber.Ctx) error {
 		views[i] = jobViewFromHit(hit)
 	}
 	hideOrigins(c.Context(), views)
-	return listResponseWithIgnored(c, views, res.Total, limit, offset, ignoredParams(queryValues(c), searchParams), ignoredJobValues(queryValues(c)))
+	return listResponseWithIgnored(c, views, res.Total, limit, offset, search.UnknownParams(queryValues(c), searchParams), search.IgnoredValues(queryValues(c)))
 }
 
 // withExcludedIDs adds an `id NOT IN [...]` group to the facet filter so the search skips
 // already-seen jobs (the swipe deck, and /jobs/search's hide_seen). base is
-// buildSearchFilter's result, [][]string or nil. An empty set leaves the filter untouched.
+// search.FilterFromValues's result, [][]string or nil. An empty set leaves the filter untouched.
 func withExcludedIDs(base any, excluded []int64) any {
 	return withFilterGroup(base, search.NotIn("id", excluded))
 }

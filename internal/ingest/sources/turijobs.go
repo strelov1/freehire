@@ -183,7 +183,8 @@ type turijobsPlace struct {
 	} `json:"address"`
 }
 
-// oneOrMany decodes a schema.org field the site writes as one value or as a list.
+// turijobsOneOrMany decodes a schema.org field the site (spainjobs too) writes as one value or as a
+// list.
 func turijobsOneOrMany[T any](raw json.RawMessage) []T {
 	var one T
 	if err := json.Unmarshal(raw, &one); err == nil {

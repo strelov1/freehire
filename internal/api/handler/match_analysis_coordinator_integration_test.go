@@ -23,6 +23,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/tmc/langchaingo/llms"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
@@ -75,11 +76,7 @@ func (*blockingFitModel) Call(context.Context, string, ...llms.CallOption) (stri
 func seedCoordinatorUser(t *testing.T, pool *pgxpool.Pool, queries *db.Queries, suffix string) (int64, *resume.Store) {
 	t.Helper()
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, "coalesce-"+suffix+"@example.test").Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "coalesce-"+suffix+"@example.test")
 	makePro(t, pool, userID) // fit analysis is a paid feature
 	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
 	if _, err := store.Put(ctx, userID, "text/plain", []byte("5y Go at Acme.")); err != nil {

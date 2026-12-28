@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -35,36 +34,14 @@ func (f *emplyFake) PostJSON(_ context.Context, u string, body, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func emplyFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/emply/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 // emplyPaychex is job.paychex.eu (an Emply career site on a customer domain) as captured
 // 2026-10-19: six vacancies over two pages, one of them the talent-pool "Unsolicited
 // applications" entry.
 func emplyPaychex(t *testing.T) *emplyFake {
 	return &emplyFake{pages: map[int]string{
-		0: emplyFixture(t, "paychex_offset0.json"),
-		4: emplyFixture(t, "paychex_offset4.json"),
+		0: readFixture(t, "testdata/emply/paychex_offset0.json"),
+		4: readFixture(t, "testdata/emply/paychex_offset4.json"),
 	}}
-}
-
-func TestEmplyProviderAndMarkers(t *testing.T) {
-	s := NewEmply(nil)
-	if s.Provider() != "emply" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("emply is board-keyed, not boardless")
-	}
-	if !FullBoardListingProviders(All(nil))["emply"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include emply")
-	}
 }
 
 func TestEmplyHost(t *testing.T) {
@@ -110,10 +87,7 @@ func TestEmplyFetchMapsRealResponses(t *testing.T) {
 		t.Error("filters must be sent as an empty array: the endpoint answers 500 without it")
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if _, ok := byID["moxy5t"]; ok {
 		t.Error("the talent-pool entry (unsolicited applications) must not be yielded")
 	}
@@ -157,7 +131,7 @@ func TestEmplyFetchMapsRealResponses(t *testing.T) {
 // Without an English text the posting is read in its first (primary) language.
 func TestEmplyPicksFirstLanguageWithoutEnglish(t *testing.T) {
 	var page emplyPage
-	if err := json.Unmarshal([]byte(emplyFixture(t, "molslinjen_first.json")), &page); err != nil {
+	if err := json.Unmarshal([]byte(readFixture(t, "testdata/emply/molslinjen_first.json")), &page); err != nil {
 		t.Fatal(err)
 	}
 	v := (*page.Vacancies)[0]

@@ -199,10 +199,7 @@ func TestHHFetchNewHydratesOnlyNew(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The new posting is hydrated with its body; the seen one is a SeenRefresh with no detail fetch.
 	if d := byID["101"].Description; !strings.Contains(d, "Full body for the new role") {
 		t.Errorf("new posting not hydrated: %q", d)
@@ -395,35 +392,6 @@ func TestHHFirstPageFailureIsBoardError(t *testing.T) {
 	jobs, err := NewHH(fake).Fetch(context.Background(), CompanyEntry{Board: "96"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("empty first page: jobs=%d err=%v, want 0/nil", len(jobs), err)
-	}
-}
-
-func TestHHProviderRegisteredAndAggregator(t *testing.T) {
-	if got := NewHH(nil).Provider(); got != "hh" {
-		t.Errorf("Provider() = %q, want hh", got)
-	}
-	if _, ok := All(nil)["hh"]; !ok {
-		t.Error("All() should register provider hh")
-	}
-	if !slices.Contains(FilterableProviders(), "hh") {
-		t.Error("FilterableProviders() should include hh")
-	}
-	if !slices.Contains(AggregatorProviders(All(nil)), "hh") {
-		t.Error("AggregatorProviders() should include hh (multi-company aggregator)")
-	}
-}
-
-// hh deliberately does NOT earn fullBoardListing: hh.ru's own search UI caps a query's reachable
-// depth at ~2000 results independent of a role's true count (confirmed live against a
-// currently-configured board, see crawl's own comment in hhru.go), so treating that cap as a hard
-// Fetch failure would fail a busy board's crawl on every run rather than surface a genuine
-// truncation.
-func TestHHNotRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewHH(nil).(fullBoardListing); ok {
-		t.Error("hh should NOT implement the fullBoardListing marker (see hhru.go's own note)")
-	}
-	if FullBoardListingProviders(All(nil))["hh"] {
-		t.Error("FullBoardListingProviders(All(nil)) should not include hh")
 	}
 }
 

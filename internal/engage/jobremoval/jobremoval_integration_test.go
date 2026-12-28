@@ -12,9 +12,16 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-type recordingPurger struct{ slugs []string }
+// recordingPurger records what it purged; with err set it purges nothing.
+type recordingPurger struct {
+	slugs []string
+	err   error
+}
 
 func (p *recordingPurger) PurgeJob(_ context.Context, slug string) error {
+	if p.err != nil {
+		return p.err
+	}
 	p.slugs = append(p.slugs, slug)
 	return nil
 }
@@ -87,16 +94,49 @@ func TestRemovePaidJobHidesThePostingOnceAndForGood(t *testing.T) {
 	}
 }
 
+// A moderator confirms a scam, here one already closed: its page goes too. While the edge still
+// serves a cached copy the removal is an error, and the same call finishes it.
+func TestRemoveHidesAClosedPosting(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	var jobID int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO jobs (source, external_id, url, title, public_slug, closed_at, closed_reason)
+		 VALUES ('greenhouse', 'r2', 'https://example.test/r2', 'Engineer', 'engineer-acme-abcd5678', '2026-12-09', 'moderated')
+		 RETURNING id`).Scan(&jobID); err != nil {
+		t.Fatal(err)
+	}
+	purger := &recordingPurger{err: errors.New("the edge is down")}
+	svc := New(db.New(pool), purger)
+	if _, err := svc.Resolve(ctx, "engineer-acme-abcd5678"); err != nil {
+		t.Fatalf("a closed posting still has a page: %v", err)
+	}
+	if err := svc.Remove(ctx, jobID); !errors.Is(err, purger.err) {
+		t.Errorf("error = %v, want the failed purge", err)
+	}
+	purger.err = nil
+	if err := svc.Remove(ctx, jobID); err != nil {
+		t.Fatal(err)
+	}
+	if len(purger.slugs) != 1 || purger.slugs[0] != "engineer-acme-abcd5678" {
+		t.Errorf("purged %v, want the slug once", purger.slugs)
+	}
+	if _, err := svc.Resolve(ctx, "engineer-acme-abcd5678"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a removed posting must not resolve: %v", err)
+	}
+	var closedOn string
+	if err := pool.QueryRow(ctx, `SELECT closed_at::date::text FROM jobs WHERE id = $1`, jobID).Scan(&closedOn); err != nil || closedOn != "2026-12-09" {
+		t.Errorf("closed_at = %q (%v), want the day it first closed", closedOn, err)
+	}
+}
+
 // Re-posting the same URL by hand (UpsertManualJob, the moderator and employer path) reopens an
 // employer's own delete, but never a paid removal.
 func TestRepostingTheSameURLKeepsAPaidRemovalClosed(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
 	q := db.New(pool)
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('mod@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "mod@example.test")
 	repost := func(url, slug string) (id int64, closed bool, reason string) {
 		t.Helper()
 		id, err := q.UpsertManualJob(ctx, db.UpsertManualJobParams{Source: "manual", ExternalID: url, URL: url,

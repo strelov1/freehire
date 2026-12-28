@@ -74,14 +74,7 @@ func (j jobstash) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	jobs := make([]Job, 0, len(postings))
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, jobstashPosting.toJob), nil
 }
 
 // list walks the job-list endpoint page by page (page size jobstashPageSize) until it has read

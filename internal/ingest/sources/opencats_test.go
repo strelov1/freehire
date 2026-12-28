@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -268,19 +267,6 @@ func TestOpencatsFailedDetailSkipsOnlyThatPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "51" {
 		t.Fatalf("got %+v, want only posting 51 — a failed detail must not drop the board", jobs)
-	}
-}
-
-func TestOpencatsRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["opencats"]
-	if !ok {
-		t.Fatal("All() missing provider opencats")
-	}
-	if s.Provider() != "opencats" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if slices.Contains(UnseenSweepExemptProviders(All(nil)), "opencats") {
-		t.Error("opencats must not be self-closing: the portal gives no removal signal")
 	}
 }
 

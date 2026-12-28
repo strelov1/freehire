@@ -15,17 +15,6 @@ const wpyoastIndexXML = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemap><loc>https://careers.acme.com/job_listing-sitemap.xml</loc></sitemap>
 </sitemapindex>`
 
-// wpyoastJobSitemapXML is the job_listing sub-sitemap: a urlset of job-page locs.
-func wpyoastJobSitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 const wpyoastDetailHTML = `<html><head></head><body>
 <script type="application/ld+json">
 {"@context":"https://schema.org/","@type":"JobPosting",
@@ -37,12 +26,6 @@ const wpyoastDetailHTML = `<html><head></head><body>
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Corona","addressRegion":"CA","addressCountry":"US"}}}
 </script>
 </body></html>`
-
-func TestWPYoastProvider(t *testing.T) {
-	if got := NewWPYoast(nil).Provider(); got != "wpyoast" {
-		t.Errorf("Provider() = %q, want %q", got, "wpyoast")
-	}
-}
 
 func TestWPYoastJobID(t *testing.T) {
 	cases := map[string]string{
@@ -62,7 +45,7 @@ func TestWPYoastFetchResolvesJobSitemapThenMaps(t *testing.T) {
 	// adapter must follow the index → job_listing sub-sitemap → detail chain.
 	fake := (&routedHTTP{}).
 		route("/job/640127-electrical-engineer-corona-california/", wpyoastDetailHTML).
-		route("/job_listing-sitemap.xml", wpyoastJobSitemapXML(job)).
+		route("/job_listing-sitemap.xml", urlsetXML(job)).
 		route("/sitemap.xml", wpyoastIndexXML)
 
 	jobs, err := NewWPYoast(fake).Fetch(context.Background(), CompanyEntry{
@@ -118,7 +101,7 @@ func TestWPYoastFiltersNonJobSitemapEntries(t *testing.T) {
 	job := "https://careers.acme.com/job/640127-role-corona-california/"
 	fake := (&routedHTTP{}).
 		route("/job/640127-role-corona-california/", wpyoastDetailHTML).
-		route("/job_listing-sitemap.xml", wpyoastJobSitemapXML(
+		route("/job_listing-sitemap.xml", urlsetXML(
 			"https://careers.acme.com/jobs/", // listing index, no numeric id
 			job,
 		)).

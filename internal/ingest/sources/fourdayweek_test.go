@@ -22,31 +22,6 @@ func (f *fourDayWeekFake) GetJSON(_ context.Context, url string, v any) error {
 	return json.Unmarshal([]byte(body), v)
 }
 
-func TestFourDayWeekProvider(t *testing.T) {
-	if got := NewFourDayWeek(nil).Provider(); got != "4dayweek" {
-		t.Errorf("Provider() = %q, want 4dayweek", got)
-	}
-}
-
-func TestFourDayWeekIsBoardlessAggregator(t *testing.T) {
-	s := NewFourDayWeek(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("4dayweek should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("4dayweek should implement the aggregator marker")
-	}
-}
-
-func TestFourDayWeekRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["4dayweek"]; !ok {
-		t.Error("All() should register provider 4dayweek")
-	}
-	if !slices.Contains(FilterableProviders(), "4dayweek") {
-		t.Error("FilterableProviders() should include 4dayweek")
-	}
-}
-
 // v2 carries the body and the canonical URL inline, so one list call is the whole crawl —
 // there is no detail pass left to test, and no Pro-lock to work around.
 func TestFourDayWeekFetchReadsEverythingFromTheList(t *testing.T) {

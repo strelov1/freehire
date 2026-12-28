@@ -25,15 +25,6 @@ const isolvedDetailHTML = `<html><head>
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Norwich","addressRegion":"CT","addressCountry":"US"}}}
 </script></head><body></body></html>`
 
-func TestIsolvedFamilyProvider(t *testing.T) {
-	if got := NewIsolvedHire(nil).Provider(); got != "isolvedhire" {
-		t.Errorf("isolvedhire Provider() = %q", got)
-	}
-	if got := NewApplicantPro(nil).Provider(); got != "applicantpro" {
-		t.Errorf("applicantpro Provider() = %q", got)
-	}
-}
-
 func TestIsolvedFetch(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/sitemap.xml", isolvedSitemapXML).

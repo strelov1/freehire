@@ -57,8 +57,3 @@ func (talentstormProber) probe(ctx context.Context, c httpClient, board string) 
 	}
 	return name, n, nil
 }
-
-// discover enumerates candidate sites from Common Crawl's index of *.talentstorm.de.
-func (talentstormProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.talentstorm.de", recognizedBoard("talentstorm"))
-}

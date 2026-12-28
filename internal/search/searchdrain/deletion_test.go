@@ -44,7 +44,10 @@ func (s *fakeDeleteStore) Claim(_ context.Context, batch, _ int) ([]Claimed, err
 	return out, nil
 }
 
-func (s *fakeDeleteStore) Complete(_ context.Context, entries []Claimed) error {
+func (s *fakeDeleteStore) Complete(ctx context.Context, entries []Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.completed = append(s.completed, entries...)
 	return nil
 }
@@ -70,7 +73,12 @@ type fakeDeleter struct {
 	callErr func(call int) error
 }
 
-func (d *fakeDeleter) DeleteBatch(ctx context.Context, jobIDs []int64) error {
+// DeleteBatch accepts every wave and fails it, if at all, when it is waited for.
+func (d *fakeDeleter) DeleteBatch(_ context.Context, jobIDs []int64) (Wait, error) {
+	return func(ctx context.Context) error { return d.apply(ctx, jobIDs) }, nil
+}
+
+func (d *fakeDeleter) apply(ctx context.Context, jobIDs []int64) error {
 	d.calls++
 	if d.blockFromCall > 0 && d.calls >= d.blockFromCall {
 		<-ctx.Done()

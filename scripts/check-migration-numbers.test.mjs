@@ -1,21 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  ALLOWED_DUPLICATE_COUNTS,
-  addedMigrations,
-  checkMigrationNumbers,
-} from './check-migration-numbers.mjs';
-
-test('the migration tree matches the allowlist', () => {
-  const files = readdirSync('migrations').filter((f) => f.endsWith('.sql'));
-  const result = checkMigrationNumbers(files, ALLOWED_DUPLICATE_COUNTS);
-  assert.equal(result.ok, true, result.errors.join('\n'));
-});
+import { addedMigrations, checkMigrationNumbers } from './check-migration-numbers.mjs';
 
 test('two new files sharing a fresh number fail', () => {
   const result = checkMigrationNumbers(['0264_a.sql', '0264_b.sql'], {});

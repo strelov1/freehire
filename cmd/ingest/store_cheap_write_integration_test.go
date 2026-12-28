@@ -24,21 +24,7 @@ import (
 // cheapPosting is a plain board posting. The package's integration tests share one database and
 // keep apart by distinct external ids rather than truncating.
 func cheapPosting(externalID, title string) job.Job {
-	j, err := job.New(job.Draft{
-		Input: jobderive.Input{
-			Source:      "lever",
-			ExternalID:  externalID,
-			Title:       title,
-			Company:     "Acme",
-			Location:    "Berlin, Germany",
-			Description: "<p>We are looking for a backend engineer to build services.</p>",
-		},
-		URL: "https://jobs.lever.co/acme/" + externalID,
-	})
-	if err != nil {
-		panic(err)
-	}
-	return j
+	return crawledPosting("lever", externalID, title, "Acme", "Berlin, Germany", "https://jobs.lever.co/acme/")
 }
 
 // backdateStamps ages a row's liveness and change stamps so a write that touches either is
@@ -270,4 +256,24 @@ func TestSave_BlockedCompanyIsNotWritten(t *testing.T) {
 	if got, want := tally.summary(), "lever blocked=1"; got != want {
 		t.Errorf("tally = %q, want %q", got, want)
 	}
+}
+
+// crawledPosting is what an adapter yields for one backend role; the wrappers above and in the
+// sibling files name the source each test is about.
+func crawledPosting(source, externalID, title, company, location, urlPrefix string) job.Job {
+	j, err := job.New(job.Draft{
+		Input: jobderive.Input{
+			Source:      source,
+			ExternalID:  externalID,
+			Title:       title,
+			Company:     company,
+			Location:    location,
+			Description: "<p>We are looking for a backend engineer to build services.</p>",
+		},
+		URL: urlPrefix + externalID,
+	})
+	if err != nil {
+		panic(err)
+	}
+	return j
 }

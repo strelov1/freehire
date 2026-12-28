@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -94,37 +93,11 @@ func (a *Auditor) Run(ctx context.Context, postings []Posting) []Result {
 		hosts[key] = append(hosts[key], p)
 	}
 
-	// Shuffled, so when the budget runs out it is a different set of hosts each week that goes
-	// unmeasured rather than always the same alphabetical tail.
-	order := make([]string, 0, len(hosts))
-	for h := range hosts {
-		order = append(order, h)
-	}
-	rand.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
-
 	var budget atomic.Int64
 	budget.Store(a.MaxRequests)
-	work := make(chan string)
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	for range max(a.HostWorkers, 1) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for origin := range work {
-				r := a.host(ctx, origin, hosts[origin], &budget)
-				mu.Lock()
-				results = append(results, r...)
-				mu.Unlock()
-			}
-		}()
-	}
-	for _, h := range order {
-		work <- h
-	}
-	close(work)
-	wg.Wait()
-	return results
+	return append(results, probeHosts(hosts, a.HostWorkers, func(origin string, postings []Posting) []Result {
+		return a.host(ctx, origin, postings, &budget)
+	})...)
 }
 
 // host probes one host's postings in order, one request at a time: robots.txt, then a canary,
@@ -286,7 +259,9 @@ func (p *pacer) get(ctx context.Context, client *http.Client, rawURL string, wit
 		return 0, nil, "", true
 	}
 	req.Header.Set("User-Agent", liveness.UserAgent)
-	req.Header.Set("Accept", "application/json,text/html,application/xhtml+xml")
+	// The page comes first: with JSON ahead of it, a Rails site (HiringThing, JobScore) looks for a
+	// JSON posting it does not have and answers 404 to a live one.
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/json;q=0.5")
 	resp, err := client.Do(req)
 	if errors.Is(err, errStopped) {
 		return 0, nil, "", false

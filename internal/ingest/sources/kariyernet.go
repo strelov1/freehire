@@ -2,10 +2,8 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -319,7 +317,7 @@ func (s kariyernet) readPage(ctx context.Context, id, path string) (kariyernetDe
 		backoff = kariyernetRetryBackoff
 	}
 	var d kariyernetDetail
-	err := retryWhile(ctx, kariyernetPageRetries, backoff, kariyernetRefused, func() error {
+	err := retryWhile(ctx, kariyernetPageRetries, backoff, isRefused, func() error {
 		page, err := s.api.GetText(ctx, kariyernetPostingURL(id, path))
 		if err != nil {
 			return err
@@ -328,11 +326,6 @@ func (s kariyernet) readPage(ctx context.Context, id, path string) (kariyernetDe
 		return err
 	})
 	return d, err
-}
-
-func kariyernetRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // kariyernetPlace is one of a posting's locations.

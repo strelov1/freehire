@@ -2,16 +2,12 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -39,19 +35,14 @@ import (
 // sitemaps and its own postings, so one adapter serves them under different provider keys;
 // founditSite holds what differs: the host and where a posting's country comes from.
 type foundit struct {
-	site         founditSite
-	http         founditHTTP
+	site founditSite
+	// The sitemaps are read as a raw stream: the .gz files are served as bytes the adapter inflates
+	// itself.
+	http         HTMLStreamGetter
 	limiter      waiter
 	maxNewPerRun int
 	// retryBackoff is the first pause before a refused page is asked again; it doubles.
 	retryBackoff time.Duration
-}
-
-// founditHTTP is the transport the adapter needs: the sitemaps as a raw stream (the .gz files
-// are served as bytes the adapter inflates itself) and each posting page.
-type founditHTTP interface {
-	StreamGetter
-	HTMLGetter
 }
 
 // founditSite is what differs between the platform's sites.
@@ -167,12 +158,12 @@ func founditGulfCountry(rawURL string) string {
 }
 
 // NewFoundit builds the foundit.in adapter over the given client.
-func NewFoundit(c founditHTTP) Source { return newFounditSite(founditIndiaSite, c) }
+func NewFoundit(c HTMLStreamGetter) Source { return newFounditSite(founditIndiaSite, c) }
 
 // NewFounditGulf builds the founditgulf.com adapter over the given client.
-func NewFounditGulf(c founditHTTP) Source { return newFounditSite(founditGulfSite, c) }
+func NewFounditGulf(c HTMLStreamGetter) Source { return newFounditSite(founditGulfSite, c) }
 
-func newFounditSite(site founditSite, c founditHTTP) Source {
+func newFounditSite(site founditSite, c HTMLStreamGetter) Source {
 	return foundit{
 		site:         site,
 		http:         c,
@@ -236,40 +227,12 @@ func (s foundit) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []founditPosting
-	deferred := 0
-	for _, p := range postings {
-		if seen(p.externalID()) {
-			// The slug names no separate title or employer; the pipeline refreshes by identity.
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, founditDetailWorkers, func(p founditPosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("%s: posting %d failed; deferring: %v", s.site.provider, p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone.
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("%s: requested %d posting pages and none answered", s.site.provider, len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("%s: %d new postings past this run's bound of %d, deferred to later runs", s.site.provider, deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	// The slug names no separate title or employer; the pipeline refreshes by identity.
+	return hydrateNew(ctx, hydration{Provider: s.site.provider, Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: founditDetailWorkers}, postings, seen, DetailGate{}, nil,
+		func(p founditPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p founditPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every posting sitemap the index names and returns their postings, newest id first.
@@ -366,7 +329,9 @@ type founditLD struct {
 // (Akamai's 403 included, which says nothing about the posting).
 func (s foundit) detail(ctx context.Context, p founditPosting) (Job, bool, error) {
 	var root *html.Node
-	err := retryWhile(ctx, founditRetries, s.retryBackoff, founditRefused, func() error {
+	// Akamai's 403 is asked again like a rate limit or a server failure: the Scrapling client
+	// retries none of them itself.
+	err := retryWhile(ctx, founditRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -386,13 +351,6 @@ func (s foundit) detail(ctx context.Context, p founditPosting) (Job, bool, error
 	}
 	job, ok := founditJob(ld, p)
 	return job, ok, nil
-}
-
-// founditRefused reports an answer worth asking again: Akamai's 403, a rate limit or a server
-// failure, none of which the Scrapling client retries itself.
-func founditRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // founditPostedAt reads datePosted in either layout the site uses.
@@ -458,21 +416,9 @@ func founditPlaces(raw json.RawMessage) string {
 			Locality string `json:"addressLocality"`
 		} `json:"address"`
 	}
-	var many []place
-	if err := json.Unmarshal(raw, &many); err != nil {
-		var one place
-		if json.Unmarshal(raw, &one) != nil {
-			return ""
-		}
-		many = []place{one}
+	places, err := oneOrMany[place](raw)
+	if err != nil {
+		return ""
 	}
-	var out []string
-	seen := map[string]bool{}
-	for _, pl := range many {
-		if loc := collapseSpace(pl.Address.Locality); loc != "" && !seen[loc] {
-			seen[loc] = true
-			out = append(out, loc)
-		}
-	}
-	return strings.Join(out, "; ")
+	return distinctJoin(places, "; ", func(pl place) string { return collapseSpace(pl.Address.Locality) })
 }

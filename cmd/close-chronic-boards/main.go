@@ -79,7 +79,7 @@ func run() int {
 
 	q := db.New(pool)
 
-	gone, err := closeBoardGoneBoards(ctx, q, boardGoneDays, maxChronicBoardsPerRun, *applyBoardGone)
+	gone, err := closeBoardGoneBoards(ctx, q, boardGoneDays, maxBoardsClosedPerRun, *applyBoardGone)
 	if err != nil {
 		log.Printf("close-chronic-boards: %v", err)
 		return 1
@@ -91,7 +91,7 @@ func run() int {
 	log.Printf("close-chronic-boards: %d confirmed-gone board(s) (%d skipped as region-ambiguous), %s %d job(s) total",
 		gone.boardsProcessed, gone.boardsSkippedAmbiguous, goneVerb, gone.jobsAffected)
 
-	report, err := closeChronicBoards(ctx, q, days, maxChronicBoardsPerRun, *apply)
+	report, err := closeChronicBoards(ctx, q, days, maxBoardsClosedPerRun, *apply)
 	if err != nil {
 		log.Printf("close-chronic-boards: %v", err)
 		return 1
@@ -107,7 +107,7 @@ func run() int {
 	// The empty-feed pass runs after the unreachable one, never instead of it. The two select
 	// disjoint sets (this one needs a recent success, a chronic board has none), and the close
 	// statements re-validate anyway.
-	empty, err := closeEmptyFeedBoards(ctx, q, emptyDays, maxChronicBoardsPerRun, *applyEmptyFeed)
+	empty, err := closeEmptyFeedBoards(ctx, q, emptyDays, maxBoardsClosedPerRun, *applyEmptyFeed)
 	if err != nil {
 		log.Printf("close-chronic-boards: %v", err)
 		return 1

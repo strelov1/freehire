@@ -26,13 +26,7 @@ import (
 // every remote vacancy has none. The flight's `vacancy` object is on all of them and is the
 // richer record anyway (work mode, experience level and trainee flag as enums).
 type uzum struct {
-	http uzumHTTP
-}
-
-// uzumHTTP is the transport uzum needs: an XML sitemap plus HTML vacancy pages.
-type uzumHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const (
@@ -44,7 +38,7 @@ const (
 )
 
 // NewUzum builds the Uzum adapter over the given HTTP client.
-func NewUzum(c uzumHTTP) Source { return uzum{http: c} }
+func NewUzum(c sitemapBoardHTTP) Source { return uzum{http: c} }
 
 func (uzum) Provider() string { return "uzum" }
 

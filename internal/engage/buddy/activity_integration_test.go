@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // eventDaysAgo adds a ledger event at noon UTC daysAgo calendar days before today.
@@ -45,7 +46,7 @@ func activityTotal(days []buddy.ActivityDay) int {
 func TestMemberActivityCountsPerDay(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test")
+	viewer, author := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	hA := joinWith(t, pool, svc, author, "", nil, nil)
 	app := newApp(t, pool, author, "acme")
@@ -81,7 +82,7 @@ func TestMemberActivityCountsPerDay(t *testing.T) {
 func TestMemberActivityMatchesMemberFeed(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, author, other := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "a@example.test"), seedUser(t, pool, "o@example.test")
+	viewer, author, other := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "a@example.test"), testdb.User(t, pool, "o@example.test")
 	joinWith(t, pool, svc, viewer, "", nil, nil)
 	hA := joinWith(t, pool, svc, author, "", nil, nil)
 	joinWith(t, pool, svc, other, "", nil, nil)
@@ -164,8 +165,8 @@ func TestMemberActivityMatchesMemberFeed(t *testing.T) {
 func TestMemberActivityUnavailableHandles(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	viewer, byMe, meBy, left := seedUser(t, pool, "v@example.test"), seedUser(t, pool, "b1@example.test"),
-		seedUser(t, pool, "b2@example.test"), seedUser(t, pool, "l@example.test")
+	viewer, byMe, meBy, left := testdb.User(t, pool, "v@example.test"), testdb.User(t, pool, "b1@example.test"),
+		testdb.User(t, pool, "b2@example.test"), testdb.User(t, pool, "l@example.test")
 	hV := joinWith(t, pool, svc, viewer, "", nil, nil)
 	hByMe := joinWith(t, pool, svc, byMe, "", nil, nil)
 	hMeBy := joinWith(t, pool, svc, meBy, "", nil, nil)

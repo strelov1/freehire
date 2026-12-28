@@ -2,6 +2,7 @@ package embed
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -42,7 +43,7 @@ func TestRunnerRestampsAnUnchangedTextWithoutEmbedding(t *testing.T) {
 	if stats.Unchanged != 1 || stats.Indexed != 4 {
 		t.Fatalf("stats = %+v, want unchanged=1 indexed=4", stats)
 	}
-	if len(ix.indexCalls) != 1 || has(ix.indexCalls[0], 1) || len(ix.indexCalls[0]) != 4 {
+	if len(ix.indexCalls) != 1 || slices.Contains(ix.indexCalls[0], 1) || len(ix.indexCalls[0]) != 4 {
 		t.Errorf("IndexOpen calls = %v, want one call with jobs 2-5 and never job 1", ix.indexCalls)
 	}
 	if len(store.unchangedDone) != 1 || store.unchangedDone[0] != 1 {
@@ -84,7 +85,7 @@ func TestRunnerFallbackAlsoSkipsAnUnchangedText(t *testing.T) {
 		t.Fatalf("stats = %+v, want unchanged=1 indexed=1 dead=1", stats)
 	}
 	for _, call := range ix.indexCalls {
-		if has(call, 1) {
+		if slices.Contains(call, 1) {
 			t.Errorf("IndexOpen calls = %v, job 1's text is unchanged and must never be embedded", ix.indexCalls)
 		}
 	}

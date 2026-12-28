@@ -3,31 +3,21 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
-
-func uzumFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 // uzumSite routes the real sitemap and the three real vacancy pages it names; the fourth
 // vacancy the sitemap lists (3700) answers 404, as it did live.
 func uzumSite(t *testing.T) *routedHTTP {
 	t.Helper()
 	return (&routedHTTP{}).
-		route("sitemap.xml", uzumFixture(t, "uzum_sitemap.xml")).
+		route("sitemap.xml", readFixture(t, "testdata/uzum_sitemap.xml")).
 		routeErr("/ru/vacancies/3700", &StatusError{Method: "GET", Code: 404, URL: "https://people.uzum.com/career/ru/vacancies/3700"}).
-		route("/ru/vacancies/3384", uzumFixture(t, "uzum_vacancy_3384.html")).
-		route("/ru/vacancies/3692", uzumFixture(t, "uzum_vacancy_3692.html")).
-		route("/ru/vacancies/3770", uzumFixture(t, "uzum_vacancy_3770.html"))
+		route("/ru/vacancies/3384", readFixture(t, "testdata/uzum_vacancy_3384.html")).
+		route("/ru/vacancies/3692", readFixture(t, "testdata/uzum_vacancy_3692.html")).
+		route("/ru/vacancies/3770", readFixture(t, "testdata/uzum_vacancy_3770.html"))
 }
 
 func uzumFetch(t *testing.T, fake *routedHTTP) []Job {
@@ -128,11 +118,11 @@ func TestUzumMapsATraineeVacancy(t *testing.T) {
 
 func TestUzumUnreadableDetailIsAMarkerNotADrop(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", uzumFixture(t, "uzum_sitemap.xml")).
+		route("sitemap.xml", readFixture(t, "testdata/uzum_sitemap.xml")).
 		routeErr("/ru/vacancies/3700", &StatusError{Method: "GET", Code: 404}).
 		routeErr("/ru/vacancies/3384", &StatusError{Method: "GET", Code: 503}).
 		route("/ru/vacancies/3692", `<html><body><p>re-templated</p></body></html>`).
-		route("/ru/vacancies/3770", uzumFixture(t, "uzum_vacancy_3770.html"))
+		route("/ru/vacancies/3770", readFixture(t, "testdata/uzum_vacancy_3770.html"))
 
 	jobs := uzumFetch(t, fake)
 	if len(jobs) != 3 {
@@ -149,13 +139,13 @@ func TestUzumUnreadableDetailIsAMarkerNotADrop(t *testing.T) {
 }
 
 func TestUzumWithdrawnVacancyIsDropped(t *testing.T) {
-	withdrawn := strings.Replace(uzumFixture(t, "uzum_vacancy_3692.html"), `\"disabled\":false`, `\"disabled\":true`, 1)
+	withdrawn := strings.Replace(readFixture(t, "testdata/uzum_vacancy_3692.html"), `\"disabled\":false`, `\"disabled\":true`, 1)
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", uzumFixture(t, "uzum_sitemap.xml")).
+		route("sitemap.xml", readFixture(t, "testdata/uzum_sitemap.xml")).
 		routeErr("/ru/vacancies/3700", &StatusError{Method: "GET", Code: 404}).
-		route("/ru/vacancies/3384", uzumFixture(t, "uzum_vacancy_3384.html")).
+		route("/ru/vacancies/3384", readFixture(t, "testdata/uzum_vacancy_3384.html")).
 		route("/ru/vacancies/3692", withdrawn).
-		route("/ru/vacancies/3770", uzumFixture(t, "uzum_vacancy_3770.html"))
+		route("/ru/vacancies/3770", readFixture(t, "testdata/uzum_vacancy_3770.html"))
 
 	for _, j := range uzumFetch(t, fake) {
 		if j.ExternalID == "3692" {
@@ -166,7 +156,7 @@ func TestUzumWithdrawnVacancyIsDropped(t *testing.T) {
 
 func TestUzumReadingNothingOfWhatWasListedFailsTheCrawl(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", uzumFixture(t, "uzum_sitemap.xml")).
+		route("sitemap.xml", readFixture(t, "testdata/uzum_sitemap.xml")).
 		routeErr("/ru/vacancies/", errors.New("connection reset"))
 
 	if _, err := NewUzum(fake).Fetch(context.Background(), CompanyEntry{Company: "Uzum"}); err == nil {

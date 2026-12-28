@@ -23,7 +23,7 @@ func TestNotificationCenter_DeliveredNudgeRecordsRowWithSlug(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := seedNudgeIntegrationUser(t, pool, "notif-center-nudge@example.test")
+	userID := testdb.User(t, pool, "notif-center-nudge@example.test")
 	jobID := seedClosedJob(t, pool, "notif-center-nudge-job")
 	seedApplication(t, pool, userID, jobID, "applied")
 	seedNotificationSettings(t, pool, userID, []string{notify.ChannelPush})

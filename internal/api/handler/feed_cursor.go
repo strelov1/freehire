@@ -20,10 +20,10 @@ func profileVersion(p userprofile.Profile) int64 {
 	return p.UpdatedAt.UnixMicro()
 }
 
-// pageCursor reads ?cursor=. Without one it starts a session: it reads (or creates) the
-// source's watermark, fixes the snapshot below the drain high-water, and begins in the new
-// phase when anything can be new. A bad, expired or foreign cursor is a 400 and the client
-// restarts from page 1.
+// pageCursor reads ?cursor=. Without one it starts a session: it fixes the snapshot at the
+// newest indexed job, reads (or creates) the source's watermark, and begins in the new phase
+// when anything can be new. A bad, expired or foreign cursor is a 400 and the client restarts
+// from page 1.
 func (h *feedHandlers) pageCursor(c *fiber.Ctx, userID int64, source string) (feed.Cursor, error) {
 	raw := c.Query("cursor")
 	if raw == "" {
@@ -31,7 +31,10 @@ func (h *feedHandlers) pageCursor(c *fiber.Ctx, userID int64, source string) (fe
 		// Rounded up to the next whole second: a save made earlier in this same second is
 		// still before the cutoff, so a refetch right after an action leaves the job out.
 		acted := now.Unix() + 1
-		snap := h.state.SearchSnapshotAt(now)
+		snap, err := h.state.SearchSnapshotAt(c.Context(), now)
+		if err != nil {
+			return feed.Cursor{}, err
+		}
 		seen, err := h.state.GetOrInitFeedSeen(c.Context(), userID, source, time.Unix(snap, 0))
 		if err != nil {
 			return feed.Cursor{}, err

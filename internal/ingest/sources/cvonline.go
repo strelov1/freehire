@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"log"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -141,39 +139,11 @@ func (s cvonline) FetchNew(ctx context.Context, e CompanyEntry, seen func(extern
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []cvonlinePosting
-	deferred := 0
-	for _, p := range postings {
-		if seen(p.externalID()) {
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, cvonlineDetailWorkers, func(p cvonlinePosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, site, p)
-		if err != nil {
-			log.Printf("cvonline: posting %d failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.externalID(), p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone.
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("cvonline: requested %d posting pages and none answered", len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("cvonline: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "cvonline", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: cvonlineDetailWorkers, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p cvonlinePosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p cvonlinePosting) any { return p.id },
+		func(ctx context.Context, p cvonlinePosting) (Job, bool, error) { return s.detail(ctx, site, p) })
 }
 
 // list reads the country's sitemap, newest id first. A failed read fails the crawl: a short list

@@ -111,7 +111,8 @@ The router is `search/route.go`; wiring is `cmd/server/facet_engine.go`. Design:
 - **Env (hire-api).** `FACETD_URL` (unset = no router, today's behaviour), `FACETD_TIMEOUT`
   (per engine call, default `150ms`), `SEARCH_FACET_ENGINE` (start mode; invalid value fails the start).
 - **Flip at runtime, no deploy.** Redis key `freehire:search:facet-engine` = `meili|shadow|facetd`,
-  polled every 10s. Rollback: `redis-cli SET freehire:search:facet-engine meili`. `DEL` returns to the
+  polled every 10s. Rollback: `redis-cli -e SET freehire:search:facet-engine meili`, in a shell
+  [logged in to Redis](../platform/worker/AGENT-REFERENCE-PAUSE.md#the-pause-switch). `DEL` returns to the
   start mode; an invalid value is logged and ignored; a Redis failure keeps the last mode.
 - **Metrics** (`freehire_search_facet_*`): `requests_total{engine,mode,kind}`,
   `engine_seconds{engine,kind}`, `fallbacks_total{reason,kind}` (a rising `error`/`timeout` rate is

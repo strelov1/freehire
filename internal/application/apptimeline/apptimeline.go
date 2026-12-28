@@ -99,24 +99,11 @@ func (s *Service) ForApplication(ctx context.Context, userID, jobID int64) ([]Ev
 		return nil, err
 	}
 
-	events := make([]Event, 0, len(rows))
-	for _, r := range rows {
-		events = append(events, Event{
-			ID:            r.ID,
-			Kind:          r.Kind,
-			Signal:        r.Signal,
-			Source:        r.Source,
-			Observed:      appevent.TrustedForDayMath(r.Source),
-			OccurredAt:    r.OccurredAt.Time,
-			CompanySlug:   r.CompanySlug,
-			RoleTitle:     r.RoleTitle.String,
-			ApplicationID: r.ApplicationID.Int64,
-			JobSlug:       r.JobSlug.String,
-			EmailID:       r.EmailID.Int64,
-			EmailSubject:  r.EmailSubject.String,
-		})
+	inRange := make([]db.ListApplicationEventsInRangeRow, len(rows))
+	for i, r := range rows {
+		inRange[i] = db.ListApplicationEventsInRangeRow(r)
 	}
-	return events, nil
+	return eventsOf(inRange), nil
 }
 
 func validRange(from, to time.Time) error {
@@ -152,6 +139,10 @@ func (s *Service) Range(ctx context.Context, userID int64, from, to time.Time) (
 		return nil, err
 	}
 
+	return eventsOf(rows), nil
+}
+
+func eventsOf(rows []db.ListApplicationEventsInRangeRow) []Event {
 	events := make([]Event, 0, len(rows))
 	for _, r := range rows {
 		events = append(events, Event{
@@ -169,7 +160,7 @@ func (s *Service) Range(ctx context.Context, userID int64, from, to time.Time) (
 			EmailSubject:  r.EmailSubject.String,
 		})
 	}
-	return events, nil
+	return events
 }
 
 // Interview is one meeting arranged for an application: what is going to happen, as against

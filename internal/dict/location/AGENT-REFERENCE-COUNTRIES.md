@@ -10,8 +10,9 @@ Part of [AGENT-REFERENCE.md](AGENT-REFERENCE.md): sections moved out of it for s
   Provinces state the country and no city; `limburg` is in `regionNotCity` and states no
   country (Dutch, Belgian, and a German town). A province named after its capital
   (`provinceCapitals`) is the province when a town precedes it. `stripDutchProvince` cuts
-  eures' province code after the town ("Hengelo OV"), a code shared with a US state or ISO
-  country (NH, NB, UT, FR…) only when the town is Dutch. Also: "1012 AB" postcodes,
+  eures' province code after the town ("Hengelo OV"), a code shared with a US state, ISO
+  country or Swiss canton (NH, NB, UT, FR, ZH…) only when the town is Dutch; "ZH" after a
+  Swiss town states Switzerland ("Winterthur ZH"). Also: "1012 AB" postcodes,
   "regio X", "X en omgeving", and Recruitee's translated remote label ("Werken op afstand")
   as a remote marker, whole line only.
 - **Polish** (`location_pl.go`, Polish block of `foreignSubdivisionNames`; measured
@@ -29,8 +30,8 @@ Part of [AGENT-REFERENCE.md](AGENT-REFERENCE.md): sections moved out of it for s
   A small town's own hyphens are not a dash export ("Meslay-du-Maine" named Maine). Regions
   (current and pre-2016) and departments state France, no city; withheld: Vienne, Jura,
   Manche, Nord, Ardennes, Meuse. Martinique, Guadeloupe, Guyane, Réunion and French
-  Polynesia keep their own ISO codes (placed in latam, africa and apac); New
-  Caledonia and Mayotte are absent (their codes are North Carolina's and Yukon's). Catalogue-wide: a US state or Canadian province after a
+  Polynesia keep their own ISO codes (placed in latam, africa and apac); New Caledonia and
+  Mayotte too, by name only (`nameOnlyCountries`). Catalogue-wide: a US state or Canadian province after a
   town the curated tables place abroad names the namesake and withdraws the other country
   ("Paris, TX", "London, ON"), unless the town is itself a province ("Saint-Laurent,
   Quebec, CA"); a held-back contested alias names the line's country's place when that

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -31,15 +30,6 @@ func (f *selectelFake) GetHTML(_ context.Context, url string) (*html.Node, error
 	return html.Parse(strings.NewReader(body))
 }
 
-func selectelFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 // selectelNuxtPage wraps a devalue payload in the script tag the real pages carry it in.
 func selectelNuxtPage(payload string) string {
 	return `<html><body><script type="application/json" id="__NUXT_DATA__">` + payload + `</script></body></html>`
@@ -50,8 +40,8 @@ func selectelNuxtPage(payload string) string {
 // posting is dropped rather than stored body-less.
 func TestSelectelFetchFromFixtures(t *testing.T) {
 	f := &selectelFake{pages: map[string]string{
-		selectelListURL: selectelFixture(t, "selectel_list.html"),
-		"https://selectel.ru/careers/all/vacancy/1772/": selectelFixture(t, "selectel_vacancy.html"),
+		selectelListURL: readFixture(t, "testdata/selectel_list.html"),
+		"https://selectel.ru/careers/all/vacancy/1772/": readFixture(t, "testdata/selectel_vacancy.html"),
 	}}
 
 	jobs, err := NewSelectel(f).Fetch(context.Background(), CompanyEntry{Company: "Selectel"})
@@ -91,7 +81,7 @@ func TestSelectelFetchFromFixtures(t *testing.T) {
 
 // A stored posting costs no request: it comes back as a SeenRefresh carrying its identity.
 func TestSelectelFetchNewSkipsSeenDetail(t *testing.T) {
-	f := &selectelFake{pages: map[string]string{selectelListURL: selectelFixture(t, "selectel_list.html")}}
+	f := &selectelFake{pages: map[string]string{selectelListURL: readFixture(t, "testdata/selectel_list.html")}}
 
 	jobs, err := NewSelectel(f).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "Selectel"}, func(string) bool { return true })
@@ -162,7 +152,7 @@ func TestSelectelListingRefusesATruncatedCatalogue(t *testing.T) {
 
 // Listing new postings and reading none of their pages is a broken crawl, not a quiet one.
 func TestSelectelFailsWhenNoNewPostingIsRead(t *testing.T) {
-	f := &selectelFake{pages: map[string]string{selectelListURL: selectelFixture(t, "selectel_list.html")}}
+	f := &selectelFake{pages: map[string]string{selectelListURL: readFixture(t, "testdata/selectel_list.html")}}
 	if _, err := NewSelectel(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("want an error when no vacancy page could be read")
 	}

@@ -86,10 +86,8 @@ func TestSponsoredFlowEndToEnd(t *testing.T) {
 		t.Fatalf("EnsureIndex: %v", err)
 	}
 
-	var buyer, moderator int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('buyer@example.test') RETURNING id`).Scan(&buyer); err != nil {
-		t.Fatal(err)
-	}
+	var moderator int64
+	buyer := testdb.User(t, pool, "buyer@example.test")
 	if err := pool.QueryRow(ctx, `INSERT INTO users (email, role) VALUES ('mod@example.test', 'moderator') RETURNING id`).Scan(&moderator); err != nil {
 		t.Fatal(err)
 	}

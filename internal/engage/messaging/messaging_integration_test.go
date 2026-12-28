@@ -66,24 +66,6 @@ func setup(t *testing.T) (*pgxpool.Pool, *messaging.Service) {
 	return pool, messaging.New(messaging.NewQueriesRepository(db.New(pool)), stubPersona{})
 }
 
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(), `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	return id
-}
-
-func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
-	t.Helper()
-	var n int
-	if err := pool.QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
-
 // pairKey is one conversation per pair, whoever starts it — the rule a two-person kind sets.
 func pairKey(a, b int64) string { return fmt.Sprintf("%d:%d", min(a, b), max(a, b)) }
 
@@ -100,8 +82,8 @@ func openChat(t *testing.T) (pool *pgxpool.Pool, svc *messaging.Service, a, b, c
 	t.Helper()
 	pool, svc = setup(t)
 	ctx := context.Background()
-	a = seedUser(t, pool, "a@example.test")
-	b = seedUser(t, pool, "b@example.test")
+	a = testdb.VerifiedUser(t, pool, "a@example.test")
+	b = testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hello")
 	if err != nil {
 		t.Fatal(err)

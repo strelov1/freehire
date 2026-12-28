@@ -1,6 +1,11 @@
 package search
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"github.com/meilisearch/meilisearch-go"
+)
 
 func TestSearchRequestWithoutAVectorAsksForNoHybridRanking(t *testing.T) {
 	req := buildSearchRequest(SearchParams{Query: "golang", Sort: []string{"posted_at:desc"}, Limit: 20})
@@ -68,6 +73,25 @@ func TestSearchRequestWithQFieldsSetsAttributesToSearchOn(t *testing.T) {
 	req := buildSearchRequest(SearchParams{Query: "systems", QFields: []string{"title"}, Limit: 20})
 	if len(req.AttributesToSearchOn) != 1 || req.AttributesToSearchOn[0] != "title" {
 		t.Errorf("AttributesToSearchOn = %v, want [title]", req.AttributesToSearchOn)
+	}
+}
+
+func TestSearchRequestDemandsEveryWordOnlyWhenAsked(t *testing.T) {
+	if got := buildSearchRequest(SearchParams{Query: "account manager", AllWords: true}).MatchingStrategy; got != meilisearch.All {
+		t.Errorf("MatchingStrategy = %q with AllWords, want %q", got, meilisearch.All)
+	}
+	if got := buildSearchRequest(SearchParams{Query: "account manager"}).MatchingStrategy; got != "" {
+		t.Errorf("MatchingStrategy = %q without AllWords, want the engine's default", got)
+	}
+}
+
+func TestSearchRequestWithAttributesRetrievesOnlyThose(t *testing.T) {
+	req := buildSearchRequest(SearchParams{Attributes: []string{"id"}, Limit: 20})
+	if !slices.Equal(req.AttributesToRetrieve, []string{"id"}) {
+		t.Errorf("AttributesToRetrieve = %v, want [id]", req.AttributesToRetrieve)
+	}
+	if all := buildSearchRequest(SearchParams{Limit: 20}); all.AttributesToRetrieve != nil {
+		t.Errorf("AttributesToRetrieve = %v without attributes, want nil: the whole document", all.AttributesToRetrieve)
 	}
 }
 

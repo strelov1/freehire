@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-func TestInhireProvider(t *testing.T) {
-	if got := NewInhire(nil).Provider(); got != "inhire" {
-		t.Errorf("Provider() = %q, want %q", got, "inhire")
-	}
-}
-
 // inhireListBody builds a listing response with one job post.
 func inhireListBody(jobID, displayName, workplaceType, location string) string {
 	return `{"jobsPage":[

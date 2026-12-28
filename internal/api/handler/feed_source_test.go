@@ -136,7 +136,7 @@ func TestFeedSource_UnenforceableSearchIsRefusedNotWidened(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := oneJob()
-			st := &feedStateFake{source: 2, searches: map[int64]feedSearch{2: {Query: tc.query, UpdatedAt: time.Now()}}}
+			st := &feedStateFake{source: 2, indexErr: search.ErrBusy, searches: map[int64]feedSearch{2: {Query: tc.query, UpdatedAt: time.Now()}}}
 			app, iss := sourceApp(fake, st)
 			_, body := deckGet(t, app, iss, "/api/v1/me/feed")
 			m := feedMetaOf(body)
@@ -313,19 +313,27 @@ func TestFeed_HiddenCompanyChangeInvalidatesCursorAndRestoreDropsTheFilter(t *te
 	}
 }
 
-// A profile that only hides companies states nothing the feed can match on: no catalogue dump.
-func TestFeed_OnlyHiddenCompaniesIsNoUsableFieldsAndNeverSearches(t *testing.T) {
-	fake := &fakeSearcher{}
-	iss := auth.NewIssuer("test-secret", time.Hour)
-	prof := feedProfile{p: userprofile.Profile{ExcludedCompanies: []string{"acme"}, UpdatedAt: &feedUpdated}}
-	h := &feedHandlers{search: fake, profiles: prof, excluded: &feedExcludedAt{}, plans: feedPlansFake{}, state: &feedStateFake{}, cursors: feed.NewSigner([]byte("cursor-key"))}
-	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
-	app.Get("/api/v1/me/feed", auth.RequireAuth(iss, testVersions), h.Feed)
-	_, body := deckGet(t, app, iss, "/api/v1/me/feed")
-	if got := feedMetaOf(body)["reason"]; got != feed.ReasonNoUsableFields {
-		t.Errorf("reason = %v, want %s", got, feed.ReasonNoUsableFields)
-	}
-	if fake.got.Limit != 0 {
-		t.Errorf("searched the index: %#v", fake.got)
+// With nothing to match on there is no search, not even for the session's cutoff: the reason
+// reaches the candidate while search is down, and no watermark is stored.
+func TestFeed_NothingToMatchOnNeverSearches(t *testing.T) {
+	for reason, prof := range map[string]feedProfile{
+		feedReasonNoProfile: {err: userprofile.ErrNotFound},
+		// Hidden companies alone would return the whole catalogue minus one company.
+		feed.ReasonNoUsableFields: {p: userprofile.Profile{ExcludedCompanies: []string{"acme"}, UpdatedAt: &feedUpdated}},
+	} {
+		t.Run(reason, func(t *testing.T) {
+			fake, st := &fakeSearcher{}, &feedStateFake{indexErr: search.ErrBusy}
+			iss := auth.NewIssuer("test-secret", time.Hour)
+			h := &feedHandlers{search: fake, profiles: prof, excluded: &feedExcludedAt{}, plans: feedPlansFake{}, state: st, cursors: feed.NewSigner([]byte("cursor-key"))}
+			app := fiber.New(fiber.Config{ErrorHandler: RenderError})
+			app.Get("/api/v1/me/feed", auth.RequireAuth(iss, testVersions), h.Feed)
+			status, body := deckGet(t, app, iss, "/api/v1/me/feed")
+			if status != fiber.StatusOK || feedMetaOf(body)["reason"] != reason {
+				t.Fatalf("status = %d, body = %v; want 200 and reason %s", status, body, reason)
+			}
+			if fake.got.Limit != 0 || st.seen != nil {
+				t.Errorf("searched the index (%#v) or stored a watermark (%v)", fake.got, st.seen)
+			}
+		})
 	}
 }

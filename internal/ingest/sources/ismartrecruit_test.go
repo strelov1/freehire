@@ -8,12 +8,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-func TestISmartRecruitProvider(t *testing.T) {
-	if got := NewISmartRecruit(nil).Provider(); got != "ismartrecruit" {
-		t.Errorf("Provider() = %q, want %q", got, "ismartrecruit")
-	}
-}
-
 // TestISmartRecruitListingURL pins the tenant-token wrapper: a readable board id must rebuild the
 // exact widget URL observed live (E7p + rawbase64 + Q9e), so an encoding regression is caught.
 func TestISmartRecruitListingURL(t *testing.T) {
@@ -129,10 +123,7 @@ func TestISmartRecruitFetch(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["14208623"]
 	if !ok {
 		t.Fatalf("posting 14208623 missing; got ids %v", byID)

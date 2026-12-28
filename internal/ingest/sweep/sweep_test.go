@@ -432,14 +432,15 @@ func TestSitemapLDJSONRereadsStoredDeadlines(t *testing.T) {
 }
 
 func TestWithDetailReread(t *testing.T) {
-	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
+	added := detailFieldAdded["sitemapldjson"].added
+	now := added.Add(12 * time.Hour)
 	off, err := BodyRefreshFor("", "", now)
 	if err != nil {
 		t.Fatalf("BodyRefreshFor: %v", err)
 	}
 
-	got := off.WithDetailReread("ess", now)
-	want := BodyRefresh{Cutoff: deadlineReadLive, Slices: 7, Slot: 0}
+	got := off.WithDetailReread("sitemapldjson", now)
+	want := BodyRefresh{Cutoff: added, Slices: 64, Slot: 0}
 	if got != want {
 		t.Errorf("listed provider = %+v, want %+v", got, want)
 	}
@@ -449,8 +450,8 @@ func TestWithDetailReread(t *testing.T) {
 	}
 
 	// A row that can never be stamped must not come back for as long as the source lists it.
-	over := deadlineReadLive.Add(21*24*time.Hour + time.Hour)
-	if got := off.WithDetailReread("ess", over); got.Enabled() {
+	over := added.Add(3*64*24*time.Hour + time.Hour)
+	if got := off.WithDetailReread("sitemapldjson", over); got.Enabled() {
 		t.Errorf("past the window = %+v, want disabled", got)
 	}
 
@@ -459,8 +460,32 @@ func TestWithDetailReread(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BodyRefreshFor: %v", err)
 	}
-	if got := set.WithDetailReread("ess", now); got != set {
+	if got := set.WithDetailReread("sitemapldjson", now); got != set {
 		t.Errorf("provider with its own refresh = %+v, want %+v", got, set)
+	}
+}
+
+// Each expired posting has its own day of the week. The count must not restart with the year, or
+// some postings would lose a week over New Year.
+func TestExpiredRereadGivesEverySlotOneDayAWeek(t *testing.T) {
+	first := time.Date(2026, time.December, 29, 23, 30, 0, 0, time.UTC)
+	days := map[int64]int{}
+	for day := range 14 {
+		now := first.AddDate(0, 0, day)
+		got := ExpiredReread(now)
+		if got.Slices != 7 {
+			t.Fatalf("slices = %d, want 7", got.Slices)
+		}
+		// A page read earlier that day is not read again; one read the day before is.
+		if midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC); !got.Cutoff.Equal(midnight) {
+			t.Errorf("cutoff on %s = %s, want %s", now, got.Cutoff, midnight)
+		}
+		days[got.Slot]++
+	}
+	for slot := range int64(7) {
+		if days[slot] != 2 {
+			t.Errorf("slot %d came up on %d of 14 days, want 2", slot, days[slot])
+		}
 	}
 }
 

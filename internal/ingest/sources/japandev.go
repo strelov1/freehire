@@ -21,17 +21,12 @@ import (
 // The sitemap and /jobs count are close but not identical, so this adapter deliberately does NOT
 // claim fullCatalog/fullBoardListing. A URL missing from the listing is no proof the posting died.
 type japandev struct {
-	http japandevHTTP
-}
-
-type japandevHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const japanDevSitemapIndexURL = "https://japan-dev.com/sitemap.xml"
 
-func NewJapanDev(c japandevHTTP) Source { return japandev{http: c} }
+func NewJapanDev(c sitemapBoardHTTP) Source { return japandev{http: c} }
 
 func (japandev) Provider() string { return "japandev" }
 func (japandev) Boardless()       {}

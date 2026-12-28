@@ -176,9 +176,9 @@ func TestFallbackTriedOnlyOnce(t *testing.T) {
 	}
 }
 
-// The 403 path has its own once-only guard (the proxy is only ever tried through
-// switchToRefusalEgress), separate from the 429 path's. teamtailor meets bulk 403s, so a proxy
-// that refuses too must not be offered the same request again on every remaining attempt.
+// The 403 path has its own once-only guard, separate from the 429 path's. teamtailor meets bulk
+// 403s, so a proxy that refuses too must not be offered the same request again on every remaining
+// attempt.
 func TestFallbackTriedOnlyOnceOn403(t *testing.T) {
 	var directHits, fallbackHits atomic.Int64
 	direct := countingServer(t, http.StatusForbidden, "", &directHits)

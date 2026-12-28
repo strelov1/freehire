@@ -1,6 +1,11 @@
 package location
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/stringset"
+)
 
 // portugueseWorkModePhrases is the Portuguese counterpart of spanishWorkModePhrases, built
 // from the Brazilian and Portuguese crawl.
@@ -101,10 +106,10 @@ var portugueseWorkModeTriggers = []string{"remot", "home office", "híbrid", "hi
 // of portugueseWorkModePhrases is stated. lower is the description already lowercased.
 // A label's colon is read with or without the space before it ("Modalidade : Presencial").
 func portugueseWorkMode(desc, lower string) string {
-	if !containsAny(lower, portugueseWorkModeTriggers) {
+	if !stringset.ContainsAny(lower, portugueseWorkModeTriggers) {
 		return ""
 	}
-	text := strings.ReplaceAll(dropAccents(foldMarkup(desc)), " :", ":")
+	text := strings.ReplaceAll(normalize.DropMarks(foldMarkup(desc)), " :", ":")
 	for _, wm := range portugueseWorkModePhrases {
 		for _, p := range wm.phrases {
 			if guardedPhraseMatches(text, p, wm.mode, portugueseGuards) {

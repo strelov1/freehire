@@ -246,7 +246,7 @@ func (s naukri) hydrate(ctx context.Context, rows []naukriListing, tech bool, se
 		}
 		covered = gate.Covered(companies)
 	}
-	var board, asked, answered, deferred, refusedHere atomic.Int64
+	var board, asked, answered, deferred, condemned, refusedHere atomic.Int64
 	jobs := fetchDetails(rows, naukriDetailWorkers, func(r naukriListing) (Job, bool) {
 		base, ok := r.toJob(tech)
 		if !ok {
@@ -258,6 +258,7 @@ func (s naukri) hydrate(ctx context.Context, rows []naukriListing, tech bool, se
 		}
 		// A posting the pipeline will discard is yielded body-less, for it to count.
 		if covered[base.Company] {
+			condemned.Add(1)
 			return base, true
 		}
 		if s.refused() || !s.claimDetail(&board) {
@@ -286,7 +287,7 @@ func (s naukri) hydrate(ctx context.Context, rows []naukriListing, tech bool, se
 	// board that still refreshed stored postings keeps them.
 	if s.refused() || (refusedHere.Load() > 0 && answered.Load() == 0) {
 		pending := deferred.Load() + asked.Load() - answered.Load()
-		if len(jobs) == 0 && pending > 0 {
+		if len(jobs) == int(condemned.Load()) && pending > 0 {
 			return nil, fmt.Errorf("naukri: posting API refused the egress IP (HTTP 406 \"recaptcha required\"); %d new postings deferred", pending)
 		}
 		return jobs, nil

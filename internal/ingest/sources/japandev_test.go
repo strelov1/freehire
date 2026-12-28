@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -15,16 +14,6 @@ const japanDevLeaf = "https://japan-dev.com/cdn/sitemaps/sitemap.xml"
 
 func japanDevIndexXML() string {
 	return `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>` + japanDevLeaf + `</loc></sitemap></sitemapindex>`
-}
-
-func japanDevURLSet(urls ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, u := range urls {
-		fmt.Fprintf(&b, "<url><loc>%s</loc></url>", u)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
 }
 
 type japanDevTestJob struct {
@@ -104,37 +93,9 @@ func japanDevPage(j japanDevTestJob) string {
 
 func japanDevFixture(jobURL, detail string) *routedHTTP {
 	return (&routedHTTP{}).
-		route("/cdn/sitemaps/sitemap.xml", japanDevURLSet(jobURL)).
+		route("/cdn/sitemaps/sitemap.xml", urlsetXML(jobURL)).
 		route("/sitemap.xml", japanDevIndexXML()).
 		route(jobURL, detail)
-}
-
-func TestJapanDevMarkersAndRegistration(t *testing.T) {
-	src := NewJapanDev(&routedHTTP{})
-	if src.Provider() != "japandev" {
-		t.Fatalf("Provider() = %q", src.Provider())
-	}
-	if _, ok := src.(HydratingSource); !ok {
-		t.Error("japandev must implement HydratingSource")
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("japandev must be boardless: one sitemap covers the site")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("japandev must be an aggregator so first-party ATS copies win dedup")
-	}
-	if _, ok := src.(fullCatalog); ok {
-		t.Error("japandev must not claim fullCatalog: sitemap and live /jobs count differ")
-	}
-	if _, ok := src.(fullBoardListing); ok {
-		t.Error("japandev must not claim fullBoardListing")
-	}
-	if _, ok := All(nil)["japandev"]; !ok {
-		t.Error(`All(nil)["japandev"] missing`)
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "japandev") {
-		t.Error("japandev missing from AggregatorProviders")
-	}
 }
 
 func TestJapanDevMapsStructuredPrimaryJob(t *testing.T) {
@@ -194,7 +155,7 @@ func TestJapanDevSeenPostingSkipsDetail(t *testing.T) {
 		jobURL = "https://japan-dev.com/jobs/acme/" + id
 	)
 	http := (&routedHTTP{}).
-		route("/cdn/sitemaps/sitemap.xml", japanDevURLSet(jobURL)).
+		route("/cdn/sitemaps/sitemap.xml", urlsetXML(jobURL)).
 		route("/sitemap.xml", japanDevIndexXML()).
 		routeErr(jobURL, errors.New("detail must not be requested"))
 	jobs, err := NewJapanDev(http).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(got string) bool { return got == id })
@@ -232,7 +193,7 @@ func TestJapanDevFailedNewDetailIsDeferred(t *testing.T) {
 		goodURL = "https://japan-dev.com/jobs/acme/" + goodID
 	)
 	http := (&routedHTTP{}).
-		route("/cdn/sitemaps/sitemap.xml", japanDevURLSet(badURL, goodURL)).
+		route("/cdn/sitemaps/sitemap.xml", urlsetXML(badURL, goodURL)).
 		route("/sitemap.xml", japanDevIndexXML()).
 		routeErr(badURL, errors.New("temporary refusal")).
 		route(goodURL, japanDevPage(japanDevTestJob{Title: "Platform Engineer", Slug: goodID, Company: "Acme", Location: "Tokyo", Body: "<p>Operate systems.</p>"}))

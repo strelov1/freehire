@@ -22,19 +22,12 @@ import (
 // block is the whole body. So the adapter is a HydratingSource — a new posting costs one
 // detail request, a stored one is a SeenRefresh. Unlike Personio the board is the full
 // careers host, not a subdomain.
-//
-// earcuHTTP is the transport earcu needs: an RSS feed plus HTML detail pages.
-type earcuHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type earcu struct {
-	http earcuHTTP
+	http sitemapBoardHTTP
 }
 
 // NewEarcu builds the eArcu adapter over the given HTTP client.
-func NewEarcu(c earcuHTTP) Source { return earcu{http: c} }
+func NewEarcu(c sitemapBoardHTTP) Source { return earcu{http: c} }
 
 func (earcu) Provider() string { return "earcu" }
 

@@ -22,7 +22,8 @@ type webhookHandlers struct {
 }
 
 // webhookTester sends a sample delivery signed with secret to a URL and reports whether it was
-// accepted (webhooknotify.Notifier in production).
+// accepted (webhooknotify.Notifier in production; for change webhooks, changehook.Sender, whose
+// sample is a signed test event).
 type webhookTester interface {
 	Test(ctx context.Context, url, secret string) error
 }

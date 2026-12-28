@@ -94,10 +94,7 @@ func TestVagasFetch(t *testing.T) {
 		t.Fatalf("want 3 de-duped jobs, got %d: %+v", len(jobs), jobs)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j101, ok := byID["101"]
 	if !ok {
 		t.Fatalf("missing job 101; got %+v", jobs)
@@ -324,17 +321,6 @@ func TestVagasSkipsDetailForAlreadyIngestedPostings(t *testing.T) {
 	}
 	if got := http.asked["https://www.vagas.com.br/vagas/v1234567/dev-backend"]; got != 0 {
 		t.Errorf("the seen posting's detail page was fetched %d times, want 0", got)
-	}
-}
-
-// The pipeline only offers a seen-set to a source that declares itself hydrating, so the
-// interface assertion is what actually turns the change on.
-func TestVagasIsAHydratingSource(t *testing.T) {
-	var s any = NewVagas(&vagasFake{pages: map[string]string{}})
-	if _, ok := s.(interface {
-		FetchNew(context.Context, CompanyEntry, func(string) bool) ([]Job, error)
-	}); !ok {
-		t.Error("vagas does not satisfy the hydrating shape; the pipeline will keep re-reading every posting")
 	}
 }
 
