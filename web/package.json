@@ -41,7 +41,7 @@
     "@testing-library/svelte": "^5.4.2",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.11",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^10.16.0",
     "eslint-plugin-oxlint": "^1.93.0",
@@ -66,12 +66,12 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/exporter-logs-otlp-proto": "^0.301.1",
-    "@opentelemetry/resources": "^3.1.1",
+    "@opentelemetry/resources": "^3.2.0",
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@resvg/resvg-js": "^2.6.2",
-    "@scalar/api-reference": "1.88.0",
-    "@scalar/server-side-rendering": "0.1.83",
-    "@scalar/types": "0.36.0",
+    "@scalar/api-reference": "1.89.0",
+    "@scalar/server-side-rendering": "0.1.86",
+    "@scalar/types": "0.37.0",
     "easymde": "^2.21.0",
     "flag-icons": "^7.6.0",
     "freehire-design-system": "link:../design-system",
@@ -83,7 +83,7 @@
     "satori-html": "^0.3.2",
     "simple-icons": "^16.38.1",
     "svelte-dnd-action": "^0.9.82",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "imports": {
     "#lib/*": "./src/lib/*"
