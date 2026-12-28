@@ -126,6 +126,7 @@ export default defineConfig({
             'data:',
             'https://logo.freehire.me',
             'https://api.producthunt.com',
+            'https://infracircle.dev/runs-on-metal/freehire.wide.svg',
             'https://avatars.githubusercontent.com',
             'https://www.googletagmanager.com',
           ],

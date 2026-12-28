@@ -36,11 +36,20 @@ describe('Footer', () => {
     render(Footer, { compact: true });
     for (const name of marketingLandmarks) expect(screen.queryByRole('navigation', { name })).toBeNull();
     expect(screen.queryByRole('link', { name: /Product Hunt/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Infracircle/ })).toBeNull();
     for (const name of storeNames) expect(screen.queryByRole('link', { name })).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Essential links' })).toBeTruthy();
     expectBottomBar();
     // No divider from a section that is not rendered.
     expect(bottomBarWrapper()?.classList.contains('border-t')).toBe(false);
+  });
+
+  it('links the wide Infracircle badge to Freehire’s infrastructure profile', () => {
+    render(Footer);
+    const profile = 'https://infracircle.dev/runs-on-metal/freehire';
+    const link = screen.getByRole('link', { name: 'Infracircle profile for Freehire: 2 dedicated servers · Hetzner' });
+    expect(link.getAttribute('href')).toBe(profile);
+    expect(within(link).getByRole('img').getAttribute('src')).toBe(`${profile}.wide.svg`);
   });
 
   it('opens each store listing in a new tab with a safe rel', () => {
