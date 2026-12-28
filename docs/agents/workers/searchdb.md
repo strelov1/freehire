@@ -58,6 +58,10 @@ side. Require both walks to finish, the queues to clear, the drain to succeed
 and `/health` to return 200 before routing reads. Preserve both recovery tables in PostgreSQL backups.
 A different source identity, lost history or an untrusted snapshot requires
 a fresh rebuild. Companies and suggestions have independent rebuilds.
+Before serving a restored snapshot, reconcile indexed view counts with
+PostgreSQL. The audit omits them and replaying new view deltas alone misses
+earlier changes. Rebuild jobs from current rows if necessary, then repeat
+the readiness checks above.
 
 A failed removal keeps the guard active. Inspect its `last_error` and fix the
 cause. Bind `$1` to the verified job ID and run the following statement.
@@ -69,10 +73,20 @@ SET attempts=0, failed_at=NULL, last_error=''
 WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
 ```
 
-To return to Meilisearch after moving writes, stop both timers, wait for the
-workers to finish and rebuild or reconcile
-the target indexes first. Restore the Meilisearch URL and key, unset both
-Freehire search flags and restart the API and workers together.
+### Returning to Meilisearch after moving writes
+
+1. Stop both timers, wait for the services to finish and retain pending
+   view logs. Quiesce other direct writers as during the forward switch.
+2. Restore the Meilisearch URL and key for every search worker, unset
+   `FREEHIRE_SEARCHDB` and `FREEHIRE_NATIVE_ADDR` there and rebuild or
+   reconcile jobs (including view counts), companies and suggestions.
+3. Start both timers (`search-drain` and `rollup-views`). Verify successful
+   runs, drained queues, current view counts and healthy Meilisearch reads.
+   Check facetd freshness before enabling its routing.
+4. Return API reads as described in [Temporary API reads](#temporary-api-reads)
+   and verify search and facet results.
+
+### Testing recovery
 
 To test recovery, set `FREEHIRE_NATIVE_BIN` to the absolute path of the
 `freehire-search` executable and `FREEHIRE_REGISTRY` to this checkout's
