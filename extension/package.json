@@ -44,7 +44,7 @@
     "happy-dom": "^21.0.4",
     "oxfmt": "0.83.0",
     "oxlint": "^1.98.0",
-    "svelte-check": "^4.8.0",
+    "svelte-check": "^4.8.1",
     "svelte-eslint-parser": "^1.13.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
