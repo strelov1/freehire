@@ -20,8 +20,8 @@ var ErrTooManyAlternatives = errors.New("q has more than 5 OR alternatives")
 // exclusions keep working) and, after a title: prefix, the fields it is restricted to.
 // Nil Fields means the caller's q_fields, or every searchable field.
 type Alternative struct {
-	Text   string
-	Fields []string
+	Text   string   `json:"q"`
+	Fields []string `json:"attributesToSearchOn,omitempty"`
 }
 
 // ParseQuery splits q on standalone uppercase OR tokens outside double quotes and reads a

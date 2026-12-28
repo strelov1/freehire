@@ -3,9 +3,13 @@ type: Reference
 title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
-  by: claude-code/claude-opus-5-6
-  at: 2026-12-26T22:29:59Z
+  by: codex/gpt-6
+  at: 2026-12-28T19:00:35Z
 sources:
+  - resource: ../../internal/search/search/native.go
+  - resource: ../../internal/api/handler/search_searchdb.go
+  - resource: ../../web/src/lib/facetModel.ts
+  - resource: ../agents/workers/search.md
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
   - resource: ../../internal/search/search/closure.go
@@ -54,7 +58,15 @@ Postings are normalized and upserted with `(source, external_id)` as the dedup k
 
 Background enrichment uses `enrichment_outbox`; embedding uses `semantic_outbox`.
 Search indexing has its own drain and rebuild paths. PostgreSQL stores the
-catalogue, while Meilisearch serves search documents.
+catalogue. Meilisearch serves search documents by default.
+
+With `FREEHIRE_SEARCHDB=1`, the API can use SearchDB's HTTP endpoint.
+The [native client](../../internal/search/search/native.go) sends search reads
+over TCP when `FREEHIRE_NATIVE_ADDR` is set. The web client preserves
+`q_prefix` when changing facets and clears it when replacing the query.
+
+See the [worker guide](../agents/workers/search.md#optional-searchdb-backend)
+for a read-only test on a separately populated index.
 
 Unfiltered anonymous job search can reuse its first page during Meilisearch
 overload. PostgreSQL rechecks cached job visibility before the response.
