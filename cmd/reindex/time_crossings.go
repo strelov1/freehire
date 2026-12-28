@@ -122,6 +122,26 @@ type facetdWriter interface {
 	Write(ctx context.Context, w search.FacetdWrite) error
 }
 
+func expiryWriter(ctx context.Context, endpoint, key, facetdURL string) (func(context.Context) error, error) {
+	if key == "" && !search.SearchDBEnabled() {
+		return func(context.Context) error { return nil }, nil
+	}
+	writers, err := search.NewJobWriters(ctx, endpoint, key)
+	if err != nil {
+		return nil, err
+	}
+	if key == "" {
+		return nil, errors.New("MEILI_MASTER_KEY is required for SearchDB expiry")
+	}
+	var facetd facetdWriter
+	if writers.Facets != nil {
+		facetd = writers.Facets
+	} else if facetdURL != "" {
+		facetd = search.NewFacetdClient(facetdURL, nil)
+	}
+	return func(ctx context.Context) error { return expireFresh(ctx, writers, facetd, time.Now()) }, nil
+}
+
 // expireFresh turns the reality class of the postings past the fresh window to stale in both
 // search engines, where the documents are. It keeps no cursor: each run takes every document
 // still marked fresh past that age, so it also covers a run that failed and a drain wave that

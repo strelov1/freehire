@@ -69,6 +69,13 @@ func run() int {
 		return 1
 	}
 	facetdURL := os.Getenv("FACETD_URL")
+	if search.SearchDBEnabled() {
+		facetdURL = ""
+		if !rcfg.DedupOnly && os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") == "1" {
+			log.Print("reindex: stop the rollback pilot before a full rebuild")
+			return 1
+		}
+	}
 	if *facetdOnly && facetdURL == "" {
 		log.Print("config: -facetd-only needs FACETD_URL")
 		return 1
@@ -126,14 +133,10 @@ func run() int {
 			ctx, cancel = context.WithTimeout(ctx, rcfg.DedupBudget)
 			defer cancel()
 		}
-		expire := func(context.Context) error { return nil } // no engine configured: nothing holds the class
-		if cfg.MeiliKey != "" {
-			client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
-			var facetd facetdWriter
-			if facetdURL != "" {
-				facetd = search.NewFacetdClient(facetdURL, nil)
-			}
-			expire = func(ctx context.Context) error { return expireFresh(ctx, client, facetd, time.Now()) }
+		expire, err := expiryWriter(ctx, cfg.MeiliURL, cfg.MeiliKey, facetdURL)
+		if err != nil {
+			// Marker passes still run when the search mirror is down.
+			expire = func(context.Context) error { return err }
 		}
 		return dedupOnlyExit(ctx, q, int(fuzzyWorkers), expire)
 	}

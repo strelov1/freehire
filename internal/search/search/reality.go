@@ -44,6 +44,9 @@ func (c *Client) ExpireFresh(ctx context.Context, now time.Time) (int64, error) 
 	if err != nil {
 		return 0, fmt.Errorf("search: expire the fresh class: %w", err)
 	}
+	if c.confirmWrites && !validJobTask(task) {
+		return 0, fmt.Errorf("search: invalid jobs task receipt")
+	}
 	return expired.Total, c.awaitTask(ctx, c.facet, task.TaskUID)
 }
 

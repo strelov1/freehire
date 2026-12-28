@@ -26,8 +26,17 @@ import (
 // attribute (ErrEngineUnsupported); 503 means not ready (ErrEngineNotReady); 400 to a
 // /write is ErrFacetdRejected; anything else is a plain error. The deadline is the ctx's.
 type FacetdClient struct {
-	base string
-	hc   *http.Client
+	base          string
+	hc            *http.Client
+	confirmWrites bool
+}
+
+// newConfirmedFacetdWriter requires a ready legacy index and a generation
+// receipt on each pilot wave. Never redirect documents to a second host.
+func newConfirmedFacetdWriter(baseURL string) *FacetdClient {
+	c := NewFacetdClient(baseURL, &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }})
+	c.confirmWrites = true
+	return c
 }
 
 // NewFacetdClient returns a client for the facetd service at baseURL.
@@ -157,6 +166,16 @@ func (c *FacetdClient) Write(ctx context.Context, w FacetdWrite) error {
 		Delete    []int64        `json:"delete"`
 		Assign    []FacetdAssign `json:"assign,omitempty"`
 	}{withoutVectors(w.Upserts), w.Close, w.Duplicate, w.Delete, w.Assign}
+	if c.confirmWrites {
+		var receipt struct{ Generation uint64 }
+		if err := c.post(ctx, "/write", body, &receipt); err != nil {
+			return err
+		}
+		if receipt.Generation == 0 {
+			return fmt.Errorf("facetd /write: missing live generation")
+		}
+		return nil
+	}
 	return c.post(ctx, "/write", body, &struct{}{})
 }
 
@@ -194,6 +213,12 @@ func (c *FacetdClient) Ready(ctx context.Context) error {
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
+		if c.confirmWrites {
+			var receipt struct{ Ready bool }
+			if err := json.NewDecoder(resp.Body).Decode(&receipt); err != nil || !receipt.Ready {
+				return ErrEngineNotReady
+			}
+		}
 		return nil
 	case http.StatusServiceUnavailable:
 		return fmt.Errorf("%w: %s", ErrEngineNotReady, facetdErrBody(resp.Body))

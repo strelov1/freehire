@@ -26,5 +26,8 @@ func (c *Client) SetViewCounts(ctx context.Context, counts map[int64]int64) erro
 	if err != nil {
 		return fmt.Errorf("search: update view counts: %w", err)
 	}
+	if c.confirmWrites && !validJobTask(task) {
+		return fmt.Errorf("search: invalid jobs task receipt")
+	}
 	return c.awaitTask(ctx, c.facet, task.TaskUID)
 }
