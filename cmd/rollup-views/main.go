@@ -57,6 +57,11 @@ func run() int {
 	}
 	defer cleanup()
 
+	writers, err := search.NewJobWriters(ctx, cfg.MeiliURL, cfg.MeiliKey)
+	if err != nil {
+		log.Printf("rollup-views: %v", err)
+		return 1
+	}
 	filled, err := fillViewCounts(ctx, pool)
 	if err != nil {
 		log.Printf("fill view counts: %v", err)
@@ -112,7 +117,7 @@ func run() int {
 	// "Most viewed" sort ever needs to be exact.
 	if len(viewDeltas) > 0 && cfg.MeiliKey != "" {
 		done := worker.Stage("search view counts")
-		n, skipped, err := pushViewCounts(ctx, db.New(pool), search.NewClient(cfg.MeiliURL, cfg.MeiliKey), viewDeltas, time.Now().Add(pushBudget))
+		n, skipped, err := pushViewCounts(ctx, db.New(pool), writers, viewDeltas, time.Now().Add(pushBudget))
 		done()
 		if err != nil {
 			log.Printf("search view counts: wrote %d, then failed (%d jobs touched): %v", n, len(viewDeltas), err)

@@ -177,3 +177,25 @@ func TestExpireFreshTellsBothEngines(t *testing.T) {
 		})
 	}
 }
+
+func TestExpiryWriterConfig(t *testing.T) {
+	t.Setenv("FREEHIRE_SEARCHDB", "")
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "")
+	ctx := t.Context()
+	noop, err := expiryWriter(ctx, "", "", "")
+	if err != nil || noop(ctx) != nil {
+		t.Fatal("expiry without a configured search backend must stay optional")
+	}
+	if _, err := expiryWriter(ctx, "http://localhost:7700", "key", "http://localhost:8095"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	if _, err := expiryWriter(ctx, "http://localhost:17802", "", ""); err == nil {
+		t.Fatal("missing SearchDB key")
+	}
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "1")
+	t.Setenv("MEILI_ROLLBACK_URL", "")
+	if _, err := expiryWriter(ctx, "http://localhost:17802", "key", ""); err == nil {
+		t.Fatal("missing rollback endpoint")
+	}
+}

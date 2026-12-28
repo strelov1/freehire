@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+- Added the opt-in [jobs mirror](catalogue.md) and its limits. The drain
+  tests exercise partial failure, deletion receipts and direct updates.
+
 - Documented the reversible [API read switch](catalogue.md) with evidence
   from the backend round-trip and facet cache isolation tests.
 

@@ -26,6 +26,40 @@ Use loopback or an encrypted private link.
 Removing only `FREEHIRE_NATIVE_ADDR` switches SearchDB to HTTP on restart.
 It leaves the selected engine unchanged.
 
+## Keeping Meilisearch current during a SearchDB trial
+
+This mode is off by default. It changes the writers. Follow the
+[writer handoff](#moving-writes) below, starting from matching catalogues.
+The mirror only covers new changes. An old snapshot still needs reconciliation.
+
+- Configure a single `search-drain`, `rollup-views` and the marker-only
+  `reindex` with `FREEHIRE_SEARCHDB=1`, `MEILI_URL` and `MEILI_MASTER_KEY`
+  for SearchDB. On these workers set `FREEHIRE_SEARCHDB_ROLLBACK=1` and
+  supply separate `MEILI_ROLLBACK_URL` and `MEILI_ROLLBACK_KEY` for Meilisearch.
+  Use distinct trusted origins and keys. Use loopback, encrypted private
+  links or HTTPS. Keep worker settings separate from the API environment.
+- Check the Meilisearch jobs index is populated and both visibility markers
+  are filterable. Enable `editDocumentsByFunction`. The mirror checks metadata
+  and feature availability before consuming input.
+- SearchDB workers ignore `FACETD_URL`. If the fallback API uses facetd, first
+  verify it is current and `facetd_outbox` is empty. Set `FACETD_ROLLBACK_URL`
+  explicitly for the drain and marker pass. Otherwise leave it unset and
+  route rollback counts to Meilisearch.
+- Each outbox wave requires positive jobs task receipts from both engines
+  and a generation receipt from the optional facetd mirror. A partial write
+  can be visible on one side. Stop public reads on any stale backend, repair
+  connectivity and let the lease expire. Verify retries succeed, both queues
+  clear and removals agree before resuming. A mirror outage delays fresh jobs.
+- The view worker pushes the same absolute counts to both indexes. Its usual
+  time budget and best-effort delivery still apply. Reconcile missed counts
+  after any failed or truncated run. The marker pass repeats stale-class
+  edits on each run. Build companies and suggestions separately on both
+  sides and verify them. Do not run a full jobs rebuild during the trial.
+- Once both sides are current, use the [API switch](#temporary-api-reads)
+  independently. Keep the mirror active for read rollback. To move writes
+  back, follow the [full rollback](#returning-to-meilisearch-after-moving-writes)
+  and clear the mirror flags and credentials from all three workers before restart.
+
 ## Moving writes
 
 For either direction, take public search reads out of service before

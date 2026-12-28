@@ -54,11 +54,12 @@ var rawClient = &http.Client{Timeout: 30 * time.Second}
 // Client wraps the Meilisearch service scoped to the facet job index. url/key are kept
 // for the raw swap-indexes call the SDK cannot make (see swapIndexes).
 type Client struct {
-	manager meilisearch.ServiceManager
-	native  *nativeClient
-	facet   meilisearch.IndexManager
-	url     string
-	key     string
+	confirmWrites bool
+	manager       meilisearch.ServiceManager
+	native        *nativeClient
+	facet         meilisearch.IndexManager
+	url           string
+	key           string
 	// embedURL is the TEI /embed endpoint for jobs and CVs. Defaults to embedderURL; it must
 	// serve the same e5 model.
 	embedURL string
@@ -106,18 +107,35 @@ func WithEmbedConcurrency(n int) Option {
 // WithEmbed* options override it. With FREEHIRE_SEARCHDB=1 and FREEHIRE_NATIVE_ADDR
 // set, searches use the binary listener. Index management and writes stay on HTTP.
 func NewClient(url, key string, opts ...Option) *Client {
+	return newClient(url, key, false, opts...)
+}
+
+// newConfirmedWriter is an HTTP-only jobs writer for the dual-write drain.
+// Never follow redirects with either the API key or a wave of documents.
+func newConfirmedWriter(url, key string) *Client {
+	return newClient(url, key, true)
+}
+
+func newClient(url, key string, confirm bool, opts ...Option) *Client {
+	httpClient := newEngineHTTPClient()
+	if confirm {
+		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	// Keep retries in idempotentRetryTransport, which retries bodyless requests.
 	// A failed POST surfaces its status for the caller to retry or requeue.
-	m := meilisearch.New(url, meilisearch.WithAPIKey(key), meilisearch.WithCustomClient(newEngineHTTPClient()), meilisearch.DisableRetries(),
+	m := meilisearch.New(url, meilisearch.WithAPIKey(key), meilisearch.WithCustomClient(httpClient), meilisearch.DisableRetries(),
 		meilisearch.WithCustomJsonMarshaler(json.Marshal), meilisearch.WithCustomJsonUnmarshaler(json.Unmarshal))
 	c := &Client{
 		manager:          m,
-		native:           newNativeClient(key),
+		confirmWrites:    confirm,
 		facet:            m.Index(facetIndexUID),
 		url:              url,
 		key:              key,
 		embedURL:         embedderURL,
 		embedConcurrency: 1,
+	}
+	if !confirm {
+		c.native = newNativeClient(key)
 	}
 	for _, opt := range opts {
 		opt(c)
@@ -519,6 +537,9 @@ func CurrentEmbedderModel() string { return embedderModel }
 // an error.
 func (c *Client) awaitTask(ctx context.Context, idx meilisearch.IndexManager, taskUID int64) error {
 	t, err := idx.WaitForTask(ctx, taskUID, taskPollInterval)
+	if c.confirmWrites && (err != nil || t == nil || t.UID != taskUID || t.IndexUID != facetIndexUID || t.Status != meilisearch.TaskStatusSucceeded) {
+		return fmt.Errorf("search: jobs task %d not confirmed", taskUID)
+	}
 	if err != nil {
 		return fmt.Errorf("search: await task %d: %w", taskUID, err)
 	}
