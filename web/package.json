@@ -83,7 +83,7 @@
     "satori-html": "^0.3.2",
     "simple-icons": "^16.38.1",
     "svelte-dnd-action": "^0.9.82",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "imports": {
     "#lib/*": "./src/lib/*"

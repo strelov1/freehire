@@ -80,8 +80,8 @@ importers:
         specifier: ^0.9.82
         version: 0.9.82(svelte@5.61.0(@typescript-eslint/types@8.73.0))
       three:
-        specifier: ^0.187.0
-        version: 0.187.0
+        specifier: ^0.188.0
+        version: 0.188.0
     devDependencies:
       '@axe-core/playwright':
         specifier: 4.14.1
@@ -91,7 +91,7 @@ importers:
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0))
       '@lucide/svelte':
         specifier: ^1.91.0
-        version: 1.95.0(svelte@5.61.0(@typescript-eslint/types@8.73.0))
+        version: 1.94.0(svelte@5.61.0(@typescript-eslint/types@8.73.0))
       '@mdsvex/plugin-external-links':
         specifier: ^0.1.1
         version: 0.1.1(mdsvex@1.2.0(svelte@5.61.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))
@@ -484,8 +484,8 @@ packages:
   '@lezer/yaml@1.0.4':
     resolution: {integrity: sha512-2lrrHqxalACEbxIbsjhqGpSW8kWpUKuY6RHgnSAFZa6qK62wvnPxA8hGOwOoDbwHcOFs5M4o27mjGu+P7TvBmw==}
 
-  '@lucide/svelte@1.95.0':
-    resolution: {integrity: sha512-vBgvozB9QaQUT/WPqj6p5A5DpJvALLXtgvHrTHo4GeotnpCIBwZNwAJw702m6Xj7CW7vAr8o9IFdS4o6crJknA==}
+  '@lucide/svelte@1.94.0':
+    resolution: {integrity: sha512-mS8AiC38M0lZ25gve4k4Fyw9K5ATWZlcbTOSRoaXsxqXTcVH0Xkxek7Pdk84Kac3sl7FXQn1wK/ItvCFD4ufyg==}
     peerDependencies:
       svelte: ^5
 
@@ -3397,8 +3397,8 @@ packages:
     resolution: {integrity: sha512-g4mi74qfAvLPLxI6QRnIIxOVhy3q7cZPMrXFWyh0JOVM47yYWpz5zd7n+Sk+aPDEue/t9rvSnxSW7KKvYPJHRg==}
     engines: {node: '>=18.13.0'}
 
-  three@0.187.0:
-    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
   tiny-inflate@1.0.3:
     resolution: {integrity: sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==}
@@ -4163,7 +4163,7 @@ snapshots:
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.13
 
-  '@lucide/svelte@1.95.0(svelte@5.61.0(@typescript-eslint/types@8.73.0))':
+  '@lucide/svelte@1.94.0(svelte@5.61.0(@typescript-eslint/types@8.73.0))':
     dependencies:
       svelte: 5.61.0(@typescript-eslint/types@8.73.0)
 
@@ -7473,7 +7473,7 @@ snapshots:
 
   temml@0.14.1: {}
 
-  three@0.187.0: {}
+  three@0.188.0: {}
 
   tiny-inflate@1.0.3: {}
 
