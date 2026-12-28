@@ -17,51 +17,9 @@ Part of the [worker index](../workers.md): what each `cmd/<name>` worker does, w
 
 ## Optional SearchDB backend
 
-Meilisearch is the default. To use SearchDB, apply
-[migration 0359](../../../migrations/0359_searchdb_recovery.sql) first and bootstrap
-current jobs, companies and suggestions on a separate search node. Set
-`FREEHIRE_SEARCHDB=1` on the API and every search worker together. Set
-`MEILI_URL` to the node's HTTP listener and `MEILI_MASTER_KEY` to its service key.
-Writes, rebuilds, task checks and document fetches use that listener.
-
-Set `FREEHIRE_NATIVE_ADDR` to the same node's TCP `host:port` to send searches
-and grouped facet requests over persistent connections. The key travels in
-plaintext, so use loopback or an encrypted private link. Unset this address to
-use HTTP for all requests. The existing facetd and shadow modes still control
-eligible queries without text.
-
-Run one active `search-drain` against the original PostgreSQL database. It needs
-a direct or session-pooled connection for its advisory lock. Stop the previous
-writer before switching. Two engines draining the same queues can each miss
-changes. A full SearchDB rebuild leaves the queues for the drain to acknowledge.
-
-Start the service with `--guard-drain` before restoring a stopped catalogue.
-The drain requeues changes acknowledged since that copy. A guarded run scans
-both catalogues from the start in 256-row pages before applying repairs. Budget
-time for the entire scan on each guarded run. Normal runs check one page per
-side. Require both walks to finish, the queues to clear, the drain to succeed
-and `/health` to return 200 before routing reads. Preserve both recovery tables in PostgreSQL backups.
-A different source identity, lost history or an untrusted snapshot requires
-a fresh rebuild. Companies and suggestions have independent rebuilds.
-
-A failed removal keeps the guard active. Inspect its `last_error` and fix the
-cause. Bind `$1` to the verified job ID and run the following statement.
-Require exactly one updated row, rerun the drain and verify visibility.
-
-```sql
-UPDATE search_delete_outbox
-SET attempts=0, failed_at=NULL, last_error=''
-WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
-```
-
-To return to Meilisearch, stop the SearchDB writer and rebuild or reconcile
-the target indexes first. Restore the Meilisearch URL and key, unset both
-Freehire search flags and restart the API and workers together.
-
-To test recovery, set `FREEHIRE_NATIVE_BIN` to the absolute path of the
-`freehire-search` executable and `FREEHIRE_REGISTRY` to this checkout's
-`internal/dict/skillvec/registry.go`. With the usual disposable test PostgreSQL,
-run `sh scripts/heavy.sh go test -count=1 -tags=integration -run '^TestSearchDBRecovery$' ./cmd/search-drain`.
+The [SearchDB guide](searchdb.md) covers temporary API reads, moving
+the writer, recovery checks and rollback. Keep the drain on Meilisearch
+during a read-only trial.
 
 ## WhatJobs summary duplicates
 
