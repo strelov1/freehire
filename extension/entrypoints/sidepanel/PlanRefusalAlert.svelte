@@ -21,7 +21,9 @@
       href={`${HIRE_ORIGIN}${refusal.upgradeUrl}`}
       target="_blank"
       rel="noreferrer"
-      onclick={() => track('upgrade_click', { feature: refusal.feature })}>Upgrade your plan</Button
+      onclick={() => track('upgrade_click', { feature: refusal.feature })}
     >
+      Upgrade your plan
+    </Button>
   {/if}
 </Alert>
