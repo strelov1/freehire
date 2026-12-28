@@ -113,6 +113,7 @@
   const popular = POPULAR_COLLECTIONS;
 
   const year = new Date().getFullYear();
+  const infracircleUrl = 'https://infracircle.dev/runs-on-metal/freehire';
 
   const compactLinks = [
     { label: 'Jobs', href: resolve('/jobs') },
@@ -290,6 +291,28 @@
           </span>
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 
+        <!-- Use the mark from Infracircle's square badge at the same scale as Byteful. -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- external infrastructure profile -->
+        <a
+          href={infracircleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex h-14 w-64 shrink-0 snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          <img
+            src="/brands/infracircle-mark.png"
+            alt=""
+            width="28"
+            height="28"
+            loading="lazy"
+            class="size-7 shrink-0 rounded-md"
+          />
+          <span class="flex flex-col leading-tight">
+            <span class="text-xs text-muted-foreground">Our stack on Infracircle</span>
+            <span class="text-sm font-semibold">2 dedicated at Hetzner</span>
+          </span>
+        </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+
         {#each stores as store (store.href)}
           <!-- eslint-disable svelte/no-navigation-without-resolve -- external store listing opened in a new tab; not an internal route -->
           <a
@@ -369,13 +392,19 @@
         >
           View source on GitHub
         </a>. Crawling runs on
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- external sponsor site opened in a new tab; not an internal route -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- external infrastructure links opened in a new tab -->
         <a
           href={BYTEFUL_URL}
           target="_blank"
           rel="noopener sponsored"
           class="font-medium text-foreground transition-colors hover:text-muted-foreground">Byteful</a
-        >'s infrastructure.<!-- eslint-enable svelte/no-navigation-without-resolve -->
+        >'s infrastructure. Hosted on
+        <a
+          href={infracircleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-medium text-foreground transition-colors hover:text-muted-foreground">Hetzner metal</a
+        >.<!-- eslint-enable svelte/no-navigation-without-resolve -->
       </p>
     </div>
   </div>
