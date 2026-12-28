@@ -187,9 +187,14 @@ func (f *deadlineFacetCounter) FacetCounts(ctx context.Context, p search.FacetPa
 	return f.fakeFacetCounter.FacetCounts(ctx, p)
 }
 
+func (f *deadlineFacetCounter) DisjunctiveFacetCounts(ctx context.Context, q string, reqs []search.FacetReq, filter any) (search.FacetResult, error) {
+	f.deadline, _ = ctx.Deadline()
+	return f.fakeFacetCounter.DisjunctiveFacetCounts(ctx, q, reqs, filter)
+}
+
 func TestSearchDBFacetDeadline(t *testing.T) {
 	t.Setenv("FREEHIRE_SEARCHDB", "1")
-	for _, query := range []string{"q_prefix=true", "q_fields=title"} {
+	for _, query := range []string{"q_prefix=true", "q_fields=title", "disjunctive=true"} {
 		f := &deadlineFacetCounter{}
 		start := time.Now()
 		status, _ := doGet(t, facetsApp(f), "/api/v1/jobs/facets?"+query)
