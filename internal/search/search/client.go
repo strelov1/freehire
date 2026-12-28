@@ -538,6 +538,10 @@ func CurrentEmbedderModel() string { return embedderModel }
 func (c *Client) awaitTask(ctx context.Context, idx meilisearch.IndexManager, taskUID int64) error {
 	t, err := idx.WaitForTask(ctx, taskUID, taskPollInterval)
 	if c.confirmWrites && (err != nil || t == nil || t.UID != taskUID || t.IndexUID != facetIndexUID || t.Status != meilisearch.TaskStatusSucceeded) {
+		// Preserve the run budget signal without logging the engine response.
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return fmt.Errorf("search: jobs task %d not confirmed: %w", taskUID, ctx.Err())
+		}
 		return fmt.Errorf("search: jobs task %d not confirmed", taskUID)
 	}
 	if err != nil {

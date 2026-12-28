@@ -135,8 +135,8 @@ func run() int {
 		}
 		expire, err := expiryWriter(ctx, cfg.MeiliURL, cfg.MeiliKey, facetdURL)
 		if err != nil {
-			log.Printf("reindex: %v", err)
-			return 1
+			// Marker passes still run when the search mirror is down.
+			expire = func(context.Context) error { return err }
 		}
 		return dedupOnlyExit(ctx, q, int(fuzzyWorkers), expire)
 	}

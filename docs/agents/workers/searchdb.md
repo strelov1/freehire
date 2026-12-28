@@ -40,7 +40,8 @@ The mirror only covers new changes. An old snapshot still needs reconciliation.
   links or HTTPS. Keep worker settings separate from the API environment.
 - Check the Meilisearch jobs index is populated and both visibility markers
   are filterable. Enable `editDocumentsByFunction`. The mirror checks metadata
-  and feature availability before consuming input.
+  and feature availability before queue claims and direct writes. Database
+  view aggregation and marker passes continue if the mirror is unavailable.
 - SearchDB workers ignore `FACETD_URL`. If the fallback API uses facetd, first
   verify it is current and `facetd_outbox` is empty. Set `FACETD_ROLLBACK_URL`
   explicitly for the drain and marker pass. Otherwise leave it unset and

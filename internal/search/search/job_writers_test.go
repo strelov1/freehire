@@ -1,6 +1,8 @@
 package search
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -97,5 +99,18 @@ func TestJobWriters(t *testing.T) {
 	}
 	if writes.Load() != 6 || polls.Load() != 6 || facets.Load() != 1 {
 		t.Fatalf("writes=%d, polls=%d, facetd=%d", writes.Load(), polls.Load(), facets.Load())
+	}
+}
+
+func TestConfirmedTaskKeepsContextError(t *testing.T) {
+	c := newConfirmedWriter("http://localhost:17802", "test")
+	expired, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer stop()
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, ctx := range []context.Context{expired, canceled} {
+		if err := c.awaitTask(ctx, c.facet, 7); !errors.Is(err, ctx.Err()) {
+			t.Errorf("expected %v, got %v", ctx.Err(), err)
+		}
 	}
 }

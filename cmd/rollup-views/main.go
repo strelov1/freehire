@@ -57,11 +57,6 @@ func run() int {
 	}
 	defer cleanup()
 
-	writers, err := search.NewJobWriters(ctx, cfg.MeiliURL, cfg.MeiliKey)
-	if err != nil {
-		log.Printf("rollup-views: %v", err)
-		return 1
-	}
 	filled, err := fillViewCounts(ctx, pool)
 	if err != nil {
 		log.Printf("fill view counts: %v", err)
@@ -111,6 +106,12 @@ func run() int {
 		}
 	}
 
+	// A mirror outage must not hold back either database pass.
+	writers, err := search.NewJobWriters(ctx, cfg.MeiliURL, cfg.MeiliKey)
+	if err != nil {
+		log.Printf("rollup-views: %v", err)
+		return 1
+	}
 	// Runs even after a failed pass: the files that did commit moved totals too.
 	// shortcut: a failed or cut-short push (pushBudget) is not retried; those documents keep their old figure until
 	// the job is viewed again or the drain rewrites it. Persist the pending ids if the

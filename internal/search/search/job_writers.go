@@ -24,8 +24,8 @@ type JobWriters struct {
 	Facets   *FacetdClient
 }
 
-// NewJobWriters checks the rollback target before any worker claims queue entries
-// or consumes input files. Keep the regular single-engine path free of startup I/O.
+// NewJobWriters checks the rollback target before search writes or queue claims.
+// Keep the regular single-engine path free of startup I/O.
 func NewJobWriters(ctx context.Context, primaryURL, primaryKey string) (*JobWriters, error) {
 	switch os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") {
 	case "", "0":
