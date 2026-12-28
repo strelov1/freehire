@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -173,5 +174,44 @@ func TestSearchDBRejectsBadFiltersWithoutWidening(t *testing.T) {
 				t.Fatalf("Meilisearch did not retry without the rejected filter: %v", fake.calls[1].Filter)
 			}
 		})
+	}
+}
+
+type deadlineFacetCounter struct {
+	fakeFacetCounter
+	deadline time.Time
+}
+
+func (f *deadlineFacetCounter) FacetCounts(ctx context.Context, p search.FacetParams) (search.FacetResult, error) {
+	f.deadline, _ = ctx.Deadline()
+	return f.fakeFacetCounter.FacetCounts(ctx, p)
+}
+
+func TestSearchDBFacetDeadline(t *testing.T) {
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	for _, query := range []string{"q_prefix=true", "q_fields=title"} {
+		f := &deadlineFacetCounter{}
+		start := time.Now()
+		status, _ := doGet(t, facetsApp(f), "/api/v1/jobs/facets?"+query)
+		if status != http.StatusOK || f.deadline.Before(start) || f.deadline.After(time.Now().Add(facetCountTimeout)) {
+			t.Errorf("%s returned %d with deadline %v", query, status, f.deadline)
+		}
+	}
+}
+
+func TestSearchDBPublicFacetsSkipAuth(t *testing.T) {
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	h := &searchHandlers{facets: &fakeFacetCounter{}}
+	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
+	h.register(app.Group("/api/v1"), middleware{optional: func(c *fiber.Ctx) error {
+		return fiber.ErrServiceUnavailable
+	}}, newContract(contractHandlers{searchHandlers: h}))
+	for _, query := range []string{"", "?q_prefix=true", "?sort=match", "?min_skill_match=60", "?sort=match&min_skill_match=101"} {
+		if status, _ := doGet(t, app, "/api/v1/jobs/facets"+query); status != http.StatusOK {
+			t.Errorf("%q depends on credentials, status %d", query, status)
+		}
+	}
+	if status, _ := doGet(t, app, "/api/v1/jobs/facets?sort=match&min_skill_match=60"); status != http.StatusServiceUnavailable {
+		t.Errorf("personalized facets skipped auth, status %d", status)
 	}
 }

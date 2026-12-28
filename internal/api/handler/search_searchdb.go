@@ -10,11 +10,14 @@ import (
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
-func privateSearchDBFacets(c *fiber.Ctx) error {
-	if c.Context().QueryArgs().Has(minSkillMatchParam) {
+func searchDBFacetAuth(optional fiber.Handler) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		if minSkillMatchPercent(queryValues(c)) == 0 {
+			return c.Next()
+		}
 		c.Set(fiber.HeaderCacheControl, privateCacheControl(true))
+		return optional(c)
 	}
-	return c.Next()
 }
 
 // The bridge treats these standalone conjuncts as request options. Use the

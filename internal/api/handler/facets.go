@@ -383,7 +383,9 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 	} else {
 		p := search.FacetParams{Query: q, Filter: filter, Facets: facetAttributes(only...)}
 		if skipCache {
-			res, err = countFacets(ctx, h.facets, p)
+			countCtx, cancel := context.WithTimeout(ctx, facetCountTimeout)
+			res, err = countFacets(countCtx, h.facets, p)
+			cancel()
 		} else {
 			res, err = cachedFacetCounts(ctx, h.facets, h.cache, p)
 		}

@@ -114,7 +114,7 @@ func (h *searchHandlers) register(api fiber.Router, mw middleware, contract fibe
 	api.Get("/agent/jobs/search",
 		agentViews(h.agentViews, agentview.SurfaceAgentAPI), contract)
 	if search.SearchDBEnabled() {
-		api.Get("/jobs/facets", privateSearchDBFacets, mw.optional, contract)
+		api.Get("/jobs/facets", searchDBFacetAuth(mw.optional), contract)
 	} else {
 		api.Get("/jobs/facets", contract)
 	}
