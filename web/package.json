@@ -41,7 +41,7 @@
     "@testing-library/svelte": "^5.4.2",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.11",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^10.16.0",
     "eslint-plugin-oxlint": "^1.93.0",
@@ -83,7 +83,7 @@
     "satori-html": "^0.3.2",
     "simple-icons": "^16.38.1",
     "svelte-dnd-action": "^0.9.82",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "imports": {
     "#lib/*": "./src/lib/*"
