@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"sync/atomic"
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
@@ -59,6 +60,69 @@ func TestSearchDBFederatedDistinctCount(t *testing.T) {
 			}
 			if flag == "1" && (err != nil || n != 17) {
 				t.Fatalf("distinct count: got %d, err %v", n, err)
+			}
+		})
+	}
+}
+
+func TestSearchDBJobQuery(t *testing.T) {
+	for _, tc := range []struct {
+		enabled string
+		query   string
+		prefix  bool
+		want    string
+	}{
+		{"1", "backend \t", true, "backend"},
+		{"1", "backend ", false, "backend "},
+		{"1", "* OR backend", false, "* "},
+		{"1", `title:"product owner" -junior`, false, `"product" "owner" -junior `},
+		{"1", `"a OR b" -"on site"`, false, `"a" "OR" "b" -"on site" `},
+		{"0", `"product owner"`, false, `"product owner" `},
+		{"0", "backend ", true, "backend "},
+	} {
+		t.Setenv("FREEHIRE_SEARCHDB", tc.enabled)
+		var sent string
+		c := &Client{facet: fakeSearchIndex{searchFn: func(_ context.Context, q string, _ *meilisearch.SearchRequest) (*meilisearch.SearchResponse, error) {
+			sent = q
+			return &meilisearch.SearchResponse{}, nil
+		}}}
+		_, err := c.Search(t.Context(), SearchParams{Query: tc.query, Prefix: tc.prefix, Limit: 10})
+		if err != nil || sent != tc.want {
+			t.Errorf("query %q sent %q, want %q, err %v", tc.query, sent, tc.want, err)
+		}
+	}
+}
+
+func TestSearchDBDoesNotTruncateQuotedRequirements(t *testing.T) {
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	_, err := parseJobQuery(`"one two three four five six seven eight nine ten eleven"`, false)
+	if !errors.Is(err, ErrBadQuery) {
+		t.Fatalf("expected a query error, got %v", err)
+	}
+}
+
+func TestSearchDBFacetOptionsBypassFacetd(t *testing.T) {
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	for _, mode := range []FacetMode{FacetModeShadow, FacetModeFacetd} {
+		t.Run(string(mode), func(t *testing.T) {
+			var calls atomic.Int64
+			engine := &fakeEngine{facets: answer(1), distinc: func() (int64, error) { return 1, nil }}
+			c := meiliClient(&calls, modeOf(mode), engine)
+			filter := [][]string{{`work_mode = "remote"`}, {`__searchdb_skills = "go,python"`}}
+			ctx := t.Context()
+			if _, err := c.FacetCounts(ctx, FacetParams{Filter: filter}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.DistinctCount(ctx, "", filter, "company_slug"); err != nil {
+				t.Fatal(err)
+			}
+			reqs := []FacetReq{{Attr: "source", Filter: filter[1:]}}
+			if _, err := c.DisjunctiveFacetCounts(ctx, "", reqs, filter); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, func() bool { return len(c.router.sem) == 0 })
+			if calls.Load() != 4 || engine.calls.Load() != 0 {
+				t.Fatalf("SearchDB calls %d, facetd calls %d", calls.Load(), engine.calls.Load())
 			}
 		})
 	}

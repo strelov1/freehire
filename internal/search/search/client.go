@@ -463,7 +463,7 @@ func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, 
 	alts := []Alternative{{Text: literalSearchText(p.Query)}}
 	if !p.LiteralQuery {
 		var err error
-		alts, err = ParseQuery(p.Query)
+		alts, err = parseJobQuery(p.Query, p.Prefix)
 		if err != nil {
 			return SearchResult{}, err
 		}

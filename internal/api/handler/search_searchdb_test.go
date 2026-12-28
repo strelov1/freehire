@@ -13,6 +13,7 @@ import (
 	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
+	"github.com/strelov1/freehire/internal/platform/cache"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -71,6 +72,7 @@ func TestSearchDBFacetsApplyPrivateOptions(t *testing.T) {
 	fc := &fakeFacetCounter{}
 	h := &searchHandlers{
 		facets:      fc,
+		cache:       cache.NewMemory(),
 		userProfile: fakeProfiles{profile: userprofile.Profile{Skills: []string{"python", "go"}}},
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
@@ -110,6 +112,15 @@ func TestSearchDBFacetsApplyPrivateOptions(t *testing.T) {
 	}
 	if reflect.DeepEqual(fc.reqFilter("enrichment.seniority"), fc.gotTotal) {
 		t.Fatal("disjunctive seniority did not drop its own selection")
+	}
+	for _, query := range []string{"?sort=match&min_skill_match=60", "?q_prefix=true"} {
+		before := fc.calls
+		for range 2 {
+			doGet(t, app, "/api/v1/jobs/facets"+query)
+		}
+		if fc.calls != before+2 {
+			t.Errorf("cached SearchDB options on %s", query)
+		}
 	}
 }
 

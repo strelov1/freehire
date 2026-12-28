@@ -345,9 +345,10 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 	filter := search.FilterFromValues(vals)
 	own := facetsParams
 	var dropped []search.UnknownParam
-	var match *skillMatchFilter
+	var skipCache bool
 	decorate := func(f any) any { return f }
 	if search.SearchDBEnabled() {
+		var match *skillMatchFilter
 		fields, ignored := search.QFieldsFromValues(vals)
 		dropped = ignored
 		own = slices.Concat(own, []string{"q_fields", qPrefixParam, minSkillMatchParam})
@@ -361,6 +362,7 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 			}
 		}
 		prefix := wantsParam(vals, qPrefixParam)
+		skipCache = match != nil || prefix || len(fields) > 0
 		decorate = func(f any) any { return withSearchDBFacetOptions(f, fields, prefix, match) }
 		filter = decorate(filter)
 	}
@@ -380,7 +382,7 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		res, err = h.facets.DisjunctiveFacetCounts(ctx, q, reqs, filter)
 	} else {
 		p := search.FacetParams{Query: q, Filter: filter, Facets: facetAttributes(only...)}
-		if match != nil {
+		if skipCache {
 			res, err = countFacets(ctx, h.facets, p)
 		} else {
 			res, err = cachedFacetCounts(ctx, h.facets, h.cache, p)

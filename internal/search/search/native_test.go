@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -335,5 +336,90 @@ func TestNativeOptInAndHTTPWrites(t *testing.T) {
 	t.Setenv("FREEHIRE_NATIVE_ADDR", "127.0.0.1:0")
 	if err := NewClient(srv.URL, "test-key").SubmitJobs(ctx, []JobDocument{{ID: 5}}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSearchDBOperatorRequests(t *testing.T) {
+	const (
+		quoted   = `"product owner" -"on site"`
+		expanded = `"product" "owner" -"on site" `
+		multi    = "title:" + quoted + " OR java"
+	)
+	type query struct {
+		Text     string   `json:"q"`
+		Strategy string   `json:"matchingStrategy"`
+		Fields   []string `json:"attributesToSearchOn"`
+	}
+	for _, transport := range []string{"http", "tcp"} {
+		t.Run(transport, func(t *testing.T) {
+			t.Setenv("FREEHIRE_SEARCHDB", "1")
+			t.Setenv("FREEHIRE_NATIVE_ADDR", "")
+			// HTTP sends separate total and distribution requests for disjunctive counts.
+			bodies := make(chan string, 8)
+			const response = `{"hits":[],"estimatedTotalHits":1,"totalHits":1}`
+			var c *Client
+			if transport == "tcp" {
+				c = nativePeer(t, func(op byte, body string) (byte, string) {
+					if op == 0 {
+						return 0, ""
+					}
+					bodies <- body
+					return 0, response
+				})
+			} else {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					b, err := io.ReadAll(r.Body)
+					if err != nil {
+						t.Error(err)
+					}
+					bodies <- string(b)
+					if _, err := io.WriteString(w, response); err != nil {
+						t.Error(err)
+					}
+				}))
+				defer srv.Close()
+				c = NewClient(srv.URL, "test-key")
+			}
+			check := func(err error, want ...query) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var msg struct {
+					Query    string  `json:"q"`
+					Strategy string  `json:"matchingStrategy"`
+					Queries  []query `json:"queries"`
+				}
+				select {
+				case body := <-bodies:
+					if err := json.Unmarshal([]byte(body), &msg); err != nil {
+						t.Fatal(err)
+					}
+				default:
+					t.Fatal("missing search request")
+				}
+				got := msg.Queries
+				if got == nil {
+					got = []query{{Text: msg.Query, Strategy: msg.Strategy}}
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("queries = %+v, want %+v", got, want)
+				}
+			}
+			ctx := t.Context()
+			_, err := c.Search(ctx, SearchParams{Query: quoted + " backe \t", Prefix: true, AllWords: true})
+			check(err, query{Text: expanded + "backe", Strategy: "all"})
+			_, err = c.Search(ctx, SearchParams{Query: multi, AllWords: true})
+			check(err, query{Text: expanded, Strategy: "all", Fields: []string{"title"}}, query{Text: "java ", Strategy: "all"})
+			_, err = c.FacetCounts(ctx, FacetParams{Query: quoted, Facets: []string{"source"}})
+			check(err, query{Text: expanded})
+			_, err = c.DistinctCount(ctx, quoted, nil, "company_slug")
+			check(err, query{Text: expanded})
+			_, err = c.DisjunctiveFacetCounts(ctx, multi, []FacetReq{{Attr: "source"}}, nil)
+			check(err, query{Text: expanded, Fields: []string{"title"}}, query{Text: "java "})
+			if transport == "http" {
+				check(nil, query{Text: expanded, Fields: []string{"title"}}, query{Text: "java "})
+			}
+		})
 	}
 }

@@ -97,7 +97,7 @@ func rawFromResponse(resp *meilisearch.SearchResponse) (rawFacets, error) {
 // the second engine (see route.go); otherwise, and as fallback, it goes to Meilisearch.
 func (c *Client) facetSearch(ctx context.Context, query string, filter any, facets []string) (rawFacets, error) {
 	meili := func() (rawFacets, error) { return c.meiliFacets(ctx, query, filter, facets) }
-	mode := c.routeMode(query)
+	mode := c.routeMode(query, filter)
 	if mode == FacetModeMeili {
 		c.countMeiliOnly(query, "facets")
 		return meili()
@@ -114,7 +114,7 @@ func (c *Client) facetSearch(ctx context.Context, query string, filter any, face
 // request; several are one federated request whose merged counts are per document.
 func (c *Client) meiliFacets(ctx context.Context, query string, filter any, facets []string) (rawFacets, error) {
 	filter = withOpenJobs(filter)
-	alts, err := ParseQuery(query)
+	alts, err := parseJobQuery(query, false)
 	if err != nil {
 		return rawFacets{}, err
 	}
@@ -156,7 +156,7 @@ func (c *Client) meiliFacets(ctx context.Context, query string, filter any, face
 // computed after merging alternatives. The SearchDB bridge counts that union.
 func (c *Client) DistinctCount(ctx context.Context, query string, filter any, attr string) (int64, error) {
 	meili := func() (int64, error) { return c.meiliDistinctCount(ctx, query, filter, attr) }
-	mode := c.routeMode(query)
+	mode := c.routeMode(query, filter)
 	if mode == FacetModeMeili {
 		c.countMeiliOnly(query, "distinct")
 		return meili()
@@ -168,7 +168,7 @@ func (c *Client) DistinctCount(ctx context.Context, query string, filter any, at
 
 func (c *Client) meiliDistinctCount(ctx context.Context, query string, filter any, attr string) (int64, error) {
 	filter = withOpenJobs(filter)
-	alts, err := ParseQuery(query)
+	alts, err := parseJobQuery(query, false)
 	if err != nil {
 		return 0, err
 	}
@@ -221,7 +221,7 @@ type facetSearcher func(ctx context.Context, query string, filter any, facets []
 // plus the grand total under the full filter. Group them when SearchDB is the
 // sole route. Keep the router's facetd and shadow decisions otherwise.
 func (c *Client) DisjunctiveFacetCounts(ctx context.Context, query string, reqs []FacetReq, totalFilter any) (FacetResult, error) {
-	if c.native != nil && c.routeMode(query) == FacetModeMeili {
+	if c.native != nil && c.routeMode(query, totalFilter) == FacetModeMeili {
 		c.countMeiliOnly(query, "facets")
 		return c.groupedFacets(ctx, query, reqs, totalFilter)
 	}

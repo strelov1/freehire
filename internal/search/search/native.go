@@ -220,7 +220,7 @@ func (c *Client) searchFederation(ctx context.Context, req *meilisearch.MultiSea
 }
 
 func (c *Client) groupedFacets(ctx context.Context, query string, reqs []FacetReq, totalFilter any) (FacetResult, error) {
-	alts, err := ParseQuery(query)
+	alts, err := parseJobQuery(query, false)
 	if err != nil {
 		return FacetResult{}, err
 	}
