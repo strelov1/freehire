@@ -14,8 +14,9 @@ import (
 
 // dbStore adapts the generated queries + pool to searchdrain.Store.
 type dbStore struct {
-	pool *pgxpool.Pool
-	q    *db.Queries
+	recovery *drainRecovery
+	pool     *pgxpool.Pool
+	q        *db.Queries
 }
 
 func newDBStore(pool *pgxpool.Pool) *dbStore {
@@ -61,7 +62,12 @@ func (s *dbStore) Complete(ctx context.Context, entries []searchdrain.Claimed) e
 			arg.ClaimedAt = append(arg.ClaimedAt, pgconv.Instant(e.ClaimedAt))
 			arg.JobsUpdatedAt = append(arg.JobsUpdatedAt, pgconv.Instant(e.JobUpdatedAt))
 		}
-		n, err := s.q.CompleteSearchOutbox(ctx, arg)
+		var n int64
+		err := s.recovery.complete(ctx, s.q, chunk, func(q *db.Queries) error {
+			var err error
+			n, err = q.CompleteSearchOutbox(ctx, arg)
+			return err
+		})
 		if err != nil {
 			return err
 		}
@@ -86,7 +92,8 @@ func (s *dbStore) Fail(ctx context.Context, outboxID int64, errMsg string, maxAt
 // separate type because the two queues are different tables with the same shape, and one
 // type would need Claim/Complete/Fail twice under invented names.
 type deletionStore struct {
-	q *db.Queries
+	recovery *drainRecovery
+	q        *db.Queries
 }
 
 func newDeletionStore(pool *pgxpool.Pool) *deletionStore {
@@ -109,11 +116,18 @@ func (s *deletionStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]s
 }
 
 func (s *deletionStore) Complete(ctx context.Context, entries []searchdrain.Claimed) error {
-	ids := make([]int64, len(entries))
-	for i, e := range entries {
-		ids[i] = e.OutboxID
+	for chunk := range slices.Chunk(entries, completeChunk) {
+		ids := make([]int64, len(chunk))
+		for i, e := range chunk {
+			ids[i] = e.OutboxID
+		}
+		if err := s.recovery.complete(ctx, s.q, chunk, func(q *db.Queries) error {
+			return q.CompleteSearchDeleteOutbox(ctx, ids)
+		}); err != nil {
+			return err
+		}
 	}
-	return s.q.CompleteSearchDeleteOutbox(ctx, ids)
+	return nil
 }
 
 func (s *deletionStore) Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (bool, error) {

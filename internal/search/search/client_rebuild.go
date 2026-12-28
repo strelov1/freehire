@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/meilisearch/meilisearch-go"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -118,7 +119,12 @@ func (c *Client) swapIndexes(ctx context.Context, a, b string) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+c.key)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := rawClient.Do(req)
+	client := rawClient
+	if SearchDBEnabled() {
+		// SearchDB builds the replacement generation before acknowledging a swap.
+		client = &http.Client{Timeout: 30 * time.Minute}
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("search: swap indexes: %w", err)
 	}
