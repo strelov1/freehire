@@ -55,6 +55,7 @@ var rawClient = &http.Client{Timeout: 30 * time.Second}
 // for the raw swap-indexes call the SDK cannot make (see swapIndexes).
 type Client struct {
 	manager meilisearch.ServiceManager
+	native  *nativeClient
 	facet   meilisearch.IndexManager
 	url     string
 	key     string
@@ -102,7 +103,8 @@ func WithEmbedConcurrency(n int) Option {
 
 // NewClient connects to Meilisearch at url with key; no I/O happens until the first
 // request. Embedding defaults to embedderURL with no auth and concurrency 1; the
-// WithEmbed* options override it, keeping this package env-free.
+// WithEmbed* options override it. With FREEHIRE_SEARCHDB=1 and FREEHIRE_NATIVE_ADDR
+// set, searches use the binary listener. Index management and writes stay on HTTP.
 func NewClient(url, key string, opts ...Option) *Client {
 	// Keep retries in idempotentRetryTransport, which retries bodyless requests.
 	// A failed POST surfaces its status for the caller to retry or requeue.
@@ -110,6 +112,7 @@ func NewClient(url, key string, opts ...Option) *Client {
 		meilisearch.WithCustomJsonMarshaler(json.Marshal), meilisearch.WithCustomJsonUnmarshaler(json.Unmarshal))
 	c := &Client{
 		manager:          m,
+		native:           newNativeClient(key),
 		facet:            m.Index(facetIndexUID),
 		url:              url,
 		key:              key,
@@ -479,13 +482,22 @@ func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, 
 		if alts[0].Fields != nil {
 			p.QFields = alts[0].Fields
 		}
-		resp, err := c.facet.Search(ctx, p.Query, buildSearchRequest(p))
+		req := buildSearchRequest(p)
+		if c.native != nil {
+			req.Query = p.Query
+			return c.native.jobHits(ctx, nativeJobs, req)
+		}
+		resp, err := c.facet.Search(ctx, p.Query, req)
 		if err != nil {
 			return SearchResult{}, queryErr(ctx, "search: query", err)
 		}
 		hits, total = resp.Hits, resp.EstimatedTotalHits
 	} else {
-		resp, err := c.manager.MultiSearch(ctx, buildFederatedSearch(p, alts))
+		req := buildFederatedSearch(p, alts)
+		if c.native != nil {
+			return c.native.jobHits(ctx, nativeMulti, req)
+		}
+		resp, err := c.manager.MultiSearch(ctx, req)
 		if err != nil {
 			return SearchResult{}, queryErr(ctx, "search: federated query", err)
 		}

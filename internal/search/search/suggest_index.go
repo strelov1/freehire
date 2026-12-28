@@ -97,7 +97,17 @@ func SearchSuggestions[T any](ctx context.Context, c *Client, query, filter stri
 	if filter != "" {
 		req.Filter = filter
 	}
-	resp, err := c.manager.Index(suggestIndexUID).Search(ctx, query, req)
+	var (
+		hits []T
+		resp *meilisearch.SearchResponse
+		err  error
+	)
+	if c.native != nil {
+		req.Query = query
+		hits, _, err = nativeHits[T](ctx, c.native, nativeSuggestions, req)
+	} else {
+		resp, err = c.manager.Index(suggestIndexUID).Search(ctx, query, req)
+	}
 	if err != nil {
 		// An unbuilt dictionary (before the first cmd/build-suggestions run) means no
 		// suggestions, not a fault. Checked under a live context only, so a cancelled
@@ -107,9 +117,10 @@ func SearchSuggestions[T any](ctx context.Context, c *Client, query, filter stri
 		}
 		return nil, queryErr(ctx, "search: suggest", err)
 	}
-	var hits []T
-	if err := resp.Hits.DecodeInto(&hits); err != nil {
-		return nil, fmt.Errorf("search: suggest: decode hits: %w", err)
+	if resp != nil {
+		if err := resp.Hits.DecodeInto(&hits); err != nil {
+			return nil, fmt.Errorf("search: suggest: decode hits: %w", err)
+		}
 	}
 	return hits, nil
 }

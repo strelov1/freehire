@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/cache"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/search"
@@ -341,6 +342,29 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		return nil, err
 	}
 
+	filter := search.FilterFromValues(vals)
+	own := facetsParams
+	var dropped []search.UnknownParam
+	var match *skillMatchFilter
+	decorate := func(f any) any { return f }
+	if search.SearchDBEnabled() {
+		fields, ignored := search.QFieldsFromValues(vals)
+		dropped = ignored
+		own = slices.Concat(own, []string{"q_fields", qPrefixParam, minSkillMatchParam})
+		if vals.Has(minSkillMatchParam) {
+			own = append(own, "sort")
+			userID, _ := auth.UserIDFromContext(ctx)
+			var ignoredMatch bool
+			match, ignoredMatch = h.skillMatchFilterFor(ctx, userID, vals)
+			if ignoredMatch {
+				dropped = append(dropped, search.UnknownParam{Param: minSkillMatchParam})
+			}
+		}
+		prefix := wantsParam(vals, qPrefixParam)
+		decorate = func(f any) any { return withSearchDBFacetOptions(f, fields, prefix, match) }
+		filter = decorate(filter)
+	}
+
 	var res search.FacetResult
 	if wantsParam(vals, "disjunctive") {
 		// Each facet is counted under the full filter minus its own selection. `facets=`
@@ -349,13 +373,18 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		if len(only) > 0 {
 			return nil, fiber.NewError(fiber.StatusBadRequest, "facets= cannot be combined with disjunctive")
 		}
-		res, err = h.facets.DisjunctiveFacetCounts(ctx, q, facetReqs(vals), search.FilterFromValues(vals))
+		reqs := facetReqs(vals)
+		for i := range reqs {
+			reqs[i].Filter = decorate(reqs[i].Filter)
+		}
+		res, err = h.facets.DisjunctiveFacetCounts(ctx, q, reqs, filter)
 	} else {
-		res, err = cachedFacetCounts(ctx, h.facets, h.cache, search.FacetParams{
-			Query:  q,
-			Filter: search.FilterFromValues(vals),
-			Facets: facetAttributes(only...),
-		})
+		p := search.FacetParams{Query: q, Filter: filter, Facets: facetAttributes(only...)}
+		if match != nil {
+			res, err = countFacets(ctx, h.facets, p)
+		} else {
+			res, err = cachedFacetCounts(ctx, h.facets, h.cache, p)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -368,7 +397,7 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		return nil, err
 	}
 	out := &apigen.JobFacetsOK{Data: data}
-	ignored, values := search.UnknownParams(vals, facetsParams), search.IgnoredValues(vals)
+	ignored, values := mergedJobSearchIgnored(vals, own, dropped), search.IgnoredValues(vals)
 	if len(ignored) > 0 || len(values) > 0 {
 		out.Meta = apigen.NewOptIgnoredMeta(apigen.IgnoredMeta{
 			IgnoredParams: contractIgnoredParams(ignored), IgnoredValues: contractIgnoredValues(values),

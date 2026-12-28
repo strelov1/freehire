@@ -122,7 +122,7 @@ func (c *Client) meiliFacets(ctx context.Context, query string, filter any, face
 		alts[i].Text = wholeWords(alts[i].Text)
 	}
 	if len(alts) == 1 {
-		resp, err := c.facet.Search(ctx, alts[0].Text, &meilisearch.SearchRequest{
+		resp, err := c.searchIndex(ctx, alts[0].Text, &meilisearch.SearchRequest{
 			Filter:               filter,
 			Facets:               facets,
 			Limit:                0,
@@ -133,7 +133,7 @@ func (c *Client) meiliFacets(ctx context.Context, query string, filter any, face
 		}
 		return rawFromResponse(resp)
 	}
-	merged, err := c.manager.MultiSearch(ctx, buildFederatedFacets(alts, filter, facets))
+	merged, err := c.searchFederation(ctx, buildFederatedFacets(alts, filter, facets))
 	if err != nil {
 		return rawFacets{}, err
 	}
@@ -152,8 +152,8 @@ func (c *Client) meiliFacets(ctx context.Context, query string, filter any, face
 // estimatedTotalHits ignores `distinct`. It requests no facets because `distinct` beside
 // `facets` collapses every facet count to 1.
 //
-// An OR query is refused as ErrBadQuery: federation would count a company matched by two
-// alternatives twice.
+// With Meilisearch an OR query is refused because the distinct count must be
+// computed after merging alternatives. The SearchDB bridge counts that union.
 func (c *Client) DistinctCount(ctx context.Context, query string, filter any, attr string) (int64, error) {
 	meili := func() (int64, error) { return c.meiliDistinctCount(ctx, query, filter, attr) }
 	mode := c.routeMode(query)
@@ -172,12 +172,29 @@ func (c *Client) meiliDistinctCount(ctx context.Context, query string, filter an
 	if err != nil {
 		return 0, err
 	}
-	alts[0].Text = wholeWords(alts[0].Text)
 	if len(alts) != 1 {
-		return 0, fmt.Errorf("search: distinct count: %w: not available for an OR query", ErrBadQuery)
+		if !SearchDBEnabled() {
+			return 0, fmt.Errorf("search: distinct count: %w: not available for an OR query", ErrBadQuery)
+		}
+		for i := range alts {
+			alts[i].Text = wholeWords(alts[i].Text)
+		}
+		distinct := Eq("__searchdb_distinct", attr)
+		// Keep the bridge option in its own top-level conjunction.
+		if expression, ok := filter.(string); ok {
+			filter = []string{expression, distinct}
+		} else {
+			filter = AndFragment(filter, distinct)
+		}
+		resp, err := c.searchFederation(ctx, buildFederatedFacets(alts, filter, nil))
+		if err != nil {
+			return 0, queryErr(ctx, "search: federated distinct count", err)
+		}
+		return resp.EstimatedTotalHits, nil
 	}
+	alts[0].Text = wholeWords(alts[0].Text)
 	none := int64(0)
-	resp, err := c.facet.Search(ctx, alts[0].Text, &meilisearch.SearchRequest{
+	resp, err := c.searchIndex(ctx, alts[0].Text, &meilisearch.SearchRequest{
 		Filter:               filter,
 		Distinct:             attr,
 		Page:                 1,
@@ -193,16 +210,21 @@ func (c *Client) meiliDistinctCount(ctx context.Context, query string, filter an
 // FacetReq is one facet's disjunctive request: the attribute and the filter to count it
 // under, the full filter minus that facet's own selection so siblings keep their counts.
 type FacetReq struct {
-	Attr   string
-	Filter any
+	Attr   string `json:"attr"`
+	Filter any    `json:"filter"`
 }
 
 // facetSearcher runs one Limit:0 facet query; injected so tests need no live engine.
 type facetSearcher func(ctx context.Context, query string, filter any, facets []string) (rawFacets, error)
 
 // DisjunctiveFacetCounts computes each facet's distribution under its own reduced filter
-// plus the grand total under the full filter, all queries concurrently.
+// plus the grand total under the full filter. Group them when SearchDB is the
+// sole route. Keep the router's facetd and shadow decisions otherwise.
 func (c *Client) DisjunctiveFacetCounts(ctx context.Context, query string, reqs []FacetReq, totalFilter any) (FacetResult, error) {
+	if c.native != nil && c.routeMode(query) == FacetModeMeili {
+		c.countMeiliOnly(query, "facets")
+		return c.groupedFacets(ctx, query, reqs, totalFilter)
+	}
 	return disjunctiveFacetCounts(ctx, query, reqs, totalFilter, c.facetSearch)
 }
 
