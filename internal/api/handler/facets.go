@@ -128,13 +128,17 @@ func countFacets(ctx context.Context, f facetCounter, p search.FacetParams) (sea
 // own cache entry. AND across groups and OR within one are order-independent, so
 // sorting is safe and never touches the filter sent to Meili.
 func facetCacheKey(p search.FacetParams) string {
+	prefix := "jobfacets:v1:"
+	if search.SearchDBEnabled() {
+		prefix = "jobfacets:searchdb:v1:"
+	}
 	p.Filter = canonicalFilter(p.Filter)
 	raw, err := json.Marshal(p)
 	if err != nil {
-		return "jobfacets:v1:unkeyable"
+		return prefix + "unkeyable"
 	}
 	sum := sha256.Sum256(raw)
-	return "jobfacets:v1:" + hex.EncodeToString(sum[:])
+	return prefix + hex.EncodeToString(sum[:])
 }
 
 // canonicalFilter sorts a [][]string filter within and across groups so order alone

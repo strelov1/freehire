@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+- Documented the reversible [API read switch](catalogue.md) with evidence
+  from the backend round-trip and facet cache isolation tests.
+
 - Documented optional SearchDB reads and PostgreSQL replay in the
   [catalogue flow](catalogue.md) and [architecture](architecture.md). The
   native client, recovery test and migration 0359 describe the supported path.

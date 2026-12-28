@@ -215,3 +215,13 @@ func TestSearchDBPublicFacetsSkipAuth(t *testing.T) {
 		t.Errorf("personalized facets skipped auth, status %d", status)
 	}
 }
+
+func TestSearchDBFacetCacheIsolation(t *testing.T) {
+	p := search.FacetParams{Query: "go"}
+	t.Setenv("FREEHIRE_SEARCHDB", "0")
+	meili := facetCacheKey(p)
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	if facetCacheKey(p) == meili {
+		t.Fatal("SearchDB and Meilisearch share facet counts")
+	}
+}
