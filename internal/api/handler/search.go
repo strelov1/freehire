@@ -113,7 +113,11 @@ func (h *searchHandlers) register(api fiber.Router, mw middleware, contract fibe
 	// selectable format for programmatic consumers. Public, like the other reads.
 	api.Get("/agent/jobs/search",
 		agentViews(h.agentViews, agentview.SurfaceAgentAPI), contract)
-	api.Get("/jobs/facets", contract)
+	if search.SearchDBEnabled() {
+		api.Get("/jobs/facets", searchDBFacetAuth(mw.optional), contract)
+	} else {
+		api.Get("/jobs/facets", contract)
+	}
 	api.Get("/jobs/:slug/similar", contract)
 	// The CV-first onboarding's match search: ranked by a posted skill list, so a visitor
 	// with no account (and no stored profile) still gets the match sort. Public.
@@ -317,7 +321,12 @@ func (h *searchHandlers) runJobSearch(ctx context.Context, vals url.Values, user
 	if err != nil {
 		return jobSearchOutcome{}, err
 	}
-	vector := h.matchVectorFor(ctx, userID, vals)
+	var vector []float32
+	if match != nil {
+		vector = skillvec.ProfileVector(match.held)
+	} else {
+		vector = h.matchVectorFor(ctx, userID, vals)
+	}
 	out, err := h.executeJobSearch(ctx, vals, jobSearchInput{limit: limit, offset: offset, former: former, hasFormer: formerApplied, watch: watch, hasWatch: watchApplied, vector: vector, exclude: exclude, personal: personal, match: match, sponsored: withSponsored, cacheFirstPage: withSponsored && userID == 0})
 	// Former employers and the watchlist are one person's own sets, and a skill vector is
 	// their own profile; no shared cache may keep an answer built from any of them.
@@ -366,10 +375,18 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 		filter = search.AndInStrings(base, "company_slug", companies)
 		companyFilter = search.AndInStrings(nil, "company_slug", companies)
 	}
+	searchDB := search.SearchDBEnabled()
+	nativeMatch := in.match != nil && searchDB
+	matchFilter := func(filter any) any {
+		if nativeMatch {
+			return withSearchDBMatch(filter, in.match)
+		}
+		return filter
+	}
 	qFields, qFieldsIgnored := search.QFieldsFromValues(vals)
 	params := search.SearchParams{
 		Query:   vals.Get("q"),
-		Filter:  withExcludedIDs(withFilterGroup(filter, personal), exclude),
+		Filter:  matchFilter(withExcludedIDs(withFilterGroup(filter, personal), exclude)),
 		Sort:    sort,
 		Vector:  vector,
 		QFields: qFields,
@@ -395,7 +412,7 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 	degraded := false
 	useFirstPage := h.firstPage != nil && in.cacheFirstPage && firstPageQuery(vals, limit, offset)
 	switch {
-	case in.match != nil:
+	case in.match != nil && !nativeMatch:
 		res, err = in.match.scan(ctx, h.search, params)
 	case useFirstPage:
 		res, err = h.firstPage.search(ctx, h.search, params)
@@ -406,7 +423,7 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 	if err != nil {
 		// Degrade, not fail, when the filter itself is why Meilisearch refused the query: the realistic trigger is a filterable attribute declared in code before the live index has it. base == nil means nothing to blame, and retrying unchanged would fail identically.
 		// The personal company group ("Hiring again", the watchlist) survives the retry: company_slug has always been filterable, and dropping it would answer a former-employers request with the whole catalogue.
-		if strict || base == nil || !errors.Is(err, search.ErrBadQuery) {
+		if searchDB || strict || base == nil || !errors.Is(err, search.ErrBadQuery) {
 			// Returned as is so the cause stays visible to logging; RenderError makes it a 500 (400 for ErrBadQuery).
 			return jobSearchOutcome{}, err
 		}

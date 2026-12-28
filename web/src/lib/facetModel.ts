@@ -79,6 +79,7 @@ export function emptyFilters(): JobFilters {
     seniorityIncludeUnspecified: false,
     sort: null,
     qFields: null,
+    qPrefix: false,
     hideSeen: false,
     workModeRemoteAnywhere: false,
     workModeRemoteRegions: [],
@@ -94,6 +95,7 @@ export function filtersToParams(f: JobFilters): URLSearchParams {
   const p = new URLSearchParams();
   if (f.q) p.set('q', f.q);
   if (f.qFields?.length) p.set('q_fields', f.qFields.join(','));
+  if (f.q.trim() && f.qPrefix) p.set('q_prefix', 'true');
   for (const def of FACETS) {
     const st = f.facets[def.param];
     if (!st) continue;
@@ -194,6 +196,7 @@ function nonNegativeInt(raw: string | null): number | null {
 export function filtersFromParams(p: URLSearchParams): JobFilters {
   const f = emptyFilters();
   f.q = p.get('q') ?? '';
+  f.qPrefix = !!f.q.trim() && p.get('q_prefix') === 'true';
   const qFields = splitParamValues(p.getAll('q_fields'));
   f.qFields = qFields.length > 0 ? qFields : null;
   for (const def of FACETS) {
@@ -390,5 +393,5 @@ export function filtersWithParts(
   for (const [param, value] of parts) {
     facets[param] = facetSetSign(facets[param] ?? emptyFacet(), value, 'include');
   }
-  return { ...f, q, qFields: qFields?.length ? [...qFields] : null, facets };
+  return { ...f, q, qFields: qFields?.length ? [...qFields] : null, qPrefix: false, facets };
 }

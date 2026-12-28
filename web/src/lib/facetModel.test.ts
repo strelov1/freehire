@@ -132,6 +132,26 @@ describe('filtersToParams / filtersFromParams round-trip', () => {
     expect(oldStyle).toEqual(newStyle);
   });
 
+  it('keeps scoped prefix text and the active match threshold through a facet change', () => {
+    const filters = filtersFromParams(
+      new URLSearchParams('q=data+eng&q_prefix=true&q_fields=title&sort=match&min_skill_match=70'),
+    );
+    const params = filtersToParams({ ...filters, visa: true });
+    expect(Object.fromEntries(params)).toMatchObject({
+      q: 'data eng',
+      q_fields: 'title',
+      q_prefix: 'true',
+      sort: 'match',
+      min_skill_match: '70',
+      visa_sponsorship: 'true',
+    });
+  });
+
+  it('does not carry a prefix flag without query text', () => {
+    expect(filtersFromParams(new URLSearchParams('q=+&q_prefix=true')).qPrefix).toBe(false);
+    expect(filtersToParams({ ...emptyFilters(), qPrefix: true }).has('q_prefix')).toBe(false);
+  });
+
   it('round-trips qFields', () => {
     const f = { ...emptyFilters(), qFields: ['title'] };
     expect(filtersFromParams(filtersToParams(f)).qFields).toEqual(['title']);
@@ -147,6 +167,12 @@ describe('filtersWithParts', () => {
     const got = filtersWithParts(emptyFilters(), [['category', 'backend']], 'Backend Engineer');
     expect(got.q).toBe('Backend Engineer');
     expect(got.facets.category?.include).toEqual(['backend']);
+  });
+
+  it('clears the prefix flag when a suggestion replaces the query', () => {
+    const filters = filtersFromParams(new URLSearchParams('q=data+eng&q_prefix=true'));
+    const replacement = filtersWithParts(filters, [], '"Data Engineer"', ['title']);
+    expect(filtersToParams(replacement).has('q_prefix')).toBe(false);
   });
 
   it('sets qFields when given', () => {

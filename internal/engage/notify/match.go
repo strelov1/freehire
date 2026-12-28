@@ -364,6 +364,7 @@ func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListA
 	var notBefore time.Time // the first page is recorded whole
 	vals, _ := url.ParseQuery(key.query)
 	minMatch := minSkillMatch(vals)
+	prefix, _ := strconv.ParseBool(vals.Get("q_prefix"))
 	filter := search.FilterFromValues(vals)
 	if key.userID != 0 {
 		if len(slugs) == 0 {
@@ -375,6 +376,7 @@ func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListA
 	for offset < maxMatchHits {
 		res, err := r.searcher.Search(ctx, search.SearchParams{
 			Query:    vals.Get("q"),
+			Prefix:   prefix,
 			AllWords: true,
 			Filter:   filter,
 			// Freshest first so the bounded window holds the newest matches; the

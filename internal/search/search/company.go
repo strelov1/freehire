@@ -252,11 +252,20 @@ type CompanyResult struct {
 // map as in Search: a cancelled context re-raises the sentinel and a Meili 400 (malformed client
 // filter) becomes ErrBadQuery.
 func (c *Client) SearchCompanies(ctx context.Context, p CompanySearchParams) (CompanyResult, error) {
-	resp, err := c.manager.Index(companyIndexUID).Search(ctx, p.Query, &meilisearch.SearchRequest{
+	req := &meilisearch.SearchRequest{
 		Filter: p.Filter,
 		Limit:  int64(p.Limit),
 		Offset: int64(p.Offset),
-	})
+	}
+	if c.native != nil {
+		req.Query = p.Query
+		hits, total, err := nativeHits[CompanyDocument](ctx, c.native, nativeCompanies, req)
+		if err != nil {
+			return CompanyResult{}, queryErr(ctx, "search: company query", err)
+		}
+		return CompanyResult{Hits: hits, Total: total}, nil
+	}
+	resp, err := c.manager.Index(companyIndexUID).Search(ctx, p.Query, req)
 	if err != nil {
 		return CompanyResult{}, queryErr(ctx, "search: company query", err)
 	}
