@@ -295,6 +295,7 @@
           rel="noopener noreferrer"
           class="grid h-14 w-64 shrink-0 snap-start place-items-center transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
+          <span class="sr-only">Infracircle profile for</span>
           <img
             src="{infracircleUrl}.wide.svg"
             alt="Freehire: 2 dedicated servers · Hetzner"
