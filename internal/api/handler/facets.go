@@ -85,7 +85,7 @@ func cachedFacets(ctx context.Context, c cache.Cache, key string) (search.FacetR
 // read the shared result.
 var facetFlight singleflight.Group
 
-// facetCountTimeout bounds a shared count, which no single caller's deadline does.
+// facetCountTimeout bounds both shared and direct counts when the engine stalls.
 const facetCountTimeout = 30 * time.Second
 
 // companyAttr is the index attribute behind the company_slug facet.
@@ -379,7 +379,9 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		for i := range reqs {
 			reqs[i].Filter = decorate(reqs[i].Filter)
 		}
-		res, err = h.facets.DisjunctiveFacetCounts(ctx, q, reqs, filter)
+		countCtx, cancel := context.WithTimeout(ctx, facetCountTimeout)
+		res, err = h.facets.DisjunctiveFacetCounts(countCtx, q, reqs, filter)
+		cancel()
 	} else {
 		p := search.FacetParams{Query: q, Filter: filter, Facets: facetAttributes(only...)}
 		if skipCache {
