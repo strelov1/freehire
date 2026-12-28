@@ -226,11 +226,8 @@
         </ul>
       </nav>
 
-      <!-- The badge and the store buttons are one size, w-64 h-14 (256x56): the
-           badge is a 250x54 image, so object-contain scales it to the box instead
-           of an arbitrary h-[54px], which check:tokens refuses. They keep that size at
-           every width and never wrap: what does not fit scrolls sideways as a carousel,
-           bleeding to the screen edge. -->
+      <!-- Each badge and store button has a 256x56 slot at every screen width.
+           The strip scrolls sideways when the slots don't fit. -->
       <div class="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4">
         <!-- Greyed until hovered: in full colour the red badge was the loudest thing in the footer. -->
         <!-- eslint-disable svelte/no-navigation-without-resolve -- external Product Hunt page opened in a new tab; not an internal route -->
@@ -291,26 +288,21 @@
           </span>
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 
-        <!-- Use the mark from Infracircle's square badge at the same scale as Byteful. -->
         <!-- eslint-disable svelte/no-navigation-without-resolve -- external infrastructure profile -->
         <a
           href={infracircleUrl}
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex h-14 w-64 shrink-0 snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          class="grid h-14 w-64 shrink-0 snap-start place-items-center transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           <img
-            src="/brands/infracircle-mark.png"
-            alt=""
-            width="28"
-            height="28"
+            src="{infracircleUrl}.wide.svg"
+            alt="Freehire: 2 dedicated servers · Hetzner"
+            width="248"
+            height="48"
             loading="lazy"
-            class="size-7 shrink-0 rounded-md"
+            referrerpolicy="no-referrer"
           />
-          <span class="flex flex-col leading-tight">
-            <span class="text-xs text-muted-foreground">Our stack on Infracircle</span>
-            <span class="text-sm font-semibold">2 dedicated at Hetzner</span>
-          </span>
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 
         {#each stores as store (store.href)}
