@@ -27,8 +27,10 @@ It leaves the selected engine unchanged.
 ## Moving writes
 
 Apply [migration 0359](../../../migrations/0359_searchdb_recovery.sql).
-Pause the Meilisearch drain and wait for any running batch to finish
-**before** scanning jobs for the initial SearchDB build. Meilisearch
+Stop the `search-drain` timer and wait for the running service to exit
+**before** scanning jobs for the initial SearchDB build. Leave the timer
+stopped through the writer switch. The per-worker Redis pause is insufficient
+because `reindex` clears it on completion. Meilisearch
 acknowledgements remove queue entries without recording them in
 `searchdb_acked`. Keep changes queued throughout the build. Bootstrap
 current jobs, companies and suggestions on a separate node.
@@ -37,9 +39,10 @@ its own `MEILI_URL` and `MEILI_MASTER_KEY` pointing to SearchDB. Writes,
 rebuilds, task checks and document fetches use that HTTP listener. Use
 the dedicated SearchDB settings above for the API.
 
-Run one active `search-drain` against the original PostgreSQL database. It needs
-a direct or session-pooled connection for its advisory lock. Stop the previous
-writer before switching. Two engines draining the same queues can each miss
+Restart the timer only once its service points to SearchDB. Run one active
+`search-drain` against the original PostgreSQL database. It needs
+a direct or session-pooled connection for its advisory lock. Two engines
+draining the same queues can each miss
 changes. A full SearchDB rebuild leaves the queues for the drain to acknowledge.
 
 Start the service with `--guard-drain` before restoring a stopped catalogue.
