@@ -36,7 +36,7 @@
     "@storybook/addon-themes": "10.6.7",
     "@storybook/svelte": "10.6.9",
     "@storybook/svelte-vite": "10.6.9",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/svelte": "^5.4.2",
     "eslint": "^10.17.0",
