@@ -21,6 +21,14 @@ type Async struct {
 // Async starts an empty run of writes.
 func (c *Client) Async() *Async { return &Async{c: c} }
 
+// SearchDB reports success here only after committing the write.
+func (a *Async) trackTask(task *meilisearch.TaskInfo) {
+	if SearchDBEnabled() && task.Status == meilisearch.TaskStatusSucceeded {
+		return
+	}
+	a.tasks = append(a.tasks, task.TaskUID)
+}
+
 // Wait blocks until the engine is through with every accepted write, and returns the first failure.
 func (a *Async) Wait(ctx context.Context) error {
 	var firstErr error
@@ -59,7 +67,7 @@ func (a *Async) IndexJobs(ctx context.Context, docs []JobDocument) error {
 		if err != nil {
 			return fmt.Errorf("search: index documents: %w", err)
 		}
-		a.tasks = append(a.tasks, task.TaskUID)
+		a.trackTask(task)
 	}
 	return nil
 }
@@ -90,7 +98,7 @@ func (a *Async) markJobs(ctx context.Context, ids []int64, marker, extraFields s
 	if err != nil {
 		return fmt.Errorf("search: update %s status: %w", marker, err)
 	}
-	a.tasks = append(a.tasks, task.TaskUID)
+	a.trackTask(task)
 	return nil
 }
 
@@ -109,6 +117,6 @@ func (a *Async) DeleteJobs(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return fmt.Errorf("search: delete documents: %w", err)
 	}
-	a.tasks = append(a.tasks, task.TaskUID)
+	a.trackTask(task)
 	return nil
 }

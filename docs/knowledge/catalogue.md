@@ -9,6 +9,10 @@ sources:
   - resource: ../../internal/search/search/native.go
   - resource: ../../internal/api/handler/search_searchdb.go
   - resource: ../../web/src/lib/facetModel.ts
+  - resource: ../../cmd/search-drain/recovery.go
+  - resource: ../../cmd/search-drain/recovery_integration_test.go
+  - resource: ../../cmd/reindex/main.go
+  - resource: ../../migrations/0359_searchdb_recovery.sql
   - resource: ../agents/workers/search.md
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
@@ -60,13 +64,16 @@ Background enrichment uses `enrichment_outbox`; embedding uses `semantic_outbox`
 Search indexing has its own drain and rebuild paths. PostgreSQL stores the
 catalogue. Meilisearch serves search documents by default.
 
-With `FREEHIRE_SEARCHDB=1`, the API can use SearchDB's HTTP endpoint.
+With `FREEHIRE_SEARCHDB=1`, the API and workers use SearchDB's HTTP endpoint.
 The [native client](../../internal/search/search/native.go) sends search reads
 over TCP when `FREEHIRE_NATIVE_ADDR` is set. The web client preserves
 `q_prefix` when changing facets and clears it when replacing the query.
 
-See the [worker guide](../agents/workers/search.md#optional-searchdb-backend)
-for a read-only test on a separately populated index.
+The [drain](../../cmd/search-drain/recovery.go) records acknowledged job IDs
+in PostgreSQL in the same transaction that completes their queue entries.
+A restored search node can replay newer revisions and check both catalogues
+for missed changes. See the [worker guide](../agents/workers/search.md#optional-searchdb-backend)
+for prerequisites, readiness checks and rollback.
 
 Unfiltered anonymous job search can reuse its first page during Meilisearch
 overload. PostgreSQL rechecks cached job visibility before the response.

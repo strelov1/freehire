@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -66,6 +67,7 @@ func run() int {
 		return 1
 	}
 	store := newDBStore(pool)
+	removalStore := newDeletionStore(pool)
 	runner := searchdrain.Runner{
 		Store:   store,
 		Indexer: searchIndexer{client: client, q: q, mirror: facetd.mirror()},
@@ -84,8 +86,23 @@ func run() int {
 	// removals. A short indexing wave ends its pass; removals are rechecked while
 	// an indexing backlog keeps this invocation running.
 	deletions := searchdrain.DeletionRunner{
-		Store:   newDeletionStore(pool),
+		Store:   removalStore,
 		Deleter: facetDeleter{client: client, q: db.New(pool), mirror: facetd.mirror()},
+	}
+	if search.SearchDBEnabled() {
+		if opt.Stop() {
+			return 0
+		}
+		recovery, err := beginRecovery(ctx, pool, cfg.MeiliURL, cfg.MeiliKey, opt.Stop)
+		if errors.Is(err, errDrainPaused) {
+			return 0
+		}
+		if err != nil {
+			log.Printf("search-drain: recovery: %v", err)
+			return 1
+		}
+		defer recovery.close()
+		store.recovery, removalStore.recovery = recovery, recovery
 	}
 	stats, del, err := searchdrain.Drain(ctx, runner, deletions, opt)
 	if err != nil {
@@ -93,7 +110,16 @@ func run() int {
 		return 1
 	}
 
+	var checkpointErr error
+	if store.recovery != nil {
+		checkpointErr = store.recovery.finish(ctx)
+	}
+
 	facetd.retry(ctx, newDBFacetdRetryStore(pool), opt)
+	if checkpointErr != nil {
+		log.Printf("search-drain: checkpoint: %v", checkpointErr)
+		return 1
+	}
 
 	log.Printf("search-drain done: indexed=%d deleted=%d failed=%d dead_lettered=%d",
 		stats.Indexed, del.Deleted, stats.Failed+del.Failed, stats.DeadLettered+del.DeadLettered)

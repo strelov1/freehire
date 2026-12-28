@@ -2086,6 +2086,17 @@ type SearchQuery struct {
 	LastSeen pgtype.Timestamptz `json:"last_seen"`
 }
 
+type SearchdbAcked struct {
+	JobID int64 `json:"job_id"`
+	Seq   int64 `json:"seq"`
+}
+
+type SearchdbOrigin struct {
+	Singleton bool   `json:"singleton"`
+	Source    string `json:"source"`
+	HighWater int64  `json:"high_water"`
+}
+
 type SemanticOutbox struct {
 	ID          int64              `json:"id"`
 	JobID       int64              `json:"job_id"`

@@ -2,9 +2,9 @@
 
 ## 2026-12-28
 
-- Documented optional SearchDB reads in the
-  [catalogue flow](catalogue.md) and [architecture](architecture.md).
-  The native client and API tests describe the supported path.
+- Documented optional SearchDB reads and PostgreSQL replay in the
+  [catalogue flow](catalogue.md) and [architecture](architecture.md). The
+  native client, recovery test and migration 0359 describe the supported path.
 
 ## 2026-12-25
 

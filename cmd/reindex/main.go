@@ -247,6 +247,11 @@ func run() int {
 		}
 	}
 
+	// The SearchDB drain records each queued ID for replay after a rollback.
+	if search.SearchDBEnabled() {
+		return 0
+	}
+
 	// Best-effort: the reindex already succeeded, so a purge failure just leaves those rows for the next cycle.
 	if n, err := q.DeleteSearchOutboxCreatedBefore(ctx, pgconv.Instant(startedAt)); err != nil {
 		log.Printf("reindex: purge stale search_outbox entries: %v", err)
