@@ -27,23 +27,28 @@ It leaves the selected engine unchanged.
 ## Moving writes
 
 Apply [migration 0359](../../../migrations/0359_searchdb_recovery.sql).
-Stop the `search-drain` timer and wait for the running service to exit
-**before** scanning jobs for the initial SearchDB build. Leave the timer
+Stop the `search-drain` and `rollup-views` timers and wait for both services to exit
+**before** scanning jobs for the initial SearchDB build. Leave both timers
 stopped through the writer switch. The per-worker Redis pause is insufficient
-because `reindex` clears it on completion. Meilisearch
-acknowledgements remove queue entries without recording them in
-`searchdb_acked`. Keep changes queued throughout the build. Bootstrap
-current jobs, companies and suggestions on a separate node.
+because `reindex` clears it on completion. Meilisearch acknowledgements remove
+queue entries without recording them in `searchdb_acked`. The view worker
+pushes changed counts directly, outside the queue. Retain its input logs
+so it can process them after the switch.
+
+Keep changes queued throughout the build. Bootstrap current jobs, companies
+and suggestions on a separate node. Coordinate other writers such as
+`resolve-url`, `reindex-companies` and `build-suggestions` with the switch.
 For a full migration, set `FREEHIRE_SEARCHDB=1` on each search worker with
 its own `MEILI_URL` and `MEILI_MASTER_KEY` pointing to SearchDB. Writes,
 rebuilds, task checks and document fetches use that HTTP listener. Use
 the dedicated SearchDB settings above for the API.
 
-Restart the timer only once its service points to SearchDB. Run one active
+Restart the timers only once both services point to SearchDB. Verify that
+`rollup-views` processes the retained logs and updates view counts. Run one active
 `search-drain` against the original PostgreSQL database. It needs
 a direct or session-pooled connection for its advisory lock. Two engines
-draining the same queues can each miss
-changes. A full SearchDB rebuild leaves the queues for the drain to acknowledge.
+draining the same queues can each miss changes. A full SearchDB rebuild
+leaves the queues for the drain to acknowledge.
 
 Start the service with `--guard-drain` before restoring a stopped catalogue.
 The drain requeues changes acknowledged since that copy. A guarded run scans
@@ -64,7 +69,8 @@ SET attempts=0, failed_at=NULL, last_error=''
 WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
 ```
 
-To return to Meilisearch after moving writes, stop the SearchDB writer and rebuild or reconcile
+To return to Meilisearch after moving writes, stop both timers, wait for the
+workers to finish and rebuild or reconcile
 the target indexes first. Restore the Meilisearch URL and key, unset both
 Freehire search flags and restart the API and workers together.
 
