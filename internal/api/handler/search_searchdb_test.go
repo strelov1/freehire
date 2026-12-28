@@ -230,3 +230,15 @@ func TestSearchDBFacetCacheIsolation(t *testing.T) {
 		t.Fatal("SearchDB and Meilisearch share facet counts")
 	}
 }
+
+func TestSearchDBReadTrialLeavesImportsToDrain(t *testing.T) {
+	cfg := Config{Search: new(search.Client)}
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	if cfg.importIndex() != nil {
+		t.Fatal("link importer can write to the read-only search backend")
+	}
+	t.Setenv("FREEHIRE_SEARCHDB", "0")
+	if cfg.importIndex() != cfg.Search {
+		t.Fatal("rollback did not restore the Meilisearch push")
+	}
+}

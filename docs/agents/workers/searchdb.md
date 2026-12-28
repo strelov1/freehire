@@ -13,18 +13,25 @@ Use loopback or an encrypted private link.
    This switch does not replicate writes. Use an isolated API for snapshots.
 2. Set `FREEHIRE_SEARCHDB=1` **only on the API** and restart it. SearchDB
    handles filter-only queries too. The API skips facetd and uses separate
-   Redis facet keys. Verify job search and facet counts directly on the API.
+   Redis facet keys. Link imports leave indexing to the active drain.
+   Verify job search and facet counts directly on the API.
 3. To roll back, set `FREEHIRE_SEARCHDB=0` and restart the API. It uses the
    original Meilisearch credentials and facet routing even if the SearchDB
-   node is down. Web servers can retain cached counts for ten minutes.
+   node is down. Restart web servers to clear in-memory counts immediately.
+   Otherwise most counts expire in ten minutes. Role-page skills and the
+   salary country picker can remain cached for up to 24 hours.
 
 Removing only `FREEHIRE_NATIVE_ADDR` switches SearchDB to HTTP on restart.
 It leaves the selected engine unchanged.
 
 ## Moving writes
 
-Apply [migration 0359](../../../migrations/0359_searchdb_recovery.sql) first
-and bootstrap current jobs, companies and suggestions on a separate node.
+Apply [migration 0359](../../../migrations/0359_searchdb_recovery.sql).
+Pause the Meilisearch drain and wait for any running batch to finish
+**before** scanning jobs for the initial SearchDB build. Meilisearch
+acknowledgements remove queue entries without recording them in
+`searchdb_acked`. Keep changes queued throughout the build. Bootstrap
+current jobs, companies and suggestions on a separate node.
 For a full migration, set `FREEHIRE_SEARCHDB=1` on each search worker with
 its own `MEILI_URL` and `MEILI_MASTER_KEY` pointing to SearchDB. Writes,
 rebuilds, task checks and document fetches use that HTTP listener. Use
