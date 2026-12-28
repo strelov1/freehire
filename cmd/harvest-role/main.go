@@ -71,23 +71,23 @@ func run() int {
 
 	var (
 		mu       sync.Mutex
-		boards   = map[string]map[string]string{} // provider -> board id -> employer name
+		boards   = map[string]map[string]string{} // seed file -> board id -> employer name
 		distinct atomic.Int64
 		fetched  atomic.Int64
 		jobs     = make(chan string)
 		wg       sync.WaitGroup
 	)
-	record := func(provider, board, company string) {
+	record := func(seed, board, company string) {
 		mu.Lock()
 		defer mu.Unlock()
-		if boards[provider] == nil {
-			boards[provider] = map[string]string{}
+		if boards[seed] == nil {
+			boards[seed] = map[string]string{}
 		}
-		if _, seen := boards[provider][board]; !seen {
-			boards[provider][board] = company
+		if _, seen := boards[seed][board]; !seen {
+			boards[seed][board] = company
 			distinct.Add(1)
-		} else if boards[provider][board] == "" && company != "" {
-			boards[provider][board] = company // backfill a name a later posting supplied
+		} else if boards[seed][board] == "" && company != "" {
+			boards[seed][board] = company // backfill a name a later posting supplied
 		}
 	}
 	for i := 0; i < detailWorkers; i++ {
@@ -162,31 +162,31 @@ type seedEntry struct {
 	Company string `json:"company,omitempty"`
 }
 
-// writeSeeds writes one sorted <provider>.seed.json per provider and logs a summary.
+// writeSeeds writes one sorted <seed>.seed.json per seed file and logs a summary.
 func writeSeeds(boards map[string]map[string]string) int {
-	provs := make([]string, 0, len(boards))
-	for p := range boards {
-		provs = append(provs, p)
+	seeds := make([]string, 0, len(boards))
+	for s := range boards {
+		seeds = append(seeds, s)
 	}
-	sort.Strings(provs)
+	sort.Strings(seeds)
 
 	total := 0
-	for _, prov := range provs {
-		byBoard := boards[prov]
+	for _, seed := range seeds {
+		byBoard := boards[seed]
 		out := make([]seedEntry, 0, len(byBoard))
 		for b, company := range byBoard {
 			out = append(out, seedEntry{Board: b, Company: company})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].Board < out[j].Board })
-		name := prov + ".seed.json"
+		name := seed + ".seed.json"
 		if err := writeJSON(name, out); err != nil {
 			log.Printf("harvest-role: write %s: %v", name, err)
 			return 1
 		}
-		log.Printf("harvest-role: %s: %d boards -> %s", prov, len(out), name)
+		log.Printf("harvest-role: %s: %d boards -> %s", seed, len(out), name)
 		total += len(out)
 	}
-	log.Printf("harvest-role done: %d boards across %d providers; run `harvest-boards <provider> <provider>.seed.json` to validate", total, len(provs))
+	log.Printf("harvest-role done: %d boards in %d seed files; run `harvest-boards <provider> <file>` to validate (a <provider>-<region> file needs -region <region> before the provider)", total, len(seeds))
 	return 0
 }
 
