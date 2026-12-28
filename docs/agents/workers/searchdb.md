@@ -10,7 +10,9 @@ Use loopback or an encrypted private link.
 
 1. Check that SearchDB has current jobs, companies and suggestions and
    that its health check passes. Keep the drain and workers on Meilisearch.
-   This switch does not replicate writes. Use an isolated API for snapshots.
+   This switch does not replicate writes. Keep trials on an isolated API
+   unless both indexes continuously receive and apply changes, including
+   removals. A snapshot can still return jobs deleted after it was built.
 2. Set `FREEHIRE_SEARCHDB=1` **only on the API** and restart it. SearchDB
    handles filter-only queries too. The API skips facetd and uses separate
    Redis facet keys. Link imports leave indexing to the active drain.
@@ -25,6 +27,12 @@ Removing only `FREEHIRE_NATIVE_ADDR` switches SearchDB to HTTP on restart.
 It leaves the selected engine unchanged.
 
 ## Moving writes
+
+For either direction, take public search reads out of service before
+stopping the old writer. Keep them offline until the target is ready,
+the API points to it, and stale web caches have been cleared. Once the
+new drain acknowledges a deletion, the old index can still contain the
+job and the shared queue no longer flags it for removal.
 
 Apply [migration 0359](../../../migrations/0359_searchdb_recovery.sql).
 Stop the `search-drain` and `rollup-views` timers and wait for both services to exit
@@ -75,7 +83,7 @@ WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
 
 ### Returning to Meilisearch after moving writes
 
-1. Stop both timers, wait for the services to finish and retain pending
+1. Take SearchDB reads offline. Stop both timers, wait for the services to finish and retain pending
    view logs. Quiesce other direct writers as during the forward switch.
 2. Restore the Meilisearch URL and key for every search worker, unset
    `FREEHIRE_SEARCHDB` and `FREEHIRE_NATIVE_ADDR` there and rebuild or
@@ -84,7 +92,8 @@ WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
    runs, drained queues, current view counts and healthy Meilisearch reads.
    Check facetd freshness before enabling its routing.
 4. Return API reads as described in [Temporary API reads](#temporary-api-reads)
-   and verify search and facet results.
+   and verify search and facet results internally. Clear web caches before
+   reopening public reads.
 
 ### Testing recovery
 
