@@ -3,8 +3,10 @@
 package rollout
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
@@ -118,5 +120,73 @@ func TestHandoffExcludesConcurrentWrites(t *testing.T) {
 	next, err := StandbyToken(ctx, owner, 7)
 	if err != nil || first <= EpochToken(7) || first >= next || next >= WriterToken(8, 1) {
 		t.Fatalf("invalid delivery order %d, %d: %v", first, next, err)
+	}
+}
+
+// Hold the first mark between drawing its revision and reaching the row.
+// A later removal commits first, across the follower's boundary.
+func TestMarkOutOfOrderRetainsBoundary(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	testdb.Exec(t, pool, "INSERT INTO searchdb_target (release,capture) VALUES ('b',true)")
+	testdb.Exec(t, pool, `CREATE FUNCTION pause_mark() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			PERFORM pg_advisory_xact_lock(123);
+			RETURN NEW;
+		END $$`)
+	testdb.Exec(t, pool, `CREATE TRIGGER pause BEFORE INSERT ON searchdb_dirty
+		FOR EACH ROW WHEN (NOT NEW.removal) EXECUTE FUNCTION pause_mark()`)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(123)"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- Mark(ctx, pool, []int64{99}, false, "") }()
+	for {
+		var waiting bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_locks
+			WHERE locktype='advisory' AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("mark finished before the boundary: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	var boundary, delivered int64
+	if err := tx.QueryRow(ctx, "SELECT pg_sequence_last_value('searchdb_revision')").Scan(&boundary); err != nil {
+		t.Fatal(err)
+	}
+	if err := Mark(ctx, tx, []int64{99}, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.QueryRow(ctx, "SELECT revision FROM searchdb_dirty WHERE job_id=99").Scan(&delivered); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var first, revision int64
+	var removal bool
+	if err := pool.QueryRow(ctx, `SELECT first_revision, revision, removal FROM searchdb_dirty
+		WHERE target='b' AND job_id=99`).Scan(&first, &revision, &removal); err != nil {
+		t.Fatal(err)
+	}
+	// The earlier mark still blocks attestation. A stale delivery must
+	// not be able to clear it by matching the intervening revision.
+	if first != boundary || revision <= delivered || !removal {
+		t.Fatalf("boundary %d, delivered %d, pending %d..%d, removal %v", boundary, delivered, first, revision, removal)
 	}
 }

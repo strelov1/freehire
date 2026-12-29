@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Release is one side of an upgrade: its engine and the clients built with it.
@@ -39,6 +40,11 @@ type Manifest struct {
 	Releases map[string]Release `json:"releases"`
 }
 
+var releaseName = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+
+// ValidReleaseName matches the searchdb_target.release constraint.
+func ValidReleaseName(name string) bool { return releaseName.MatchString(name) }
+
 // ReadManifest rejects unknown fields, so a mistyped requirement cannot vanish.
 func ReadManifest(path string) (Manifest, error) {
 	var m Manifest
@@ -51,11 +57,14 @@ func ReadManifest(path string) (Manifest, error) {
 	if err := dec.Decode(&m); err != nil {
 		return m, fmt.Errorf("parse manifest: %w", err)
 	}
+	if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return m, errors.New("parse manifest: unexpected trailing data")
+	}
 	if n := len(m.Releases); n < 1 || n > TaskIDSpace {
 		return m, fmt.Errorf("manifest needs 1 to %d releases, has %d", TaskIDSpace, n)
 	}
 	for name, r := range m.Releases {
-		if name == "" || strings.ContainsAny(name, "/?# ") {
+		if !ValidReleaseName(name) {
 			return m, fmt.Errorf("invalid release name %q", name)
 		}
 		if r.HTTP == "" || r.Native == "" || r.KeyEnv == "" {

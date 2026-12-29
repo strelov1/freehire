@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -16,6 +17,39 @@ import (
 
 	"github.com/strelov1/freehire/internal/search/rollout"
 )
+
+// holding runs sql in a transaction left open until commit. blocked returns once
+// the gateway's record of a write sent meanwhile waits for that transaction, and
+// fails if the write is answered first.
+func (r *rig) holding(sql string, args ...any) (blocked func(wrote <-chan int), commit func()) {
+	r.t.Helper()
+	tx, err := r.pool.Begin(r.ctx)
+	r.ok(err)
+	r.t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	var holder int32
+	r.ok(tx.QueryRow(r.ctx, "SELECT pg_backend_pid()").Scan(&holder))
+	_, err = tx.Exec(r.ctx, sql, args...)
+	r.ok(err)
+	blocked = func(wrote <-chan int) {
+		r.t.Helper()
+		r.eventually(5*time.Second, "the write waits for the open transaction", func() string {
+			select {
+			case status := <-wrote:
+				r.t.Fatalf("the write was answered %d before the transaction committed", status)
+			default:
+			}
+			if r.count(`SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+				AND query LIKE '%INSERT INTO searchdb_writes%'`, holder) == 0 {
+				return "not blocked yet"
+			}
+			return ""
+		})
+	}
+	return blocked, func() {
+		r.t.Helper()
+		r.ok(tx.Commit(r.ctx))
+	}
+}
 
 // Writes with an unknown or late outcome, and releases that differ.
 func raceWrites(t *testing.T) {
@@ -187,7 +221,7 @@ func raceWrites(t *testing.T) {
 		lose()
 		<-wrote
 		r.drainUntilDropped(private)
-		time.Sleep(2500 * time.Millisecond) // two confirmation rounds
+		r.confirmationRound("")
 		if n := r.count("SELECT count(*) FROM searchdb_hidden WHERE job_id=$1 AND NOT applied", private); n != 1 {
 			t.Fatal("confirmed while the write can still arrive")
 		}
@@ -230,9 +264,9 @@ func raceWrites(t *testing.T) {
 		open := r.document(closed)
 		r.closeJob(closed)
 		r.drainQueues()
-		commit := r.hold("DELETE FROM jobs WHERE id=$1", closed)
+		blocked, commit := r.holding("DELETE FROM jobs WHERE id=$1", closed)
 		wrote := r.write(open)
-		time.Sleep(500 * time.Millisecond)
+		blocked(wrote)
 		commit()
 		if status := <-wrote; status != http.StatusAccepted {
 			t.Fatalf("the old write: %d", status)
@@ -250,9 +284,9 @@ func raceWrites(t *testing.T) {
 		r.privatise(job)
 		r.drainUntilDropped(job)
 		r.confirmed()
-		commit := r.hold("UPDATE jobs SET is_private=false, updated_at=clock_timestamp() WHERE id=$1", job)
+		blocked, commit := r.holding("UPDATE jobs SET is_private=false, updated_at=clock_timestamp() WHERE id=$1", job)
 		wrote := r.write(document)
-		time.Sleep(500 * time.Millisecond)
+		blocked(wrote)
 		commit()
 		if status := <-wrote; status != http.StatusAccepted {
 			t.Fatalf("the write: %d", status)
@@ -431,7 +465,7 @@ func raceWrites(t *testing.T) {
 		r.engineCall(r.a, "/indexes/jobs_rebuild/documents", r.document(r.jobs[1]))
 		r.privatise(private)
 		r.drainUntilDropped(private)
-		time.Sleep(2500 * time.Millisecond) // two confirmation rounds
+		r.confirmationRound("")
 		if n := r.count("SELECT count(*) FROM searchdb_hidden WHERE job_id=$1 AND NOT applied", private); n != 1 {
 			t.Fatal("confirmed while a rebuild index holds it")
 		}

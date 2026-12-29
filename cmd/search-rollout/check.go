@@ -26,8 +26,18 @@ import (
 var required = []string{"write_fence", "unfenced_epoch", "process_identity", "drain_guard", "drain_audit",
 	"rebuild_publish", "numeric_facets", "empty_null_filters"}
 
+// PostgreSQL allows COLUMN to be omitted. Match a bare DROP only as a
+// complete ALTER TABLE action, so DROP INDEX and ALTER ... DROP DEFAULT pass.
+const (
+	sqlName     = `(?:[\pL_][\pL\pN_$]*|"(?:[^"]|"")+")`
+	tableAction = `(?:\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?` +
+		sqlName + `(?:\s*\.\s*` + sqlName + `)*(?:\s*\*)?\s+|,\s*)`
+)
+
 // Schema changes an older release cannot survive. They belong after it is gone.
-var destructive = regexp.MustCompile(`(?i)\b(drop\s+(table|column|type|schema)|rename\s+(to|column)|truncate|alter\s+column\s+\S+\s+(set\s+data\s+)?type)\b`)
+var destructive = regexp.MustCompile(`(?i)\b(drop\s+(table|column|type|schema)|rename\s+(to|column|` + sqlName + `\s+to)|` +
+	`truncate|alter\s+column\s+\S+\s+(set\s+data\s+)?type)\b|` +
+	tableAction + `drop\s+(?:if\s+exists\s+)?` + sqlName + `(?:\s+(?:cascade|restrict))?\s*([,;]|$)`)
 
 type finding struct {
 	ok           bool

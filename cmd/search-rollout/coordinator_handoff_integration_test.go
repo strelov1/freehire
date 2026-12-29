@@ -282,6 +282,15 @@ func TestCoordRefusalAfterPause(t *testing.T) {
 		{"restore masked by new writes", "reconciled", func(r *coordRig) {
 			r.b.change(func(p *coordPeer) { p.caps.Instance = "new-b"; p.caps.State.Opened = 9; p.caps.State.Tasks = 12 })
 		}, "lost writes"},
+		{"standby build invalidated", "reconciled", func(r *coordRig) {
+			r.exec("UPDATE searchdb_target SET built=false WHERE release='b'")
+		}, "standby build"},
+		{"standby build replaced", "reconciled", func(r *coordRig) {
+			r.exec("UPDATE searchdb_target SET builds=builds+1 WHERE release='b'")
+		}, "standby build"},
+		{"standby attestation cleared", "reconciled", func(r *coordRig) {
+			r.exec("UPDATE searchdb_target SET attested_epoch=0 WHERE release='b'")
+		}, "standby build"},
 		{"gateway withdrawal", "reconciled", func(r *coordRig) {
 			r.exec("UPDATE searchdb_rollout SET withdrawn=true,share=0,note='mismatch'")
 		}, "standby was withdrawn"},

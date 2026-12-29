@@ -82,6 +82,15 @@ func (m claimedMarks) of(entries []searchdrain.Claimed) []claimMark {
 	return marks
 }
 
+func (m claimedMarks) release(entries []searchdrain.Claimed) {
+	if len(m) == 0 {
+		return
+	}
+	for _, e := range entries {
+		delete(m, e.OutboxID)
+	}
+}
+
 // completeChunk is how many entries one statement completes. It compares their jobs with what the
 // wave read right before it deletes them, so little time is left for a change to slip in between, and
 // a crawler that meets an entry on its way out waits for one chunk, not for the wave.
@@ -111,12 +120,14 @@ func (s *dbStore) Complete(ctx context.Context, entries []searchdrain.Claimed) e
 		if err != nil {
 			return err
 		}
+		s.marks.release(chunk)
 		kept += n
 	}
 	return nil
 }
 
 func (s *dbStore) Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (bool, error) {
+	defer delete(s.marks, outboxID)
 	row, err := s.q.RecordSearchOutboxFailure(ctx, db.RecordSearchOutboxFailureParams{
 		LastError:   errMsg,
 		MaxAttempts: int32(maxAttempts),
@@ -168,11 +179,13 @@ func (s *deletionStore) Complete(ctx context.Context, entries []searchdrain.Clai
 		}); err != nil {
 			return err
 		}
+		s.marks.release(chunk)
 	}
 	return nil
 }
 
 func (s *deletionStore) Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (bool, error) {
+	defer delete(s.marks, outboxID)
 	// The statement owns the dead-letter threshold and returns the decision, so this does
 	// not recompute it — the same shape as dbStore.Fail above.
 	failedAt, err := s.q.RecordSearchDeleteOutboxFailure(ctx, db.RecordSearchDeleteOutboxFailureParams{

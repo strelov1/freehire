@@ -3,9 +3,14 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/cache"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -52,5 +57,46 @@ func TestFirstPageSnapshotOfAnUnknownGenerationIsNotReused(t *testing.T) {
 	idx.err = search.ErrBusy
 	if result, err := page.search(t.Context(), idx, params); !errors.Is(err, search.ErrBusy) {
 		t.Fatalf("a snapshot of an unknown generation answered %v, %v", result.Hits, err)
+	}
+}
+
+// A standby can lose and regain eligibility without a routing change. Both
+// caches must follow the complete generation, including the eligibility suffix.
+func TestRolloutCachesFollowStandbyHealth(t *testing.T) {
+	var generation atomic.Int64
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"generation":"3.100.1.0.gateway.%d"}`, generation.Load())
+	}))
+	defer gateway.Close()
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLOUT", gateway.URL+"/rollout")
+	ctx := t.Context()
+	page := &firstSearchPage{}
+	params := search.SearchParams{Limit: defaultLimit}
+	facets := cache.NewMemory()
+	filters := search.FacetParams{Query: "heartbeat", Facets: []string{"seniority"}}
+	for _, step := range []int64{1, 2, 3} { // healthy, expired, recovered
+		generation.Store(step)
+		if step > 1 {
+			_, err := page.search(ctx, &fakeSearcher{err: search.ErrBusy}, params)
+			if !errors.Is(err, search.ErrBusy) {
+				t.Fatalf("generation %d served an older first page on overload: %v", step, err)
+			}
+		}
+		want := step * 10
+		idx := &fakeSearcher{res: search.SearchResult{Total: want}}
+		counter := &fakeFacetCounter{res: search.FacetResult{Total: want}}
+		for range 2 {
+			if got, err := page.search(ctx, idx, params); err != nil || got.Total != want {
+				t.Fatalf("generation %d first page: got %d, %v, want %d", step, got.Total, err, want)
+			}
+			if got, err := cachedFacetCounts(ctx, counter, facets, filters); err != nil || got.Total != want {
+				t.Fatalf("generation %d facets: got %d, %v, want %d", step, got.Total, err, want)
+			}
+			idx.res.Total = -1
+			counter.res.Total = -1
+		}
+		if counter.calls != 1 {
+			t.Fatalf("generation %d fetched facets %d times", step, counter.calls)
+		}
 	}
 }

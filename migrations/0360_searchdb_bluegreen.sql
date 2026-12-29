@@ -159,13 +159,15 @@ CREATE TABLE searchdb_visibility (
 );
 CREATE INDEX searchdb_visibility_changed ON searchdb_visibility (changed_at);
 
+-- Helpers run with their caller's privileges. Trigger functions act as
+-- their owner so a job writer needs no direct access to the rollout tables.
 CREATE FUNCTION searchdb_capturing() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
     SELECT EXISTS (SELECT 1 FROM searchdb_target WHERE capture)
 $$;
 
 CREATE FUNCTION searchdb_mark(ids bigint[], hidden boolean, skip text DEFAULT NULL) RETURNS void
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql SET search_path = pg_catalog, public, pg_temp AS $$
     -- Held until the transaction ends and taken before drawing revisions: a
     -- follower's boundary waits for exactly the holders it finds after reading
     -- the sequence, not for unrelated long transactions.
@@ -180,13 +182,18 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     INSERT INTO searchdb_dirty AS d (target, job_id, revision, first_revision, removal)
     SELECT release, job_id, revision, revision, hidden FROM marks
     ON CONFLICT (target, job_id) DO UPDATE
-        SET revision = excluded.revision, removal = d.removal OR excluded.removal
+        -- Marks may reach the row out of sequence order. Preserve the oldest
+        -- boundary and give a late change a fresh delivery token under the lock.
+        SET first_revision = LEAST(d.first_revision, excluded.first_revision),
+            revision = CASE WHEN excluded.revision > d.revision THEN excluded.revision
+                            ELSE nextval('searchdb_revision') END,
+            removal = d.removal OR excluded.removal
 $$;
 
 -- Queueing and re-queueing in either outbox. Claims and retries do not change id
 -- or created_at, so they do not fire.
 CREATE FUNCTION searchdb_capture_outbox() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF searchdb_capturing() THEN
         PERFORM searchdb_mark(ARRAY[NEW.job_id], TG_ARGV[0]::boolean);
@@ -198,7 +205,7 @@ END $$;
 -- drain reads it then, and its acknowledgement marks the job again, for every
 -- target but the writer itself: the drain clears the writer's own marks.
 CREATE FUNCTION searchdb_capture_ack() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF searchdb_capturing() THEN
         PERFORM searchdb_mark(ARRAY[NEW.job_id], NOT EXISTS (
@@ -211,7 +218,7 @@ END $$;
 
 -- Visibility changes and hard deletions, which cascade away their outbox rows.
 CREATE FUNCTION searchdb_capture_job() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     subject bigint;
     shown boolean;
@@ -238,7 +245,7 @@ END $$;
 -- its document must leave every engine and never show meanwhile. A posting that
 -- is public again has no queue entry either.
 CREATE FUNCTION searchdb_hide_job() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM searchdb_rollout) THEN
         RETURN NULL;
@@ -275,7 +282,7 @@ END $$;
 -- A single consumer of the queues: while an upgrade is in progress only the
 -- writer release can claim work, so an old timer or restart hook fails loudly.
 CREATE FUNCTION searchdb_guard_claim() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     owner text;
 BEGIN

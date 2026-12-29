@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/strelov1/freehire/internal/platform/regexp"
-
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -26,12 +24,10 @@ import (
 // the queues as before. The standby release follows searchdb_dirty through the
 // gateway's /r/<release> route and never claims a queue row.
 
-var releaseName = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
-
 // claimAs identifies this process to the trigger that keeps one release
 // consuming the queues. It must run before the database pool opens.
 func claimAs(release string) error {
-	if !releaseName.MatchString(release) {
+	if !rollout.ValidReleaseName(release) {
 		return errors.New("FREEHIRE_SEARCHDB_RELEASE must be a release name from the manifest")
 	}
 	options := strings.TrimSpace(os.Getenv("PGOPTIONS") + " -c freehire.searchdb_release=" + release)

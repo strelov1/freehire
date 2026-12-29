@@ -16,6 +16,22 @@ import (
 	"github.com/strelov1/freehire/internal/search/rollout"
 )
 
+// confirmationRound hides an ID that no job and no engine has, and waits until
+// it is confirmed: a confirmation has then run that looked after this call, and
+// has decided every job it could. release, a WITH clause or nothing, runs in the
+// same statement, so that the job it frees is decided in the same round.
+func (r *rig) confirmationRound(release string, args ...any) {
+	r.t.Helper()
+	const control = "900000000"
+	r.exec(release+" INSERT INTO searchdb_hidden (job_id, revision) VALUES ("+control+", nextval('searchdb_revision'))", args...)
+	r.eventually(10*time.Second, "a confirmation runs", func() string {
+		if r.count("SELECT count(*) FROM searchdb_hidden WHERE job_id="+control+" AND NOT applied") != 0 {
+			return "the control removal is pending"
+		}
+		return ""
+	})
+}
+
 // Jobs that stopped being public stay out of every reply.
 func raceHidden(t *testing.T) {
 	t.Helper()
@@ -127,9 +143,15 @@ func raceHidden(t *testing.T) {
 		r.exec("UPDATE jobs SET is_private=true, updated_at=clock_timestamp() WHERE id=$1", private)
 		r.drainOnce("a", r.gatewayURL, r.gatewayKey)
 		r.eventually(10*time.Second, "the writer drops it", func() string { return r.stillListed(r.a, private) })
+		r.eventually(10*time.Second, "only B's mark holds the job back", func() string {
+			if n := r.count(`SELECT (SELECT count(*) FROM search_delete_outbox WHERE job_id=$1)
+				+ (SELECT count(*) FROM searchdb_dirty WHERE job_id=$1 AND target<>'b')`, private); n != 0 {
+				return fmt.Sprintf("%d queued or marked", n)
+			}
+			return ""
+		})
 		// The follower's marks are gone, as if delivered, but B holds it still.
-		r.exec("DELETE FROM searchdb_dirty WHERE target='b'")
-		time.Sleep(2500 * time.Millisecond) // two confirmation rounds
+		r.confirmationRound("WITH delivered AS (DELETE FROM searchdb_dirty WHERE target='b')")
 		if r.stillListed(r.b, private) == "" {
 			t.Fatal("B dropped it, so this proves nothing")
 		}
@@ -173,7 +195,7 @@ func raceHidden(t *testing.T) {
 		wrote := r.write(stale)
 		arrived()
 		r.drainUntilDropped(private)
-		time.Sleep(2500 * time.Millisecond) // two confirmation rounds
+		r.confirmationRound("")
 		if n := r.count("SELECT count(*) FROM searchdb_hidden WHERE job_id=$1 AND NOT applied", private); n != 1 {
 			t.Fatal("confirmed while the write is on its way")
 		}
@@ -208,7 +230,8 @@ func raceHidden(t *testing.T) {
 		if took := time.Since(since); took > time.Second {
 			t.Fatalf("the confirmation may have timed out after %s: this proves nothing", took)
 		}
-		time.Sleep(500 * time.Millisecond)
+		// Confirmations run one at a time: the next one ends after the straddling one.
+		r.confirmationRound("")
 		if n := r.count("SELECT count(*) FROM searchdb_hidden WHERE job_id=$1 AND NOT applied", private); n != 1 {
 			t.Fatal("confirmed by a look taken before the write")
 		}

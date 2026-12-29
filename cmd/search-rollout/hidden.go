@@ -344,6 +344,9 @@ func (g *gateway) settleAnswered(ctx context.Context) {
 	numbers := slices.Collect(maps.Keys(g.answered))
 	g.mu.Unlock()
 	for _, n := range numbers {
+		if ctx.Err() != nil {
+			return // settle has its own timeout. Leave the rest for recovery.
+		}
 		if err := g.settle(ctx, g.pool, n, recordTimeout); err != nil {
 			log.Printf("search-rollout: %v", err)
 			continue

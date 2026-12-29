@@ -538,16 +538,7 @@ func TestRecoveryCIAuditDescriptions(t *testing.T) {
 	short, long := describe("short", "'Build things.'"), describe("long", random)
 	damaged, shownDamaged := describe("damaged", random), describe("shown", random)
 
-	testdb.Exec(t, pool, "CREATE EXTENSION pg_surgery")
-	for _, id := range []int64{damaged, shownDamaged} {
-		testdb.Exec(t, pool, `DO $$ DECLARE toast regclass; chunks tid[]; BEGIN
-			SELECT reltoastrelid INTO toast FROM pg_class WHERE oid='jobs'::regclass;
-			EXECUTE format('SELECT array_agg(c.ctid) FROM %s c, jobs j WHERE j.id=`+fmt.Sprint(id)+` AND c.chunk_id=pg_column_toast_chunk_id(j.description)', toast) INTO chunks;
-			PERFORM heap_force_kill(toast, chunks); END $$`)
-		if err := pool.QueryRow(t.Context(), "SELECT md5(description) FROM jobs WHERE id=$1", id).Scan(new(string)); !pgerr.IsDataCorrupted(err) {
-			t.Fatalf("the description of %d is not damaged: %v", id, err)
-		}
-	}
+	damageDescriptions(t, pool, damaged, shownDamaged)
 
 	engine := newFakeSearchDB(t, search.JobsPosition{})
 	engine.audit = func(q auditRequest) []auditSearchDBDocument {
@@ -615,5 +606,19 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 				t.Fatalf("invalid page %d/%d repairs %v: %v", next, offset, repair, err)
 			}
 		})
+	}
+}
+
+func damageDescriptions(t *testing.T, pool *pgxpool.Pool, ids ...int64) {
+	t.Helper()
+	testdb.Exec(t, pool, "CREATE EXTENSION pg_surgery")
+	for _, id := range ids {
+		testdb.Exec(t, pool, `DO $$ DECLARE toast regclass; chunks tid[]; BEGIN
+			SELECT reltoastrelid INTO toast FROM pg_class WHERE oid='jobs'::regclass;
+			EXECUTE format('SELECT array_agg(c.ctid) FROM %s c, jobs j WHERE j.id=`+fmt.Sprint(id)+` AND c.chunk_id=pg_column_toast_chunk_id(j.description)', toast) INTO chunks;
+			PERFORM heap_force_kill(toast, chunks); END $$`)
+		if err := pool.QueryRow(t.Context(), "SELECT md5(description) FROM jobs WHERE id=$1", id).Scan(new(string)); !pgerr.IsDataCorrupted(err) {
+			t.Fatalf("the description of %d is not damaged: %v", id, err)
+		}
 	}
 }

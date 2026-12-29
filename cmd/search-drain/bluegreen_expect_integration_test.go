@@ -191,8 +191,16 @@ func (b *blueGreen) expectAgedOutKept(a, bee *engineProc, writer *child) *child 
 		return ""
 	})
 	// Seen again, it returns to both. The crawl's own touch queues it, as in
-	// production: it re-stamps an entry a wave still holds, so the wave keeps it.
+	// production.
 	b.exec("DELETE FROM marker_pass_cursors WHERE pass='search-time-crossings'")
+	// Not before the drain has let go of the removal: a touch that re-stamps a
+	// held entry can leave it queued past the wait below.
+	b.eventually(30*time.Second, "the writer's queues are empty", func() string {
+		if n := b.count("SELECT (SELECT count(*) FROM search_outbox) + (SELECT count(*) FROM search_delete_outbox)"); n != 0 {
+			return fmt.Sprintf("%d queued", n)
+		}
+		return ""
+	})
 	_, err := db.New(b.pool).TouchOpenJob(b.ctx, db.TouchOpenJobParams{
 		Source: "greenhouse", ExternalID: "aging",
 		WithheldIfSeenBefore: pgtype.Timestamptz{Time: time.Now().Add(-search.UnseenWindow), Valid: true},
@@ -249,10 +257,29 @@ func (b *blueGreen) expectBoundaryWaitsForMarks(a, bee *engineProc) {
 	b.ok(err)
 	var since time.Time
 	b.ok(b.pool.QueryRow(b.ctx, "SELECT clock_timestamp()").Scan(&since))
-	time.Sleep(time.Second)
-	if at := b.target("b").BoundaryAt; at != nil && at.After(since) {
-		b.t.Fatalf("B attested past an uncommitted change at %s", at)
+	held := func() {
+		b.t.Helper()
+		target := b.target("b")
+		if target.Error != "" {
+			b.t.Fatalf("B failed while a change was open: %s", target.Error)
+		}
+		if at := target.BoundaryAt; at != nil && at.After(since) {
+			b.t.Fatalf("B attested past an uncommitted change at %s", at)
+		}
 	}
+	// Only B draws fence tokens here, one as each of its rounds starts. A third
+	// new one means two whole rounds ran with the change open: the first may
+	// only have finished a boundary taken earlier, the second took its own.
+	tokens := func() int { return b.count("SELECT last_value FROM searchdb_fence_seq") }
+	drawn := tokens()
+	b.eventually(30*time.Second, "B runs rounds during the uncommitted change", func() string {
+		held()
+		if n := tokens() - drawn; n < 3 {
+			return fmt.Sprintf("%d rounds started", n)
+		}
+		return ""
+	})
+	held()
 	b.ok(marking.Commit(b.ctx))
 	b.settle("b", "a")
 	b.traffic.gone(id)

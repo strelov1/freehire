@@ -275,6 +275,9 @@ func allowStandby(state rollout.State, release string, target rollout.Target, op
 		return fmt.Errorf("release %q is the writer: use the default route", release)
 	case !state.Active() || !target.Capture:
 		return fmt.Errorf("release %q is not registered as a standby", release)
+	case state.Phase == rollout.Promoting && (op.kind == "create" || op.kind == "swap" || op.kind == "publish"):
+		// The follower still needs to apply changes and attest its boundary.
+		return errors.New("SearchDB ownership is changing; retry the standby build")
 	}
 	switch op.kind {
 	case "create", "settings":

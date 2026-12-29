@@ -65,6 +65,16 @@ type step struct {
 
 func (v *view) step() step { return step{v.state.Epoch, v.state.SteppedAt} }
 
+// servingCandidate names the release that may serve a cohort or stand in for
+// the writer. A shadow-only candidate cannot change a cached answer.
+func (v *view) servingCandidate() string {
+	s := v.state
+	if !s.Active() || s.Share == 0 && (!s.CandidateProven || s.Withdrawn) {
+		return ""
+	}
+	return s.Candidate
+}
+
 type reply struct {
 	status      int
 	contentType string
@@ -101,8 +111,13 @@ type gateway struct {
 	// reloading serializes reads of the route, so an earlier one never
 	// replaces a later view.
 	reloading sync.Mutex
+	// Keep snapshots in order without blocking observations during the UPDATE.
+	flushing sync.Mutex
 
 	mu      sync.Mutex
+	jobsFit bool
+	fitness uint64
+	backlog string // last reason the serving candidate exceeded a queue limit
 	stats   stats
 	epoch   int64
 	stepped time.Time
@@ -245,8 +260,17 @@ func (g *gateway) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	g.view.Store(&view{state: state, targets: targets, at: time.Now()})
+	next := &view{state: state, targets: targets, at: time.Now()}
 	g.mu.Lock()
+	if previous := g.view.Load(); previous != nil {
+		// A heartbeat may have expired and recovered between status requests.
+		g.trackFitness(previous)
+		if previous.servingCandidate() != next.servingCandidate() {
+			g.backlog = ""
+		}
+	}
+	g.trackFitness(next)
+	g.view.Store(next)
 	same := state.Epoch == g.epoch && state.SteppedAt.Equal(g.stepped)
 	g.mu.Unlock()
 	if same {
@@ -297,6 +321,8 @@ func (g *gateway) count(s step, change func()) {
 }
 
 func (g *gateway) flush(ctx context.Context) {
+	g.flushing.Lock()
+	defer g.flushing.Unlock()
 	g.mu.Lock()
 	if !g.changed {
 		g.mu.Unlock()
@@ -403,53 +429,116 @@ func stale(target, writer rollout.Target) []string {
 	return out
 }
 
+const candidateLag = `COALESCE((SELECT EXTRACT(EPOCH FROM clock_timestamp() - changed_at)
+	FROM searchdb_dirty WHERE target=$1 ORDER BY changed_at LIMIT 1), 0)`
+
+func (g *gateway) queueLimit(lag float64, excessRemovals bool) string {
+	switch {
+	case lag > g.options.maxLag.Seconds():
+		return fmt.Sprintf("candidate lags %.0fs behind", lag)
+	case excessRemovals:
+		return "too many unapplied removals to exclude"
+	}
+	return ""
+}
+
 // pending reads the candidate's lag and the removals it has not applied, fresh
 // for every read it is about to answer.
 func (g *gateway) pending(ctx context.Context, release string) ([]int64, error) {
 	var lag float64
 	var removed []int64
-	err := g.pool.QueryRow(ctx, `SELECT
-		COALESCE((SELECT EXTRACT(EPOCH FROM clock_timestamp() - changed_at) FROM searchdb_dirty
-			WHERE target=$1 ORDER BY changed_at LIMIT 1), 0),
+	err := g.pool.QueryRow(ctx, `SELECT `+candidateLag+`,
 		ARRAY(SELECT job_id FROM searchdb_dirty WHERE target=$1 AND removal ORDER BY job_id LIMIT $2)`,
 		release, g.options.maxExclude+1).Scan(&lag, &removed)
-	switch {
-	case err != nil:
+	if err != nil {
 		return nil, err
-	case lag > g.options.maxLag.Seconds():
-		return nil, fmt.Errorf("candidate lags %.0fs behind", lag)
-	case len(removed) > g.options.maxExclude:
-		return nil, errors.New("too many unapplied removals to exclude")
+	}
+	// A direct read can see a fallback and recovery between status requests.
+	reason := g.queueLimit(lag, len(removed) > g.options.maxExclude)
+	g.mu.Lock()
+	if v := g.view.Load(); v != nil && v.servingCandidate() == release {
+		g.backlog = reason
+		g.trackFitness(v)
+	}
+	g.mu.Unlock()
+	if reason != "" {
+		return nil, errors.New(reason)
 	}
 	return removed, nil
 }
 
-func (g *gateway) status(w http.ResponseWriter, r *http.Request) {
-	v := g.view.Load()
-	if v == nil {
-		writeError(w, http.StatusServiceUnavailable, "internal", "rollout state is unavailable")
-		return
+// trackFitness counts transitions in either direction so recovery cannot revive
+// a cached candidate answer. Callers hold g.mu and visit views in serving order.
+func (g *gateway) trackFitness(v *view) string {
+	reason := g.unfit(v, []string{"jobs"})
+	if reason == "" {
+		reason = g.backlog
 	}
+	if fit := reason == ""; fit != g.jobsFit {
+		g.jobsFit = fit
+		g.fitness++
+	}
+	return reason
+}
+
+// cacheState checks the same queue limits as pending without fetching IDs.
+func (g *gateway) cacheState(ctx context.Context, candidate string) (hidden, backlog string, err error) {
 	// Read now, not from the view: a cache keyed on an older sum could still
 	// count a job that is hidden since. The sum only grows.
+	const total = `SELECT (COALESCE((SELECT sum(revision) FROM searchdb_hidden), 0)
+		+ COALESCE((SELECT revisions FROM searchdb_hidden_total), 0))::text`
+	if candidate == "" {
+		err = g.pool.QueryRow(ctx, total).Scan(&hidden)
+		return hidden, "", err
+	}
+	var lag float64
+	var excess bool
+	err = g.pool.QueryRow(ctx, total+", "+candidateLag+`,
+		EXISTS(SELECT 1 FROM searchdb_dirty WHERE target=$1 AND removal ORDER BY job_id OFFSET $2)`,
+		candidate, g.options.maxExclude).Scan(&hidden, &lag, &excess)
+	return hidden, g.queueLimit(lag, excess), err
+}
+
+// cacheGeneration pairs a route and its jobs fitness with the live queue check.
+func (g *gateway) cacheGeneration(ctx context.Context) (*view, string, string) {
+	for before := g.view.Load(); before != nil; before = g.view.Load() {
+		candidate := before.servingCandidate()
+		hidden, backlog, err := g.cacheState(ctx, candidate)
+		if err != nil {
+			break
+		}
+		g.mu.Lock()
+		v := g.view.Load()
+		if v == nil || v.state.Revision != before.state.Revision || v.servingCandidate() != candidate {
+			g.mu.Unlock()
+			continue // the queue belongs to a different route
+		}
+		g.backlog = backlog
+		jobs := g.trackFitness(v)
+		fitness := g.fitness
+		g.mu.Unlock()
+		// The process ID keeps the fitness counter unique across restarts.
+		generation := fmt.Sprintf("%d.%d.%d.%s.%s.%d", v.state.Epoch, v.state.Share, v.state.Revision, hidden, g.id, fitness)
+		return v, generation, jobs
+	}
+	return nil, "", ""
+}
+
+func (g *gateway) status(w http.ResponseWriter, r *http.Request) {
 	query, cancel := context.WithTimeout(r.Context(), hiddenTimeout)
 	defer cancel()
-	var hidden string
-	if err := g.pool.QueryRow(query, `SELECT (COALESCE((SELECT sum(revision) FROM searchdb_hidden), 0)
-		+ COALESCE((SELECT revisions FROM searchdb_hidden_total), 0))::text`).Scan(&hidden); err != nil {
+	v, generation, jobs := g.cacheGeneration(query)
+	if v == nil {
 		writeError(w, http.StatusServiceUnavailable, "internal", "rollout state is unavailable")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"state":   v.state,
-		"targets": v.targets,
-		// Changes with every handoff, share step, withdrawal and hidden job, and
-		// never returns: client caches keyed on it never carry one release's
-		// answers into another's or keep a hidden job's counts.
-		"generation": fmt.Sprintf("%d.%d.%d.%s", v.state.Epoch, v.state.Share, v.state.Revision, hidden),
+		"state":      v.state,
+		"targets":    v.targets,
+		"generation": generation,
 		"unfit": map[string]string{
-			"jobs":        g.unfit(v, []string{"jobs"}),
+			"jobs":        jobs,
 			"companies":   g.unfit(v, []string{"companies"}),
 			"suggestions": g.unfit(v, []string{"suggestions"}),
 		},

@@ -183,10 +183,11 @@ func (c *coordinator) handoff(ctx context.Context, o handoffOptions) error {
 		}
 		fenced = caps.Fence == next
 	}
+	builds, err := c.reconciled(ctx, state, o, fenced)
+	if err != nil {
+		return abort(err)
+	}
 	if !fenced {
-		if err := c.reconciled(ctx, state, o); err != nil {
-			return abort(err)
-		}
 		if err := c.at("reconciled"); err != nil {
 			return err
 		}
@@ -220,6 +221,17 @@ func (c *coordinator) handoff(ctx context.Context, o handoffOptions) error {
 		case !o.rollback && current.Share != 100:
 			return fmt.Errorf("%w: it serves %d%%", errWithdrawn, current.Share)
 		}
+		// Lock the attested build through commit. The follower may have
+		// invalidated it since reconciliation, or reported a fence error
+		// that no follower will clear once this release is the writer.
+		tag, err := tx.Exec(ctx, `UPDATE searchdb_target SET error=''
+			WHERE release=$1 AND built AND builds=$2 AND attested_epoch=$3`, o.to, builds, state.Epoch)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errBuildChanged
+		}
 		// Only a promotion proves the old writer: a rollback leaves a release
 		// that failed.
 		_, err = swapState(ctx, tx, current,
@@ -237,10 +249,6 @@ func (c *coordinator) handoff(ctx context.Context, o handoffOptions) error {
 		if err := requeue(ctx, tx, o.to); err != nil {
 			return err
 		}
-		// The writer has no follower to clear what this handoff's fence refused.
-		if _, err := tx.Exec(ctx, "UPDATE searchdb_target SET error='' WHERE release=$1", o.to); err != nil {
-			return err
-		}
 		if err := release(ctx, tx); err != nil {
 			return err
 		}
@@ -254,7 +262,7 @@ func (c *coordinator) handoff(ctx context.Context, o handoffOptions) error {
 			from, caps.State.ID, caps.State.Tasks, caps.Instance)
 		return err
 	})
-	if errors.Is(commit, errWithdrawn) {
+	if errors.Is(commit, errWithdrawn) || errors.Is(commit, errBuildChanged) {
 		return abort(commit)
 	}
 	after, err := rollout.Load(context.WithoutCancel(ctx), c.pool)
@@ -272,7 +280,10 @@ func (c *coordinator) handoff(ctx context.Context, o handoffOptions) error {
 	return nil
 }
 
-var errWithdrawn = errors.New("the standby was withdrawn from reads")
+var (
+	errWithdrawn    = errors.New("the standby was withdrawn from reads")
+	errBuildChanged = errors.New("the standby build changed or lost its attestation during handoff")
+)
 
 // intact refuses a standby that no longer holds what was recorded of it.
 func (c *coordinator) intact(ctx context.Context, engine rollout.Engine, release string) error {
@@ -424,36 +435,40 @@ func lockDrain(ctx context.Context, conn *pgx.Conn, timeout time.Duration) error
 }
 
 // reconciled waits for the standby to attest a boundary that began after writes
-// paused, so it holds everything the old writer received.
-func (c *coordinator) reconciled(ctx context.Context, state rollout.State, o handoffOptions) error {
+// paused, and returns the build generation that holds the old writer's changes.
+func (c *coordinator) reconciled(ctx context.Context, state rollout.State, o handoffOptions, fenced bool) (int64, error) {
 	since := state.SteppedAt
 	deadline := time.Now().Add(o.timeout)
 	for {
 		targets, err := rollout.Targets(ctx, c.pool)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		t := targets[o.to]
 		var missing string
 		switch {
+		case fenced:
+			// A previous attempt already reconciled and fenced this epoch.
+			// Its attestation must still be valid at commit.
+			return t.Builds, nil
 		case t.Error != "":
 			missing = "follower: " + t.Error
 		case t.AttestedEpoch != state.Epoch || t.BoundaryAt == nil || !t.BoundaryAt.After(since):
 			missing = "no boundary attested since writes paused; is the standby drain running?"
 		case !o.rollback && unaudited(t, o.maxRepairs) != "":
 			// No audit runs while writes are paused, so waiting cannot help.
-			return errors.New(unaudited(t, o.maxRepairs))
+			return 0, errors.New(unaudited(t, o.maxRepairs))
 		default:
 			c.logf("%s reconciled through source position %d; %d removals and %d returns verified since capture",
 				o.to, t.AttestedSeq, t.CheckedHidden, t.CheckedShown)
-			return nil
+			return t.Builds, nil
 		}
 		if time.Now().After(deadline) {
-			return errors.New("standby did not reconcile in time: " + missing)
+			return 0, errors.New("standby did not reconcile in time: " + missing)
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return 0, ctx.Err()
 		case <-time.After(200 * time.Millisecond):
 		}
 	}

@@ -194,20 +194,21 @@ func TestReadCITaskAfterHandoff(t *testing.T) {
 
 func TestReadCIExclusions(t *testing.T) {
 	x := readCISetup(t)
-	status := func(want string) {
+	status := func(want string, fitness int) {
 		t.Helper()
+		want += fmt.Sprintf(".%s.%d", x.id, fitness)
 		if got := x.readCIAsk(t, "/rollout", "", 200, ""); !strings.Contains(got, `"generation":"`+want+`"`) {
 			t.Fatalf("want generation %s: %s", want, got)
 		}
 	}
-	status("1.100.1.0")
+	status("1.100.1.0", 1)
 	// A cached route must see new exclusions immediately, without a reload.
 	_, err := x.pool.Exec(t.Context(), `INSERT INTO searchdb_hidden(job_id,revision) VALUES(93,4);
 		INSERT INTO searchdb_dirty(target,job_id,revision,first_revision,removal) VALUES('b',81,1,1,true)`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	status("1.100.1.4")
+	status("1.100.1.4", 1)
 	x.readCIAsk(t, readCIJobs, `{"filter":"active = true"}`, 200, "b")
 	if got := x.b.last.Load().body; !strings.Contains(got, `["active = true","id NOT IN [81,93]"]`) {
 		t.Fatalf("candidate filter: %s", got)
@@ -229,7 +230,7 @@ func TestReadCIExclusions(t *testing.T) {
 		t.Fatalf("fallbacks %d", x.stats.Fallbacks)
 	}
 	x.readCISet(t, `UPDATE searchdb_hidden_total SET revisions=4; DELETE FROM searchdb_hidden`)
-	status("1.100.1.4")
+	status("1.100.1.4", 2)
 	x.readCISet(t, "ALTER TABLE searchdb_hidden RENAME TO hidden_offline")
 	x.readCIAsk(t, readCIJobs, "{}", 503, "")
 	x.readCIAsk(t, "/r/a"+readCIJobs, "{}", 503, "")

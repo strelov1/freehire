@@ -23,6 +23,11 @@ func TestManifestRejectsAmbiguousRoutes(t *testing.T) {
 	for _, data := range []string{
 		`{"releases":{}}`, `{"releases":{"a":{}}}`,
 		`{"releases":{"a/b":` + entry + `}}`,
+		`{"releases":{"A":` + entry + `}}`,
+		`{"releases":{"release.v2":` + entry + `}}`,
+		`{"releases":{"` + strings.Repeat("a", 33) + `":` + entry + `}}`,
+		`{"releases":{"a":` + entry + `}} {"releases":{}}`,
+		`{"releases":{"a":` + entry + `}} garbage`,
 		`{"releases":{"a":` + strings.Replace(entry, "{", `{"require":["fence"],`, 1) + `}}`,
 	} {
 		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {

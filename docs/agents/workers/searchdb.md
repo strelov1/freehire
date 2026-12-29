@@ -257,9 +257,8 @@ hard delete of an already closed job or repost is queued but not hidden.
 
 ### Configure
 
-The manifest names each release by the value its workers pass in
-`FREEHIRE_SEARCHDB_RELEASE`. Digests, registry and migrations let `check`
-compare the artifacts that will run.
+Use each manifest key (`[a-z0-9_-]{1,32}`) as the worker's
+`FREEHIRE_SEARCHDB_RELEASE`. `check` compares digests, registry and migrations.
 
 ```json
 {"releases": {

@@ -27,7 +27,11 @@ func TestIntegration_StandbyChecksReadAroundADamagedRow(t *testing.T) {
 		}
 		return docs
 	}
-	damage(t, pool, "XX001", closed, closed)
+	// The audit reads jobs_read_all. Break the actual long description in
+	// this disposable database while leaving its length and flags readable.
+	testdb.Exec(t, pool, `UPDATE jobs SET description=(
+		SELECT string_agg(md5(n::text), ' ') FROM generate_series(1,400) n) WHERE id=$1`, closed)
+	damageDescriptions(t, pool, closed)
 	f := &follower{pool: pool, route: engine.url, key: "test", release: "b"}
 
 	wrong, err := f.mismatched(t.Context(), []int64{closed, open})

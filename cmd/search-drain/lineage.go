@@ -20,6 +20,8 @@ func (f *follower) capabilities(ctx context.Context) (rollout.Capabilities, erro
 	return caps, err
 }
 
+var errStandbyChanged = errors.New("the standby's record changed while it was checked; trying again")
+
 // sameState refuses to follow an engine that lost what it was recorded to hold.
 // A restart that kept it all is noted before anything is written to the new
 // process, so that later progress counts on it.
@@ -29,7 +31,11 @@ func (f *follower) sameState(ctx context.Context, target rollout.Target, caps ro
 		return errors.New("the standby reports no state or process identity")
 	case target.Lost(caps):
 		f.boundary = nil
-		_, err := f.pool.Exec(ctx, "UPDATE searchdb_target SET "+rollout.ForgetBuilds+" WHERE release=$1", f.release)
+		tag, err := f.pool.Exec(ctx, "UPDATE searchdb_target SET "+rollout.ForgetBuilds+
+			" WHERE release=$1 AND builds=$2 AND state_id=$3", f.release, target.Builds, target.StateID)
+		if err == nil && tag.RowsAffected() == 0 {
+			return errStandbyChanged
+		}
 		return errors.Join(errors.New("the standby's state was replaced or restored; start it empty and rebuild it"), err)
 	}
 	// Not if the record moved past what this process opened with while it was
@@ -37,7 +43,7 @@ func (f *follower) sameState(ctx context.Context, target rollout.Target, caps ro
 	tag, err := f.pool.Exec(ctx, "UPDATE searchdb_target SET state_instance=$4 WHERE release=$1 AND builds=$2 AND state_id=$3 "+
 		"AND (state_instance=$4 OR state_tasks<=$5)", f.release, target.Builds, caps.State.ID, caps.Instance, caps.State.Opened)
 	if err == nil && tag.RowsAffected() == 0 && target.StateID != "" {
-		err = errors.New("the standby's record changed while it was checked; trying again")
+		err = errStandbyChanged
 	}
 	return err
 }

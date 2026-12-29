@@ -101,17 +101,35 @@ var publishPause = 2 * time.Second
 // publishStandby puts the standby's rebuilt index, standing at saved, live.
 func publishStandby(ctx context.Context, endpoint, key string, saved search.JobsPosition) error {
 	for try := 1; ; try++ {
-		_, err := search.PublishRebuiltJobs(ctx, endpoint, key, saved)
-		if err == nil || try == publishTries {
-			return err
+		_, publishErr := search.PublishRebuiltJobs(ctx, endpoint, key, saved)
+		if publishErr == nil {
+			return nil
 		}
-		log.Printf("reindex: publish the standby index, trying again: %v", err)
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(publishPause):
+		if try < publishTries {
+			log.Printf("reindex: publish the standby index, trying again: %v", publishErr)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(publishPause):
+			}
 		}
 		now, err := search.ReadJobsPosition(ctx, endpoint, key, search.RebuiltJobs)
+		if errors.Is(err, search.ErrNoIndex) {
+			// Publication keeps the candidate's instance. If the reply was
+			// lost, the follower may already have advanced its checkpoint.
+			live, err := search.ReadJobsPosition(ctx, endpoint, key, search.LiveJobs)
+			if err != nil {
+				return fmt.Errorf("read the live index: %w", err)
+			}
+			if live.Instance != "" && live.Instance == saved.Instance && live.Source != "" &&
+				live.Source == saved.Source && live.Seq >= saved.Seq && !live.Guarded {
+				return nil
+			}
+			return publishErr
+		}
+		if try == publishTries {
+			return publishErr
+		}
 		if err != nil {
 			return fmt.Errorf("read the rebuilt index: %w", err)
 		}

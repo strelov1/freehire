@@ -248,8 +248,14 @@ func serve(ctx context.Context, pool, writes *pgxpool.Pool, manifest rollout.Man
 	}
 	nativeListener, err := listen.Listen(ctx, "tcp", nativeAddr)
 	if err != nil {
+		_ = httpListener.Close()
 		return err
 	}
+	return g.serve(ctx, httpListener, nativeListener)
+}
+
+func (g *gateway) serve(ctx context.Context, httpListener, nativeListener net.Listener) (err error) {
+	ctx, stop := context.WithCancel(ctx)
 	server := &http.Server{Handler: g, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 	running := make(chan struct{})
 	go func() {
@@ -264,6 +270,7 @@ func serve(ctx context.Context, pool, writes *pgxpool.Pool, manifest rollout.Man
 	case <-ctx.Done():
 	case err = <-failed:
 	}
+	stop()
 	_ = nativeListener.Close()
 	// In-flight writes finish so their engine outcome is recorded; a swap may
 	// outlast this and is then reported as unknown to its builder.
