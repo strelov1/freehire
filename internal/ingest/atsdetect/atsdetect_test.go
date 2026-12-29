@@ -131,6 +131,11 @@ func TestDetect(t *testing.T) {
 			provider: "lever", slug: "Smile.io", ok: true,
 		},
 		{
+			name:     "lever reads a dot written as an escape",
+			html:     `<a href="https://jobs.lever.co/Smile%2Eio">Jobs</a>`,
+			provider: "lever", slug: "Smile.io", ok: true,
+		},
+		{
 			name:     "lever slug is not cut at a capital",
 			html:     `<a href="https://jobs.lever.co/acmeCorp/0f5ae1d1">Apply</a>`,
 			provider: "lever", slug: "acmeCorp", ok: true,

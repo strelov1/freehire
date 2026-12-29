@@ -14,11 +14,11 @@ import (
 
 // casedSlug is a Lever or Ashby slug as the link spells it. Capitals, dots and accented letters
 // are part of it (Lever answers "Smile.io" and not "smile.io"), and so are the escapes a name is
-// written with: a space ("The%20Browser%20Company") or an accented letter ("Caf%C3%A9").
-// Anything else ends it — another escape, text of another script, or a dot or space that
-// closes the link.
+// written with: a space ("The%20Browser%20Company"), a dot ("Smile%2Eio") or an accented letter
+// ("Caf%C3%A9"). Anything else ends it — another escape, text of another script, or a dot or
+// space that closes the link.
 const (
-	casedSlug = `(?:` + slugLetter + `)(?:(?:\.|%20|` + slugChar + `)*(?:` + slugChar + `))?`
+	casedSlug = `(?:` + slugLetter + `)(?:(?:\.|%20|%2[Ee]|` + slugChar + `)*(?:` + slugChar + `))?`
 	slugChar  = slugLetter + `|[_-]`
 	// The escape is a two-byte UTF-8 letter.
 	slugLetter = `[\p{Latin}\p{Mn}0-9]|%(?:[Cc][2-9A-Fa-f]|[Dd][0-9A-Fa-f])%[89ABab][0-9A-Fa-f]`
