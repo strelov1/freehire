@@ -109,10 +109,16 @@ func TestSearchDBRecovery(t *testing.T) {
 		runner = searchdrain.Runner{Store: store, Indexer: ix}
 		remove = searchdrain.DeletionRunner{Store: dstore, Deleter: de}
 	}
+	// Only the first run names a position: the test loads the empty index itself.
+	loadedAt := int64(0)
+	recover := func() (*drainRecovery, error) {
+		return beginRecovery(ctx, pool, endpoint, key, client, loadedAt, opt)
+	}
 	begin := func() *drainRecovery {
 		t.Helper()
-		r, err := beginRecovery(ctx, pool, endpoint, key, nil)
+		r, err := recover()
 		ok(err)
+		loadedAt = -1
 		store.recovery, dstore.recovery = r, r
 		return r
 	}
@@ -191,8 +197,8 @@ func TestSearchDBRecovery(t *testing.T) {
 	size(5, 0)
 	position, err := search.ReadJobsPosition(ctx, endpoint, key)
 	ok(err)
-	if !position.Guarded {
-		t.Fatal("limited drain released queued work")
+	if position.Guarded {
+		t.Fatal("queued work kept reads closed")
 	}
 	stop()
 	start(dir)
@@ -205,8 +211,8 @@ func TestSearchDBRecovery(t *testing.T) {
 	if u, d := drain(); u+d != 0 {
 		t.Fatalf("idle %d/%d", u, d)
 	}
-	// A rollback with both queues empty. The writer has already
-	// acknowledged all nine changed IDs against a newer generation.
+	// A rollback to an older copy. The writer has already acknowledged all
+	// nine changed IDs against a newer generation.
 	stop()
 	start(older)
 	assertFenced := func() {
@@ -234,11 +240,14 @@ func TestSearchDBRecovery(t *testing.T) {
 	size(0, 0)
 	_, err = pool.Exec(ctx, "insert into search_delete_outbox(job_id,attempts,failed_at) values($1,3,now())", gone)
 	ok(err)
-	if u, d := drain(); u != 8 || d != 1 {
-		t.Fatalf("catchup %d/%d", u, d)
+	// One run replays them from the log, past a dead letter that stays queued.
+	if u, d := drain(); u+d != 0 {
+		t.Fatalf("catchup used the queues %d/%d", u, d)
 	}
 	expect(want...)
-	size(0, 0)
+	size(0, 1)
+	_, err = pool.Exec(ctx, "delete from search_delete_outbox")
+	ok(err)
 	if u, d := drain(); u+d != 0 {
 		t.Fatalf("after catchup %d/%d", u, d)
 	}
@@ -246,7 +255,7 @@ func TestSearchDBRecovery(t *testing.T) {
 	// on a replacement process. A second writer cannot acquire its lock.
 	r := begin()
 	defer r.close()
-	if other, err := beginRecovery(ctx, pool, endpoint, key, nil); err == nil {
+	if other, err := recover(); err == nil {
 		other.close()
 		t.Fatal("second writer acquired lock")
 	}
@@ -262,7 +271,7 @@ func TestSearchDBRecovery(t *testing.T) {
 		t.Fatal("stale receipt accepted")
 	}
 	r.close()
-	if u, d := drain(); u != 1 || d != 0 {
+	if u, d := drain(); u+d != 0 {
 		t.Fatalf("replay after checkpoint loss %d/%d", u, d)
 	}
 	expect(want...)
