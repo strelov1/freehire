@@ -529,6 +529,27 @@ func TestRunnerSkipsWaveWhenTheIndexerCouldNotBuildIt(t *testing.T) {
 	}
 }
 
+// A wave left whole over a damaged row would come back and fail for good, and its other jobs would
+// never reach the index. The job that needs the row is not at fault either: it may be the row of a
+// duplicate, and nothing re-adds a dead letter once that row is repaired.
+func TestRunnerLeavesOnlyTheJobThatNeedsADamagedRow(t *testing.T) {
+	store := newFakeStore()
+	ix := newFakeIndexer()
+	ix.indexErr[2] = fmt.Errorf("%w: duplicate-closure geography for wave: %w", ErrSplitWave, &pgconn.PgError{Code: "XX001"})
+	seed(store, 1, 2, 3, 4)
+
+	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !slices.Equal(store.completed, []int64{1, 3, 4}) || stats.Indexed != 3 {
+		t.Errorf("completed %v, stats %+v, want all jobs but 2", store.completed, stats)
+	}
+	if len(store.failCalls) != 0 || stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("failCalls = %+v, stats %+v, want job 2 left claimed for its lease to expire", store.failCalls, stats)
+	}
+}
+
 // The batch path is not the only way into the indexer. A wave that fell back for an
 // unrelated reason — here a statement timeout on the wide multi-id load — re-enters it one
 // entry at a time, meets the same unreadable dependency, and would spend a healthy row's
