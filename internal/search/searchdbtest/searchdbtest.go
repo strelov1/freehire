@@ -1,5 +1,3 @@
-//go:build integration
-
 // Package searchdbtest runs the SearchDB service for tests that need the real one.
 package searchdbtest
 
