@@ -38,10 +38,11 @@ func TestSearchDBLoadSavesItsPosition(t *testing.T) {
 
 			var saves []search.JobsCheckpoint
 			pushed := false
+			held := search.JobsPosition{Instance: "before the swap"}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
 				case r.URL.Path == "/indexes/jobs/drain-position" && r.Method == http.MethodGet:
-					if err := json.NewEncoder(w).Encode(fresh); err != nil {
+					if err := json.NewEncoder(w).Encode(held); err != nil {
 						t.Error(err)
 					}
 				case r.URL.Path == "/indexes/jobs/drain-position":
@@ -63,6 +64,9 @@ func TestSearchDBLoadSavesItsPosition(t *testing.T) {
 					if strings.HasSuffix(r.URL.Path, "/documents") {
 						pushed = true
 						testdb.Exec(t, pool, "UPDATE searchdb_origin SET high_water=9")
+					}
+					if r.URL.Path == "/swap-indexes" {
+						held = fresh
 					}
 					w.WriteHeader(http.StatusAccepted)
 					_, _ = io.WriteString(w, `{"taskUid":1,"status":"enqueued"}`)

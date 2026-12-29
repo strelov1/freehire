@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -211,11 +212,11 @@ func TestSearchDBRecovery(t *testing.T) {
 	assertFenced := func() {
 		t.Helper()
 		var response struct{ Status string }
-		if err := search.SearchDBRequest(ctx, endpoint, key, "GET", "/health", nil, &response); err == nil {
-			t.Fatal("restored node was ready before recovery")
+		if err := search.SearchDBRequest(ctx, endpoint, key, "GET", "/health", nil, &response); err == nil || !strings.HasSuffix(err.Error(), " returned 503") {
+			t.Fatalf("health of a restored node before recovery: %v", err)
 		}
-		if err := search.SearchDBRequest(ctx, endpoint, key, "POST", "/indexes/jobs/search", map[string]int{"limit": 10}, &response); err == nil {
-			t.Fatal("restored node served stale jobs")
+		if err := search.SearchDBRequest(ctx, endpoint, key, "POST", "/indexes/jobs/search", map[string]int{"limit": 10}, &response); err == nil || !strings.HasSuffix(err.Error(), " returned 503") {
+			t.Fatalf("search of a restored node before recovery: %v", err)
 		}
 		if native != "" {
 			for _, query := range []string{"", "Data OR Gone"} {
