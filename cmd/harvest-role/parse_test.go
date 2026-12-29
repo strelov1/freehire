@@ -101,3 +101,11 @@ func TestClassifyDetailUnsupportedAts(t *testing.T) {
 		t.Error("ok = true, want false for an unsupported ATS shape")
 	}
 }
+
+func TestClassifyDetailRegionalBoardNamesItsOwnSeedFile(t *testing.T) {
+	html := `<a class="job-apply" href="https://jobs.eu.lever.co/acme/11111111-1111-4111-8111-111111111111">Apply</a>`
+	seed, board, _, ok := classifyDetail([]byte(html))
+	if !ok || seed != "lever-eu" || board != "acme" {
+		t.Errorf("got (%q, %q, %t), want (lever-eu, acme, true)", seed, board, ok)
+	}
+}

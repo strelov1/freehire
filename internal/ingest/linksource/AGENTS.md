@@ -26,6 +26,9 @@ Resolving a single outbound job-detail URL into a fully parsed vacancy under the
   onto every posting, so a bare entry built a posting with no employer, and `UpsertJob`
   wrote that blank over the crawled row's `company` and `company_slug` (freehire#3913). An
   unreadable catalogue is an error, not a fallback to the bare entry.
+- **A link on the company's own domain names no data residency.** Pass `ResolveOnBoard` the
+  region the board was found with (`atsboard.Region` of its own link), or an EU Lever board
+  is asked for on the US host and answers 404.
 - **A fetched-but-absent posting is `ok=false`; an unfetchable board is an error.** Conflating
   them makes the caller file a reachable vacancy as unimportable.
 - **`generic` winning is not the same as nothing matching.** Its `Match` is always true, so a

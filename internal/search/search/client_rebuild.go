@@ -3,6 +3,7 @@ package search
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -19,9 +20,19 @@ type Rebuild struct {
 	c          *Client
 	liveUID    string
 	rebuildUID string
+	pk         string
+	mirror     *Rebuild // Only company and suggestion rebuilds can have a mirror.
 	settings   *meilisearch.Settings
 	rebuild    meilisearch.IndexManager
 	tasks      []int64
+}
+
+// Creating an existing index and deleting an absent one are idempotent.
+// A canceled deletion must not let stale documents survive the next build.
+func indexReceipt(task *meilisearch.Task, id int64, index string, allowedFailure meilisearch.APIErrCode) bool {
+	return id > 0 && task != nil && task.UID == id && task.IndexUID == index &&
+		(task.Status == meilisearch.TaskStatusSucceeded ||
+			(task.Status == meilisearch.TaskStatusFailed && task.Error.Code == allowedFailure))
 }
 
 // RebuildSizes reads the two sizes that decide whether a full rebuild of the jobs index fits on the disk. live is
@@ -47,13 +58,13 @@ func (c *Client) RebuildSizes(ctx context.Context) (live, leftover uint64, err e
 
 // NewFacetRebuild starts a full rebuild of the facet/keyword production index.
 func (c *Client) NewFacetRebuild() *Rebuild {
-	return &Rebuild{c: c, liveUID: facetIndexUID, rebuildUID: facetRebuildUID, settings: facetSettings()}
+	return &Rebuild{c: c, liveUID: facetIndexUID, pk: primaryKey, rebuildUID: facetRebuildUID, settings: facetSettings()}
 }
 
 // Prepare creates an empty rebuild index with this pass's settings. It also ensures the
 // live index exists, because the swap needs both (on a first run it is created empty).
 func (r *Rebuild) Prepare(ctx context.Context) error {
-	if err := r.c.createIndex(ctx, r.c.manager.Index(r.liveUID), r.liveUID, primaryKey); err != nil {
+	if err := r.c.createIndex(ctx, r.c.manager.Index(r.liveUID), r.liveUID, r.pk); err != nil {
 		return err
 	}
 	// Drop a leftover from an aborted run so the build starts empty.
@@ -63,7 +74,13 @@ func (r *Rebuild) Prepare(ctx context.Context) error {
 	r.rebuild = r.c.manager.Index(r.rebuildUID)
 	// ensure() clears inherited embedders first, so the index carries exactly the
 	// embedders these settings declare.
-	return r.c.ensure(ctx, r.rebuild, r.rebuildUID, primaryKey, r.settings)
+	if err := r.c.ensure(ctx, r.rebuild, r.rebuildUID, r.pk, r.settings); err != nil {
+		return err
+	}
+	if r.mirror != nil {
+		return r.mirror.Prepare(ctx)
+	}
+	return nil
 }
 
 // Push enqueues a batch without waiting; Promote awaits the kept task uids.
@@ -86,22 +103,59 @@ func (r *Rebuild) Push(ctx context.Context, docs []JobDocument) error {
 // Promote waits for every enqueued batch, swaps the rebuild index over the live one and
 // drops the old data.
 func (r *Rebuild) Promote(ctx context.Context) error {
-	for _, uid := range r.tasks {
-		if err := r.c.awaitTask(ctx, r.rebuild, uid); err != nil {
-			return err
+	// Neither live index changes until both staging indexes have accepted
+	// every batch. The swaps are independent, so a failed second swap still
+	// requires a new run before readers can switch.
+	if err := r.wait(ctx); err != nil {
+		return err
+	}
+	if r.mirror != nil {
+		if err := r.mirror.wait(ctx); err != nil {
+			return fmt.Errorf("rollback %s staging: %w", r.liveUID, err)
 		}
 	}
 	if err := r.c.swapIndexes(ctx, r.liveUID, r.rebuildUID); err != nil {
 		return err
 	}
-	// The old data now lives under the rebuild uid.
-	return r.c.dropIndex(ctx, r.rebuildUID)
+	if r.mirror != nil {
+		if err := r.mirror.c.swapIndexes(ctx, r.liveUID, r.rebuildUID); err != nil {
+			return fmt.Errorf("primary %s published, rollback promotion failed: %w", r.liveUID, err)
+		}
+	}
+	return r.Cleanup(ctx)
+}
+
+func (r *Rebuild) wait(ctx context.Context) error {
+	for _, uid := range r.tasks {
+		if err := r.c.awaitIndexTask(ctx, r.rebuild, uid, r.rebuildUID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Cleanup drops the rebuild index, tolerating its absence. Deferred so a run that aborts
 // before Promote leaves no orphan index eating disk. Idempotent.
 func (r *Rebuild) Cleanup(ctx context.Context) error {
-	return r.c.dropIndex(ctx, r.rebuildUID)
+	if r.mirror == nil {
+		return r.dropStaging(ctx)
+	}
+	// Both engines share the cleanup deadline. A stalled primary must not
+	// consume the mirror's opportunity to reclaim its staging index.
+	done := make(chan error, 1)
+	go func() { done <- r.mirror.dropStaging(ctx) }()
+	return errors.Join(r.dropStaging(ctx), <-done)
+}
+
+func (r *Rebuild) dropStaging(ctx context.Context) error {
+	if r.rebuild == nil {
+		return nil
+	}
+	if err := r.c.dropIndex(ctx, r.rebuildUID); err != nil {
+		return err
+	}
+	r.rebuild = nil
+	return nil
 }
 
 // swapIndexes atomically swaps two indexes and waits for the task. It calls
@@ -123,6 +177,9 @@ func (c *Client) swapIndexes(ctx context.Context, a, b string) error {
 	if SearchDBEnabled() {
 		// SearchDB builds the replacement generation before acknowledging a swap.
 		client = &http.Client{Timeout: 30 * time.Minute}
+		if c.confirmWrites {
+			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

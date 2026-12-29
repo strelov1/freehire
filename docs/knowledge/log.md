@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+- Documented daily [company and suggestion rebuilds](catalogue.md) on
+  both engines and recovery after a partial swap.
+
 - Added the opt-in [jobs mirror](catalogue.md) and its limits. The drain
   tests exercise partial failure, deletion receipts and direct updates.
 

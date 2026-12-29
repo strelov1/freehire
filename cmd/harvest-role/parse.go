@@ -7,6 +7,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/atsdetect"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
@@ -43,11 +44,12 @@ func strideSample(items []string, n int) []string {
 	return out
 }
 
-// classifyDetail parses a role.com job page and resolves its apply link to the (provider,
-// board) of a crawlable adapter, plus the employer name from the page's JobPosting JSON-LD.
-// ok is false when there is no apply link or it is not a supported ATS URL. The company is
-// kept so providers whose API exposes no name (Oracle) still get an employer label.
-func classifyDetail(page []byte) (provider, board, company string, ok bool) {
+// classifyDetail parses a role.com job page and resolves its apply link to a board of a
+// crawlable adapter and the seed file it belongs in (atsboard.SeedKey: the provider, or
+// provider-region), plus the employer name from the page's JobPosting JSON-LD. ok is false
+// when there is no apply link or it is not a supported ATS URL. The company is kept so
+// providers whose API exposes no name (Oracle) still get an employer label.
+func classifyDetail(page []byte) (seed, board, company string, ok bool) {
 	root, err := html.Parse(bytes.NewReader(page))
 	if err != nil {
 		return "", "", "", false
@@ -56,7 +58,7 @@ func classifyDetail(page []byte) (provider, board, company string, ok bool) {
 	if apply == "" {
 		return "", "", "", false
 	}
-	provider, board, ok = atsdetect.FromURL(apply)
+	provider, board, ok := atsdetect.FromURL(apply)
 	if !ok {
 		return "", "", "", false
 	}
@@ -66,5 +68,5 @@ func classifyDetail(page []byte) (provider, board, company string, ok bool) {
 		} `json:"hiringOrganization"`
 	}
 	sources.LDJobPosting(root, &ld)
-	return provider, board, strings.TrimSpace(ld.HiringOrganization.Name), true
+	return atsboard.SeedKey(provider, atsboard.Region(apply)), board, strings.TrimSpace(ld.HiringOrganization.Name), true
 }

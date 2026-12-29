@@ -21,6 +21,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 	"github.com/strelov1/freehire/internal/ingest/linksource"
 	"github.com/strelov1/freehire/internal/ingest/sources"
@@ -108,6 +109,9 @@ func New(pool *pgxpool.Pool, q *db.Queries, idx *search.Client, c linksource.Cli
 type Board struct {
 	Source string
 	Board  string
+	// Region is the board's data residency (atsboard.Region), empty for the default one. A
+	// link on the company's own domain does not carry it.
+	Region string
 }
 
 func (b Board) known() bool { return b.Source != "" && b.Board != "" }
@@ -173,6 +177,10 @@ func (im *Importer) Resolve(ctx context.Context, raw string, known Board) (links
 	}
 	if len(resolved) == 0 || resolved[0].Source == linksource.GenericSource {
 		if r, ok := im.resolveOnKnownBoard(ctx, raw, known); ok {
+			// A board the catalogue does not hold yet names no employer; the page's markup may.
+			if r.Job.Company == "" && len(resolved) > 0 {
+				r.Job.Company = resolved[0].Job.Company
+			}
 			return r, true, nil
 		}
 	}
@@ -192,7 +200,7 @@ func (im *Importer) resolveOnKnownBoard(ctx context.Context, raw string, known B
 	if !known.known() || im.ingest == nil {
 		return linksource.Resolved{}, false
 	}
-	job, ok, err := linksource.ResolveOnBoard(ctx, im.ingest, im.catalog, known.Source, known.Board, raw)
+	job, ok, err := linksource.ResolveOnBoard(ctx, im.ingest, im.catalog, known.Source, known.Board, known.Region, raw)
 	if err != nil {
 		log.Printf("linkimport: known board %s/%s for %s: %v", known.Source, known.Board, raw, err)
 		return linksource.Resolved{}, false
@@ -215,11 +223,11 @@ func (im *Importer) resolveVanityDomain(ctx context.Context, raw string) (linkso
 	if im.boards == nil || im.ingest == nil {
 		return linksource.Resolved{}, false
 	}
-	source, board, _, ok := im.boards.Resolve(ctx, raw)
+	source, board, canonical, ok := im.boards.Resolve(ctx, raw)
 	if !ok {
 		return linksource.Resolved{}, false
 	}
-	job, ok, err := linksource.ResolveOnBoard(ctx, im.ingest, im.catalog, source, board, raw)
+	job, ok, err := linksource.ResolveOnBoard(ctx, im.ingest, im.catalog, source, board, atsboard.Region(canonical), raw)
 	if err != nil {
 		log.Printf("linkimport: board %s/%s for vanity link %s: %v", source, board, raw, err)
 		return linksource.Resolved{}, false

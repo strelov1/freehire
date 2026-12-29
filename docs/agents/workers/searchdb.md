@@ -32,9 +32,10 @@ This mode is off by default. It changes the writers. Follow the
 [writer handoff](#moving-writes) below, starting from matching catalogues.
 The mirror only covers new changes. An old snapshot still needs reconciliation.
 
-- Configure a single `search-drain`, `rollup-views` and the marker-only
-  `reindex` with `FREEHIRE_SEARCHDB=1`, `MEILI_URL` and `MEILI_MASTER_KEY`
-  for SearchDB. On these workers set `FREEHIRE_SEARCHDB_ROLLBACK=1` and
+- Configure a single `search-drain`, `rollup-views`, marker-only `reindex`,
+  `reindex-companies` and `build-suggestions` with `FREEHIRE_SEARCHDB=1`.
+  Point `MEILI_URL` and `MEILI_MASTER_KEY` at SearchDB.
+  On these workers set `FREEHIRE_SEARCHDB_ROLLBACK=1` and
   supply separate `MEILI_ROLLBACK_URL` and `MEILI_ROLLBACK_KEY` for Meilisearch.
   Use distinct trusted origins and keys. Use loopback, encrypted private
   links or HTTPS. Keep worker settings separate from the API environment.
@@ -54,12 +55,21 @@ The mirror only covers new changes. An old snapshot still needs reconciliation.
 - The view worker pushes the same absolute counts to both indexes. Its usual
   time budget and best-effort delivery still apply. Reconcile missed counts
   after any failed or truncated run. The marker pass repeats stale-class
-  edits on each run. Build companies and suggestions separately on both
-  sides and verify them. Do not run a full jobs rebuild during the trial.
+  edits on each run. Do not run a full jobs rebuild during the trial.
+- Keep the existing daily timers for `reindex-companies` and `build-suggestions`.
+  Each worker reads one dataset under the shared index lock. Suggestions
+  use the primary jobs facets and the PostgreSQL demand counters. Both engines
+  receive the same batches. Use writable endpoints with index management
+  permissions. A read-only shadow cannot serve as a worker target.
+- Both staging indexes must finish before the first swap. Each engine swaps
+  independently, starting with SearchDB. On a partial swap, repair the failed
+  target and rerun that worker. A skipped run due to lock contention also
+  needs a retry. Check the completion logs and compare company and suggestion
+  results before changing reads. The API reloads the dictionary hourly.
 - Once both sides are current, use the [API switch](#temporary-api-reads)
   independently. Keep the mirror active for read rollback. To move writes
   back, follow the [full rollback](#returning-to-meilisearch-after-moving-writes)
-  and clear the mirror flags and credentials from all three workers before restart.
+  and clear the mirror flags and credentials from all five workers before restart.
 
 ## Moving writes
 

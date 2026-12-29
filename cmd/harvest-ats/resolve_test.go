@@ -41,15 +41,23 @@ func TestCareersLink(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
+	t.Run("a regional board carries its region", func(t *testing.T) {
+		fetch := func(string) (string, error) { return `<a href="https://jobs.eu.lever.co/acme">Apply</a>`, nil }
+		h, ok := resolve("https://acme.com", fetch)
+		if !ok || h.slug != "acme" || h.region != "eu" {
+			t.Fatalf("resolve = (%+v, %v), want the eu board acme", h, ok)
+		}
+	})
+
 	t.Run("detects on a careers path the homepage links to nothing", func(t *testing.T) {
 		pages := map[string]string{
 			"https://acme.com":         `<a href="/careers">Careers</a>`,
 			"https://acme.com/careers": `<a href="https://jobs.lever.co/acme">Apply</a>`,
 		}
 		fetch := func(u string) (string, error) { return pages[u], nil }
-		p, s, ok := resolve("https://acme.com", fetch)
-		if !ok || p != "lever" || s != "acme" {
-			t.Fatalf("resolve = (%q,%q,%v), want (lever,acme,true)", p, s, ok)
+		h, ok := resolve("https://acme.com", fetch)
+		if !ok || h.provider != "lever" || h.slug != "acme" {
+			t.Fatalf("resolve = (%+v, %v), want (lever,acme,true)", h, ok)
 		}
 	})
 
@@ -60,15 +68,15 @@ func TestResolve(t *testing.T) {
 			}
 			return "", nil
 		}
-		p, s, ok := resolve("https://acme.com", fetch)
-		if !ok || p != "greenhouse" || s != "acme" {
-			t.Fatalf("resolve = (%q,%q,%v), want (greenhouse,acme,true)", p, s, ok)
+		h, ok := resolve("https://acme.com", fetch)
+		if !ok || h.provider != "greenhouse" || h.slug != "acme" {
+			t.Fatalf("resolve = (%+v, %v), want (greenhouse,acme,true)", h, ok)
 		}
 	})
 
 	t.Run("no ats anywhere yields ok=false", func(t *testing.T) {
 		fetch := func(u string) (string, error) { return `<p>hiring soon</p>`, nil }
-		if _, _, ok := resolve("https://acme.com", fetch); ok {
+		if _, ok := resolve("https://acme.com", fetch); ok {
 			t.Fatal("resolve ok = true, want false")
 		}
 	})
@@ -79,9 +87,9 @@ func TestResolve(t *testing.T) {
 			"https://careers.acme.com": `<a href="https://jobs.lever.co/acme">Apply</a>`,
 		}
 		fetch := func(u string) (string, error) { return pages[u], nil }
-		p, s, ok := resolve("https://acme.com", fetch)
-		if !ok || p != "lever" || s != "acme" {
-			t.Fatalf("resolve = (%q,%q,%v), want (lever,acme,true)", p, s, ok)
+		h, ok := resolve("https://acme.com", fetch)
+		if !ok || h.provider != "lever" || h.slug != "acme" {
+			t.Fatalf("resolve = (%+v, %v), want (lever,acme,true)", h, ok)
 		}
 	})
 
@@ -92,9 +100,9 @@ func TestResolve(t *testing.T) {
 			"https://acme.com/careers/current-openings": `<a href="https://jobs.ashbyhq.com/acme">Apply</a>`,
 		}
 		fetch := func(u string) (string, error) { return pages[u], nil }
-		p, s, ok := resolve("https://acme.com", fetch)
-		if !ok || p != "ashby" || s != "acme" {
-			t.Fatalf("resolve = (%q,%q,%v), want (ashby,acme,true)", p, s, ok)
+		h, ok := resolve("https://acme.com", fetch)
+		if !ok || h.provider != "ashby" || h.slug != "acme" {
+			t.Fatalf("resolve = (%+v, %v), want (ashby,acme,true)", h, ok)
 		}
 	})
 
@@ -106,9 +114,9 @@ func TestResolve(t *testing.T) {
 			"https://jobs.intuit.com": `<html><head><script src="/assets/talentbrew/app.js"></script></head></html>`,
 		}
 		fetch := func(u string) (string, error) { return pages[u], nil }
-		p, s, ok := resolve("https://intuit.com", fetch)
-		if !ok || p != "radancy" || s != "jobs.intuit.com" {
-			t.Fatalf("resolve = (%q,%q,%v), want (radancy,jobs.intuit.com,true)", p, s, ok)
+		h, ok := resolve("https://intuit.com", fetch)
+		if !ok || h.provider != "radancy" || h.slug != "jobs.intuit.com" {
+			t.Fatalf("resolve = (%+v, %v), want (radancy,jobs.intuit.com,true)", h, ok)
 		}
 	})
 
@@ -121,7 +129,7 @@ func TestResolve(t *testing.T) {
 			}
 			return `<a href="https://jobs.lever.co/acme">Jobs</a>`, nil // would resolve if probed
 		}
-		if _, _, ok := resolve("https://acme.com", fetch); ok {
+		if _, ok := resolve("https://acme.com", fetch); ok {
 			t.Fatal("resolve ok = true, want false (homepage was dead)")
 		}
 		if calls != 1 {

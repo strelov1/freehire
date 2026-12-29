@@ -242,7 +242,7 @@ func TestBoardCoverageMatchesAVacancyByAnIDBeforeTheSlug(t *testing.T) {
 	// Reached through ResolveOnBoard, since the board came from elsewhere (the intake resolved
 	// it) rather than from this unrecognisable host.
 	reg := map[string]sources.Source{"recruitee": board}
-	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "recruitee", "acme",
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "recruitee", "acme", "",
 		"https://careers.acme.test/en/jobs/7862086/senior-go/")
 	if err != nil || !ok {
 		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the vacancy matched by the id before the slug", ok, err)
@@ -295,7 +295,7 @@ func TestResolveOnBoardHydratesOnlyTheTargetPostingOnAHydratingSource(t *testing
 	reg := map[string]sources.Source{"workday": board}
 
 	raw := "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/222"
-	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "workday", "acme", raw)
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "workday", "acme", "", raw)
 	if err != nil || !ok {
 		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the linked vacancy", ok, err)
 	}
@@ -325,7 +325,7 @@ func TestResolveOnBoardHydratesAnIDPrefixedSlugSegment(t *testing.T) {
 	reg := map[string]sources.Source{"smartrecruiters": board}
 
 	raw := "https://jobs.smartrecruiters.com/Acme/744000022222222-senior-go"
-	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "smartrecruiters", "Acme", raw)
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "smartrecruiters", "Acme", "", raw)
 	if err != nil || !ok {
 		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the linked vacancy", ok, err)
 	}
@@ -349,7 +349,7 @@ func TestResolveOnBoardMatchesAnIDPrefixedSegmentWithAStaleSlug(t *testing.T) {
 	reg := map[string]sources.Source{"smartrecruiters": board}
 
 	raw := "https://jobs.smartrecruiters.com/Acme/744000022222222-senior-go"
-	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "smartrecruiters", "Acme", raw)
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "smartrecruiters", "Acme", "", raw)
 	if err != nil || !ok {
 		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the vacancy matched by the id in front of the stale slug", ok, err)
 	}
@@ -372,7 +372,7 @@ func TestResolveOnBoardHydratesASlugSuffixedNumericID(t *testing.T) {
 	reg := map[string]sources.Source{"eightfold": board}
 
 	raw := "https://careers.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473"
-	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", raw)
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", "", raw)
 	if err != nil || !ok {
 		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the linked vacancy", ok, err)
 	}
