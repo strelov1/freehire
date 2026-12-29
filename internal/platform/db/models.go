@@ -2091,10 +2091,90 @@ type SearchdbAcked struct {
 	Seq   int64 `json:"seq"`
 }
 
+type SearchdbDirty struct {
+	Target        string             `json:"target"`
+	JobID         int64              `json:"job_id"`
+	Revision      int64              `json:"revision"`
+	FirstRevision int64              `json:"first_revision"`
+	Removal       bool               `json:"removal"`
+	ChangedAt     pgtype.Timestamptz `json:"changed_at"`
+}
+
+type SearchdbHidden struct {
+	JobID    int64 `json:"job_id"`
+	Revision int64 `json:"revision"`
+	Applied  bool  `json:"applied"`
+}
+
+type SearchdbHiddenTotal struct {
+	Singleton bool           `json:"singleton"`
+	Revisions pgtype.Numeric `json:"revisions"`
+}
+
 type SearchdbOrigin struct {
 	Singleton bool   `json:"singleton"`
 	Source    string `json:"source"`
 	HighWater int64  `json:"high_water"`
+}
+
+type SearchdbRollout struct {
+	Singleton       bool               `json:"singleton"`
+	Writer          string             `json:"writer"`
+	Candidate       pgtype.Text        `json:"candidate"`
+	Epoch           int64              `json:"epoch"`
+	Share           int64              `json:"share"`
+	SteppedAt       pgtype.Timestamptz `json:"stepped_at"`
+	Phase           string             `json:"phase"`
+	Note            string             `json:"note"`
+	Stats           []byte             `json:"stats"`
+	Fenced          bool               `json:"fenced"`
+	Detached        bool               `json:"detached"`
+	Interrupt       bool               `json:"interrupt"`
+	Revision        int64              `json:"revision"`
+	CandidateProven bool               `json:"candidate_proven"`
+	Withdrawn       bool               `json:"withdrawn"`
+	WriteGeneration int64              `json:"write_generation"`
+}
+
+type SearchdbTarget struct {
+	Release            string             `json:"release"`
+	Capture            bool               `json:"capture"`
+	Built              bool               `json:"built"`
+	Builds             int64              `json:"builds"`
+	StateID            string             `json:"state_id"`
+	StateTasks         int64              `json:"state_tasks"`
+	StateInstance      string             `json:"state_instance"`
+	AttestedEpoch      int64              `json:"attested_epoch"`
+	AttestedSeq        int64              `json:"attested_seq"`
+	AttestedRevision   int64              `json:"attested_revision"`
+	BoundaryAt         pgtype.Timestamptz `json:"boundary_at"`
+	HeartbeatAt        pgtype.Timestamptz `json:"heartbeat_at"`
+	AuditAfter         int64              `json:"audit_after"`
+	AuditOffset        int64              `json:"audit_offset"`
+	AuditIdsDone       bool               `json:"audit_ids_done"`
+	AuditIndexDone     bool               `json:"audit_index_done"`
+	AuditFound         int64              `json:"audit_found"`
+	AuditPasses        int64              `json:"audit_passes"`
+	AuditLastFound     int64              `json:"audit_last_found"`
+	CheckedHidden      int64              `json:"checked_hidden"`
+	CheckedShown       int64              `json:"checked_shown"`
+	Error              string             `json:"error"`
+	CompaniesBuiltAt   pgtype.Timestamptz `json:"companies_built_at"`
+	SuggestionsBuiltAt pgtype.Timestamptz `json:"suggestions_built_at"`
+}
+
+type SearchdbVisibility struct {
+	JobID     int64              `json:"job_id"`
+	Visible   bool               `json:"visible"`
+	ChangedAt pgtype.Timestamptz `json:"changed_at"`
+}
+
+type SearchdbWrite struct {
+	Gateway string  `json:"gateway"`
+	N       int64   `json:"n"`
+	Release string  `json:"release"`
+	Token   int64   `json:"token"`
+	JobIds  []int64 `json:"job_ids"`
 }
 
 type SemanticOutbox struct {

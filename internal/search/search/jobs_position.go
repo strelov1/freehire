@@ -118,6 +118,7 @@ func searchDBCall(ctx context.Context, timeout time.Duration, endpoint, key, met
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", "application/json")
+	ApplyRolloutHeaders(req)
 	client := http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {

@@ -181,7 +181,8 @@ func (c *Client) swapIndexes(ctx context.Context, a, b string) error {
 	client := rawClient
 	if SearchDBEnabled() {
 		// SearchDB builds the replacement generation before acknowledging a swap.
-		client = &http.Client{Timeout: 30 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		client = &http.Client{Timeout: 30 * time.Minute, Transport: rolloutTransport{http.DefaultTransport},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

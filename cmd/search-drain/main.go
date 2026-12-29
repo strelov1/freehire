@@ -14,6 +14,9 @@
 //
 // With -cleanup it runs the daily housekeeping instead (cleanup.go): it deletes the queued
 // entries no drain can ever take, and touches no index.
+//
+// During a blue-green SearchDB upgrade FREEHIRE_SEARCHDB_RELEASE names the release this
+// drain belongs to: it works as the writer or follows as the standby (rollout.go).
 package main
 
 import (
@@ -25,6 +28,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -41,10 +46,23 @@ func run() int {
 	housekeeping := flag.Bool("cleanup", false, "delete queued entries no drain can take, then exit")
 	loadedAt := flag.Int64("loaded-at", -1, "SearchDB only: the searchdb_origin high_water read before a dump was taken and imported, "+
 		"for an index with no saved position (0 replays the whole log)")
+	follow := flag.Bool("follow", false, "during a SearchDB rollout, keep running in this release's role")
+	interval := flag.Duration("interval", time.Second, "pause between -follow passes")
 	flag.Parse()
 	if *loadedAt < -1 || (*loadedAt >= 0 && !search.SearchDBEnabled()) {
 		log.Print("config: -loaded-at takes a position of 0 or more and needs FREEHIRE_SEARCHDB=1")
 		return 1
+	}
+	if *follow && *loadedAt >= 0 {
+		log.Print("config: -loaded-at is for one run: load the position, then start -follow")
+		return 1
+	}
+	release := os.Getenv("FREEHIRE_SEARCHDB_RELEASE")
+	if release != "" {
+		if err := claimAs(release); err != nil {
+			log.Printf("config: %v", err)
+			return 1
+		}
 	}
 
 	ctx, cfg, pool, closePool, err := worker.Bootstrap(context.Background())
@@ -66,9 +84,27 @@ func run() int {
 		return 1
 	}
 
+	if release != "" && search.SearchDBEnabled() {
+		return runRollout(ctx, cfg, pool, release, *follow, *interval, *loadedAt)
+	}
+	if *follow {
+		log.Print("config: -follow needs FREEHIRE_SEARCHDB=1 and FREEHIRE_SEARCHDB_RELEASE")
+		return 1
+	}
+	return drain(ctx, cfg, pool, *loadedAt, writerRole{})
+}
+
+// drain runs one pass over both queues as the given writer.
+func drain(ctx context.Context, cfg config.Settings, pool *pgxpool.Pool, loadedAt int64, role writerRole) int {
+	ctx = withRoleHeaders(ctx, role)
+	if role.release != "" && os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") == "1" {
+		log.Print("search-drain: FREEHIRE_SEARCHDB_ROLLBACK cannot be combined with a SearchDB rollout")
+		return 1
+	}
 	dcfg := config.LoadSearchDrain()
 	var rollback *rollbackWrites
 	var recovery *drainRecovery
+	var err error
 	opt := searchdrain.RunOptions{
 		BatchSize:    dcfg.BatchSize,
 		LeaseSeconds: dcfg.LeaseSeconds,
@@ -77,7 +113,7 @@ func run() int {
 		MaxPerRun:    dcfg.MaxPerRun,
 		Stop: func() bool {
 			return (rollback != nil && rollback.failed) || (recovery != nil && recovery.restarted) ||
-				worker.Paused(ctx, cfg.RedisURL, worker.SearchDrainJob)
+				worker.Paused(ctx, cfg.RedisURL, worker.SearchDrainJob) || role.handedOver(ctx, pool)
 		},
 	}
 
@@ -91,7 +127,11 @@ func run() int {
 			log.Printf("config: %v", err)
 			return 1
 		}
-		recovery, err = beginRecovery(ctx, pool, cfg.MeiliURL, cfg.MeiliKey, search.NewClient(cfg.MeiliURL, cfg.MeiliKey), *loadedAt, opt)
+		var options []recoveryOption
+		if role.unaudited {
+			options = append(options, withoutAudit)
+		}
+		recovery, err = beginRecovery(ctx, pool, cfg.MeiliURL, cfg.MeiliKey, search.NewClient(cfg.MeiliURL, cfg.MeiliKey), loadedAt, opt, options...)
 		if errors.Is(err, errDrainPaused) {
 			return 0
 		}
@@ -100,6 +140,7 @@ func run() int {
 			return 1
 		}
 		defer recovery.close()
+		recovery.role = role
 	}
 
 	var client *search.Client

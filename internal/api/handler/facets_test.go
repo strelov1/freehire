@@ -497,6 +497,27 @@ func TestCachedFacetCounts_ConcurrentMissesShareOneCount(t *testing.T) {
 	}
 }
 
+func TestCachedFacetCounts_AnUnknownGenerationSharesNoCount(t *testing.T) {
+	// Nothing listens on port 1, so the generation stays unknown.
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLOUT", "http://127.0.0.1:1/rollout")
+	earlier := &blockingFacetCounter{release: make(chan struct{})}
+	defer close(earlier.release)
+	p := search.FacetParams{Query: "hidden meanwhile"}
+	go func() { _, _ = cachedFacetCounts(context.Background(), earlier, nil, p) }()
+	for deadline := time.Now().Add(5 * time.Second); earlier.counts.Load() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the earlier count never started")
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := cachedFacetCounts(ctx, &fakeFacetCounter{res: search.FacetResult{Total: 7}}, nil, p)
+	if err != nil || res.Total != 7 {
+		t.Fatalf("a later request got %d, %v: it joined the earlier count", res.Total, err)
+	}
+}
+
 func TestCachedFacetCounts_CanceledCallerStopsWaiting(t *testing.T) {
 	fake := &blockingFacetCounter{release: make(chan struct{})}
 	defer close(fake.release)

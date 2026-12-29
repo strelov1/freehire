@@ -3,8 +3,8 @@ type: Reference
 title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
-  by: claude-code/opus-5.6
-  at: 2026-12-29T03:11:38Z
+  by: claude-code/sonnet-5.6
+  at: 2026-12-29T11:37:34Z
 sources:
   - resource: ../../cmd/build-suggestions/main.go
   - resource: ../../cmd/reindex-companies/main.go
@@ -27,6 +27,13 @@ sources:
   - resource: ../../cmd/reindex/main.go
   - resource: ../../cmd/reindex/handover.go
   - resource: ../../migrations/0359_searchdb_recovery.sql
+  - resource: ../../migrations/0360_searchdb_bluegreen.sql
+  - resource: ../../cmd/search-rollout/main.go
+  - resource: ../../cmd/search-rollout/handoff.go
+  - resource: ../../cmd/search-rollout/check.go
+  - resource: ../../cmd/search-drain/main.go
+  - resource: ../../cmd/search-drain/follow.go
+  - resource: ../../cmd/search-drain/bluegreen_integration_test.go
   - resource: ../agents/workers/searchdb.md
   - resource: ../agents/workers/search.md
   - resource: ../../internal/api/handler/search_first_page.go
@@ -110,6 +117,17 @@ index and saves the position it started from. The
 [drain](../../cmd/search-drain/rebuilt.go) replays the newer IDs into it and
 publishes it. See the [rollout guide](../agents/workers/searchdb.md)
 for prerequisites, readiness checks and rollback.
+
+A [blue-green engine upgrade](../agents/workers/searchdb.md#blue-green-engine-upgrade)
+is a separate mode with two engines and one writer. Clients go through its
+[gateway](../../cmd/search-rollout/main.go), only the writer release may claim
+queue entries, and the standby runs its own
+[follower](../../cmd/search-drain/follow.go), which rebuilds changed documents
+from PostgreSQL. The mode does not combine with the rollback mirror. A
+[handover](../../cmd/search-rollout/handoff.go), in either direction, checks that
+the releases are compatible, pauses writes and moves the writer once the new one
+has caught up; reads continue. A promotion also needs the standby to have served
+all reads and passed a full audit.
 
 Unfiltered anonymous job search can reuse its first page during Meilisearch
 overload. PostgreSQL rechecks cached job visibility before the response.
