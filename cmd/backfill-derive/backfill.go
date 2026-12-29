@@ -142,14 +142,15 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 				if left <= 0 {
 					// Budget spent. If it landed exactly on the last row the table IS fully
 					// derived, and reporting otherwise sends an operator back for an empty
-					// pass; one indexed row settles which it was.
-					rest, _, _, e := worker.ResilientPage(ctx, reader, afterID, 1)
+					// pass; one indexed row settles which it was. The cursor answers, not the
+					// rows: a corrupted next row comes back as none, with more behind it.
+					_, next, _, e := worker.ResilientPage(ctx, reader, afterID, 1)
 					if e != nil {
 						stoppedAt = afterID
 						fail(e)
 						return
 					}
-					if len(rest) > 0 {
+					if next != afterID {
 						stoppedAt = afterID
 					}
 					return

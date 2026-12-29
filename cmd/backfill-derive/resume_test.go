@@ -186,6 +186,23 @@ func TestBackfill_AFailedLookPastTheBudgetReportsAResumePoint(t *testing.T) {
 	}
 }
 
+// A corrupted row right behind the budget reads as an empty page, and every row after it still
+// waits for a run.
+func TestBackfill_ACorruptedRowPastTheBudgetReportsAResumePoint(t *testing.T) {
+	store := &fakeStore{
+		jobs:    []db.Job{derivableJob(1), derivableJob(2), derivableJob(3), derivableJob(4)},
+		corrupt: map[int64]bool{3: true},
+	}
+
+	pass, err := backfillWindow(context.Background(), store, 1, scanWindow{maxRows: 2}, 0, nil)
+	if err != nil {
+		t.Fatalf("backfillWindow: %v", err)
+	}
+	if pass.ResumeID != 3 {
+		t.Errorf("ResumeID=%d, want 3: id 4 was never derived", pass.ResumeID)
+	}
+}
+
 // fromID names the first id a run must DO, matching BACKFILL_REQUIREMENTS_FROM_ID on the
 // sibling pass. Two knobs with the same name and opposite senses is how an operator
 // chaining them loses exactly one row per hop.
