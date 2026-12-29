@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/atsdetect"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -90,20 +91,20 @@ type fetchFunc func(string) (string, error)
 // homepage), runs atsdetect on each, and returns the first board found. A fetch
 // error on any single page is ignored (best-effort); ok is false when no page
 // yields a board.
-func resolve(website string, fetch fetchFunc) (provider, slug string, ok bool) {
+func resolve(website string, fetch fetchFunc) (hit, bool) {
 	base := strings.TrimRight(strings.TrimSpace(website), "/")
 	if base == "" {
-		return "", "", false
+		return hit{}, false
 	}
 
 	home, err := fetch(base)
 	if err != nil {
 		// Homepage unreachable: the careers paths live on the same host, so probing them only
 		// burns timeouts. Give up on this company.
-		return "", "", false
+		return hit{}, false
 	}
-	if p, s, ok := detectBoard(home, base); ok {
-		return p, s, true
+	if h, ok := detectBoard(home, base); ok {
+		return h, true
 	}
 
 	seen := map[string]bool{base: true}
@@ -125,21 +126,21 @@ func resolve(website string, fetch fetchFunc) (provider, slug string, ok bool) {
 		if err != nil {
 			continue
 		}
-		if p, s, ok := detectBoard(html, u); ok {
-			return p, s, true
+		if h, ok := detectBoard(html, u); ok {
+			return h, true
 		}
 		// One deeper hop: a careers landing page often links to the live vacancy
 		// listing (which embeds the board) rather than the board itself.
 		if link := deeperLink(html, u); link != "" && !seen[link] {
 			seen[link] = true
 			if dh, err := fetch(link); err == nil {
-				if p, s, ok := detectBoard(dh, link); ok {
-					return p, s, true
+				if h, ok := detectBoard(dh, link); ok {
+					return h, true
 				}
 			}
 		}
 	}
-	return "", "", false
+	return hit{}, false
 }
 
 // detectBoard finds the ATS board a fetched page belongs to. It first runs the URL-shape scan;
@@ -149,13 +150,14 @@ func resolve(website string, fetch fetchFunc) (provider, slug string, ok bool) {
 // adapters key jobs.external_id).
 //
 // The order matters: a careers site that merely embeds another ATS must resolve to that board.
-func detectBoard(html, pageURL string) (provider, board string, ok bool) {
-	if p, s, ok := atsdetect.Detect(html); ok {
-		return p, s, true
+func detectBoard(html, pageURL string) (hit, bool) {
+	if p, s, boardURL, ok := atsdetect.Detect(html); ok {
+		return hit{provider: p, region: atsboard.Region(boardURL), slug: s}, true
 	}
 	u, err := url.Parse(pageURL)
 	if err != nil {
-		return "", "", false
+		return hit{}, false
 	}
-	return atsdetect.DetectSelfHosted(html, u.Hostname())
+	p, board, ok := atsdetect.DetectSelfHosted(html, u.Hostname())
+	return hit{provider: p, slug: board}, ok
 }

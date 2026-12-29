@@ -169,6 +169,43 @@ def test_merge_seed_items_with_no_existing_file_is_just_the_new_rows():
     ) == [{"board": "acme", "company": "Acme Inc"}]
 
 
+def test_extract_slugs_reads_the_anz_greenhouse_host():
+    url = "https://job-boards.anz.greenhouse.io/sirionlabspteltd"
+    assert ("greenhouse", "sirionlabspteltd") in ats_boards.extract_slugs(url)
+
+
+def _probe_with(answers, provider="lever", slug="Acme"):
+    asked = []
+    real = ats_boards.fetch
+
+    def fake(url, timeout=25):
+        asked.append(url.split("/")[2])
+        return answers.get(url.split("/")[2])
+
+    ats_boards.fetch = fake
+    try:
+        return ats_boards.probe(provider, slug), asked
+    finally:
+        ats_boards.fetch = real
+
+
+def test_probe_asks_the_lever_eu_host_after_a_default_miss():
+    found, asked = _probe_with({"api.eu.lever.co": b'[{"id":"1"},{"id":"2"}]'})
+    assert found == ("eu", 2), found
+    assert asked == ["api.lever.co", "api.eu.lever.co"], asked
+
+
+def test_probe_stops_at_the_default_region_when_it_answers():
+    found, asked = _probe_with({"api.lever.co": b'[{"id":"1"}]'})
+    assert found == ("", 1), found
+    assert asked == ["api.lever.co"], asked
+
+
+def test_probe_drops_a_board_no_region_serves():
+    found, _ = _probe_with({})
+    assert found is None, found
+
+
 def _run():
     fns = [
         v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)

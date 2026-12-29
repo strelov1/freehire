@@ -18,6 +18,7 @@ var detectSeeds = []string{
 	`fetch("https://job-boards.greenhouse.io/acme-corp/jobs")`,
 	`<a href="https://jobs.lever.co/scopear/">Jobs</a>`,
 	`window.location='https://jobs.ashbyhq.com/verge-genomics'`,
+	`<a href="https://jobs.eu.lever.co/Smile.io">Jobs</a>`,
 	`<a href="https://xavier.wd1.myworkdayjobs.com/en-US/XavierCareers/job/US/role_R123">Apply</a>`,
 	`<script src="https://boards.greenhouse.io/embed/job_board/js"></script>`,
 	`<meta property="og:url" content="https://career.medius.com/"><div data-teamtailor></div>`,
@@ -27,16 +28,16 @@ var detectSeeds = []string{
 
 func checkDetect(t tb, page string) {
 	t.Helper()
-	p, s, ok := Detect(page)
-	p2, s2, ok2 := Detect(page)
-	if p != p2 || s != s2 || ok != ok2 {
+	p, s, u, ok := Detect(page)
+	p2, s2, u2, ok2 := Detect(page)
+	if p != p2 || s != s2 || u != u2 || ok != ok2 {
 		t.Fatalf("Detect is not deterministic for %q", page)
 	}
-	if ok && (p == "" || s == "") {
-		t.Fatalf("Detect(%q) = (%q, %q, true): a found board names provider and slug", page, p, s)
+	if ok && (p == "" || s == "" || u == "") {
+		t.Fatalf("Detect(%q) = (%q, %q, %q, true): a found board names provider, slug and URL", page, p, s, u)
 	}
-	if !ok && (p != "" || s != "") {
-		t.Fatalf("Detect(%q) = (%q, %q, false): nothing found must return nothing", page, p, s)
+	if !ok && (p != "" || s != "" || u != "") {
+		t.Fatalf("Detect(%q) = (%q, %q, %q, false): nothing found must return nothing", page, p, s, u)
 	}
 }
 
@@ -87,21 +88,17 @@ func TestDetectAnyPageProperty(t *testing.T) {
 }
 
 // A board link embedded anywhere in markup is found regardless of the noise around it, and
-// the noise before it never changes which board a lone link names.
+// the slug comes back as the link spells it.
 func TestDetectFindsEmbeddedBoardProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		slug := rapid.StringMatching(`[a-z][a-z0-9-]{2,14}[a-z0-9]`).Draw(t, "slug")
+		slug := rapid.StringMatching(`[A-Za-z][A-Za-z0-9._-]{2,14}[A-Za-z0-9]`).Draw(t, "slug")
 		link := "https://jobs.lever.co/" + slug
 		before := rapid.StringMatching(`[A-Za-z0-9 <>/=.\n]{0,40}`).Draw(t, "before")
 		after := rapid.StringMatching(`[A-Za-z0-9 <>/=.\n]{0,40}`).Draw(t, "after")
 
-		p, s, ok := Detect(before + `<a href="` + link + `">` + after)
-		wantP, wantS, wantOK := Detect(`<a href="` + link + `">`)
-		if !wantOK {
-			t.Skip("slug is reserved")
-		}
-		if p != wantP || s != wantS || !ok {
-			t.Fatalf("surrounding noise changed the detection: got (%q, %q, %v), want (%q, %q)", p, s, ok, wantP, wantS)
+		p, s, _, ok := Detect(before + `<a href="` + link + `">` + after)
+		if !ok || p != "lever" || s != slug {
+			t.Fatalf("Detect = (%q, %q, %v), want (lever, %q, true)", p, s, ok, slug)
 		}
 	})
 }
