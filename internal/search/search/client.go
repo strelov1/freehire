@@ -112,7 +112,6 @@ func NewClient(url, key string, opts ...Option) *Client {
 }
 
 // newConfirmedWriter is an HTTP-only jobs writer for the dual-write drain.
-// Never follow redirects with either the API key or a wave of documents.
 func newConfirmedWriter(url, key string) *Client {
 	return newClient(url, key, true)
 }
@@ -121,7 +120,8 @@ func newClient(url, key string, confirm bool, opts ...Option) *Client {
 	// The SDK would ask for //indexes, which no engine serves.
 	url = strings.TrimRight(url, "/")
 	httpClient := newEngineHTTPClient()
-	if confirm {
+	if confirm || SearchDBEnabled() {
+		// Never take the key or a wave of documents to an address the operator did not name.
 		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	// Keep retries in idempotentRetryTransport, which retries bodyless requests.
@@ -390,10 +390,11 @@ func isBusy(err error) bool {
 }
 
 // IsUnavailable reports whether err says the engine could not be reached or could not answer
-// (connection refused, a timeout, exhausted retries, or a 502/503/504 from a proxy or an
-// overloaded engine) rather than that it rejected the request. Such a failure is not the fault
-// of the documents in the call, so a queue worker must not charge them an attempt for it. A
-// per-document rejection ("task N failed", a 4xx) is not unavailability.
+// (connection refused, a timeout, exhausted retries, a 502/503/504 from a proxy or an
+// overloaded engine, or a 408 for a request cut short) rather than that it rejected the
+// request. Such a failure is not the fault of the documents in the call, so a queue worker
+// must not charge them an attempt for it. A per-document rejection ("task N failed", any
+// other 4xx) is not unavailability.
 func IsUnavailable(err error) bool {
 	var me *meilisearch.Error
 	if !errors.As(err, &me) {
@@ -403,8 +404,11 @@ func IsUnavailable(err error) bool {
 		me.ErrCode == meilisearch.MaxRetriesExceeded {
 		return true
 	}
-	return me.StatusCode == http.StatusBadGateway || me.StatusCode == http.StatusServiceUnavailable ||
-		me.StatusCode == http.StatusGatewayTimeout
+	switch me.StatusCode {
+	case http.StatusRequestTimeout, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
 }
 
 // isBadRequest reports whether err is a Meilisearch API rejection with a 400

@@ -80,6 +80,7 @@ func TestIsUnavailable(t *testing.T) {
 		{"502", &meilisearch.Error{StatusCode: http.StatusBadGateway}, true},
 		{"wrapped 503", fmt.Errorf("search: index documents: %w", &meilisearch.Error{StatusCode: http.StatusServiceUnavailable}), true},
 		{"504", &meilisearch.Error{StatusCode: http.StatusGatewayTimeout}, true},
+		{"408 for a body cut short", &meilisearch.Error{StatusCode: http.StatusRequestTimeout}, true},
 		{"400 is a rejection", &meilisearch.Error{StatusCode: http.StatusBadRequest}, false},
 		{"413 is a rejection", &meilisearch.Error{StatusCode: http.StatusRequestEntityTooLarge}, false},
 		{"500 is not unavailability", &meilisearch.Error{StatusCode: http.StatusInternalServerError}, false},
