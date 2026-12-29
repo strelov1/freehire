@@ -137,17 +137,25 @@ func (r *Rebuild) wait(ctx context.Context) error {
 // Cleanup drops the rebuild index, tolerating its absence. Deferred so a run that aborts
 // before Promote leaves no orphan index eating disk. Idempotent.
 func (r *Rebuild) Cleanup(ctx context.Context) error {
-	var err error
-	if r.rebuild != nil {
-		err = r.c.dropIndex(ctx, r.rebuildUID)
-		if err == nil {
-			r.rebuild = nil
-		}
+	if r.mirror == nil {
+		return r.dropStaging(ctx)
 	}
-	if r.mirror != nil {
-		return errors.Join(err, r.mirror.Cleanup(ctx))
+	// Both engines share the cleanup deadline. A stalled primary must not
+	// consume the mirror's opportunity to reclaim its staging index.
+	done := make(chan error, 1)
+	go func() { done <- r.mirror.dropStaging(ctx) }()
+	return errors.Join(r.dropStaging(ctx), <-done)
+}
+
+func (r *Rebuild) dropStaging(ctx context.Context) error {
+	if r.rebuild == nil {
+		return nil
 	}
-	return err
+	if err := r.c.dropIndex(ctx, r.rebuildUID); err != nil {
+		return err
+	}
+	r.rebuild = nil
+	return nil
 }
 
 // swapIndexes atomically swaps two indexes and waits for the task. It calls

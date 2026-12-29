@@ -1,6 +1,7 @@
 package search
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
@@ -172,5 +174,34 @@ func TestDailyRebuild(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestDailyCleanupMirrorHasFullBudget(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/indexes/companies_rebuild" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		<-r.Context().Done()
+	}))
+	defer slow.Close()
+	backup := &dailyEngine{pk: "slug"}
+	w := &JobWriters{
+		Primary:  newConfirmedWriter(slow.URL, "test"),
+		Rollback: backup.writer(t, "companies"),
+	}
+	r := w.NewCompanyRebuild()
+	r.rebuild = w.Primary.manager.Index(companyRebuildUID)
+	r.mirror.rebuild = w.Rollback.manager.Index(companyRebuildUID)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := r.Cleanup(ctx); err == nil || ctx.Err() == nil {
+		t.Fatalf("expected primary timeout, got %v", err)
+	}
+	backup.mu.Lock()
+	defer backup.mu.Unlock()
+	if backup.drops != 1 || r.mirror.rebuild != nil || r.rebuild == nil {
+		t.Errorf("only the timed-out primary should need a retry, mirror deletes = %d", backup.drops)
 	}
 }
