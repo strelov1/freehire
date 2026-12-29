@@ -49,10 +49,13 @@ func Start(t *testing.T, state string, flags ...string) (endpoint string, stop f
 	if err := proc.Start(); err != nil {
 		t.Fatal(err)
 	}
+	// A service that does not listen or does not stop must not hold the test.
+	limit := func() *time.Timer { return time.AfterFunc(time.Minute, func() { _ = proc.Process.Kill() }) }
 	stop = func() {
 		if proc.ProcessState != nil {
 			return
 		}
+		defer limit().Stop()
 		if err := proc.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
 			t.Errorf("signal SearchDB: %v", err)
 		}
@@ -61,8 +64,7 @@ func Start(t *testing.T, state string, flags ...string) (endpoint string, stop f
 		}
 	}
 	t.Cleanup(stop)
-	// A service that never listens must not hold the test.
-	defer time.AfterFunc(time.Minute, func() { _ = proc.Process.Kill() }).Stop()
+	defer limit().Stop()
 	line, err := bufio.NewReader(out).ReadString('\n')
 	if err != nil {
 		t.Fatalf("start SearchDB: %v", err)
