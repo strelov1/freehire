@@ -51,7 +51,7 @@ const (
 
 // rawClient serves raw Meilisearch calls that bypass the SDK (swap-indexes).
 // http.DefaultClient has no timeout, so a hung engine would block a reindex.
-var rawClient = &http.Client{Timeout: 30 * time.Second}
+var rawClient = &http.Client{Timeout: 30 * time.Second, Transport: rolloutTransport{http.DefaultTransport}}
 
 // Client wraps the Meilisearch service scoped to the facet job index. url/key are kept
 // for the raw swap-indexes call the SDK cannot make (see swapIndexes).
@@ -121,6 +121,7 @@ func newClient(url, key string, confirm bool, opts ...Option) *Client {
 	// The SDK would ask for //indexes, which no engine serves.
 	url = strings.TrimRight(url, "/")
 	httpClient := newEngineHTTPClient()
+	httpClient.Transport = rolloutTransport{httpClient.Transport}
 	if confirm || SearchDBEnabled() {
 		// Never take the key or a wave of documents to an address the operator did not name.
 		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

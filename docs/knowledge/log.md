@@ -1,5 +1,11 @@
 # Knowledge update history
 
+## 2026-12-29
+
+- Documented the opt-in SearchDB [blue-green engine upgrade](catalogue.md) and
+  its handover. Evidence is the rollout code, migration 0360 and the integration
+  tests that run two real engines.
+
 ## 2026-12-28
 
 - A SearchDB jobs rebuild no longer swaps: the drain replays the

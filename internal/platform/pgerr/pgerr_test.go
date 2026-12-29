@@ -17,6 +17,7 @@ func TestClassifiersRecogniseTheirOwnSQLSTATEAndNothingElse(t *testing.T) {
 		name                            string
 		err                             error
 		unique, fk, serial, dead, corpt bool
+		noTable, locked                 bool
 	}{
 		{name: "nil"},
 		{name: "plain error", err: errors.New("boom")},
@@ -33,6 +34,13 @@ func TestClassifiersRecogniseTheirOwnSQLSTATEAndNothingElse(t *testing.T) {
 		// fmt.Errorf("read batch: %w", err) and the caller still has to classify it.
 		{name: "wrapped data corrupted", err: fmt.Errorf("read batch: %w", &pgconn.PgError{Code: "XX001"}), corpt: true},
 		{name: "wrapped unique violation", err: fmt.Errorf("insert: %w", &pgconn.PgError{Code: "23505"}), unique: true},
+		{name: "undefined table", err: &pgconn.PgError{Code: "42P01"}, noTable: true},
+		{name: "wrapped undefined table", err: fmt.Errorf("load: %w", &pgconn.PgError{Code: "42P01"}), noTable: true},
+		{name: "lock not available", err: &pgconn.PgError{Code: "55P03"}, locked: true},
+		{name: "wrapped lock not available", err: fmt.Errorf("lock: %w", &pgconn.PgError{Code: "55P03"}), locked: true},
+		// The neighbours a caller could take for those two.
+		{name: "object in use is not a refused lock", err: &pgconn.PgError{Code: "55006"}},
+		{name: "a statement timeout is not a refused lock", err: &pgconn.PgError{Code: "57014"}},
 		{name: "an unrelated pg error is none of them", err: &pgconn.PgError{Code: "42703"}},
 	}
 	for _, tt := range tests {
@@ -51,6 +59,12 @@ func TestClassifiersRecogniseTheirOwnSQLSTATEAndNothingElse(t *testing.T) {
 			}
 			if got := IsDataCorrupted(tt.err); got != tt.corpt {
 				t.Errorf("IsDataCorrupted = %v, want %v", got, tt.corpt)
+			}
+			if got := IsUndefinedTable(tt.err); got != tt.noTable {
+				t.Errorf("IsUndefinedTable = %v, want %v", got, tt.noTable)
+			}
+			if got := IsLockNotAvailable(tt.err); got != tt.locked {
+				t.Errorf("IsLockNotAvailable = %v, want %v", got, tt.locked)
 			}
 		})
 	}

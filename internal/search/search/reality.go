@@ -13,6 +13,11 @@ import (
 
 const realityClassAttr = "reality.class"
 
+// FreshExpiryPass names the marker_pass_cursors row holding when the writer last
+// expired the fresh class during a blue-green setup. The edit marks no job, so the
+// standby's follower repeats it at that time.
+const FreshExpiryPass = "search-fresh-expiry" //nolint:gosec // a cursor name, not a credential
+
 // expiredFresh matches the documents still marked fresh whose job is past the fresh window at now.
 func expiredFresh(now time.Time) string {
 	lastFresh := now.Add(-jobreality.StaleAgeDays * 24 * time.Hour)
@@ -28,6 +33,7 @@ func expiredFresh(now time.Time) string {
 // One task takes them all: each task pays the engine's fixed post-processing whatever it is given.
 // Closed and duplicate documents are left alone; one that is listed again is written whole.
 func (c *Client) ExpireFresh(ctx context.Context, now time.Time) (int64, error) {
+	ctx = pinWriter(ctx)
 	filter := expiredFresh(now)
 	expired, err := c.meiliFacets(ctx, "", filter, nil)
 	if err != nil {
@@ -36,18 +42,29 @@ func (c *Client) ExpireFresh(ctx context.Context, now time.Time) (int64, error) 
 	if expired.Total == 0 {
 		return 0, nil
 	}
+	return expired.Total, c.retireFresh(ctx, now)
+}
+
+// RepeatFreshExpiry applies the writer's ExpireFresh of at to a standby. It does
+// not count first: a standby that restarted refuses searches until it is attested.
+func (c *Client) RepeatFreshExpiry(ctx context.Context, at time.Time) error {
+	return c.retireFresh(ctx, at)
+}
+
+// retireFresh edits the documents ExpireFresh describes.
+func (c *Client) retireFresh(ctx context.Context, now time.Time) error {
 	task, err := c.facet.UpdateDocumentsByFunction(ctx, &meilisearch.UpdateDocumentByFunctionRequest{
-		Filter: filter + " AND " + openJobsFilter,
+		Filter: expiredFresh(now) + " AND " + openJobsFilter,
 		Function: retireDescVectors + `doc.reality["class"] = "` + jobreality.ClassStale + `"; ` +
 			"doc.reality.age_days = (" + strconv.FormatInt(now.Unix(), 10) + " - doc.created_ts) / 86400;",
 	})
 	if err != nil {
-		return 0, fmt.Errorf("search: expire the fresh class: %w", err)
+		return fmt.Errorf("search: expire the fresh class: %w", err)
 	}
 	if c.confirmWrites && !validJobTask(task) {
-		return 0, fmt.Errorf("search: invalid jobs task receipt")
+		return fmt.Errorf("search: invalid jobs task receipt")
 	}
-	return expired.Total, c.awaitTask(ctx, c.facet, task.TaskUID)
+	return c.awaitTask(ctx, c.facet, task.TaskUID)
 }
 
 // FreshExpiry is ExpireFresh for facetd, which holds the class for its facet counts.

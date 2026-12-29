@@ -33,21 +33,24 @@ func readLoadedHistory(ctx context.Context, pool *pgxpool.Pool) (h loadedHistory
 
 // rebuildJobs picks how the jobs index is rebuilt. SearchDB's is never swapped
 // in here: the drain holds the writer lock, so it alone can bring the new index
-// up to date and publish it with nothing acknowledged in between.
-func rebuildJobs(client *search.Client, cfg config.Settings, history loadedHistory) rebuilder {
+// up to date and publish it with nothing acknowledged in between. A standby's is
+// published here (standby.go).
+func rebuildJobs(client *search.Client, cfg config.Settings, history loadedHistory, standby bool) rebuilder {
 	rebuild := client.NewFacetRebuild()
 	if !search.SearchDBEnabled() {
 		return rebuild
 	}
-	return &drainPublished{Rebuild: rebuild, endpoint: cfg.MeiliURL, key: cfg.MeiliKey, history: history}
+	return &drainPublished{Rebuild: rebuild, endpoint: cfg.MeiliURL, key: cfg.MeiliKey, history: history, standby: standby}
 }
 
-// drainPublished is a SearchDB rebuild the next drain run publishes.
+// drainPublished is a SearchDB rebuild the next drain run publishes, or on a
+// standby this run.
 type drainPublished struct {
 	*search.Rebuild
 	endpoint, key string
 	history       loadedHistory
 	empty         search.JobsPosition // of the index this run fills
+	standby       bool
 }
 
 // Prepare notes which index it made. A restart of the engine deletes that one,
@@ -66,20 +69,31 @@ func (r *drainPublished) Promote(ctx context.Context) error {
 	if err := r.Wait(ctx); err != nil {
 		return err
 	}
-	_, err := search.SaveJobsPosition(ctx, r.endpoint, r.key, search.RebuiltJobs,
+	saved, err := search.SaveJobsPosition(ctx, r.endpoint, r.key, search.RebuiltJobs,
 		search.JobsCheckpoint{From: r.empty, Source: r.history.source, Seq: r.history.seq})
 	if err == nil {
-		return nil
+		return r.publish(ctx, saved)
 	}
 	// Only the reply may be lost, and an error here costs the whole load. Nobody
 	// else gives this index a source, and the drain may already have published it.
 	for _, uid := range []string{search.RebuiltJobs, search.LiveJobs} {
 		now, readErr := search.ReadJobsPosition(ctx, r.endpoint, r.key, uid)
 		if readErr == nil && now.Instance == r.empty.Instance && now.Source != "" {
+			if uid == search.RebuiltJobs {
+				return r.publish(ctx, now)
+			}
 			return nil
 		}
 	}
 	return fmt.Errorf("save the position of the rebuilt index: %w", err)
+}
+
+// publish leaves the writer's rebuild to its drain.
+func (r *drainPublished) publish(ctx context.Context, saved search.JobsPosition) error {
+	if !r.standby {
+		return nil
+	}
+	return publishStandby(ctx, r.endpoint, r.key, saved)
 }
 
 // handOverToDrain settles what the drain still owes after a full load, and

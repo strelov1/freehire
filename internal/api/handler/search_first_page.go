@@ -25,9 +25,10 @@ type firstSearchPage struct {
 }
 
 type firstPageSnapshot struct {
-	result    search.SearchResult
-	fetchedAt time.Time
-	refreshAt time.Time
+	result     search.SearchResult
+	fetchedAt  time.Time
+	refreshAt  time.Time
+	generation string // SearchDB rollout generation that produced result
 }
 
 func firstPageQuery(vals url.Values, limit, offset int) bool {
@@ -43,13 +44,25 @@ func firstPageQuery(vals url.Values, limit, offset int) bool {
 }
 
 func (p *firstSearchPage) search(ctx context.Context, idx searcher, params search.SearchParams) (search.SearchResult, error) {
+	// During a SearchDB rollout a snapshot of another generation may come from
+	// another release, so it is not reused.
+	generation, known := search.RolloutGeneration(ctx)
+	fresh := func(s *firstPageSnapshot) bool {
+		return s != nil && known && s.generation == generation && time.Now().Before(s.refreshAt)
+	}
 	snapshot := p.last.Load()
-	if snapshot != nil && time.Now().Before(snapshot.refreshAt) {
+	if fresh(snapshot) {
 		return p.visibleResults(ctx, snapshot.result)
 	}
-	refresh := p.flight.DoChan("", func() (any, error) {
+	flight := &p.flight
+	if !known {
+		// Nor is a load shared then: one begun before a job was hidden would
+		// answer requests made after it.
+		flight = new(singleflight.Group)
+	}
+	refresh := flight.DoChan(generation, func() (any, error) {
 		current := p.last.Load()
-		if current != nil && time.Now().Before(current.refreshAt) {
+		if fresh(current) {
 			return current, nil
 		}
 		loadCtx, cancel := context.WithTimeout(context.Background(), firstPageRefreshTimeout)
@@ -58,11 +71,11 @@ func (p *firstSearchPage) search(ctx context.Context, idx searcher, params searc
 		now := time.Now()
 		switch {
 		case err == nil:
-			current = &firstPageSnapshot{result: result, fetchedAt: now, refreshAt: now.Add(firstPageFresh)}
+			current = &firstPageSnapshot{result: result, fetchedAt: now, refreshAt: now.Add(firstPageFresh), generation: generation}
 		case (errors.Is(err, search.ErrBusy) || errors.Is(err, context.DeadlineExceeded)) &&
-			current != nil && now.Sub(current.fetchedAt) < firstPageMaxAge:
+			known && current != nil && current.generation == generation && now.Sub(current.fetchedAt) < firstPageMaxAge:
 			current = &firstPageSnapshot{
-				result: current.result, fetchedAt: current.fetchedAt,
+				result: current.result, fetchedAt: current.fetchedAt, generation: generation,
 				refreshAt: minTime(now.Add(search.BusyRetryAfter), current.fetchedAt.Add(firstPageMaxAge)),
 			}
 		default:

@@ -35,7 +35,20 @@ const facetCacheTTL = 5 * time.Minute
 // it is the interactive live-modal path and its per-facet fan-out keys poorly.
 // It is a function so the ChatGPT app's job_market_stats shares the website's cache slots.
 func cachedFacetCounts(ctx context.Context, f facetCounter, c cache.Cache, p search.FacetParams) (search.FacetResult, error) {
+	// A SearchDB rollout can answer from another release: key the answer by the
+	// generation.
+	generation, known := search.RolloutGeneration(ctx)
+	if !known {
+		// Nor is a count shared then: one begun before a job was hidden would
+		// answer requests made after it.
+		countCtx, cancel := context.WithTimeout(ctx, facetCountTimeout)
+		defer cancel()
+		return countFacets(countCtx, f, p)
+	}
 	key := facetCacheKey(p)
+	if generation != "" {
+		key += ":" + generation
+	}
 	if res, ok := cachedFacets(ctx, c, key); ok {
 		return res, nil
 	}

@@ -17,6 +17,8 @@ import (
 )
 
 type drainRecovery struct {
+	role                  writerRole // acknowledges only while it owns writes
+	unaudited             bool
 	conn                  *pgx.Conn
 	endpoint, key, source string
 	uid                   string              // the jobs index the position belongs to
@@ -38,6 +40,12 @@ var (
 
 const auditPageSize = 256
 
+// recoveryOption changes what a recovery does.
+type recoveryOption func(*drainRecovery)
+
+// withoutAudit leaves the audit to a later pass of a -follow drain.
+func withoutAudit(r *drainRecovery) { r.unaudited = true }
+
 // beginRecovery takes the writer lock, publishes a rebuilt index if one waits
 // (rebuilt.go), applies to the live index whatever PostgreSQL acknowledged since
 // its saved position, opens reads and audits a slice of both catalogues. A
@@ -45,12 +53,15 @@ const auditPageSize = 256
 // connection owns the lock and every acknowledgement transaction: losing it
 // stops acknowledgements, even if a second worker has taken over.
 func beginRecovery(ctx context.Context, pool *pgxpool.Pool, endpoint, key string, client *search.Client,
-	loadedAt int64, opt searchdrain.RunOptions) (*drainRecovery, error) {
+	loadedAt int64, opt searchdrain.RunOptions, options ...recoveryOption) (*drainRecovery, error) {
 	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
 	if err != nil {
 		return nil, err
 	}
 	r := &drainRecovery{conn: conn, endpoint: endpoint, key: key, uid: search.LiveJobs}
+	for _, set := range options {
+		set(r)
+	}
 	if err = r.prepare(ctx, pool, client, loadedAt, opt); err != nil {
 		r.close()
 		return nil, err
@@ -111,7 +122,10 @@ func (r *drainRecovery) prepare(ctx context.Context, pool *pgxpool.Pool, client 
 	if err != nil {
 		return err
 	}
-	repairs := r.audit(ctx, pool, opt.Stop)
+	repairs := 0
+	if !r.unaudited {
+		repairs = r.audit(ctx, pool, opt.Stop)
+	}
 	// Before anything is claimed: a run without its mirror ends there, and a
 	// publication whose reply got lost must not replace what is acknowledged next.
 	if err := r.save(ctx, high, true); err != nil {
@@ -396,7 +410,8 @@ func (r *drainRecovery) enqueue(ctx context.Context, ids []int64, replay bool) e
 // Commit the record of IDs and the removal of the outbox rows together.
 // This is called only after the engine has confirmed the batch. Keeping
 // only the latest position per ID bounds storage by the number of jobs seen.
-func (r *drainRecovery) complete(ctx context.Context, q *db.Queries, entries []searchdrain.Claimed, ack func(*db.Queries) error) error {
+func (r *drainRecovery) complete(ctx context.Context, q *db.Queries, entries []searchdrain.Claimed,
+	marks []claimMark, ack func(*db.Queries) error) error {
 	if r == nil || len(entries) == 0 {
 		return ack(q)
 	}
@@ -409,6 +424,9 @@ func (r *drainRecovery) complete(ctx context.Context, q *db.Queries, entries []s
 		// updating this job now has to enqueue after the old claim is gone.
 		// Take locks in a stable order and in the original 1000-entry chunks.
 		if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '5s'"); err != nil {
+			return err
+		}
+		if err := r.role.check(ctx, tx); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "SELECT id FROM jobs WHERE id=ANY($1::bigint[]) ORDER BY id FOR NO KEY UPDATE", ids); err != nil {
@@ -429,7 +447,10 @@ func (r *drainRecovery) complete(ctx context.Context, q *db.Queries, entries []s
 		if err == nil && tag.RowsAffected() != int64(len(ids)) {
 			return errors.New("SearchDB recovery history disappeared")
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return r.role.clear(ctx, tx, marks)
 	})
 	if err != nil {
 		r.ackErr = fmt.Errorf("outbox acknowledgement: %w", err)
