@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/meilisearch/meilisearch-go"
+
+	"github.com/strelov1/freehire/internal/dict/skillvec"
 )
 
 // A 400 from Meilisearch is the engine rejecting a malformed query or filter —
@@ -52,17 +56,33 @@ func TestQueryErrTagsAFullSearchQueueAsBusy(t *testing.T) {
 }
 
 // A sitemap page read during a search-queue stall is a busy engine, not a fault, but a 400 on
-// the sitemap's own filter stays an untagged fault.
-func TestSitemapErrTagsOnlyABusyEngine(t *testing.T) {
-	for _, code := range []int{http.StatusServiceUnavailable, http.StatusRequestTimeout} {
-		if err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code}); !errors.Is(err, ErrBusy) {
-			t.Errorf("%d: err = %v, want ErrBusy", code, err)
-		}
+// the sitemap's own filter stays an untagged fault. An engine that is down is neither.
+func TestEngineErrTagsABusyAndAnUnreachableEngine(t *testing.T) {
+	down := func(code meilisearch.ErrCode) error {
+		return (&meilisearch.Error{}).WithErrCode(code, errors.New("connection refused"))
 	}
-	for _, code := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
-		err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code})
-		if errors.Is(err, ErrBusy) || errors.Is(err, ErrBadQuery) {
-			t.Errorf("%d: err = %v, want an untagged fault", code, err)
+	for _, tt := range []struct {
+		name string
+		err  error
+		want error // nil: an untagged fault
+	}{
+		{"503", &meilisearch.Error{StatusCode: http.StatusServiceUnavailable}, ErrBusy},
+		{"408", &meilisearch.Error{StatusCode: http.StatusRequestTimeout}, ErrBusy},
+		{"refused connection", down(meilisearch.CommunicationError), ErrUnreachable},
+		{"timeout", down(meilisearch.TimeoutError), ErrUnreachable},
+		{"reply cut short", fmt.Errorf("read: %w", io.ErrUnexpectedEOF), ErrUnreachable},
+		{"502", &meilisearch.Error{StatusCode: http.StatusBadGateway}, ErrUnreachable},
+		{"400", &meilisearch.Error{StatusCode: http.StatusBadRequest}, nil},
+		{"500", &meilisearch.Error{StatusCode: http.StatusInternalServerError}, nil},
+	} {
+		err := engineErr(t.Context(), "search: sitemap page", tt.err)
+		for _, tag := range []error{ErrBusy, ErrUnreachable, ErrBadQuery} {
+			if errors.Is(err, tag) != errors.Is(tt.want, tag) {
+				t.Errorf("%s: err = %v, want tag %v", tt.name, err, tt.want)
+			}
+		}
+		if !errors.Is(err, tt.err) {
+			t.Errorf("%s: %v lost its cause", tt.name, err)
 		}
 	}
 }
@@ -100,13 +120,57 @@ func TestIsUnavailable(t *testing.T) {
 
 // The SDK returns the read error of a reply that broke off as it is, without the status.
 func TestIsUnavailableForAReplyCutShort(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Length", "100")
-		w.WriteHeader(http.StatusAccepted)
-		_, _ = io.WriteString(w, `{"taskUid":`)
+	for name, reset := range map[string]bool{"closed": false, "reset": true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			conn, _, err := http.NewResponseController(w).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_, _ = io.WriteString(conn, "HTTP/1.1 202 Accepted\r\nContent-Length: 100\r\n\r\n{\"taskUid\":")
+			if reset {
+				time.Sleep(50 * time.Millisecond) // the client has read the start by then
+				_ = conn.(*net.TCPConn).SetLinger(0)
+			}
+			_ = conn.Close()
+		}))
+		if err := NewClient(srv.URL, "key").DeleteJobs(t.Context(), []int64{1}); !IsUnavailable(err) {
+			t.Errorf("a reply cut short, connection %s: %v", name, err)
+		}
+		srv.Close()
+	}
+}
+
+// A search by skills first asks the engine how wide its vectors are, and that call can be the one that fails.
+func TestSearchBySkillsReportsAnUnreachableEngine(t *testing.T) {
+	c := NewClient("http://127.0.0.1:1", "key") // nothing listens on port 1
+	params := SearchParams{Vector: make([]float32, skillvec.Dimensions)}
+	if _, err := c.Search(t.Context(), params); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("err = %v, want ErrUnreachable", err)
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := c.Search(gone, params); !errors.Is(err, context.Canceled) || errors.Is(err, ErrUnreachable) {
+		t.Errorf("err = %v, want context.Canceled only", err)
+	}
+}
+
+// A width cached before a swap makes the engine reject the vector. When it then breaks down before it
+// says how wide the vectors are now, the client's query was not at fault.
+func TestSearchBySkillsReportsAnEngineLostAfterARejection(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			panic(http.ErrAbortHandler) // drops the connection
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"message":"invalid vector dimensions","code":"invalid_vector_dimensions"}`)
 	}))
 	defer srv.Close()
-	if err := NewClient(srv.URL, "key").DeleteJobs(t.Context(), []int64{1}); !IsUnavailable(err) {
-		t.Errorf("a reply cut short: %v", err)
+	c := NewClient(srv.URL, "key")
+	c.skillWidth.Store(&liveSkillWidth{dimensions: skillvec.Dimensions, expires: time.Now().Add(time.Minute)})
+	_, err := c.Search(t.Context(), SearchParams{Vector: make([]float32, skillvec.Dimensions)})
+	if !errors.Is(err, ErrUnreachable) || errors.Is(err, ErrBadQuery) {
+		t.Errorf("err = %v, want ErrUnreachable only", err)
 	}
 }
