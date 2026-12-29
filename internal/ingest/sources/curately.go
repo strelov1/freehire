@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/net/html"
 
+	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -173,7 +174,11 @@ func (s curately) detail(ctx context.Context, e CompanyEntry, l curatelyListing)
 		EmploymentType: curatelyEmploymentType(p.EmploymentType),
 		PostedAt:       parseRFC3339(p.DatePosted),
 	}
-	p.BaseSalary.apply(&job, "USD")
+	if salary := p.BaseSalary; salary != nil {
+		if currency := strings.ToUpper(strings.TrimSpace(salary.Currency)); vocab.IsCurrencyCode(currency) {
+			salary.apply(&job, currency)
+		}
+	}
 	return job, true, nil
 }
 

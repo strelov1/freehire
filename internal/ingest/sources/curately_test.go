@@ -173,6 +173,25 @@ func TestCuratelyWorkMode(t *testing.T) {
 	}
 }
 
+// The posting states its own currency; a value that is no ISO code states no salary.
+func TestCuratelySalaryCurrency(t *testing.T) {
+	for stated, want := range map[string]string{"cad": "CAD", "$": "", "": ""} {
+		ld := strings.Replace(curatelyOnSite, `"currency":"USD"`, `"currency":"`+stated+`"`, 1)
+		f := &curatelyFake{pages: map[string]string{
+			curatelySitemap: curatelyURLSet(curatelyRoot, curatelyJob152),
+			curatelyJob152:  curatelyPage("On-site", ld),
+		}}
+		jobs, err := curatelyCrawl(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		job := curatelyByID(t, jobs, "152")
+		if job.SalaryCurrency != want || (job.SalaryMin == nil) != (want == "") {
+			t.Errorf("currency %q: salary = %v %q, want %q", stated, job.SalaryMin, job.SalaryCurrency, want)
+		}
+	}
+}
+
 func TestCuratelyDetailFailures(t *testing.T) {
 	// 148 is gone (404) and drops; 152 is read.
 	f := &curatelyFake{pages: map[string]string{
