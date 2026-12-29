@@ -14,7 +14,8 @@ func SearchDBEnabled() bool {
 }
 
 // Translate FreeHire operators after parsing OR and title: so quoted OR stays literal.
-// Each quoted word is required, but the words may occur in any order. Keep negative
+// Each quoted word is required, but the words may occur in any order. SearchDB reads 32
+// quoted or excluded terms besides ten others, so a group needs no limit here. Keep negative
 // phrases intact and leave the standalone engine's phrase syntax unchanged.
 func parseJobQuery(q string, prefix bool) ([]Alternative, error) {
 	alts, err := ParseQuery(q)
@@ -38,10 +39,6 @@ func parseJobQuery(q string, prefix bool) ([]Alternative, error) {
 				parts[j] = strings.Join(strings.Fields(parts[j]), `" "`)
 			}
 			text = strings.Join(parts, `"`)
-			// Do not silently lose required words past SearchDB's term limit.
-			if text != alt.Text && len(splitOutsideQuotes(text)) > 10 {
-				return nil, ErrBadQuery
-			}
 		}
 		alts[i].Text = text
 	}
