@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/modroot"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -60,6 +61,8 @@ func Start(t *testing.T, state string, flags ...string) (endpoint string, stop f
 		}
 	}
 	t.Cleanup(stop)
+	// A service that never listens must not hold the test.
+	defer time.AfterFunc(time.Minute, func() { _ = proc.Process.Kill() }).Stop()
 	line, err := bufio.NewReader(out).ReadString('\n')
 	if err != nil {
 		t.Fatalf("start SearchDB: %v", err)
