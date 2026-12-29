@@ -9,10 +9,11 @@ import (
 // A script stands in for the service, which CI does not have.
 func TestStartRunsTheServiceUntilStop(t *testing.T) {
 	dir := t.TempDir()
-	bin, stopped := filepath.Join(dir, "service"), filepath.Join(dir, "stopped")
+	bin := filepath.Join(dir, "service")
+	stopped := bin + ".stopped"
 	script := "#!/bin/sh\n" +
 		"[ \"$1 $7\" = '--state --guard-drain' ] || exit 1\n" +
-		"trap 'touch " + stopped + "; exit 0' TERM\n" +
+		"trap 'touch \"$0.stopped\"; exit 0' TERM\n" +
 		"echo http=127.0.0.1:1 native=127.0.0.1:2\n" +
 		"while :; do sleep 0.01; done\n"
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil { //nolint:gosec // It has to be executable.
