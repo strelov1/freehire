@@ -3,36 +3,25 @@
 package main
 
 import (
-	"bufio"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/regexp"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
+	"github.com/strelov1/freehire/internal/search/searchdbtest"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
 
 func TestSearchDBRecovery(t *testing.T) {
-	src := os.Getenv("SEARCHDB_ROOT")
-	native := os.Getenv("FREEHIRE_NATIVE_BIN")
-	if native != "" && !filepath.IsAbs(native) {
-		t.Fatal("FREEHIRE_NATIVE_BIN must be an absolute executable path")
-	}
-	if native == "" && src == "" {
-		t.Skip("set FREEHIRE_NATIVE_BIN or SEARCHDB_ROOT to test SearchDB recovery")
-	}
-	t.Setenv("FREEHIRE_SEARCHDB", "1")
-	// Use only listeners started by this test, including after a rollback.
-	t.Setenv("FREEHIRE_NATIVE_ADDR", "")
+	root := t.TempDir()
+	dir := filepath.Join(root, "state")
+	older := filepath.Join(root, "older")
+	endpoint, stop := searchdbtest.Start(t, dir, "--guard-drain")
 	ctx := t.Context()
 	ok := func(err error) {
 		t.Helper()
@@ -42,77 +31,25 @@ func TestSearchDBRecovery(t *testing.T) {
 	}
 	pool := testdb.Pool(t)
 	q := db.New(pool)
-	root := t.TempDir()
-	dir := filepath.Join(root, "state")
-	older := filepath.Join(root, "older")
-	programs := os.Getenv("PROGRAMS")
-	if programs == "" {
-		programs = filepath.Join(src, "target/release")
-	}
-	var endpoint string
-	key := rand.Text()
-	engine := rand.Text()
-	var proc *exec.Cmd
 	var client *search.Client
-	var ix searchIndexer
-	var de facetDeleter
 	var runner searchdrain.Runner
 	var remove searchdrain.DeletionRunner
 	store := newDBStore(pool)
 	dstore := newDeletionStore(pool)
 	opt := searchdrain.RunOptions{BatchSize: 20, LeaseSeconds: 180, MaxAttempts: 3}
-	stop := func() {
-		if proc != nil && proc.Process != nil && proc.ProcessState == nil {
-			if err := proc.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
-				t.Errorf("signal adapter: %v", err)
-			}
-			if err := proc.Wait(); err != nil {
-				t.Errorf("stop adapter %v", err)
-			}
-		}
+	connect := func() {
+		client = search.NewClient(endpoint, searchdbtest.Key)
+		runner = searchdrain.Runner{Store: store, Indexer: searchIndexer{client: client, q: q}}
+		remove = searchdrain.DeletionRunner{Store: dstore, Deleter: facetDeleter{client: client, q: q}}
 	}
-	defer stop()
 	start := func(state string) {
-		if native != "" {
-			//nolint:gosec // Test operator supplies the absolute binary path. The fixture controls every argument.
-			proc = exec.CommandContext(ctx, native, "--state", state, "--http", "127.0.0.1:0",
-				"--listen", "127.0.0.1:0", "--keep-snapshots", "2", "--guard-drain")
-		} else {
-			//nolint:gosec // The alternate fixture runs the adapter from the test operator's local checkout.
-			proc = exec.CommandContext(ctx, "python3", "-uB", filepath.Join(src, "integrations/freehire/main.py"),
-				"--native-storage", "--state", state, "--port", "0", "--bin", programs, "--keep-snapshots", "2", "--guard-drain")
-		}
-		proc.Env = append(os.Environ(), "FREEHIRE_ADAPTER_KEY="+key, "SEARCHDB_KEY="+engine)
-		proc.Stderr = os.Stderr
-		rd, err := proc.StdoutPipe()
-		ok(err)
-		ok(proc.Start())
-		msg, err := bufio.NewReader(rd).ReadString('\n')
-		ok(err)
-		if native != "" {
-			ports := regexp.MustCompile(`^http=(127\.0\.0\.1:[0-9]+) native=(127\.0\.0\.1:[0-9]+)\n$`).FindStringSubmatch(msg)
-			if len(ports) != 3 {
-				t.Fatal("missing native service listeners")
-			}
-			endpoint = "http://" + ports[1]
-			t.Setenv("FREEHIRE_NATIVE_ADDR", ports[2])
-		} else {
-			port := regexp.MustCompile(", ([0-9]+)\\)").FindStringSubmatch(msg)
-			if len(port) != 2 {
-				t.Fatal("no port")
-			}
-			endpoint = "http://127.0.0.1:" + port[1]
-		}
-		client = search.NewClient(endpoint, key)
-		ix = searchIndexer{client: client, q: q}
-		de = facetDeleter{client: client, q: q}
-		runner = searchdrain.Runner{Store: store, Indexer: ix}
-		remove = searchdrain.DeletionRunner{Store: dstore, Deleter: de}
+		endpoint, stop = searchdbtest.Start(t, state, "--guard-drain")
+		connect()
 	}
 	// Only the first run names a position: the test loads the empty index itself.
 	loadedAt := int64(0)
 	recover := func() (*drainRecovery, error) {
-		return beginRecovery(ctx, pool, endpoint, key, client, loadedAt, opt)
+		return beginRecovery(ctx, pool, endpoint, searchdbtest.Key, client, loadedAt, opt)
 	}
 	begin := func() *drainRecovery {
 		t.Helper()
@@ -164,7 +101,7 @@ func TestSearchDBRecovery(t *testing.T) {
 		enqueue(t, pool, id)
 		return id
 	}
-	start(dir)
+	connect()
 	ok(client.EnsureIndex(ctx))
 	renamed := add("first", "First Engineer")
 	gone := add("gone", "Gone Engineer")
@@ -195,7 +132,7 @@ func TestSearchDBRecovery(t *testing.T) {
 		t.Fatalf("limited %d/%d", u, d)
 	}
 	size(5, 0)
-	position, err := search.ReadJobsPosition(ctx, endpoint, key, search.LiveJobs)
+	position, err := search.ReadJobsPosition(ctx, endpoint, searchdbtest.Key, search.LiveJobs)
 	ok(err)
 	if position.Guarded {
 		t.Fatal("queued work kept reads closed")
@@ -218,22 +155,20 @@ func TestSearchDBRecovery(t *testing.T) {
 	assertFenced := func() {
 		t.Helper()
 		var response struct{ Status string }
-		if err := search.SearchDBRequest(ctx, endpoint, key, "GET", "/health", nil, &response); err == nil || !strings.HasSuffix(err.Error(), " returned 503") {
+		if err := search.SearchDBRequest(ctx, endpoint, searchdbtest.Key, "GET", "/health", nil, &response); err == nil || !strings.HasSuffix(err.Error(), " returned 503") {
 			t.Fatalf("health of a restored node before recovery: %v", err)
 		}
-		if err := search.SearchDBRequest(ctx, endpoint, key, "POST", "/indexes/jobs/search", map[string]int{"limit": 10}, &response); err == nil || !strings.HasSuffix(err.Error(), " returned 503") {
+		if err := search.SearchDBRequest(ctx, endpoint, searchdbtest.Key, "POST", "/indexes/jobs/search", map[string]int{"limit": 10}, &response); err == nil || !strings.HasSuffix(err.Error(), " returned 503") {
 			t.Fatalf("search of a restored node before recovery: %v", err)
 		}
-		if native != "" {
-			for _, query := range []string{"", "Data OR Gone"} {
-				if _, err := client.Search(ctx, search.SearchParams{Query: query, Limit: 1}); !errors.Is(err, search.ErrBusy) {
-					t.Fatalf("expected guarded native search %q, got %v", query, err)
-				}
+		for _, query := range []string{"", "Data OR Gone"} {
+			if _, err := client.Search(ctx, search.SearchParams{Query: query, Limit: 1}); !errors.Is(err, search.ErrBusy) {
+				t.Fatalf("expected guarded native search %q, got %v", query, err)
 			}
-			reqs := []search.FacetReq{{Attr: "countries"}}
-			if _, err := client.DisjunctiveFacetCounts(ctx, "", reqs, nil); !errors.Is(err, search.ErrBusy) {
-				t.Fatalf("expected guarded native facets, got %v", err)
-			}
+		}
+		reqs := []search.FacetReq{{Attr: "countries"}}
+		if _, err := client.DisjunctiveFacetCounts(ctx, "", reqs, nil); !errors.Is(err, search.ErrBusy) {
+			t.Fatalf("expected guarded native facets, got %v", err)
 		}
 	}
 	assertFenced()

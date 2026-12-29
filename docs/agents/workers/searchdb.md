@@ -202,7 +202,8 @@ WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
 
 ### Testing recovery
 
-To test recovery, set `FREEHIRE_NATIVE_BIN` to the absolute path of the
-`freehire-search` executable and `FREEHIRE_REGISTRY` to this checkout's
-`internal/dict/skillvec/registry.go`. With the usual disposable test PostgreSQL,
+To test recovery and rebuilds, set `FREEHIRE_NATIVE_BIN` to the absolute path of
+the `freehire-search` executable. With the usual disposable test PostgreSQL,
 run `sh scripts/heavy.sh go test -count=1 -tags=integration -run SearchDB ./cmd/search-drain`.
+With the same variable, `-run Parity ./internal/search/facetidx` compares
+SearchDB's filters and facet counts with facetd's on random queries.

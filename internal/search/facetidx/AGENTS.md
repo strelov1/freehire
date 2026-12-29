@@ -36,7 +36,10 @@ that calls it is `internal/search/search/route.go`, and full rebuilds come from 
   starts with an empty cache (`apply`, `Replace`, snapshot load); the forward-array refresh
   keeps it, since its answers are the same. 256 MB per generation, cleared when full.
 
-## Meilisearch rules this copies (pinned by `parity_integration_test.go`, 1,103 queries)
+## Meilisearch rules this copies (pinned by `parity_integration_test.go`, 1,100 queries)
+
+With `FREEHIRE_NATIVE_BIN` set to the path of the SearchDB service, the same test compares
+facetidx with SearchDB instead.
 
 - `F != x` matches every document whose F is not x, those WITHOUT F included; but when no
   document carries F at all it matches nothing. `F NOT IN [..]`, `NOT F ...`, `F NOT EXISTS`
