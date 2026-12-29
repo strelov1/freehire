@@ -195,7 +195,7 @@ func TestSearchDBRecovery(t *testing.T) {
 		t.Fatalf("limited %d/%d", u, d)
 	}
 	size(5, 0)
-	position, err := search.ReadJobsPosition(ctx, endpoint, key)
+	position, err := search.ReadJobsPosition(ctx, endpoint, key, search.LiveJobs)
 	ok(err)
 	if position.Guarded {
 		t.Fatal("queued work kept reads closed")

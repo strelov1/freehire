@@ -9,6 +9,9 @@
 // Routing every write through one outbox collapses however many boards changed in a
 // window into one Meilisearch task; a task per board forced a full index re-merge each.
 //
+// With FREEHIRE_SEARCHDB=1 a run first publishes the jobs index that cmd/reindex rebuilt
+// beside the live one, once it has replayed into it what was acknowledged since (rebuilt.go).
+//
 // With -cleanup it runs the daily housekeeping instead (cleanup.go): it deletes the queued
 // entries no drain can ever take, and touches no index.
 package main
@@ -157,6 +160,9 @@ func run() int {
 
 	log.Printf("search-drain done: indexed=%d deleted=%d failed=%d dead_lettered=%d",
 		stats.Indexed, del.Deleted, stats.Failed+del.Failed, stats.DeadLettered+del.DeadLettered)
+	if recovery != nil && recovery.rebuildErr != nil {
+		return 1
+	}
 	return worker.ExitCode(stats.Failed+del.Failed, stats.DeadLettered+del.DeadLettered)
 }
 

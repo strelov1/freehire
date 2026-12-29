@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
 
@@ -30,22 +31,64 @@ func readLoadedHistory(ctx context.Context, pool *pgxpool.Pool) (h loadedHistory
 	return h, err
 }
 
+// rebuildJobs picks how the jobs index is rebuilt. SearchDB's is never swapped
+// in here: the drain holds the writer lock, so it alone can bring the new index
+// up to date and publish it with nothing acknowledged in between.
+func rebuildJobs(client *search.Client, cfg config.Settings, history loadedHistory) rebuilder {
+	rebuild := client.NewFacetRebuild()
+	if !search.SearchDBEnabled() {
+		return rebuild
+	}
+	return &drainPublished{Rebuild: rebuild, endpoint: cfg.MeiliURL, key: cfg.MeiliKey, history: history}
+}
+
+// drainPublished is a SearchDB rebuild the next drain run publishes.
+type drainPublished struct {
+	*search.Rebuild
+	endpoint, key string
+	history       loadedHistory
+	empty         search.JobsPosition // of the index this run fills
+}
+
+// Prepare notes which index it made. A restart of the engine deletes that one,
+// and another reindex could then put its own in the same place.
+func (r *drainPublished) Prepare(ctx context.Context) error {
+	err := r.Rebuild.Prepare(ctx)
+	if err == nil {
+		r.empty, err = search.ReadJobsPosition(ctx, r.endpoint, r.key, search.RebuiltJobs)
+	}
+	return err
+}
+
+// Promote records on the new index where the history stood before the scan. The
+// drain replays from there.
+func (r *drainPublished) Promote(ctx context.Context) error {
+	if err := r.Wait(ctx); err != nil {
+		return err
+	}
+	_, err := search.SaveJobsPosition(ctx, r.endpoint, r.key, search.RebuiltJobs,
+		search.JobsCheckpoint{From: r.empty, Source: r.history.source, Seq: r.history.seq})
+	if err == nil {
+		return nil
+	}
+	// Only the reply may be lost, and an error here costs the whole load. Nobody
+	// else gives this index a source, and the drain may already have published it.
+	for _, uid := range []string{search.RebuiltJobs, search.LiveJobs} {
+		now, readErr := search.ReadJobsPosition(ctx, r.endpoint, r.key, uid)
+		if readErr == nil && now.Instance == r.empty.Instance && now.Source != "" {
+			return nil
+		}
+	}
+	return fmt.Errorf("save the position of the rebuilt index: %w", err)
+}
+
 // handOverToDrain settles what the drain still owes after a full load, and
 // returns the exit code.
-func handOverToDrain(ctx context.Context, cfg config.Settings, q *db.Queries, history loadedHistory, startedAt time.Time) int {
+func handOverToDrain(ctx context.Context, q *db.Queries, startedAt time.Time) int {
 	// The SearchDB drain records each queued ID for replay after a rollback, so
-	// its queue stays. It gets the position instead, and reads stay closed until
-	// it has replayed from there.
+	// its queue stays.
 	if search.SearchDBEnabled() {
-		from, err := search.ReadJobsPosition(ctx, cfg.MeiliURL, cfg.MeiliKey)
-		if err == nil {
-			_, err = search.SaveJobsPosition(ctx, cfg.MeiliURL, cfg.MeiliKey,
-				search.JobsCheckpoint{From: from, Source: history.source, Seq: history.seq})
-		}
-		if err != nil {
-			log.Printf("reindex: the index is loaded but its position is not saved: %v; run: search-drain -loaded-at=%d", err, history.seq)
-			return 1
-		}
+		log.Print("reindex: the rebuilt index is not published yet: the next search-drain run catches it up and publishes it")
 		return 0
 	}
 

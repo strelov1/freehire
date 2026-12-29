@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -144,6 +145,15 @@ func newClient(url, key string, confirm bool, opts ...Option) *Client {
 		opt(c)
 	}
 	return c
+}
+
+// WithJobsIndex points job writes and single-index reads at another index with
+// the same shape. A federated (OR) query still names the live one.
+func WithJobsIndex(uid string) Option {
+	return func(c *Client) {
+		c.facet = c.manager.Index(uid)
+		c.native = nil // the native listener reads only the live index
+	}
 }
 
 // EnsureIndex creates the jobs index and applies its settings, including the skill
@@ -398,7 +408,8 @@ func isBusy(err error) bool {
 func IsUnavailable(err error) bool {
 	var me *meilisearch.Error
 	if !errors.As(err, &me) {
-		return false
+		// The SDK does not wrap the error of a reply cut short, whose status is lost.
+		return errors.Is(err, io.ErrUnexpectedEOF)
 	}
 	if me.ErrCode == meilisearch.CommunicationError || me.ErrCode == meilisearch.TimeoutError ||
 		me.ErrCode == meilisearch.MaxRetriesExceeded {

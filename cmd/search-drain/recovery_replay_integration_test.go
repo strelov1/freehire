@@ -42,7 +42,7 @@ func TestRecoveryCIReplaysGapByPages(t *testing.T) {
 	}
 	openRecovery(t, pool, engine)
 
-	want := []string{"read", "mark", "index", "save", "mark duplicate", "index", "save", "delete", "save"}
+	want := []string{"rebuilt read", "read", "mark", "index", "save", "mark duplicate", "index", "save", "delete", "save"}
 	if len(engine.calls) < len(want) || !slices.Equal(engine.calls[:len(want)], want) {
 		t.Fatalf("calls %v", engine.calls)
 	}

@@ -3,6 +3,7 @@
 // public posting in batches and upserts their documents into a fresh rebuild index
 // before atomically swapping it in. Run it on a schedule (e.g. cron); it processes the
 // whole catalogue and exits. Indexing is idempotent (upsert by id), so re-runs are safe.
+// With FREEHIRE_SEARCHDB=1 nothing is swapped here: cmd/search-drain publishes the rebuild index.
 //
 // The index carries ONE `userProvided` embedder: the skill vectors behind the match sort are computed
 // here (internal/dict/skillvec), so a rebuild contacts no embedding service. Building the vector index makes
@@ -212,7 +213,9 @@ func run() int {
 	// Only from here does the rebuild write to Meilisearch, so only from here does it compete with the drain,
 	// whose pushes re-merge the whole index; everything above reads Postgres.
 	releaseDrain := func() {}
-	if !*facetdOnly {
+	// A SearchDB rebuild leaves the drain running: the two write different indexes, and hours of pause
+	// would leave the live one with no updates.
+	if !*facetdOnly && !search.SearchDBEnabled() {
 		release, err := worker.HoldPause(ctx, cfg.RedisURL, worker.SearchDrainJob, drainHoldTTL)
 		if err != nil {
 			log.Printf("reindex: could not pause the drain, the load will compete with it: %v", err)
@@ -228,7 +231,7 @@ func run() int {
 	case facetdURL != "":
 		rb = &teeRebuild{primary: client.NewFacetRebuild(), secondary: newFacetdRebuild(facetdURL)}
 	default:
-		rb = client.NewFacetRebuild()
+		rb = rebuildJobs(client, cfg, history)
 	}
 	log.Printf("reindex: target=facet scope=full mode=swap facetd=%t facetd_only=%t", facetdURL != "", *facetdOnly)
 	done = worker.Stage("index and swap")
@@ -255,7 +258,7 @@ func run() int {
 		}
 	}
 
-	return handOverToDrain(ctx, cfg, q, history, startedAt)
+	return handOverToDrain(ctx, q, startedAt)
 }
 
 // dedupOnlyExit is the whole of the marker-only mode: what time alone changed, the three passes, and their
@@ -342,6 +345,7 @@ func budgetSpent(ctx context.Context, err error) bool {
 // fresh, empty index; Push streams batches into it WITHOUT waiting per batch (so Meilisearch auto-batches
 // them); Promote waits for the pushes, swaps it over the live one atomically and drops the old one. Search
 // serves the old index until the swap, and merges stay cheap because the new index grows from empty.
+// SearchDB's Promote leaves the swap to the drain (drainPublished).
 type rebuilder interface {
 	Prepare(ctx context.Context) error
 	Push(ctx context.Context, docs []search.JobDocument) error

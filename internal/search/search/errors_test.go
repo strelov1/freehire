@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
@@ -93,5 +95,18 @@ func TestIsUnavailable(t *testing.T) {
 				t.Errorf("IsUnavailable = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// The SDK returns the read error of a reply that broke off as it is, without the status.
+func TestIsUnavailableForAReplyCutShort(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"taskUid":`)
+	}))
+	defer srv.Close()
+	if err := NewClient(srv.URL, "key").DeleteJobs(t.Context(), []int64{1}); !IsUnavailable(err) {
+		t.Errorf("a reply cut short: %v", err)
 	}
 }
