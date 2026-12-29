@@ -77,6 +77,12 @@ func TestSearchDBJobQuery(t *testing.T) {
 		{"1", "* OR backend", false, "* "},
 		{"1", `title:"product owner" -junior`, false, `"product" "owner" -junior `},
 		{"1", `"a OR b" -"on site"`, false, `"a" "OR" "b" -"on site" `},
+		// Exclusions do not use up the ten required terms.
+		{"1", `"product owner" -a -b -c -d -e -f -g -h -i -j -"on site"`, false, `"product" "owner" -a -b -c -d -e -f -g -h -i -j -"on site" `},
+		// A group whose words do not all fit stays a phrase.
+		{"1", `"a b" c "d e f" "g h" i j k l`, false, `"a" "b" c "d e f" "g" "h" i j k l `},
+		{"1", `"a b c d e f g h i j k"`, false, `"a b c d e f g h i j k" `},
+		{"1", `a b c d e f g h i j k "l m"`, false, `a b c d e f g h i j k "l m" `},
 		{"0", `"product owner"`, false, `"product owner" `},
 		{"0", "backend ", true, "backend "},
 	} {
@@ -90,14 +96,6 @@ func TestSearchDBJobQuery(t *testing.T) {
 		if err != nil || sent != tc.want {
 			t.Errorf("query %q sent %q, want %q, err %v", tc.query, sent, tc.want, err)
 		}
-	}
-}
-
-func TestSearchDBDoesNotTruncateQuotedRequirements(t *testing.T) {
-	t.Setenv("FREEHIRE_SEARCHDB", "1")
-	_, err := parseJobQuery(`"one two three four five six seven eight nine ten eleven"`, false)
-	if !errors.Is(err, ErrBadQuery) {
-		t.Fatalf("expected a query error, got %v", err)
 	}
 }
 
