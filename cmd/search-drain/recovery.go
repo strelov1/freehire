@@ -1,71 +1,29 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
 
 // A revision describes a set of IDs. Rebuild each from Postgres, never from
 // an old document that may now be private or physically deleted.
-type drainPosition struct {
-	Instance string `json:"instance"`
-	Source   string `json:"source"`
-	Seq      int64  `json:"seq"`
-	After    int64  `json:"after"`
-	Offset   int64  `json:"offset"`
-	Guarded  bool   `json:"guarded"`
-}
-
-const positionPath = "/indexes/jobs/drain-position"
-
 type drainRecovery struct {
 	rollback              *rollbackWrites
 	conn                  *pgx.Conn
 	endpoint, key, source string
-	start                 drainPosition
+	start                 search.JobsPosition
 	next, offset          int64
 	ackErr, auditErr      error
-}
-
-func adapterRequest(ctx context.Context, endpoint, key, method, path string, body, out any) error {
-	var data io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		data = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(endpoint, "/")+path, data)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("Content-Type", "application/json")
-	client := http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("SearchDB %s %s returned %d", method, path, resp.StatusCode)
-	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
 
 // The same connection owns the writer lock and every acknowledgement transaction.
@@ -97,7 +55,8 @@ func (r *drainRecovery) prepare(ctx context.Context, pool *pgxpool.Pool, stop fu
 	if !locked {
 		return errors.New("another SearchDB drain is running")
 	}
-	if err := adapterRequest(ctx, r.endpoint, r.key, "GET", positionPath, nil, &r.start); err != nil {
+	var err error
+	if r.start, err = search.ReadJobsPosition(ctx, r.endpoint, r.key); err != nil {
 		return err
 	}
 	var high int64
@@ -270,13 +229,9 @@ func (r *drainRecovery) finish(ctx context.Context) error {
 			log.Print("SearchDB remains fenced while the outbox has pending work")
 		}
 	}
-	update := map[string]any{"from": r.start, "ready": ready, "source": r.source, "seq": seq, "after": r.next, "offset": r.offset}
-	var saved drainPosition
-	if err := adapterRequest(ctx, r.endpoint, r.key, "PUT", positionPath, update, &saved); err != nil {
+	if _, err := search.SaveJobsPosition(ctx, r.endpoint, r.key, search.JobsCheckpoint{
+		From: r.start, Source: r.source, Seq: seq, After: r.next, Offset: r.offset, Ready: ready}); err != nil {
 		return err
-	}
-	if saved != (drainPosition{Instance: r.start.Instance, Source: r.source, Seq: seq, After: r.next, Offset: r.offset, Guarded: r.start.Guarded && !ready}) {
-		return errors.New("wrong SearchDB recovery receipt")
 	}
 	return r.auditErr
 }
