@@ -245,6 +245,8 @@ func TestShadowComparison(t *testing.T) {
 		{"spelling", `{}`, `{"hits":[{"id":1},{"id":2},{"id":3}],"estimatedTotalHits":3,"facetDistribution":{"a":{"X":3}}}`, nil, match},
 		{"count and spelling", `{}`, `{"hits":[{"id":1},{"id":2},{"id":3}],"estimatedTotalHits":3,"facetDistribution":{"a":{"X":2}}}`, nil, mismatch},
 		{"name shown twice", `{}`, `{"hits":[{"id":1},{"id":2},{"id":3}],"estimatedTotalHits":3,"facetDistribution":{"a":{"x":3,"X":3}}}`, nil, mismatch},
+		{"count split between spellings", `{}`, `{"hits":[{"id":1},{"id":2},{"id":3}],"estimatedTotalHits":3,"facetDistribution":{"a":{"x":1,"X":2}}}`, nil, match},
+		{"count as text", `{}`, `{"hits":[{"id":1},{"id":2},{"id":3}],"estimatedTotalHits":3,"facetDistribution":{"a":{"x":"3"}}}`, nil, mismatch},
 		{"change in flight", `{}`, `{"hits":[{"id":1},{"id":2},{"id":3},{"id":9}],"estimatedTotalHits":4,"facetDistribution":{"a":{"x":4}}}`, []int64{9}, match},
 		{"later page in flight", `{"offset":20}`, `{"hits":[{"id":7}],"estimatedTotalHits":4}`, []int64{9}, match},
 		{"not json", `{}`, `oops`, nil, mismatch},

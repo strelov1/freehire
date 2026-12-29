@@ -63,14 +63,24 @@ func settled(facets any) any {
 	delete(m, timedAttr)
 	for attr, values := range m {
 		if counts, ok := values.(map[string]any); ok {
-			folded := make(map[string]float64, len(counts))
-			for name, n := range counts {
-				folded[strings.ToLower(name)] += number(n)
-			}
-			m[attr] = folded
+			m[attr] = folded(counts)
 		}
 	}
 	return m
+}
+
+// folded adds up the counts of names that differ only by letter case. With a
+// value that is not a number it leaves everything as it is.
+func folded(counts map[string]any) any {
+	sums := make(map[string]float64, len(counts))
+	for name, value := range counts {
+		n, ok := value.(json.Number)
+		if !ok {
+			return counts
+		}
+		sums[strings.ToLower(name)] += number(n)
+	}
+	return sums
 }
 
 // compareReplies checks a candidate reply against the writer's for the same
