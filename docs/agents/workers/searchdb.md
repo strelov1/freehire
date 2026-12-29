@@ -95,8 +95,10 @@ its own `MEILI_URL` and `MEILI_MASTER_KEY` pointing to SearchDB. Writes,
 rebuilds, task checks and document fetches use that HTTP listener. Use
 the dedicated SearchDB settings above for the API.
 
-Restart the timers only once both services point to SearchDB. Verify that
-`rollup-views` processes the retained logs and updates view counts. Run one active
+Restart the timers only once both services point to SearchDB: `search-drain`
+first, and `rollup-views` once the drain has [published the loaded index](#first-load).
+Counts pushed earlier reach only the index it replaces. Verify that `rollup-views`
+processes the retained logs and updates view counts. Run one active
 `search-drain` against the original PostgreSQL database. It needs
 a direct or session-pooled connection for its advisory lock. Two engines
 draining the same queues can each miss changes. A full SearchDB rebuild

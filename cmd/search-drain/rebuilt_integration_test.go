@@ -201,6 +201,7 @@ func TestRebuiltIndexGetsWhatWasNeverAcknowledged(t *testing.T) {
 	if code := runDrain(t, pool, engine); code != 0 {
 		t.Fatalf("exit %d\n%s", code, logs)
 	}
+	slices.Sort(rebuilt.indexed)
 	slices.Sort(rebuilt.removed)
 	if !slices.Equal(rebuilt.indexed, []int64{b.edited, leased, retried}) || !slices.Equal(rebuilt.removed, []int64{private, b.gone}) {
 		t.Fatalf("rebuilt index got %+v", rebuilt)

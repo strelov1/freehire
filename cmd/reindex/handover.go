@@ -72,10 +72,12 @@ func (r *drainPublished) Promote(ctx context.Context) error {
 		return nil
 	}
 	// Only the reply may be lost, and an error here costs the whole load. Nobody
-	// else gives this index a source.
-	now, readErr := search.ReadJobsPosition(ctx, r.endpoint, r.key, search.RebuiltJobs)
-	if readErr == nil && now.Instance == r.empty.Instance && now.Source != "" {
-		return nil
+	// else gives this index a source, and the drain may already have published it.
+	for _, uid := range []string{search.RebuiltJobs, search.LiveJobs} {
+		now, readErr := search.ReadJobsPosition(ctx, r.endpoint, r.key, uid)
+		if readErr == nil && now.Instance == r.empty.Instance && now.Source != "" {
+			return nil
+		}
 	}
 	return fmt.Errorf("save the position of the rebuilt index: %w", err)
 }

@@ -28,19 +28,21 @@ import (
 // acknowledged while it loads. It records that on the index it made and on no
 // other. Meilisearch is swapped here, as before.
 func TestSearchDBRebuildLeavesPublishingToTheDrain(t *testing.T) {
-	const rebuiltPosition = "/indexes/jobs_rebuild/drain-position"
+	const rebuiltPosition, livePosition = "/indexes/jobs_rebuild/drain-position", "/indexes/jobs/drain-position"
+	const lost, lostAndPublished = 0, 1 // the position is in, but no reply comes
 	fresh := search.JobsPosition{Instance: "candidate", Guarded: true}
 	for _, tc := range []struct {
 		name     string
 		searchDB bool
 		batch    string // the outcome of the pushed documents
-		put      int    // the reply to the position; 0 is none
+		put      int    // the reply to the position
 		code     int
 		// after is what the engine is asked once the documents and the position are in.
 		after []string
 	}{
 		{"saved", true, "succeeded", http.StatusOK, 0, nil},
-		{"saved without a reply", true, "succeeded", 0, 0, nil},
+		{"saved without a reply", true, "succeeded", lost, 0, nil},
+		{"published without a reply", true, "succeeded", lostAndPublished, 0, nil},
 		{"refused", true, "succeeded", http.StatusServiceUnavailable, 1, []string{"DELETE /indexes/jobs_rebuild"}},
 		{"failed batch", true, "failed", http.StatusOK, 1, []string{"DELETE /indexes/jobs_rebuild"}},
 		{"meilisearch", false, "succeeded", 0, 0, []string{"POST /swap-indexes", "DELETE /indexes/jobs_rebuild"}},
@@ -62,7 +64,11 @@ func TestSearchDBRebuildLeavesPublishingToTheDrain(t *testing.T) {
 					requests = append(requests, r.Method+" "+r.URL.Path)
 				}
 				switch {
-				case r.URL.Path == rebuiltPosition && r.Method == http.MethodGet:
+				case r.Method == http.MethodGet && (r.URL.Path == livePosition || r.URL.Path == rebuiltPosition):
+					if published := tc.put == lostAndPublished && held != fresh; published != (r.URL.Path == livePosition) {
+						w.WriteHeader(http.StatusNotFound)
+						return
+					}
 					now := held
 					if pushed && now == fresh {
 						now.Instance = "another"
@@ -81,7 +87,7 @@ func TestSearchDBRebuildLeavesPublishingToTheDrain(t *testing.T) {
 						return
 					}
 					held = search.JobsPosition{Instance: fresh.Instance, Source: c.Source, Seq: c.Seq, Guarded: true}
-					if tc.put == 0 {
+					if tc.put != http.StatusOK {
 						panic(http.ErrAbortHandler)
 					}
 					if err := json.NewEncoder(w).Encode(held); err != nil {
