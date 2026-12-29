@@ -103,22 +103,45 @@ a direct or session-pooled connection for its advisory lock. Two engines
 draining the same queues can each miss changes. A full SearchDB rebuild
 leaves the queues for the drain to acknowledge.
 
-Start the service with `--guard-drain` before restoring a stopped catalogue.
-The drain requeues changes acknowledged since that copy. A guarded run scans
-both catalogues from the start in 256-row pages before applying repairs. Budget
-time for the entire scan on each guarded run. Normal runs check one page per
-side. Require both walks to finish, the queues to clear, the drain to succeed
-and `/health` to return 200 before routing reads. Preserve both recovery tables in PostgreSQL backups.
-A different source identity, lost history or an untrusted snapshot requires
-a fresh rebuild. Companies and suggestions have independent rebuilds.
-Before serving a restored snapshot, reconcile indexed view counts with
-PostgreSQL. The audit omits them and replaying new view deltas alone misses
-earlier changes. Rebuild jobs from current rows if necessary, then repeat
-the readiness checks above.
+### First load
 
-A failed removal keeps the guard active. Inspect its `last_error` and fix the
-cause. Bind `$1` to the verified job ID and run the following statement.
-Require exactly one updated row, rerun the drain and verify visibility.
+A drain refuses an index with no saved position and claims nothing. `reindex`
+with `FREEHIRE_SEARCHDB=1` reads `searchdb_origin` before it scans and saves
+that position after the swap. The drain then replays what was acknowledged
+since. If the save fails, `reindex` exits 1 and logs the command to run.
+
+For an imported dump, read `SELECT high_water FROM searchdb_origin` **before**
+taking the dump and run the drain once with `-loaded-at=<that value>`. The
+value 0 replays the whole log. The flag is refused once a position is saved.
+
+### Restarts and restored copies
+
+Start the service with `--guard-drain`. Its position says that everything
+acknowledged through it is in the index. A guarded drain reads the newer IDs
+from `searchdb_acked`, writes their current rows to SearchDB and saves the
+position after each batch, so a stopped run resumes there. Reads open when the
+position reaches the log's end, at once if nothing is newer. Queued changes and
+dead letters do not keep them closed.
+
+An unavailable engine, a call past its timeout or a failed removal stops the
+run with reads closed. A document rejected on its own moves to `search_outbox`
+and does not block reads. Check that queue for dead letters.
+
+Each run then compares both catalogues for up to 10 seconds, continuing from
+the saved cursors. A failed comparison exits 1 and leaves reads open.
+
+Require the drain to succeed and `/health` to return 200 before routing reads.
+Preserve both recovery tables in PostgreSQL backups. A different source
+identity, lost history or an untrusted snapshot requires a fresh rebuild.
+Companies and suggestions have independent rebuilds. Before serving a restored
+snapshot, reconcile indexed view counts with PostgreSQL. The audit omits them
+and replaying new view deltas alone misses earlier changes. Rebuild jobs from
+current rows if necessary, then repeat the readiness checks above.
+
+A dead-lettered removal leaves its job searchable. Inspect its `last_error`
+and fix the cause. Bind `$1` to the verified job ID and run the following
+statement. Require exactly one updated row, rerun the drain and verify
+visibility.
 
 ```sql
 UPDATE search_delete_outbox

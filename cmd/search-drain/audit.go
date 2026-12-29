@@ -27,7 +27,7 @@ func auditSearchDB(ctx context.Context, pool *pgxpool.Pool, endpoint, key string
 	if limit < 1 || limit > 256 {
 		return 0, 0, nil, fmt.Errorf("invalid SearchDB audit page size %d", limit)
 	}
-	rows, err := pool.Query(ctx, "SELECT id FROM jobs WHERE id > $1 AND $1 >= 0 ORDER BY id LIMIT $2", after, limit)
+	rows, err := pool.Query(ctx, "SELECT id FROM jobs WHERE id > $1 ORDER BY id LIMIT $2", after, limit)
 	if err != nil {
 		return 0, 0, nil, err
 	}
@@ -67,12 +67,9 @@ func auditSearchDB(ctx context.Context, pool *pgxpool.Pool, endpoint, key string
 			docs[doc.ID] = doc
 		}
 	}
-	var page []auditSearchDBDocument
-	if offset >= 0 {
-		page, err = fetch(map[string]any{"offset": offset})
-		if err != nil {
-			return 0, 0, nil, err
-		}
+	page, err := fetch(map[string]any{"offset": offset})
+	if err != nil {
+		return 0, 0, nil, err
 	}
 	if len(page) == limit {
 		nextOffset = offset + int64(len(page))

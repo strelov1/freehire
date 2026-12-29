@@ -97,8 +97,8 @@ func TestSearchDBLoadSavesItsPosition(t *testing.T) {
 			if code != tc.code || !pushed || len(saves) != 1 || saves[0] != want {
 				t.Fatalf("exit %d pushed %t saves %+v\n%s", code, pushed, saves, logs.String())
 			}
-			if reason := "position is not saved"; strings.Contains(logs.String(), reason) != (tc.code != 0) {
-				t.Fatalf("log:\n%s", logs.String())
+			if command := "search-drain -loaded-at=5"; strings.Contains(logs.String(), command) != (tc.code != 0) {
+				t.Fatalf("command in the log:\n%s", logs.String())
 			}
 		})
 	}

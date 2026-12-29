@@ -36,7 +36,13 @@ func main() {
 
 func run() int {
 	housekeeping := flag.Bool("cleanup", false, "delete queued entries no drain can take, then exit")
+	loadedAt := flag.Int64("loaded-at", -1, "SearchDB only: the searchdb_origin high_water read before a dump was taken and imported, "+
+		"for an index with no saved position (0 replays the whole log)")
 	flag.Parse()
+	if *loadedAt < -1 || (*loadedAt >= 0 && !search.SearchDBEnabled()) {
+		log.Print("config: -loaded-at takes a position of 0 or more and needs FREEHIRE_SEARCHDB=1")
+		return 1
+	}
 
 	ctx, cfg, pool, closePool, err := worker.Bootstrap(context.Background())
 	if err != nil {
@@ -99,7 +105,7 @@ func run() int {
 		if opt.Stop() {
 			return 0
 		}
-		recovery, err := beginRecovery(ctx, pool, cfg.MeiliURL, cfg.MeiliKey, opt.Stop)
+		recovery, err := beginRecovery(ctx, pool, cfg.MeiliURL, cfg.MeiliKey, client, *loadedAt, opt)
 		if errors.Is(err, errDrainPaused) {
 			return 0
 		}
@@ -112,7 +118,6 @@ func run() int {
 			log.Printf("search-drain: %v", err)
 			return 1
 		}
-		recovery.rollback = rollback
 		store.recovery, removalStore.recovery = recovery, recovery
 	}
 	stats, del, err := searchdrain.Drain(ctx, runner, deletions, opt)

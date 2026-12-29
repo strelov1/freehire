@@ -43,7 +43,7 @@ func handOverToDrain(ctx context.Context, cfg config.Settings, q *db.Queries, hi
 				search.JobsCheckpoint{From: from, Source: history.source, Seq: history.seq})
 		}
 		if err != nil {
-			log.Printf("reindex: the index is loaded but its position is not saved: %v", err)
+			log.Printf("reindex: the index is loaded but its position is not saved: %v; run: search-drain -loaded-at=%d", err, history.seq)
 			return 1
 		}
 		return 0

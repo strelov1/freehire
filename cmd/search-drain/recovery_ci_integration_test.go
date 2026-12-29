@@ -4,188 +4,239 @@ package main
 
 import (
 	"errors"
+	"flag"
+	"fmt"
 	"net/http"
-	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
+	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
 
-type auditRequest struct {
-	IDs    []int64
-	Offset *int64
-	Fields []string
-	Limit  int
+// loaded is a restarted index that applied the log through seq.
+func loaded(seq int64) search.JobsPosition {
+	return search.JobsPosition{Instance: "restored", Source: "origin", Seq: seq, Guarded: true}
 }
 
-type positionUpdate struct {
-	From               search.JobsPosition
-	Ready              bool
-	Source             string
-	Seq, After, Offset int64
-}
-
-// Only the HTTP peer is simulated. Claims, requeues, acknowledgements and
-// writer exclusion use the migrated Postgres database and the worker's stores.
-func recoveryServer(t *testing.T, start search.JobsPosition, page func(auditRequest) []auditSearchDBDocument, save func(positionUpdate) search.JobsPosition) string {
+// acknowledged writes a log holding ids at positions 1, 2 and so on.
+func acknowledged(t *testing.T, pool *pgxpool.Pool, ids ...int64) {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Header.Get("Authorization") != "Bearer test" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		var reply any
-		switch req.Method + " " + req.URL.Path {
-		case "GET /indexes/jobs/drain-position":
-			reply = start
-		case "POST /indexes/jobs/drain-audit":
-			var q auditRequest
-			if err := json.NewDecoder(req.Body).Decode(&q); err != nil || (q.Offset != nil) == (q.IDs != nil) ||
-				!slices.Equal(q.Fields, []string{"id", "updated_at", "is_closed", "is_duplicate"}) {
-				t.Errorf("invalid audit request %+v: %v", q, err)
-				w.WriteHeader(http.StatusBadRequest)
-				return
-			}
-			if page == nil {
-				w.WriteHeader(http.StatusServiceUnavailable)
-				return
-			}
-			reply = map[string]any{"results": page(q)}
-		case "PUT /indexes/jobs/drain-position":
-			var p positionUpdate
-			if err := json.NewDecoder(req.Body).Decode(&p); err != nil || p.From != start || save == nil {
-				t.Errorf("unexpected checkpoint %+v: %v", p, err)
-				w.WriteHeader(http.StatusConflict)
-				return
-			}
-			reply = save(p)
-		default:
-			t.Errorf("unexpected request %s %s", req.Method, req.URL.Path)
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		if err := json.NewEncoder(w).Encode(reply); err != nil {
-			t.Error(err)
-		}
-	}))
-	t.Cleanup(server.Close)
-	return server.URL
+	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin', high_water=$1", len(ids))
+	for i, id := range ids {
+		testdb.Exec(t, pool, "INSERT INTO searchdb_acked(job_id,seq) VALUES ($1,$2)", id, i+1)
+	}
 }
 
-func openRecovery(t *testing.T, pool *pgxpool.Pool, endpoint string) *drainRecovery {
+func liveJob(t *testing.T, pool *pgxpool.Pool, slug string) int64 {
 	t.Helper()
-	r, err := beginRecovery(t.Context(), pool, endpoint, "test", nil)
+	return seedJob(t, pool, slug, "Engineer", "acme", "fp-"+slug, []string{}, nil)
+}
+
+func replayOptions() searchdrain.RunOptions {
+	return searchdrain.RunOptions{BatchSize: 2, LeaseSeconds: 180, MaxAttempts: 3, CallTimeout: 10 * time.Second}
+}
+
+func startRecovery(t *testing.T, pool *pgxpool.Pool, engine *fakeSearchDB, opt searchdrain.RunOptions) (*drainRecovery, error) {
+	t.Helper()
+	r, err := beginRecovery(t.Context(), pool, engine.url, "test", search.NewClient(engine.url, "test"), -1, opt)
+	if err == nil {
+		t.Cleanup(r.close)
+	}
+	return r, err
+}
+
+func openRecovery(t *testing.T, pool *pgxpool.Pool, engine *fakeSearchDB) *drainRecovery {
+	t.Helper()
+	r, err := startRecovery(t, pool, engine, replayOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(r.close)
 	return r
 }
 
-func TestRecoveryCIReplayAndCommit(t *testing.T) {
+// runDrain runs the whole command against the fake engine.
+func runDrain(t *testing.T, pool *pgxpool.Pool, engine *fakeSearchDB, args ...string) int {
+	t.Helper()
+	t.Setenv("DATABASE_URL", pool.Config().ConnString())
+	t.Setenv("MEILI_URL", engine.url)
+	t.Setenv("MEILI_MASTER_KEY", "test")
+	t.Setenv("FREEHIRE_IGNORE_PAUSE", "1")
+	previousFlags, previousArgs := flag.CommandLine, os.Args
+	flag.CommandLine = flag.NewFlagSet("search-drain", flag.ContinueOnError)
+	os.Args = append([]string{"search-drain"}, args...)
+	defer func() { flag.CommandLine, os.Args = previousFlags, previousArgs }()
+	return run()
+}
+
+func setFor[T any](t *testing.T, target *T, value T) {
+	t.Helper()
+	previous := *target
+	*target = value
+	t.Cleanup(func() { *target = previous })
+}
+
+func queued(t *testing.T, pool *pgxpool.Pool, table string, id int64) bool {
+	t.Helper()
+	return testdb.Count(t, pool, "SELECT count(*) FROM "+table+" WHERE job_id=$1", id) == 1
+}
+
+func queueSizes(t *testing.T, pool *pgxpool.Pool) (upserts, removals int) {
+	t.Helper()
+	return testdb.Count(t, pool, "SELECT count(*) FROM search_outbox"), testdb.Count(t, pool, "SELECT count(*) FROM search_delete_outbox")
+}
+
+func TestRecoveryCIRestartOpensBeforeQueueWork(t *testing.T) {
+	pool := testdb.Pool(t)
+	done, waiting, leased := liveJob(t, pool, "done"), liveJob(t, pool, "waiting"), liveJob(t, pool, "leased")
+	acknowledged(t, pool, done)
+	enqueue(t, pool, waiting)
+	enqueue(t, pool, leased)
+	testdb.Exec(t, pool, "UPDATE search_outbox SET claimed_at=now() WHERE job_id=$1", leased)
+	testdb.Exec(t, pool, "INSERT INTO search_delete_outbox(job_id,failed_at,attempts) VALUES (999999,now(),3)")
+
+	engine := newFakeSearchDB(t, loaded(1))
+	saved := false
+	engine.onCall = func(call string) {
+		if call != "save" || saved {
+			return
+		}
+		saved = true
+		if !slices.Equal(engine.calls, []string{"read", "save"}) {
+			t.Errorf("work before reads opened: %v", engine.calls)
+		}
+		if n := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE claimed_at IS NOT NULL"); n != 1 {
+			t.Errorf("claimed before reads opened: %d", n)
+		}
+	}
+	if code := runDrain(t, pool, engine); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if first := (search.JobsCheckpoint{From: loaded(1), Source: "origin", Seq: 1, Ready: true}); len(engine.saves) == 0 || engine.saves[0] != first {
+		t.Fatalf("first save %+v", engine.saves)
+	}
+	if engine.position.Guarded || !slices.Contains(engine.indexed, waiting) || !queued(t, pool, "search_delete_outbox", 999999) {
+		t.Fatalf("position %+v indexed %v", engine.position, engine.indexed)
+	}
+}
+
+func TestRecoveryCINeverLoaded(t *testing.T) {
+	pool := testdb.Pool(t)
+	a, b, c, waiting := liveJob(t, pool, "a"), liveJob(t, pool, "b"), liveJob(t, pool, "c"), liveJob(t, pool, "waiting")
+	acknowledged(t, pool, a, b, c)
+	enqueue(t, pool, waiting)
+	fresh := search.JobsPosition{Instance: "fresh", Guarded: true}
+	engine := newFakeSearchDB(t, fresh)
+	engine.audit = inSync(t, pool)
+	refused := func(args ...string) {
+		t.Helper()
+		before := len(engine.saves)
+		code := runDrain(t, pool, engine, args...)
+		if claimed := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE claimed_at IS NOT NULL"); code != 1 ||
+			len(engine.saves) != before || claimed != 0 {
+			t.Fatalf("%v: exit %d, saves %d, claimed %d", args, code, len(engine.saves)-before, claimed)
+		}
+	}
+	refused()
+	refused("-loaded-at=4")
+	refused("-loaded-at=-2")
+	t.Setenv("FREEHIRE_SEARCHDB", "0")
+	refused("-loaded-at=2")
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+
+	if code := runDrain(t, pool, engine, "-loaded-at=2"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if first := (search.JobsCheckpoint{From: fresh, Source: "origin", Seq: 3, Ready: true}); engine.saves[0] != first ||
+		!slices.Equal(engine.indexed, []int64{c, waiting}) {
+		t.Fatalf("saves %+v indexed %v", engine.saves, engine.indexed)
+	}
+	enqueue(t, pool, waiting)
+	refused("-loaded-at=0")
+
+	// A load with nothing acknowledged since still records where it stands.
+	engine.position = fresh
+	engine.saves = nil
+	if code := runDrain(t, pool, engine, "-loaded-at=4"); code != 0 || len(engine.saves) == 0 || engine.position.Source != "origin" {
+		t.Fatalf("exit %d saves %+v", code, engine.saves)
+	}
+}
+
+func TestRecoveryCIPositionSavedDuringRun(t *testing.T) {
 	ctx, pool := t.Context(), testdb.Pool(t)
-	job := seedJob(t, pool, "live", "Engineer", "acme", "fp-live", []string{}, nil)
-	const gone int64 = 999999
-	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin', high_water=2")
-	testdb.Exec(t, pool, "INSERT INTO searchdb_acked(job_id,seq) VALUES ($1,1),($2,2)", job, gone)
-	testdb.Exec(t, pool, "INSERT INTO search_delete_outbox(job_id,failed_at,attempts) VALUES ($1,now(),3)", gone)
-
-	// A saved cursor must not skip the live row during guarded recovery.
-	start := search.JobsPosition{Instance: "restored", After: job, Guarded: true}
-	empty := func(q auditRequest) []auditSearchDBDocument {
-		if (q.Offset != nil && *q.Offset != 0) || q.Limit != 256 {
-			t.Errorf("unexpected audit %+v", q)
+	setFor(t, &positionSaveInterval, 0)
+	job := liveJob(t, pool, "live")
+	acknowledged(t, pool)
+	engine := newFakeSearchDB(t, loaded(0))
+	r := openRecovery(t, pool, engine)
+	up := newDBStore(pool)
+	up.recovery = r
+	complete := func() {
+		t.Helper()
+		enqueue(t, pool, job)
+		entries, err := up.Claim(ctx, 10, 180)
+		if err != nil || len(entries) != 1 {
+			t.Fatalf("claims %+v: %v", entries, err)
 		}
-		return []auditSearchDBDocument{}
-	}
-	pending := search.JobsPosition{Instance: start.Instance, Source: "origin", Seq: 2, Guarded: true}
-	endpoint := recoveryServer(t, start, empty, func(p positionUpdate) search.JobsPosition {
-		if p != (positionUpdate{From: start, Source: "origin", Seq: 2}) {
-			t.Errorf("pending work must keep the guard: %+v", p)
+		rows, err := up.Jobs(ctx, []int64{job})
+		if err != nil {
+			t.Fatal(err)
 		}
-		return pending
-	})
-	r := openRecovery(t, pool, endpoint)
-	if testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE job_id=$1", job) != 1 ||
-		testdb.Count(t, pool, "SELECT count(*) FROM search_delete_outbox WHERE job_id=$1 AND failed_at IS NULL AND attempts=0", gone) != 1 {
-		t.Fatal("replay did not restore the active job and rearm its failed removal")
-	}
-	if other, err := beginRecovery(ctx, pool, endpoint, "test", nil); err == nil {
-		other.close()
-		t.Fatal("second writer acquired the lock")
-	} else if !strings.Contains(err.Error(), "another SearchDB drain") {
-		t.Fatal(err)
-	}
-	if err := r.finish(ctx); err != nil {
-		t.Fatal(err)
-	}
-	r.close()
-
-	endpoint = recoveryServer(t, pending, func(q auditRequest) []auditSearchDBDocument {
-		if q.IDs != nil && !slices.Equal(q.IDs, []int64{job}) {
-			t.Errorf("unexpected IDs %v", q.IDs)
+		entries[0].JobUpdatedAt = rows[0].UpdatedAt.Time
+		if err := up.Complete(ctx, entries); err != nil {
+			t.Fatal(err)
 		}
-		return []auditSearchDBDocument{}
-	}, func(p positionUpdate) search.JobsPosition {
-		if p != (positionUpdate{From: pending, Ready: true, Source: "origin", Seq: 4}) {
-			t.Errorf("wrong committed position %+v", p)
+	}
+	complete()
+	if engine.position.Seq != 1 || engine.position.Guarded {
+		t.Fatalf("position %+v", engine.position)
+	}
+	// A save in the middle of a run that fails is not the run's failure.
+	engine.refuse = func(call string, _ []int64) int {
+		if call == "save" {
+			return http.StatusInternalServerError
 		}
-		return search.JobsPosition{Instance: start.Instance, Source: "origin", Seq: 4}
-	})
-	// The second run starts from the pending checkpoint and drains both queues.
-	r = openRecovery(t, pool, endpoint)
-	up, del := newDBStore(pool), newDeletionStore(pool)
-	up.recovery, del.recovery = r, r
-	entries, err := up.Claim(ctx, 10, 180)
-	if err != nil || len(entries) != 1 || entries[0].JobID != job {
-		t.Fatalf("index claims %+v: %v", entries, err)
+		return 0
 	}
-	rows, err := up.Jobs(ctx, []int64{job})
-	if err != nil || len(rows) != 1 {
-		t.Fatalf("read %d jobs: %v", len(rows), err)
+	complete()
+	if engine.position.Seq != 1 || r.finish(ctx) == nil {
+		t.Fatal("the last save decides the run")
 	}
-	entries[0].JobUpdatedAt = rows[0].UpdatedAt.Time
-	if err := up.Complete(ctx, entries); err != nil {
-		t.Fatal(err)
+	engine.refuse = nil
+	if err := r.finish(ctx); err != nil || engine.position.Seq != 2 {
+		t.Fatalf("position %+v: %v", engine.position, err)
 	}
-	entries, err = del.Claim(ctx, 10, 180)
-	if err != nil || len(entries) != 1 || entries[0].JobID != gone {
-		t.Fatalf("removal claims %+v: %v", entries, err)
-	}
-	if err := del.Complete(ctx, entries); err != nil {
-		t.Fatal(err)
-	}
-	if n := testdb.Count(t, pool, "SELECT count(*) FROM searchdb_acked WHERE (job_id=$1 AND seq=3) OR (job_id=$2 AND seq=4)", job, gone); n != 2 {
-		t.Fatalf("got %d current revisions", n)
-	}
-	if err := r.finish(ctx); err != nil {
-		t.Fatal(err)
+	// A replaced engine is never marked current.
+	engine.position.Instance = "replacement"
+	if err := r.finish(ctx); err == nil || !strings.Contains(err.Error(), "409") {
+		t.Fatalf("expected a refused save, got %v", err)
 	}
 }
 
 func TestRecoveryCIAuditPreservesLeasesAndFailures(t *testing.T) {
 	pool := testdb.Pool(t)
-	job := seedJob(t, pool, "leased", "Engineer", "acme", "fp-leased", []string{}, nil)
+	job := liveJob(t, pool, "leased")
+	acknowledged(t, pool)
 	enqueue(t, pool, job)
 	testdb.Exec(t, pool, "UPDATE search_outbox SET claimed_at=now(), attempts=1 WHERE job_id=$1", job)
 	testdb.Exec(t, pool, "INSERT INTO search_delete_outbox(job_id,failed_at,attempts) VALUES (701,now(),3)")
 	// The missing job and the orphan both need repair, but an audit must
 	// preserve a live claim and never retry a dead letter on its own.
-	start := search.JobsPosition{Instance: "restored", Guarded: true}
-	endpoint := recoveryServer(t, start, func(q auditRequest) []auditSearchDBDocument {
+	engine := newFakeSearchDB(t, loaded(0))
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
 		if q.IDs != nil {
 			return []auditSearchDBDocument{}
 		}
 		return []auditSearchDBDocument{{ID: 701}}
-	}, nil)
-	r := openRecovery(t, pool, endpoint)
+	}
+	r := openRecovery(t, pool, engine)
 	if r.auditErr != nil || r.next != 0 {
 		t.Fatalf("audit did not advance: %d, %v", r.next, r.auditErr)
 	}
@@ -197,11 +248,16 @@ func TestRecoveryCIAuditPreservesLeasesAndFailures(t *testing.T) {
 
 func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 	ctx, pool := t.Context(), testdb.Pool(t)
-	start := search.JobsPosition{Instance: "restored"}
-	endpoint := recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
+	setFor(t, &positionSaveInterval, 0)
+	acknowledged(t, pool)
+	engine := newFakeSearchDB(t, loaded(0))
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
+		if q.IDs != nil {
+			return []auditSearchDBDocument{}
+		}
 		return []auditSearchDBDocument{{ID: 701}}
-	}, nil)
-	r := openRecovery(t, pool, endpoint)
+	}
+	r := openRecovery(t, pool, engine)
 	del := newDeletionStore(pool)
 	del.recovery = r
 	entries, err := del.Claim(ctx, 10, 180)
@@ -210,15 +266,20 @@ func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 	}
 	// The outbox deletion runs first. Replacing the origin must roll it back.
 	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='replaced'")
+	saves := len(engine.saves)
 	err = del.Complete(ctx, entries)
 	if err == nil || !strings.Contains(err.Error(), "history disappeared") {
 		t.Fatalf("unexpected acknowledgement result %v", err)
 	}
-	if testdb.Count(t, pool, "SELECT count(*) FROM search_delete_outbox WHERE job_id=701") != 1 ||
-		testdb.Count(t, pool, "SELECT count(*) FROM searchdb_acked") != 0 {
+	if !queued(t, pool, "search_delete_outbox", 701) || testdb.Count(t, pool, "SELECT count(*) FROM searchdb_acked") != 0 {
 		t.Fatal("failed acknowledgement left a partial commit")
 	}
-	if !errors.Is(r.finish(ctx), err) {
+	// A later success saves nothing either: the run already lost an acknowledgement.
+	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin'")
+	if err2 := del.Complete(ctx, entries); err2 != nil {
+		t.Fatal(err2)
+	}
+	if !errors.Is(r.finish(ctx), err) || len(engine.saves) != saves {
 		t.Fatal("checkpoint lost the acknowledgement failure")
 	}
 }
@@ -226,12 +287,10 @@ func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 func TestRecoveryCIPreflight(t *testing.T) {
 	pool := testdb.Pool(t)
 	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin', high_water=1")
-	endpoint := recoveryServer(t, search.JobsPosition{Instance: "a"}, nil, nil)
-	if r, err := beginRecovery(t.Context(), pool, endpoint, "wrong-key", nil); err == nil {
-		r.close()
-		t.Fatal("accepted unauthenticated recovery")
-	} else if !strings.Contains(err.Error(), "401") {
-		t.Fatal(err)
+	engine := newFakeSearchDB(t, loaded(0))
+	if _, err := beginRecovery(t.Context(), pool, engine.url, "wrong-key", nil, -1, replayOptions()); err == nil ||
+		!strings.Contains(err.Error(), "401") {
+		t.Fatalf("accepted unauthenticated recovery: %v", err)
 	}
 	for _, tc := range []struct {
 		name  string
@@ -243,48 +302,106 @@ func TestRecoveryCIPreflight(t *testing.T) {
 		{"other source", search.JobsPosition{Instance: "a", Source: "other"}, false, "disagree"},
 		{"future position", search.JobsPosition{Instance: "a", Source: "origin", Seq: 2}, false, "disagree"},
 		{"unknown history", search.JobsPosition{Instance: "a", Seq: 1}, false, "disagree"},
-		{"incomplete history", search.JobsPosition{Instance: "a"}, false, "incomplete"},
-		{"pause before replay", search.JobsPosition{Instance: "a"}, true, "paused"},
-		{"pause before audit", search.JobsPosition{Instance: "a", Source: "origin", Seq: 1}, true, "paused"},
+		{"never loaded", search.JobsPosition{Instance: "a"}, false, "never loaded"},
+		{"incomplete history", loaded(0), false, "incomplete"},
+		{"pause before replay", loaded(0), true, "paused"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			endpoint := recoveryServer(t, tc.start, nil, nil)
-			r, err := beginRecovery(t.Context(), pool, endpoint, "test", func() bool { return tc.pause })
-			if err == nil {
-				r.close()
-				t.Fatal("accepted invalid or paused recovery")
-			}
-			if !strings.Contains(err.Error(), tc.want) || (tc.pause && !errors.Is(err, errDrainPaused)) {
-				t.Fatal(err)
+			engine := newFakeSearchDB(t, tc.start)
+			opt := replayOptions()
+			opt.Stop = func() bool { return tc.pause }
+			_, err := startRecovery(t, pool, engine, opt)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || len(engine.saves) != 0 {
+				t.Fatalf("saves %d: %v", len(engine.saves), err)
 			}
 		})
 	}
+	testdb.Exec(t, pool, "UPDATE searchdb_origin SET high_water=0")
+	engine = newFakeSearchDB(t, loaded(0))
+	openRecovery(t, pool, engine)
+	if _, err := startRecovery(t, pool, engine, replayOptions()); err == nil || !strings.Contains(err.Error(), "another SearchDB drain") {
+		t.Fatalf("second writer: %v", err)
+	}
 }
 
-func TestRecoveryCIAuditFailureKeepsCursor(t *testing.T) {
+func TestRecoveryCIAuditBudget(t *testing.T) {
 	pool := testdb.Pool(t)
-	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin'")
-	start := search.JobsPosition{Instance: "a", Source: "origin", Guarded: true, After: 17, Offset: 4}
-	endpoint := recoveryServer(t, start, nil, func(p positionUpdate) search.JobsPosition {
-		if p != (positionUpdate{From: start, Source: "origin", After: 17, Offset: 4}) {
-			t.Errorf("failed audit advanced or released the guard: %+v", p)
+	acknowledged(t, pool)
+	engine := newFakeSearchDB(t, loaded(0))
+	var offsets []int64
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
+		offsets = append(offsets, *q.Offset)
+		if *q.Offset == 256 {
+			return []auditSearchDBDocument{{ID: 9999}}
 		}
-		return start
-	})
-	r := openRecovery(t, pool, endpoint)
-	if err := r.finish(t.Context()); err == nil || !strings.Contains(err.Error(), "503") {
-		t.Fatalf("expected audit failure, got %v", err)
+		page := make([]auditSearchDBDocument, 256)
+		for i := range page {
+			page[i].ID = int64(i + 1)
+		}
+		return page
+	}
+	setFor(t, &auditBudget, 0)
+	r := openRecovery(t, pool, engine)
+	if err := r.finish(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 	r.close()
+	if !slices.Equal(offsets, []int64{0}) || engine.position.Offset != 256 || queued(t, pool, "search_delete_outbox", 9999) {
+		t.Fatalf("offsets %v position %+v", offsets, engine.position)
+	}
+	// With time to spare the walk goes on until it reaches the end.
+	auditBudget, offsets = time.Minute, nil
+	engine.position = loaded(0)
+	r = openRecovery(t, pool, engine)
+	if !slices.Equal(offsets, []int64{0, 256}) || r.offset != 0 || !queued(t, pool, "search_delete_outbox", 9999) {
+		t.Fatalf("offsets %v offset %d", offsets, r.offset)
+	}
+}
 
-	endpoint = recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
-		return []auditSearchDBDocument{}
-	}, func(positionUpdate) search.JobsPosition {
-		return search.JobsPosition{Instance: "replacement", Source: "origin"}
-	})
-	r = openRecovery(t, pool, endpoint)
-	if err := r.finish(t.Context()); err == nil || !strings.Contains(err.Error(), "wrong SearchDB recovery receipt") {
-		t.Fatalf("expected receipt rejection, got %v", err)
+func TestRecoveryCIAuditFailureKeepsReadsOpen(t *testing.T) {
+	pool := testdb.Pool(t)
+	job := liveJob(t, pool, "live")
+	acknowledged(t, pool)
+	enqueue(t, pool, job)
+	start := loaded(0)
+	start.After, start.Offset = 17, 4
+	engine := newFakeSearchDB(t, start)
+	engine.refuse = func(call string, _ []int64) int {
+		if call == "audit" {
+			return http.StatusServiceUnavailable
+		}
+		return 0
+	}
+	if code := runDrain(t, pool, engine); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if p := engine.position; p.Guarded || p.Seq != 1 || p.After != 17 || p.Offset != 4 || !slices.Equal(engine.indexed, []int64{job}) {
+		t.Fatalf("position %+v indexed %v", p, engine.indexed)
+	}
+}
+
+func TestRecoveryCIMirrorFailureKeepsReadsOpen(t *testing.T) {
+	pool := testdb.Pool(t)
+	done, waiting := liveJob(t, pool, "done"), liveJob(t, pool, "waiting")
+	acknowledged(t, pool, done)
+	enqueue(t, pool, waiting)
+	engine := newFakeSearchDB(t, loaded(0))
+	var mirror pilotEngine
+	t.Setenv("FACETD_ROLLBACK_URL", "")
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "1")
+	t.Setenv("MEILI_ROLLBACK_URL", mirror.serve(t, "backup", "refused"))
+	t.Setenv("MEILI_ROLLBACK_KEY", "backup")
+	if code := runDrain(t, pool, engine); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if engine.position.Guarded || !queued(t, pool, "search_outbox", waiting) {
+		t.Fatalf("position %+v", engine.position)
+	}
+	// The mirror had the replayed job already: it only gets the queued one.
+	mirror.mu.Lock()
+	defer mirror.mu.Unlock()
+	if len(mirror.bodies) != 1 || !strings.Contains(mirror.bodies[0], fmt.Sprintf(`"id":%d,`, waiting)) {
+		t.Fatalf("mirror got %d writes", len(mirror.bodies))
 	}
 }
 
@@ -298,13 +415,14 @@ func TestRecoveryCIAuditEmployerDeleted(t *testing.T) {
 		}
 	}
 	const orphan = 3000
-	endpoint := recoveryServer(t, search.JobsPosition{}, func(q auditRequest) []auditSearchDBDocument {
+	engine := newFakeSearchDB(t, search.JobsPosition{})
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
 		if q.IDs == nil {
 			return []auditSearchDBDocument{{ID: orphan, IsClosed: true}}
 		}
 		return []auditSearchDBDocument{{ID: closed, IsClosed: true}, {ID: visible}}
-	}, nil)
-	_, _, repair, err := auditSearchDB(ctx, pool, endpoint, "test", 0, 0, 10)
+	}
+	_, _, repair, err := auditSearchDB(ctx, pool, engine.url, "test", 0, 0, 10)
 	if err != nil || !slices.Equal(repair, []int64{visible, orphan}) {
 		t.Fatalf("expected only the visible removal and orphan, got %v: %v", repair, err)
 	}
@@ -316,7 +434,8 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 	b := seedJob(t, pool, "second", "Two", "acme", "fp-second", []string{}, nil)
 	stale := auditSearchDBDocument{ID: a, IsClosed: true}
 	orphan := auditSearchDBDocument{ID: 3000}
-	endpoint := recoveryServer(t, search.JobsPosition{}, func(q auditRequest) []auditSearchDBDocument {
+	engine := newFakeSearchDB(t, search.JobsPosition{})
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
 		if q.Limit != 2 {
 			t.Errorf("unexpected limit %d", q.Limit)
 		}
@@ -335,12 +454,12 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 			t.Errorf("unexpected offset %d", *q.Offset)
 			return nil
 		}
-	}, nil)
-	next, offset, repair, err := auditSearchDB(ctx, pool, endpoint, "test", 0, 7, 2)
+	}
+	next, offset, repair, err := auditSearchDB(ctx, pool, engine.url, "test", 0, 7, 2)
 	if err != nil || next != b || offset != 9 || !slices.Equal(repair, []int64{a, b, orphan.ID}) {
 		t.Fatalf("first page %d/%d repairs %v: %v", next, offset, repair, err)
 	}
-	next, offset, repair, err = auditSearchDB(ctx, pool, endpoint, "test", next, offset, 2)
+	next, offset, repair, err = auditSearchDB(ctx, pool, engine.url, "test", next, offset, 2)
 	if err != nil || next != 0 || offset != 0 || len(repair) != 0 {
 		t.Fatalf("wrap %d/%d repairs %v: %v", next, offset, repair, err)
 	}
@@ -359,60 +478,11 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 		{"invalid reverse ID", b, 2, []auditSearchDBDocument{{ID: 0}}, "invalid audit ID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			endpoint := recoveryServer(t, search.JobsPosition{}, func(auditRequest) []auditSearchDBDocument { return tc.docs }, nil)
-			next, offset, repair, err := auditSearchDB(t.Context(), pool, endpoint, "test", tc.after, 1, tc.limit)
+			engine.audit = func(auditRequest) []auditSearchDBDocument { return tc.docs }
+			next, offset, repair, err := auditSearchDB(t.Context(), pool, engine.url, "test", tc.after, 1, tc.limit)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || next != 0 || offset != 0 || len(repair) != 0 {
 				t.Fatalf("invalid page %d/%d repairs %v: %v", next, offset, repair, err)
 			}
 		})
-	}
-}
-
-func TestRecoveryCIGuardedSecondPage(t *testing.T) {
-	pool := testdb.Pool(t)
-	start := search.JobsPosition{Instance: "restored", Guarded: true, After: 9, Offset: 17}
-	endpoint := recoveryServer(t, start, func(q auditRequest) []auditSearchDBDocument {
-		switch *q.Offset {
-		case 0:
-			rows := make([]auditSearchDBDocument, 256)
-			for i := range rows {
-				rows[i].ID = int64(i + 1)
-			}
-			return rows
-		case 256:
-			return []auditSearchDBDocument{{ID: 9999}}
-		}
-		t.Errorf("unexpected offset %d", *q.Offset)
-		return nil
-	}, func(p positionUpdate) search.JobsPosition {
-		if p.Ready || p.Offset != 0 || p.After != 0 {
-			t.Errorf("unrepaired generation released: %+v", p)
-		}
-		return search.JobsPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
-	})
-	r := openRecovery(t, pool, endpoint)
-	if err := r.finish(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if testdb.Count(t, pool, "SELECT count(*) FROM search_delete_outbox WHERE job_id=9999") != 1 {
-		t.Fatal("orphan on the second page was skipped")
-	}
-}
-
-func TestRecoveryCIMirrorFailureKeepsGuard(t *testing.T) {
-	pool := testdb.Pool(t)
-	start := search.JobsPosition{Instance: "restored", Guarded: true}
-	endpoint := recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
-		return []auditSearchDBDocument{}
-	}, func(p positionUpdate) search.JobsPosition {
-		if p.Ready {
-			t.Error("a missing mirror receipt must keep the guard even when the queues are empty")
-		}
-		return search.JobsPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
-	})
-	r := openRecovery(t, pool, endpoint)
-	r.rollback = &rollbackWrites{failed: true}
-	if err := r.finish(t.Context()); err != nil {
-		t.Fatal(err)
 	}
 }
