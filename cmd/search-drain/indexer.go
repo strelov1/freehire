@@ -110,6 +110,24 @@ func hideErr(err error) error {
 // build returns the documents of the jobs search shows and the ids of those it withholds.
 func (b docBuilder) build(ctx context.Context, jobs []db.Job) ([]search.JobDocument, []int64, error) {
 	ix := b
+	// A job search withholds (no resolved category, no posting body, or a source that
+	// stopped showing it; search.Withheld) never enters the index; cmd/reindex's
+	// splitJobs applies the same predicate. IndexBatch hides one already indexed. It
+	// goes first, so that a damaged row its document would need cannot keep it shown.
+	now := time.Now()
+	var withheld []int64
+	shown := make([]db.Job, 0, len(jobs))
+	for _, job := range jobs {
+		if search.Withheld(job, now, unseenWindows) {
+			withheld = append(withheld, job.ID)
+		} else {
+			shown = append(shown, job)
+		}
+	}
+	if jobs = shown; len(jobs) == 0 {
+		return nil, withheld, nil
+	}
+
 	// Resolve role-cluster counts (and geography for clusters with more than one open row)
 	// in two queries scoped to the whole wave, not one round trip per job.
 	slugs := make([]string, 0, len(jobs))
@@ -179,22 +197,13 @@ func (b docBuilder) build(ctx context.Context, jobs []db.Job) ([]search.JobDocum
 
 	// Which jobs a paid campaign serves right now. Same skip as above: a document built
 	// without it would drop a live ad until something queued the job again.
-	now := time.Now()
 	serving, err := search.ServingCampaigns(ctx, ix.q, geoIDs, now)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: sponsored campaigns for wave: %w", searchdrain.ErrSkipWave, err)
 	}
 
 	docs := make([]search.JobDocument, 0, len(jobs))
-	var withheld []int64
 	for _, job := range jobs {
-		// A job search withholds (no resolved category, no posting body, or a source that
-		// stopped showing it; search.Withheld) never enters the index; cmd/reindex's
-		// splitJobs applies the same predicate. IndexBatch hides one already indexed.
-		if search.Withheld(job, now, unseenWindows) {
-			withheld = append(withheld, job.ID)
-			continue
-		}
 		doc, err := search.FromJob(job, sourceTypeOf(job.Source))
 		if err != nil {
 			return nil, nil, fmt.Errorf("build document (job %d): %w", job.ID, err)

@@ -120,12 +120,14 @@ Start the service with `--guard-drain`. Its position says that everything
 acknowledged through it is in the index. A guarded drain reads the newer IDs
 from `searchdb_acked`, writes their current rows to SearchDB and saves the
 position after each batch, so a stopped run resumes there. Reads open when the
-position reaches the log's end, at once if nothing is newer. Queued changes and
-dead letters do not keep them closed.
+position reaches the log's end, at once if nothing is newer. Queued changes,
+dead letters and an unavailable rollback mirror do not keep them closed.
 
 An unavailable engine, a call past its timeout or a failed removal stops the
 run with reads closed. A document rejected on its own moves to `search_outbox`
-and does not block reads. Check that queue for dead letters.
+and does not block reads. Check that queue for dead letters. If the engine
+restarts during a run, that run stops claiming and exits 1, and reads stay
+closed until the next one catches the engine up.
 
 Each run then compares both catalogues for up to 10 seconds, continuing from
 the saved cursors. A failed comparison exits 1 and leaves reads open.
@@ -133,6 +135,14 @@ the saved cursors. A failed comparison exits 1 and leaves reads open.
 Require the drain to succeed and `/health` to return 200 before routing reads.
 Preserve both recovery tables in PostgreSQL backups. A different source
 identity, lost history or an untrusted snapshot requires a fresh rebuild.
+After restoring PostgreSQL from a backup, give the log a new identity before
+the drain runs, then rebuild. The engine still holds changes made after the
+backup, and new acknowledgements would take their numbers unnoticed.
+
+```sql
+UPDATE searchdb_origin SET source=replace(gen_random_uuid()::text,'-','');
+```
+
 Companies and suggestions have independent rebuilds. Before serving a restored
 snapshot, reconcile indexed view counts with PostgreSQL. The audit omits them
 and replaying new view deltas alone misses earlier changes. Rebuild jobs from

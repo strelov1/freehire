@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -99,6 +100,25 @@ func TestJobWriters(t *testing.T) {
 	}
 	if writes.Load() != 6 || polls.Load() != 6 || facets.Load() != 1 {
 		t.Fatalf("writes=%d, polls=%d, facetd=%d", writes.Load(), polls.Load(), facets.Load())
+	}
+}
+
+// Every worker builds its URLs from the origin, which an operator may end in a slash.
+func TestClientTakesAnOriginWithATrailingSlash(t *testing.T) {
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "//") {
+			t.Errorf("asked for %s", r.URL.Path)
+		}
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusAccepted)
+		}
+		_, _ = fmt.Fprint(w, `{"taskUid":5,"uid":5,"indexUid":"jobs","status":"succeeded"}`)
+	}))
+	defer engine.Close()
+	for _, client := range []*Client{NewClient(engine.URL+"/", "test"), newConfirmedWriter(engine.URL+"/", "test")} {
+		if err := client.CloseJobs(t.Context(), []int64{15}); err != nil {
+			t.Error(err)
+		}
 	}
 }
 

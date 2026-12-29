@@ -283,7 +283,8 @@ func (rn *run) processOne(ctx context.Context, entry Claimed) {
 		return
 	}
 	if err := rn.store.Complete(ctx, []Claimed{entry}); err != nil {
-		rn.fail(ctx, entry, fmt.Errorf("complete: %w", err))
+		// As for a whole wave (see submit): the job is indexed and not at fault.
+		log.Printf("search-drain: complete outbox=%d (leaving claimed for lease-expiry retry): %v", entry.OutboxID, err)
 		return
 	}
 	rn.stats.Indexed++

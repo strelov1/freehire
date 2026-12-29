@@ -111,6 +111,11 @@ func TestIntegration_UnreadableRowOfOneJobsDocument(t *testing.T) {
 	}{
 		{"damaged form", forms("XX001"), 1},
 		{"damaged duplicate", func(_ *testing.T, pool *pgxpool.Pool, id int64) db.DBTX { return damagedDuplicate{pool, id} }, 1},
+		{"damaged duplicate of a withheld job", func(t *testing.T, pool *pgxpool.Pool, id int64) db.DBTX {
+			t.Helper()
+			testdb.Exec(t, pool, "UPDATE jobs SET description='' WHERE id=$1", id)
+			return damagedDuplicate{pool, id}
+		}, 0},
 		{"statement timeout", forms("57014"), 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -140,7 +145,7 @@ func TestIntegration_UnreadableRowOfOneJobsDocument(t *testing.T) {
 			// Claimed with every attempt left, so the end of the lease brings them back.
 			waiting := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE claimed_at IS NOT NULL AND attempts=0 AND failed_at IS NULL")
 			needsIt := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE job_id=$1", ids[1])
-			if waiting != tc.waiting || needsIt != 1 {
+			if waiting != tc.waiting || needsIt != min(waiting, 1) {
 				t.Errorf("%d jobs wait for their lease, want %d; the one that needs the row is queued %d times", waiting, tc.waiting, needsIt)
 			}
 		})

@@ -48,4 +48,13 @@ func TestSearchDBRequestKeepsTheKeyHome(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "307") || strings.Contains(err.Error(), "very-secret") {
 		t.Fatalf("unexpected error %v", err)
 	}
+
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	c := NewClient(server.URL, "very-secret")
+	if err := c.DeleteJobs(t.Context(), []int64{1}); err == nil {
+		t.Error("took a redirect for a removal")
+	}
+	if err := c.swapIndexes(t.Context(), "jobs", "jobs_rebuild"); err == nil {
+		t.Error("took a redirect for a swap")
+	}
 }

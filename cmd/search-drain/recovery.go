@@ -23,6 +23,7 @@ type drainRecovery struct {
 	next, offset          int64               // audit cursors
 	savedAt               time.Time
 	ackErr, auditErr      error
+	restarted             bool // the engine is not the one this run brought up to date
 }
 
 var (
@@ -106,7 +107,10 @@ func (r *drainRecovery) prepare(ctx context.Context, pool *pgxpool.Pool, client 
 		return err
 	}
 	repairs := r.audit(ctx, pool, opt.Stop)
-	r.savedAt = time.Now()
+	// Now, because a run without its mirror ends before it claims anything.
+	if err := r.save(ctx, high, true); err != nil {
+		return err
+	}
 	log.Printf("SearchDB recovery: position=%d source_position=%d replay_ids=%d rejected_ids=%d audit_after=%d repair_ids=%d",
 		from, high, replayed, rejected, r.next, repairs)
 	return nil
@@ -132,7 +136,7 @@ func (r *drainRecovery) catchUp(ctx context.Context, replay replayer, from, high
 		if next <= cursor {
 			return replayed, rejected, errors.New("incomplete SearchDB recovery history")
 		}
-		n, err := r.replayPage(ctx, replay, ids)
+		n, err := r.replayPage(ctx, replay, ids, opt.Stop)
 		if err != nil {
 			return replayed, rejected, fmt.Errorf("replay after position %d: %w", cursor, err)
 		}
@@ -162,47 +166,48 @@ func (r *drainRecovery) ackedPage(ctx context.Context, cursor, high int64, limit
 	return ids, next, err
 }
 
-// replayPage applies one page. A page the engine or Postgres refused is retried
-// one job at a time, and a document that fails on its own moves to the ordinary
-// queue, with its attempt budget, so it cannot keep reads closed. A removal
-// that fails ends the run: a removed posting must not be shown.
-func (r *drainRecovery) replayPage(ctx context.Context, replay replayer, ids []int64) (rejected int, err error) {
+// replayPage applies one page. A page refused over its documents is halved, as
+// the drain halves a wave, until the one at fault is alone. That one moves to the
+// ordinary queue, with its attempt budget, so it cannot keep reads closed. A
+// removal that fails ends the run: a removed posting must not be shown.
+func (r *drainRecovery) replayPage(ctx context.Context, replay replayer, ids []int64, stop func() bool) (rejected int, err error) {
 	err = replay.apply(ctx, ids)
 	if err == nil || abortsReplay(err) {
 		return 0, err
 	}
-	log.Printf("SearchDB recovery: page of %d failed, retrying one job at a time: %v", len(ids), err)
-	for _, id := range ids {
-		one := []int64{id}
-		err := replay.apply(ctx, one)
-		switch {
-		case err == nil:
-			continue
-		case abortsReplay(err):
-			return rejected, err
-		case pgerr.IsDataCorrupted(err):
-			// Whether to hide it reads none of the damaged columns.
-			if hideErr := replay.hide(ctx, one); hideErr != nil {
-				return rejected, fmt.Errorf("job %d: %w", id, hideErr)
+	if len(ids) > 1 {
+		log.Printf("SearchDB recovery: %d jobs failed together, retrying as two halves: %v", len(ids), err)
+		mid := len(ids) / 2
+		for _, half := range [][]int64{ids[:mid], ids[mid:]} {
+			if stop != nil && stop() {
+				return rejected, errDrainPaused
 			}
-		case !errors.Is(err, errDocumentRejected):
-			return rejected, fmt.Errorf("job %d: %w", id, err)
+			n, err := r.replayPage(ctx, replay, half, stop)
+			rejected += n
+			if err != nil {
+				return rejected, err
+			}
 		}
-		log.Printf("SearchDB recovery: job %d left to the outbox: %v", id, err)
-		if err := r.enqueue(ctx, one, true); err != nil {
-			return rejected, err
-		}
-		rejected++
+		return rejected, nil
 	}
-	return rejected, nil
+	if pgerr.IsDataCorrupted(err) {
+		// Whether to hide it reads none of the damaged columns.
+		if hideErr := replay.hide(ctx, ids); hideErr != nil {
+			return 0, fmt.Errorf("job %d: %w", ids[0], hideErr)
+		}
+	} else if !errors.Is(err, errDocumentRejected) {
+		return 0, fmt.Errorf("job %d: %w", ids[0], err)
+	}
+	log.Printf("SearchDB recovery: job %d left to the outbox: %v", ids[0], err)
+	return 1, r.enqueue(ctx, ids, true)
 }
 
 var errDocumentRejected = errors.New("document rejected")
 
 // abortsReplay reports a failure that says nothing about the documents.
 func abortsReplay(err error) bool {
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
-		errors.Is(err, searchdrain.ErrSkipWave) || search.IsUnavailable(err)
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || search.IsUnavailable(err) ||
+		errors.Is(err, searchdrain.ErrSkipWave) && !errors.Is(err, searchdrain.ErrSplitWave)
 }
 
 // replayer writes acknowledged jobs to one index. A revision describes a set of
@@ -396,37 +401,51 @@ func (r *drainRecovery) complete(ctx context.Context, q *db.Queries, entries []s
 		return err
 	})
 	if err != nil {
-		r.ackErr = err
-		return err
+		r.ackErr = fmt.Errorf("outbox acknowledgement: %w", err)
 	}
 	r.checkpointIfDue(ctx)
-	return nil
+	return err
 }
 
-// checkpointIfDue saves the position in the middle of a run, unless an
-// acknowledgement failed. A failed save is only logged: the last one decides.
+// checkpointIfDue saves the position in the middle of a run. A failed save is
+// only logged: the last one decides.
+//
+// An engine that restarted keeps reads closed until a run catches it up. This run
+// started from the position of the one before it, so it ends and leaves that to
+// the next.
 func (r *drainRecovery) checkpointIfDue(ctx context.Context) {
-	if r.ackErr != nil || time.Since(r.savedAt) < positionSaveInterval {
+	if time.Since(r.savedAt) < positionSaveInterval {
 		return
 	}
-	if err := r.checkpoint(ctx); err != nil {
-		log.Printf("search-drain: save position: %v", err)
+	r.savedAt = time.Now()
+	err := r.checkpoint(ctx)
+	if err == nil {
+		return
 	}
+	log.Printf("search-drain: save position: %v", err)
+	now, err := search.ReadJobsPosition(ctx, r.endpoint, r.key)
+	if err != nil {
+		return
+	}
+	if now.Instance != r.start.Instance {
+		log.Print("search-drain: the engine restarted, stopping so that the next run catches it up")
+		r.restarted = true
+		return
+	}
+	// The save may have arrived and only its reply got lost. No other run writes
+	// the position, so this is the one to go on from.
+	r.start = now
 }
 
+// finish saves the position and returns everything that went wrong.
 func (r *drainRecovery) finish(ctx context.Context) error {
-	if r.ackErr != nil {
-		return fmt.Errorf("outbox acknowledgement: %w", r.ackErr)
-	}
-	if err := r.checkpoint(ctx); err != nil {
-		return err
-	}
-	return r.auditErr
+	return errors.Join(r.ackErr, r.checkpoint(ctx), r.auditErr)
 }
 
 // checkpoint saves everything acknowledged as applied. Waves still queued are
-// ordinary lag, as on any running index, and do not keep reads closed. The
-// caller must not call it after a failed acknowledgement.
+// ordinary lag, as on any running index, and do not keep reads closed. Neither
+// does a failed acknowledgement: it was rolled back whole, so the log has none
+// of its jobs and the queue still has them all.
 func (r *drainRecovery) checkpoint(ctx context.Context) error {
 	var seq int64
 	if err := r.conn.QueryRow(ctx, "SELECT high_water FROM searchdb_origin WHERE singleton AND source=$1", r.source).Scan(&seq); err != nil {
