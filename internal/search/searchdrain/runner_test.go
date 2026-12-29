@@ -406,6 +406,26 @@ func TestRunnerCorruptedRowDeadLettersInFallback(t *testing.T) {
 	}
 }
 
+// The damage can also be in a row the documents are built from. One such job must not keep the
+// others of its wave out of the index for good.
+func TestRunnerDamagedDocumentRowDeadLettersAlone(t *testing.T) {
+	store := newFakeStore()
+	ix := newFakeIndexer()
+	ix.indexErr[2] = fmt.Errorf("question counts for wave: %w", &pgconn.PgError{Code: "XX001"})
+	seed(store, 1, 2, 3, 4)
+
+	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if stats.Indexed != 3 || stats.DeadLettered != 1 {
+		t.Fatalf("stats = %+v, want indexed=3 dead=1", stats)
+	}
+	if len(store.failCalls) != 1 || store.failCalls[0].maxAttempts != 1 {
+		t.Errorf("failCalls = %+v, want one immediate dead-letter", store.failCalls)
+	}
+}
+
 func TestRunnerMissingJobDeadLettersInFallback(t *testing.T) {
 	store := newFakeStore()
 	ix := newFakeIndexer()

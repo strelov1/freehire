@@ -254,11 +254,6 @@ func (rn *run) processOne(ctx context.Context, entry Claimed) {
 
 	jobs, err := rn.store.Jobs(callCtx, []int64{entry.JobID})
 	if err != nil {
-		// A corrupted row (XX001) can never load: dead-letter it now instead of burning attempts.
-		if pgerr.IsDataCorrupted(err) {
-			rn.failN(entry, fmt.Errorf("load job: %w", err), 1)
-			return
-		}
 		rn.fail(callCtx, entry, fmt.Errorf("load job: %w", err))
 		return
 	}
@@ -303,7 +298,12 @@ func (rn *run) fail(callCtx context.Context, entry Claimed, cause error) {
 			"retry: %v", entry.OutboxID, cause)
 		return
 	}
-	rn.failN(entry, cause, rn.opt.MaxAttempts)
+	maxAttempts := rn.opt.MaxAttempts
+	if pgerr.IsDataCorrupted(cause) {
+		// A corrupted row (XX001) can never load: dead-letter it now instead of burning attempts.
+		maxAttempts = 1
+	}
+	rn.failN(entry, cause, maxAttempts)
 }
 
 // failN records a failure with an explicit attempt ceiling; the corrupted/missing-row paths
