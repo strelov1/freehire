@@ -406,26 +406,6 @@ func TestRunnerCorruptedRowDeadLettersInFallback(t *testing.T) {
 	}
 }
 
-// The damage can also be in a row the documents are built from. One such job must not keep the
-// others of its wave out of the index for good.
-func TestRunnerDamagedDocumentRowDeadLettersAlone(t *testing.T) {
-	store := newFakeStore()
-	ix := newFakeIndexer()
-	ix.indexErr[2] = fmt.Errorf("question counts for wave: %w", &pgconn.PgError{Code: "XX001"})
-	seed(store, 1, 2, 3, 4)
-
-	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if stats.Indexed != 3 || stats.DeadLettered != 1 {
-		t.Fatalf("stats = %+v, want indexed=3 dead=1", stats)
-	}
-	if len(store.failCalls) != 1 || store.failCalls[0].maxAttempts != 1 {
-		t.Errorf("failCalls = %+v, want one immediate dead-letter", store.failCalls)
-	}
-}
-
 func TestRunnerMissingJobDeadLettersInFallback(t *testing.T) {
 	store := newFakeStore()
 	ix := newFakeIndexer()
@@ -546,6 +526,27 @@ func TestRunnerSkipsWaveWhenTheIndexerCouldNotBuildIt(t *testing.T) {
 	if len(store.failCalls) != 0 {
 		t.Errorf("failCalls = %+v, want none — the wave was never built, so no entry is at fault",
 			store.failCalls)
+	}
+}
+
+// A wave left whole over a damaged row would come back and fail for good, and its other jobs would
+// never reach the index. The job that needs the row is not at fault either: it may be the row of a
+// duplicate, and nothing re-adds a dead letter once that row is repaired.
+func TestRunnerLeavesOnlyTheJobThatNeedsADamagedRow(t *testing.T) {
+	store := newFakeStore()
+	ix := newFakeIndexer()
+	ix.indexErr[2] = fmt.Errorf("%w: duplicate-closure geography for wave: %w", ErrSplitWave, &pgconn.PgError{Code: "XX001"})
+	seed(store, 1, 2, 3, 4)
+
+	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !slices.Equal(store.completed, []int64{1, 3, 4}) || stats.Indexed != 3 {
+		t.Errorf("completed %v, stats %+v, want all jobs but 2", store.completed, stats)
+	}
+	if len(store.failCalls) != 0 || stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("failCalls = %+v, stats %+v, want job 2 left claimed for its lease to expire", store.failCalls, stats)
 	}
 }
 

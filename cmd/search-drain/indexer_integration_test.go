@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -78,15 +80,38 @@ func damageForms(t *testing.T, pool *pgxpool.Pool, sqlstate string, id int64) {
 	testdb.Exec(t, pool, "CREATE VIEW apply_forms AS SELECT * FROM apply_forms_stored WHERE form_readable(job_id)")
 }
 
-// A damaged form never becomes readable. Skipping its wave would keep every other job of the wave
-// out of search for as long as the damaged one is queued with them.
-func TestIntegration_UnreadableFormOfOneJob(t *testing.T) {
+// damagedDuplicate fails the geography of one job as an unreadable row of its duplicate does. The
+// row of the job itself stays readable.
+type damagedDuplicate struct {
+	db.DBTX
+	owner int64
+}
+
+func (d damagedDuplicate) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	if strings.Contains(sql, "name: DuplicateClosureGeoFor ") && slices.Contains(args[1].([]int64), d.owner) {
+		return nil, &pgconn.PgError{Code: "XX001", Message: "invalid page in block 7"}
+	}
+	return d.DBTX.Query(ctx, sql, args...)
+}
+
+// A damaged row never becomes readable. Skipping its wave would keep every other job of the wave out
+// of search for as long as the one that needs the row is queued with them.
+func TestIntegration_UnreadableRowOfOneJobsDocument(t *testing.T) {
+	forms := func(sqlstate string) func(*testing.T, *pgxpool.Pool, int64) db.DBTX {
+		return func(t *testing.T, pool *pgxpool.Pool, id int64) db.DBTX {
+			t.Helper()
+			damageForms(t, pool, sqlstate, id)
+			return pool
+		}
+	}
 	for _, tc := range []struct {
-		name, sqlstate      string
-		indexed, dead, left int
+		name    string
+		damage  func(t *testing.T, pool *pgxpool.Pool, id int64) db.DBTX
+		waiting int
 	}{
-		{"damaged", "XX001", 2, 1, 1},
-		{"statement timeout", "57014", 0, 0, 3},
+		{"damaged form", forms("XX001"), 1},
+		{"damaged duplicate", func(_ *testing.T, pool *pgxpool.Pool, id int64) db.DBTX { return damagedDuplicate{pool, id} }, 1},
+		{"statement timeout", forms("57014"), 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pool := testdb.Pool(t)
@@ -95,7 +120,7 @@ func TestIntegration_UnreadableFormOfOneJob(t *testing.T) {
 				ids[i] = seedJob(t, pool, fmt.Sprint("job-", i), "Engineer", "acme", fmt.Sprint("fp-", i), []string{}, nil)
 				enqueue(t, pool, ids[i])
 			}
-			damageForms(t, pool, tc.sqlstate, ids[1])
+			conn := tc.damage(t, pool, ids[1])
 			engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPost {
 					w.WriteHeader(http.StatusAccepted)
@@ -106,17 +131,17 @@ func TestIntegration_UnreadableFormOfOneJob(t *testing.T) {
 
 			runner := searchdrain.Runner{
 				Store:   newDBStore(pool),
-				Indexer: searchIndexer{client: search.NewClient(engine.URL, "test-key"), q: db.New(pool)},
+				Indexer: searchIndexer{client: search.NewClient(engine.URL, "test-key"), q: db.New(conn)},
 			}
 			stats, err := runner.Run(t.Context(), searchdrain.RunOptions{BatchSize: 10, LeaseSeconds: 60, MaxAttempts: 3, CallTimeout: 10 * time.Second})
-			if err != nil || stats.Indexed != tc.indexed || stats.DeadLettered != tc.dead || stats.Failed != 0 {
-				t.Fatalf("stats %+v: %v", stats, err)
+			if want := (searchdrain.Stats{Claimed: 3, Indexed: 3 - tc.waiting}); err != nil || stats != want {
+				t.Fatalf("stats %+v, want %+v: %v", stats, want, err)
 			}
-			if left := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox"); left != tc.left {
-				t.Errorf("%d entries left, want %d", left, tc.left)
-			}
-			if dead := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE job_id=$1 AND failed_at IS NOT NULL", ids[1]); dead != tc.dead {
-				t.Errorf("the damaged job is dead-lettered %d times, want %d", dead, tc.dead)
+			// Claimed with every attempt left, so the end of the lease brings them back.
+			waiting := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE claimed_at IS NOT NULL AND attempts=0 AND failed_at IS NULL")
+			needsIt := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE job_id=$1", ids[1])
+			if waiting != tc.waiting || needsIt != 1 {
+				t.Errorf("%d jobs wait for their lease, want %d; the one that needs the row is queued %d times", waiting, tc.waiting, needsIt)
 			}
 		})
 	}

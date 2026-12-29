@@ -66,6 +66,11 @@ type Wait func(ctx context.Context) error
 // already indexed.
 var ErrSkipWave = errors.New("searchdrain: wave left claimed for lease-expiry retry")
 
+// ErrSplitWave is the ErrSkipWave of a damaged row (XX001) that some job of the wave needs. The row
+// never becomes readable by itself, so a wave skipped whole would come back and fail for good. It is
+// split instead until that job is alone, and only that one is left claimed.
+var ErrSplitWave = fmt.Errorf("%w: a damaged row", ErrSkipWave)
+
 // RunOptions are the per-run knobs.
 type RunOptions struct {
 	// BatchSize is the claim wave size and the index-push batch size.
@@ -165,7 +170,7 @@ func (rn *run) submit(ctx context.Context, entries []Claimed) settle {
 			if rn.skipOnContextEnd(ended, entries, err) {
 				return nil
 			}
-			if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
+			if errors.Is(err, ErrSkipWave) && !errors.Is(err, ErrSplitWave) || search.IsUnavailable(err) {
 				log.Printf("search-drain: batch of %d not indexed, leaving claimed for "+
 					"lease-expiry retry: %v", len(entries), err)
 				return nil
@@ -254,6 +259,11 @@ func (rn *run) processOne(ctx context.Context, entry Claimed) {
 
 	jobs, err := rn.store.Jobs(callCtx, []int64{entry.JobID})
 	if err != nil {
+		// A corrupted row (XX001) can never load: dead-letter it now instead of burning attempts.
+		if pgerr.IsDataCorrupted(err) {
+			rn.failN(entry, fmt.Errorf("load job: %w", err), 1)
+			return
+		}
 		rn.fail(callCtx, entry, fmt.Errorf("load job: %w", err))
 		return
 	}
@@ -298,12 +308,7 @@ func (rn *run) fail(callCtx context.Context, entry Claimed, cause error) {
 			"retry: %v", entry.OutboxID, cause)
 		return
 	}
-	maxAttempts := rn.opt.MaxAttempts
-	if pgerr.IsDataCorrupted(cause) {
-		// A corrupted row (XX001) can never load: dead-letter it now instead of burning attempts.
-		maxAttempts = 1
-	}
-	rn.failN(entry, cause, maxAttempts)
+	rn.failN(entry, cause, rn.opt.MaxAttempts)
 }
 
 // failN records a failure with an explicit attempt ceiling; the corrupted/missing-row paths

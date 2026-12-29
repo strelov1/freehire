@@ -93,14 +93,14 @@ func submitJobs(ctx context.Context, client *search.Client, docs []search.JobDoc
 	}, nil
 }
 
-// readErr is a failed read of the jobs' own rows. It leaves the wave to its lease like any other
-// failed dependency, unless a row is damaged: that never heals, and the wave has to be split
-// around its job or none of the others would reach the index.
+// readErr leaves a wave to its lease after a failed read of rows its documents need. A damaged row
+// keeps back only the jobs that need it.
 func readErr(what string, err error) error {
+	skip := searchdrain.ErrSkipWave
 	if pgerr.IsDataCorrupted(err) {
-		return fmt.Errorf("%s for wave: %w", what, err)
+		skip = searchdrain.ErrSplitWave
 	}
-	return fmt.Errorf("%w: %s for wave: %w", searchdrain.ErrSkipWave, what, err)
+	return fmt.Errorf("%w: %s for wave: %w", skip, what, err)
 }
 
 func hideErr(err error) error {
