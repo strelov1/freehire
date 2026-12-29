@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -117,6 +118,8 @@ func newConfirmedWriter(url, key string) *Client {
 }
 
 func newClient(url, key string, confirm bool, opts ...Option) *Client {
+	// The SDK would ask for //indexes, which no engine serves.
+	url = strings.TrimRight(url, "/")
 	httpClient := newEngineHTTPClient()
 	if confirm {
 		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

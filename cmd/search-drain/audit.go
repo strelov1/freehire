@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgerr"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -84,27 +86,49 @@ func auditSearchDB(ctx context.Context, pool *pgxpool.Pool, endpoint, key string
 		docs[doc.ID] = doc
 	}
 	// jobs_read hides employer_deleted postings. Like PrepareSearchDeletions,
-	// distinguish retained closed rows from missing ones. Include the source,
-	// last-seen time and description for search.Withheld.
+	// distinguish retained closed rows from missing ones. The source, last-seen
+	// time and description are for search.Withheld, which asks if there is any
+	// text. The size of a long description is known without reading it: a page
+	// of them costs seconds, and a damaged one would fail the audit.
+	type auditedJob struct {
+		db.Job
+		Unread bool // the description, which has 'long' in its place
+	}
 	rows, err = pool.Query(ctx, `
-		SELECT id, is_private, closed_at, duplicate_of, updated_at, source, last_seen_at, description
+		SELECT id, is_private, closed_at, duplicate_of, updated_at, source, last_seen_at,
+			CASE WHEN octet_length(description) < 2000 THEN description ELSE 'long' END AS description,
+			octet_length(description) >= 2000 AS unread
 		FROM jobs_read_all WHERE id = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return 0, 0, nil, fmt.Errorf("query SearchDB audit jobs: %w", err)
 	}
-	jobs, err := pgx.CollectRows(rows, pgx.RowToStructByNameLax[db.Job])
+	jobs, err := pgx.CollectRows(rows, pgx.RowToStructByNameLax[auditedJob])
 	if err != nil {
 		return 0, 0, nil, fmt.Errorf("read SearchDB audit jobs: %w", err)
 	}
-	jobsByID := make(map[int64]db.Job, len(jobs))
+	jobsByID := make(map[int64]auditedJob, len(jobs))
 	for _, job := range jobs {
 		jobsByID[job.ID] = job
 	}
 	now := time.Now()
 	for _, id := range ids {
-		if searchDBAuditNeedsRepair(jobsByID[id], docs[id], now) {
-			repair = append(repair, id)
+		job, doc := jobsByID[id], docs[id]
+		if !searchDBAuditNeedsRepair(job.Job, doc, now) {
+			continue
 		}
+		// Search is right not to show a posting whose long description is all
+		// markup, and queueing it would change nothing on any pass.
+		if hidden := doc.ID == 0 || doc.IsClosed || doc.IsDuplicate; job.Unread && hidden {
+			err := pool.QueryRow(ctx, "SELECT description FROM jobs_read_all WHERE id=$1", id).Scan(&job.Description)
+			switch {
+			case err == nil && !searchDBAuditNeedsRepair(job.Job, doc, now):
+				continue
+			case err != nil && !pgerr.IsDataCorrupted(err) && !errors.Is(err, pgx.ErrNoRows):
+				return 0, 0, nil, fmt.Errorf("read SearchDB audit description: %w", err)
+			}
+			// The queue reports a damaged description as a dead letter.
+		}
+		repair = append(repair, id)
 	}
 	return next, nextOffset, repair, nil
 }

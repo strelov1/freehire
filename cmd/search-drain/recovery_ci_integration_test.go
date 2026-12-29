@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgerr"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
@@ -213,6 +214,14 @@ func TestRecoveryCIPositionSavedDuringRun(t *testing.T) {
 	if err := r.finish(ctx); err != nil || engine.position.Seq != 2 {
 		t.Fatalf("position %+v: %v", engine.position, err)
 	}
+	// A save whose reply is lost has moved the position all the same.
+	engine.lose = "save"
+	complete()
+	engine.lose = ""
+	complete()
+	if engine.position.Seq != 4 {
+		t.Fatalf("position %+v", engine.position)
+	}
 	// A replaced engine is never marked current.
 	engine.position.Instance = "replacement"
 	if err := r.finish(ctx); err == nil || !strings.Contains(err.Error(), "409") {
@@ -258,6 +267,7 @@ func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 		return []auditSearchDBDocument{{ID: 701}}
 	}
 	r := openRecovery(t, pool, engine)
+	engine.audit = nil
 	del := newDeletionStore(pool)
 	del.recovery = r
 	entries, err := del.Claim(ctx, 10, 180)
@@ -266,7 +276,6 @@ func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 	}
 	// The outbox deletion runs first. Replacing the origin must roll it back.
 	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='replaced'")
-	saves := len(engine.saves)
 	err = del.Complete(ctx, entries)
 	if err == nil || !strings.Contains(err.Error(), "history disappeared") {
 		t.Fatalf("unexpected acknowledgement result %v", err)
@@ -274,13 +283,18 @@ func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 	if !queued(t, pool, "search_delete_outbox", 701) || testdb.Count(t, pool, "SELECT count(*) FROM searchdb_acked") != 0 {
 		t.Fatal("failed acknowledgement left a partial commit")
 	}
-	// A later success saves nothing either: the run already lost an acknowledgement.
+	// Later successes still move the position, and the run still fails.
 	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin'")
-	if err2 := del.Complete(ctx, entries); err2 != nil {
-		t.Fatal(err2)
+	if err2 := del.Complete(ctx, entries); err2 != nil || engine.position.Seq != 1 {
+		t.Fatalf("position %+v: %v", engine.position, err2)
 	}
-	if !errors.Is(r.finish(ctx), err) || len(engine.saves) != saves {
-		t.Fatal("checkpoint lost the acknowledgement failure")
+	if !errors.Is(r.finish(ctx), err) {
+		t.Fatal("the run lost the acknowledgement failure")
+	}
+	// Nor does it stop the run from noticing that the engine restarted.
+	engine.position.Instance = "restarted"
+	if err2 := del.Complete(ctx, entries); err2 != nil || !r.restarted {
+		t.Fatalf("restart noticed %t: %v", r.restarted, err2)
 	}
 }
 
@@ -405,6 +419,70 @@ func TestRecoveryCIMirrorFailureKeepsReadsOpen(t *testing.T) {
 	}
 }
 
+func TestRecoveryCIUnreachableMirrorKeepsReadsOpen(t *testing.T) {
+	pool := testdb.Pool(t)
+	done, waiting := liveJob(t, pool, "done"), liveJob(t, pool, "waiting")
+	acknowledged(t, pool, done)
+	enqueue(t, pool, waiting)
+	engine := newFakeSearchDB(t, loaded(0))
+	setFor(t, &auditBudget, 0)
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
+		if q.IDs != nil {
+			return inSync(t, pool)(q)
+		}
+		page := make([]auditSearchDBDocument, auditPageSize)
+		for i := range page {
+			page[i].ID = int64(9000 + i)
+		}
+		return page
+	}
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "1")
+	t.Setenv("MEILI_ROLLBACK_URL", "http://127.0.0.1:1")
+	t.Setenv("MEILI_ROLLBACK_KEY", "backup")
+	if code := runDrain(t, pool, engine); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	claimed := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE claimed_at IS NOT NULL")
+	if engine.position.Guarded || !slices.Equal(engine.indexed, []int64{done}) || claimed != 0 {
+		t.Fatalf("position %+v indexed %v claimed %d", engine.position, engine.indexed, claimed)
+	}
+	// The next run goes on with the audit where this one stopped.
+	if engine.position.Offset != auditPageSize {
+		t.Fatalf("audit offset %d", engine.position.Offset)
+	}
+}
+
+// An engine that restarts during a long run keeps reads closed until a run catches it up.
+func TestRecoveryCIEngineRestartEndsTheRun(t *testing.T) {
+	pool := testdb.Pool(t)
+	setFor(t, &positionSaveInterval, 0)
+	t.Setenv("SEARCH_DRAIN_BATCH_SIZE", "1")
+	acknowledged(t, pool)
+	for i := range 6 {
+		enqueue(t, pool, liveJob(t, pool, fmt.Sprint("job-", i)))
+	}
+	engine := newFakeSearchDB(t, loaded(0))
+	engine.audit = inSync(t, pool)
+	engine.onCall = func(call string) {
+		if call == "index" {
+			engine.position.Instance, engine.position.Guarded = "restarted", true
+			engine.onCall = nil
+		}
+	}
+	if code := runDrain(t, pool, engine); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if left, _ := queueSizes(t, pool); left == 0 || !engine.position.Guarded {
+		t.Fatalf("the run went on: %d left, position %+v", left, engine.position)
+	}
+	if code := runDrain(t, pool, engine); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if left, _ := queueSizes(t, pool); left != 0 || engine.position.Guarded || engine.position.Seq != 6 {
+		t.Fatalf("%d left, position %+v", left, engine.position)
+	}
+}
+
 func TestRecoveryCIAuditEmployerDeleted(t *testing.T) {
 	ctx, pool := t.Context(), testdb.Pool(t)
 	closed := seedJob(t, pool, "closed", "One", "acme", "fp-closed", []string{}, nil)
@@ -425,6 +503,42 @@ func TestRecoveryCIAuditEmployerDeleted(t *testing.T) {
 	_, _, repair, err := auditSearchDB(ctx, pool, engine.url, "test", 0, 0, 10)
 	if err != nil || !slices.Equal(repair, []int64{visible, orphan}) {
 		t.Fatalf("expected only the visible removal and orphan, got %v: %v", repair, err)
+	}
+}
+
+// Search withholds a posting without text, however long its markup is. The audit reads a long
+// description only for a posting that search does not show, so a damaged one cannot fail it.
+func TestRecoveryCIAuditDescriptions(t *testing.T) {
+	pool := testdb.Pool(t)
+	describe := func(slug, description string) int64 {
+		id := liveJob(t, pool, slug)
+		testdb.Exec(t, pool, "UPDATE jobs SET description="+description+" WHERE id=$1", id)
+		return id
+	}
+	const random = "(SELECT string_agg(md5(id::text||n), ' ') FROM generate_series(1,400) n)"
+	describe("bare", "'<p> </p>'")
+	describe("markup", `repeat('<img src="a.png">', 200)`)
+	short, long := describe("short", "'Build things.'"), describe("long", random)
+	damaged, shownDamaged := describe("damaged", random), describe("shown", random)
+
+	testdb.Exec(t, pool, "CREATE EXTENSION pg_surgery")
+	for _, id := range []int64{damaged, shownDamaged} {
+		testdb.Exec(t, pool, `DO $$ DECLARE toast regclass; chunks tid[]; BEGIN
+			SELECT reltoastrelid INTO toast FROM pg_class WHERE oid='jobs'::regclass;
+			EXECUTE format('SELECT array_agg(c.ctid) FROM %s c, jobs j WHERE j.id=`+fmt.Sprint(id)+` AND c.chunk_id=pg_column_toast_chunk_id(j.description)', toast) INTO chunks;
+			PERFORM heap_force_kill(toast, chunks); END $$`)
+		if err := pool.QueryRow(t.Context(), "SELECT md5(description) FROM jobs WHERE id=$1", id).Scan(new(string)); !pgerr.IsDataCorrupted(err) {
+			t.Fatalf("the description of %d is not damaged: %v", id, err)
+		}
+	}
+
+	engine := newFakeSearchDB(t, search.JobsPosition{})
+	engine.audit = func(q auditRequest) []auditSearchDBDocument {
+		return slices.DeleteFunc(inSync(t, pool)(q), func(d auditSearchDBDocument) bool { return d.ID != shownDamaged })
+	}
+	_, _, repair, err := auditSearchDB(t.Context(), pool, engine.url, "test", 0, 0, 10)
+	if err != nil || !slices.Equal(repair, []int64{short, long, damaged}) {
+		t.Fatalf("queued %v, want the ones with text or an unreadable description that search lacks: %v", repair, err)
 	}
 }
 

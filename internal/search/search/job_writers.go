@@ -24,7 +24,8 @@ type JobWriters struct {
 	Facets   *FacetdClient
 }
 
-// NewJobWriters checks the rollback target before search writes or queue claims.
+// NewJobWriters checks the rollback target. Call it before writing to both
+// engines or claiming a queue entry.
 // Keep the regular single-engine path free of startup I/O.
 func NewJobWriters(ctx context.Context, primaryURL, primaryKey string) (*JobWriters, error) {
 	switch os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") {
@@ -52,7 +53,7 @@ func NewJobWriters(ctx context.Context, primaryURL, primaryKey string) (*JobWrit
 	if err := verifyRollbackMeili(ctx, strings.TrimSuffix(target, "/"), key); err != nil {
 		return nil, err
 	}
-	r := &JobWriters{Primary: newConfirmedWriter(strings.TrimSuffix(primaryURL, "/"), primaryKey), Rollback: newConfirmedWriter(strings.TrimSuffix(target, "/"), key)}
+	r := &JobWriters{Primary: newConfirmedWriter(primaryURL, primaryKey), Rollback: newConfirmedWriter(target, key)}
 	if raw := os.Getenv("FACETD_ROLLBACK_URL"); raw != "" {
 		endpoint := drainEndpoint(raw)
 		if endpoint == "" || endpoint == primary || endpoint == mirror {

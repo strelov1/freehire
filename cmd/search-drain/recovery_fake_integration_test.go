@@ -38,6 +38,7 @@ type fakeSearchDB struct {
 
 	audit  func(auditRequest) []auditSearchDBDocument // nil: the engine returns no documents
 	refuse func(call string, ids []int64) int         // a status other than 0 rejects the request
+	lose   string                                     // the call that is carried out but never answered
 	onCall func(call string)
 }
 
@@ -170,6 +171,9 @@ func (f *fakeSearchDB) serve(t *testing.T, w http.ResponseWriter, req *http.Requ
 		f.tasks++
 		w.WriteHeader(http.StatusAccepted)
 		reply = map[string]any{"taskUid": f.tasks, "indexUid": "jobs", "status": "succeeded"}
+	}
+	if call == f.lose {
+		panic(http.ErrAbortHandler)
 	}
 	if err := json.NewEncoder(w).Encode(reply); err != nil {
 		t.Error(err)
