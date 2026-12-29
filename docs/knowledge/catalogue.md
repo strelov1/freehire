@@ -4,8 +4,12 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: codex/gpt-6
-  at: 2026-12-28T20:38:08Z
+  at: 2026-12-28T23:11:15Z
 sources:
+  - resource: ../../internal/search/search/job_writers.go
+  - resource: ../../cmd/search-drain/rollback.go
+  - resource: ../../cmd/rollup-views/main.go
+  - resource: ../../cmd/reindex/time_crossings.go
   - resource: ../../cmd/server/search_backend.go
   - resource: ../../internal/api/handler/facets.go
   - resource: ../../internal/search/search/native.go
@@ -74,6 +78,12 @@ routing. Workers keep their own settings and only one drain consumes the queue.
 The [native client](../../internal/search/search/native.go) sends search reads
 over TCP when `FREEHIRE_NATIVE_ADDR` is set. The web client preserves
 `q_prefix` when changing facets and clears it when replacing the query.
+
+An optional [rollback mirror](../../cmd/search-drain/rollback.go) requires
+receipts from both jobs indexes before acknowledging a wave. The same
+[worker settings](../../internal/search/search/job_writers.go) send direct
+view updates and fresh-class expiry to both engines. Companies and suggestions
+still require separate builds.
 
 The [drain](../../cmd/search-drain/recovery.go) records acknowledged job IDs
 in PostgreSQL in the same transaction that completes their queue entries.

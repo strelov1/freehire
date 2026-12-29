@@ -397,3 +397,21 @@ func TestRecoveryCIGuardedSecondPage(t *testing.T) {
 		t.Fatal("orphan on the second page was skipped")
 	}
 }
+
+func TestRecoveryCIMirrorFailureKeepsGuard(t *testing.T) {
+	pool := testdb.Pool(t)
+	start := drainPosition{Instance: "restored", Guarded: true}
+	endpoint := recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
+		return []auditSearchDBDocument{}
+	}, func(p positionUpdate) drainPosition {
+		if p.Ready {
+			t.Error("a missing mirror receipt must keep the guard even when the queues are empty")
+		}
+		return drainPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
+	})
+	r := openRecovery(t, pool, endpoint)
+	r.rollback = &rollbackWrites{failed: true}
+	if err := r.finish(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}

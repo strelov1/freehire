@@ -33,6 +33,7 @@ type drainPosition struct {
 const positionPath = "/indexes/jobs/drain-position"
 
 type drainRecovery struct {
+	rollback              *rollbackWrites
 	conn                  *pgx.Conn
 	endpoint, key, source string
 	start                 drainPosition
@@ -255,8 +256,8 @@ func (r *drainRecovery) finish(ctx context.Context) error {
 	// different server current after a failover in the middle of a wave.
 	// The cursor records durable handoff to Postgres queues. It is not a
 	// readiness signal. A guarded restart waits even for leased or failed rows.
-	ready := r.auditErr == nil
-	if ready && r.start.Guarded {
+	ready := r.auditErr == nil && (r.rollback == nil || !r.rollback.failed)
+	if ready && (r.start.Guarded || r.rollback != nil) {
 		if err := r.conn.QueryRow(ctx, `
             SELECT NOT EXISTS (SELECT 1 FROM search_delete_outbox)
                AND NOT EXISTS (

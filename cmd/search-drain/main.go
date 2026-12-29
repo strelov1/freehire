@@ -58,7 +58,11 @@ func run() int {
 	}
 
 	dcfg := config.LoadSearchDrain()
-	client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
+	client, rollback, err := drainClients(ctx, cfg.MeiliURL, cfg.MeiliKey)
+	if err != nil {
+		log.Printf("search-drain: %v", err)
+		return 1
+	}
 	q := db.New(pool)
 
 	facetd, err := newFacetd(db.New(pool))
@@ -70,7 +74,7 @@ func run() int {
 	removalStore := newDeletionStore(pool)
 	runner := searchdrain.Runner{
 		Store:   store,
-		Indexer: searchIndexer{client: client, q: q, mirror: facetd.mirror()},
+		Indexer: searchIndexer{client: client, q: q, mirror: facetd.mirror(), rollback: rollback},
 	}
 
 	opt := searchdrain.RunOptions{
@@ -79,7 +83,9 @@ func run() int {
 		MaxAttempts:  dcfg.MaxAttempts,
 		CallTimeout:  dcfg.CallTimeout,
 		MaxPerRun:    dcfg.MaxPerRun,
-		Stop:         func() bool { return worker.Paused(ctx, cfg.RedisURL, worker.SearchDrainJob) },
+		Stop: func() bool {
+			return (rollback != nil && rollback.failed) || worker.Paused(ctx, cfg.RedisURL, worker.SearchDrainJob)
+		},
 	}
 
 	// Alternate one wave of each queue so an indexing backlog cannot hold up
@@ -87,7 +93,7 @@ func run() int {
 	// an indexing backlog keeps this invocation running.
 	deletions := searchdrain.DeletionRunner{
 		Store:   removalStore,
-		Deleter: facetDeleter{client: client, q: db.New(pool), mirror: facetd.mirror()},
+		Deleter: facetDeleter{client: client, q: db.New(pool), mirror: facetd.mirror(), rollback: rollback},
 	}
 	if search.SearchDBEnabled() {
 		if opt.Stop() {
@@ -102,6 +108,11 @@ func run() int {
 			return 1
 		}
 		defer recovery.close()
+		if err := rollback.checkFacetQueue(ctx, newDBFacetdRetryStore(pool)); err != nil {
+			log.Printf("search-drain: %v", err)
+			return 1
+		}
+		recovery.rollback = rollback
 		store.recovery, removalStore.recovery = recovery, recovery
 	}
 	stats, del, err := searchdrain.Drain(ctx, runner, deletions, opt)
@@ -115,9 +126,17 @@ func run() int {
 		checkpointErr = store.recovery.finish(ctx)
 	}
 
-	facetd.retry(ctx, newDBFacetdRetryStore(pool), opt)
+	if facetd.mirror() != nil {
+		facetd.retry(ctx, newDBFacetdRetryStore(pool), opt)
+	}
 	if checkpointErr != nil {
 		log.Printf("search-drain: checkpoint: %v", checkpointErr)
+	}
+	if rollback != nil && rollback.failed {
+		log.Print("search-drain: incomplete mirror, retry after lease expiry")
+		return 1
+	}
+	if checkpointErr != nil {
 		return 1
 	}
 
@@ -141,6 +160,9 @@ const defaultFacetdTimeout = 2 * time.Minute
 // newFacetd reads FACETD_URL and FACETD_WRITE_TIMEOUT. Unset URL: no facetd calls and no queue
 // writes.
 func newFacetd(q *db.Queries) (facetdSetup, error) {
+	if search.SearchDBEnabled() {
+		return facetdSetup{}, nil
+	}
 	url := os.Getenv("FACETD_URL")
 	if url == "" {
 		return facetdSetup{}, nil
