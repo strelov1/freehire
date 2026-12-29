@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -47,7 +48,8 @@ func IsUnavailable(err error) bool {
 	var me *meilisearch.Error
 	if !errors.As(err, &me) {
 		// The SDK does not wrap the error of a reply cut short, whose status is lost.
-		return errors.Is(err, io.ErrUnexpectedEOF)
+		var broken *net.OpError
+		return errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &broken)
 	}
 	if me.ErrCode == meilisearch.CommunicationError || me.ErrCode == meilisearch.TimeoutError ||
 		me.ErrCode == meilisearch.MaxRetriesExceeded {
@@ -68,25 +70,24 @@ func isBadRequest(err error) bool {
 	return errors.As(err, &me) && me.StatusCode == http.StatusBadRequest
 }
 
-// queryErr reports a query failure under the caller's op prefix. Cancellation and
-// deadlines take priority over engine errors so a disconnected client does not
-// read as a fault. A 400 is tagged ErrBadQuery, everything else goes through engineErr.
+// queryErr is engineErr for a query built from a client's input: a 400 is tagged ErrBadQuery.
 // A free function because disjunctiveFacetCounts is one and has no client in scope.
 func queryErr(ctx context.Context, op string, err error) error {
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return fmt.Errorf("%s: %w", op, ctxErr)
-	}
-	if isBadRequest(err) {
+	if ctx.Err() == nil && isBadRequest(err) {
 		return fmt.Errorf("%s: %w: %w", op, ErrBadQuery, err)
 	}
-	return engineErr(op, err)
+	return engineErr(ctx, op, err)
 }
 
-// engineErr tags an engine that is overloaded or stalled (503, 408) as ErrBusy and one that
-// did not answer at all as ErrUnreachable. Any other failure stays an untagged fault, a 400
-// too: a caller whose query comes from a client goes through queryErr.
-func engineErr(op string, err error) error {
+// engineErr reports a failed engine call under the caller's op prefix. Cancellation and
+// deadlines take priority over engine errors so a disconnected client does not read as a
+// fault. An engine that is overloaded or stalled (503, 408) is tagged ErrBusy and one that did
+// not answer at all ErrUnreachable. Anything else, a 400 included, stays an untagged fault.
+func engineErr(ctx context.Context, op string, err error) error {
+	ctxErr := ctx.Err()
 	switch {
+	case ctxErr != nil:
+		return fmt.Errorf("%s: %w", op, ctxErr)
 	case isBusy(err):
 		return fmt.Errorf("%s: %w: %w", op, ErrBusy, err)
 	case IsUnavailable(err):

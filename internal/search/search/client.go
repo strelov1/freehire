@@ -259,7 +259,7 @@ func (c *Client) liveSkillDimensions(ctx context.Context, cached bool) (int, err
 	}
 	embedders, err := c.facet.GetEmbedders(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("search: read skill embedder: %w", err)
+		return 0, engineErr(ctx, "search: read skill embedder", err)
 	}
 	dimensions := embedders[SkillEmbedder].Dimensions
 	if dimensions != skillvec.LegacyDimensions && dimensions != skillvec.Dimensions {

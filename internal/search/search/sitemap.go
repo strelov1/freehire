@@ -74,11 +74,8 @@ func (c *Client) sitemapPage(ctx context.Context, idx meilisearch.IndexManager, 
 		q.Filter = filter
 	}
 	if err := idx.GetDocuments(ctx, q, &resp); err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, 0, fmt.Errorf("search: sitemap page: %w", ctxErr)
-		}
-		// Not queryErr: the sitemap filter is ours, so a 400 is a defect and stays untagged.
-		return nil, 0, engineErr("search: sitemap page", err)
+		// Not queryErr: the sitemap filter is ours, so a 400 is a defect.
+		return nil, 0, engineErr(ctx, "search: sitemap page", err)
 	}
 	// Decoded through a map because the slug attribute is named per index.
 	var raw []map[string]any
@@ -151,10 +148,7 @@ func (c *Client) ListFreshSitemapPage(ctx context.Context, offset, limit int) ([
 		AttributesToRetrieve: []string{jobSlugField, lastmodField},
 	})
 	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, fmt.Errorf("search: fresh sitemap page: %w", ctxErr)
-		}
-		return nil, engineErr("search: fresh sitemap page", err)
+		return nil, engineErr(ctx, "search: fresh sitemap page", err)
 	}
 	// Decoded through a map for the same reason as sitemapPage.
 	var raw []map[string]any
