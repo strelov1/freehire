@@ -180,9 +180,9 @@ func (c *Client) ensure(ctx context.Context, idx meilisearch.IndexManager, uid, 
 		return fmt.Errorf("search: update facet search on %s: %w", uid, err)
 	}
 	return errors.Join(
-		c.awaitTask(ctx, idx, reset.TaskUID),
-		c.awaitTask(ctx, idx, st.TaskUID),
-		c.awaitTask(ctx, idx, fs.TaskUID),
+		c.awaitIndexTask(ctx, idx, reset.TaskUID, uid),
+		c.awaitIndexTask(ctx, idx, st.TaskUID, uid),
+		c.awaitIndexTask(ctx, idx, fs.TaskUID, uid),
 	)
 }
 
@@ -200,6 +200,9 @@ func (c *Client) createIndex(ctx context.Context, idx meilisearch.IndexManager, 
 	if err != nil {
 		return fmt.Errorf("search: await create index: %w", err)
 	}
+	if c.confirmWrites && !indexReceipt(created, create.TaskUID, uid, "index_already_exists") {
+		return fmt.Errorf("search: creation of %s not confirmed", uid)
+	}
 	if created.Status == meilisearch.TaskStatusFailed && created.Error.Code != "index_already_exists" {
 		return fmt.Errorf("search: create index failed: %s", created.Error.Message)
 	}
@@ -216,6 +219,9 @@ func (c *Client) dropIndex(ctx context.Context, uid string) error {
 	t, err := c.manager.WaitForTask(ctx, task.TaskUID, taskPollInterval)
 	if err != nil {
 		return fmt.Errorf("search: await delete index %s: %w", uid, err)
+	}
+	if c.confirmWrites && !indexReceipt(t, task.TaskUID, uid, "index_not_found") {
+		return fmt.Errorf("search: deletion of %s not confirmed", uid)
 	}
 	if t.Status == meilisearch.TaskStatusFailed && t.Error.Code != "index_not_found" {
 		return fmt.Errorf("search: delete index %s failed: %s", uid, t.Error.Message)
@@ -536,13 +542,17 @@ func CurrentEmbedderModel() string { return embedderModel }
 // awaitTask blocks until a Meilisearch task settles and reports a failed task as
 // an error.
 func (c *Client) awaitTask(ctx context.Context, idx meilisearch.IndexManager, taskUID int64) error {
+	return c.awaitIndexTask(ctx, idx, taskUID, facetIndexUID)
+}
+
+func (c *Client) awaitIndexTask(ctx context.Context, idx meilisearch.IndexManager, taskUID int64, index string) error {
 	t, err := idx.WaitForTask(ctx, taskUID, taskPollInterval)
-	if c.confirmWrites && (err != nil || t == nil || t.UID != taskUID || t.IndexUID != facetIndexUID || t.Status != meilisearch.TaskStatusSucceeded) {
+	if c.confirmWrites && (err != nil || t == nil || taskUID <= 0 || t.UID != taskUID || t.IndexUID != index || t.Status != meilisearch.TaskStatusSucceeded) {
 		// Preserve the run budget signal without logging the engine response.
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-			return fmt.Errorf("search: jobs task %d not confirmed: %w", taskUID, ctx.Err())
+			return fmt.Errorf("search: %s task %d not confirmed: %w", index, taskUID, ctx.Err())
 		}
-		return fmt.Errorf("search: jobs task %d not confirmed", taskUID)
+		return fmt.Errorf("search: %s task %d not confirmed", index, taskUID)
 	}
 	if err != nil {
 		return fmt.Errorf("search: await task %d: %w", taskUID, err)
@@ -557,6 +567,9 @@ func (c *Client) awaitTask(ctx context.Context, idx meilisearch.IndexManager, ta
 // index, e.g. swap-indexes) by polling the global task endpoint.
 func (c *Client) awaitManagerTask(ctx context.Context, taskUID int64) error {
 	t, err := c.manager.WaitForTask(ctx, taskUID, taskPollInterval)
+	if c.confirmWrites && (taskUID <= 0 || err != nil || t == nil || t.UID != taskUID || t.Status != meilisearch.TaskStatusSucceeded) {
+		return fmt.Errorf("search: swap task %d not confirmed", taskUID)
+	}
 	if err != nil {
 		return fmt.Errorf("search: await task %d: %w", taskUID, err)
 	}
