@@ -35,3 +35,14 @@ func HasRegion(provider, region string) bool {
 	}
 	return false
 }
+
+// SeedKey names the harvest seed file a board belongs in: "<provider>", or
+// "<provider>-<region>" for a regional one. harvest-boards takes the region per run, not
+// per seed row, so a regional board in the default file is probed on the wrong host and
+// dropped as dead.
+func SeedKey(provider, region string) string {
+	if region == "" {
+		return provider
+	}
+	return provider + "-" + region
+}

@@ -123,14 +123,14 @@ func (r *Resolver) fetchPage(ctx context.Context, rawURL string) (body, final st
 
 func resolveContent(html, rawURL string) (source, board, canonical string, ok bool) {
 	// 1. Greenhouse embed (and atsdetect's own gh/lever/ashby URL scan). Trusted set only.
-	if provider, slug, ok := atsdetect.Detect(html); ok && trusted[provider] && slug != "" {
-		return provider, slug, stripTails(rawURL), true
+	if provider, slug, boardURL, ok := atsdetect.Detect(html); ok && trusted[provider] && slug != "" {
+		return provider, slug, canonicalFor(rawURL, boardURL), true
 	}
 
 	// 2. Any supported ATS URL in the page, via the full recognizer. First recognized wins.
 	for _, u := range atsdetect.AbsURLRe.FindAllString(html, -1) {
-		if s, b, _, matched := atsboard.Recognize(u); matched {
-			return s, b, stripTails(rawURL), true
+		if s, b, boardURL, matched := atsboard.Recognize(u); matched {
+			return s, b, canonicalFor(rawURL, boardURL), true
 		}
 	}
 
@@ -149,6 +149,16 @@ func resolveContent(html, rawURL string) (source, board, canonical string, ok bo
 		}
 	}
 	return "", "", "", false
+}
+
+// canonicalFor is the URL a board found on a page is stored under: the page, without query
+// and fragment. A regional board is stored under its own link instead, because callers read
+// the region back from this URL (atsboard.Region) and the page's address does not say it.
+func canonicalFor(pageURL, boardURL string) string {
+	if atsboard.Region(boardURL) != "" {
+		return boardURL
+	}
+	return stripTails(pageURL)
 }
 
 // stripTails returns rawURL without its query string or fragment (the identifying part of a
