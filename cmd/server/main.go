@@ -314,7 +314,7 @@ func runServer(cfg config.Settings) error {
 	// than inline in the handler registration.
 	planConfig := plan.ConfigFromEnv()
 
-	// The homepage's live recently-added feed: an in-process poller drains recent_feed_outbox
+	// The homepage's live recently-added feed: an in-process poller reads recent_feed_outbox
 	// (filled by cmd/ingest) into a Broadcaster the SSE handler subscribes to. Always on; it needs
 	// no external credential.
 	recentFeedBroadcaster := recentfeed.NewBroadcaster(recentFeedRingBufferSize)
@@ -504,11 +504,11 @@ func runServer(cfg config.Settings) error {
 // replays, so it never starts on a visibly empty feed.
 const recentFeedRingBufferSize = 15
 
-// recentFeedPollInterval is how often the poller drains recent_feed_outbox. A few seconds of
+// recentFeedPollInterval is how often the poller reads recent_feed_outbox. A few seconds of
 // latency is accepted over Postgres LISTEN/NOTIFY or Redis pub/sub.
 const recentFeedPollInterval = 10 * time.Second
 
-// recentFeedBatchSize caps one poll tick's claim, so a burst (e.g. INGEST_REFETCH_ALL=1) leaves
+// recentFeedBatchSize caps what one poll tick reads, so a burst (e.g. INGEST_REFETCH_ALL=1) leaves
 // the feed a tick behind instead of doing unbounded work.
 const recentFeedBatchSize = 500
 

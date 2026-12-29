@@ -1,9 +1,9 @@
 //go:build integration
 
-// Integration test for Poller.Poll against real Postgres: claiming a batch must
-// actually remove the rows it claims (recent_feed_outbox is a pure transit queue,
-// see migrations/0144_recent_feed_outbox.sql), and an empty outbox must publish
-// nothing. Run with: go test -tags=integration ./internal/job/recentfeed/
+// Integration test for Poller.Poll against real Postgres: every process publishes each
+// queued job once, expired rows leave the queue (recent_feed_outbox, see
+// migrations/0144_recent_feed_outbox.sql), and an empty outbox must publish nothing.
+// Run with: go test -tags=integration ./internal/job/recentfeed/
 // Requires Docker (testcontainers spins up a throwaway Postgres with the migrations).
 package recentfeed
 
@@ -49,7 +49,7 @@ func outboxRowCount(t *testing.T, pool *pgxpool.Pool, jobID int64) int {
 	return n
 }
 
-func TestPoller_PollDrainsOutboxAndPublishesEntries(t *testing.T) {
+func TestPoller_PollPublishesEachJobOnce(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
 	ctx := context.Background()
@@ -61,14 +61,16 @@ func TestPoller_PollDrainsOutboxAndPublishesEntries(t *testing.T) {
 
 	b := NewBroadcaster(10)
 	p := NewPoller(q, b, 100)
-	if err := p.Poll(ctx); err != nil {
-		t.Fatalf("Poll: %v", err)
+	for range 2 {
+		if err := p.Poll(ctx); err != nil {
+			t.Fatalf("Poll: %v", err)
+		}
 	}
 
 	backlog, _, cancel := b.Subscribe()
 	defer cancel()
 	if len(backlog) != 1 {
-		t.Fatalf("backlog = %d entries, want 1: %+v", len(backlog), backlog)
+		t.Fatalf("backlog = %d entries after two polls, want 1: %+v", len(backlog), backlog)
 	}
 	if backlog[0].Title != "Senior Backend Engineer" || backlog[0].CompanyName != "Acme" {
 		t.Errorf("unexpected entry: %+v", backlog[0])
@@ -79,9 +81,98 @@ func TestPoller_PollDrainsOutboxAndPublishesEntries(t *testing.T) {
 	if backlog[0].ProducedAt.IsZero() || time.Since(backlog[0].ProducedAt) > time.Minute {
 		t.Errorf("ProducedAt = %v, want stamped to roughly now", backlog[0].ProducedAt)
 	}
+}
 
-	if n := outboxRowCount(t, pool, jobID); n != 0 {
-		t.Errorf("outbox still holds %d row(s) for job %d after Poll, want 0 (claim must delete)", n, jobID)
+// Both colors of a blue-green release run at once, and the visitors of each need every job.
+func TestPoller_EveryProcessPublishesEveryJob(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx := context.Background()
+
+	if err := q.EnqueueRecentFeedOutbox(ctx, insertPollerTestJob(t, pool, "Data Engineer", "Acme")); err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+	for _, color := range []string{"blue", "green"} {
+		b := NewBroadcaster(10)
+		if err := NewPoller(q, b, 100).Poll(ctx); err != nil {
+			t.Fatalf("Poll of %s: %v", color, err)
+		}
+		backlog, _, cancel := b.Subscribe()
+		cancel()
+		if len(backlog) != 1 {
+			t.Errorf("%s shows %d entries, want 1: %+v", color, len(backlog), backlog)
+		}
+	}
+}
+
+func TestPoller_PollReadsALongQueueInBatches(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx := context.Background()
+
+	titles := []string{"Data Engineer", "Site Reliability Engineer", "Mobile Developer"}
+	for _, title := range titles {
+		if err := q.EnqueueRecentFeedOutbox(ctx, insertPollerTestJob(t, pool, title, "Acme")); err != nil {
+			t.Fatalf("enqueue: %v", err)
+		}
+	}
+
+	b := NewBroadcaster(10)
+	p := NewPoller(q, b, 2)
+	for _, want := range []int{2, 3, 3} {
+		if err := p.Poll(ctx); err != nil {
+			t.Fatalf("Poll: %v", err)
+		}
+		backlog, _, cancel := b.Subscribe()
+		cancel()
+		if len(backlog) != want {
+			t.Fatalf("backlog = %d entries, want %d: %+v", len(backlog), want, backlog)
+		}
+		for i, e := range backlog {
+			if e.Title != titles[i] {
+				t.Errorf("entry %d is %q, want %q, the oldest first", i, e.Title, titles[i])
+			}
+		}
+	}
+}
+
+func TestPoller_PollRemovesExpiredJobsWithoutShowingThem(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx := context.Background()
+
+	expired := insertPollerTestJob(t, pool, "Data Engineer", "Acme")
+	fresh := insertPollerTestJob(t, pool, "Mobile Developer", "Acme")
+	for _, id := range []int64{expired, fresh} {
+		if err := q.EnqueueRecentFeedOutbox(ctx, id); err != nil {
+			t.Fatalf("enqueue: %v", err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE recent_feed_outbox SET created_at = now() - $2::interval WHERE job_id = $1`,
+		expired, queueKept+time.Second); err != nil {
+		t.Fatalf("age the row: %v", err)
+	}
+
+	b := NewBroadcaster(10)
+	p := NewPoller(q, b, 100)
+	p.shown[expired] = time.Now().Add(-queueKept - time.Second)
+	if err := p.Poll(ctx); err != nil {
+		t.Fatalf("Poll: %v", err)
+	}
+
+	backlog, _, cancel := b.Subscribe()
+	defer cancel()
+	if len(backlog) != 1 || backlog[0].Title != "Mobile Developer" {
+		t.Errorf("backlog = %+v, want the fresh job alone", backlog)
+	}
+	if n := outboxRowCount(t, pool, expired); n != 0 {
+		t.Errorf("outbox still holds the expired job")
+	}
+	if n := outboxRowCount(t, pool, fresh); n != 1 {
+		t.Errorf("outbox holds %d row(s) of the fresh job, want 1 for the other processes", n)
+	}
+	if _, ok := p.shown[expired]; ok || len(p.shown) != 1 {
+		t.Errorf("the poller remembers %d job(s), want the fresh one alone", len(p.shown))
 	}
 }
 
@@ -108,9 +199,6 @@ func TestPoller_PollSkipsPrivateJobs(t *testing.T) {
 	defer cancel()
 	if len(backlog) != 0 {
 		t.Errorf("backlog = %d entries for a private job, want 0: %+v", len(backlog), backlog)
-	}
-	if n := outboxRowCount(t, pool, jobID); n != 0 {
-		t.Errorf("outbox still holds %d row(s) for private job %d, want 0 (claim deletes even when unpublished)", n, jobID)
 	}
 }
 
