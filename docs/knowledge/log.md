@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+- Documented the [facet backfill](catalogue.md) that publishes its corrections
+  through the search queue. Its integration tests read the queue after each run.
+
 - Documented daily [company and suggestion rebuilds](catalogue.md) on
   both engines and recovery after a partial swap.
 

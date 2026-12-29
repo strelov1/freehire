@@ -3,14 +3,15 @@ type: Reference
 title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
-  by: codex/gpt-6
-  at: 2026-12-29T00:05:58Z
+  by: claude-code/opus-5.6
+  at: 2026-12-29T02:12:44Z
 sources:
   - resource: ../../cmd/build-suggestions/main.go
   - resource: ../../cmd/reindex-companies/main.go
   - resource: ../../internal/search/search/client_rebuild.go
   - resource: ../../internal/search/search/job_writers.go
   - resource: ../../cmd/search-drain/rollback.go
+  - resource: ../../cmd/backfill-derive/search.go
   - resource: ../../cmd/rollup-views/main.go
   - resource: ../../cmd/reindex/time_crossings.go
   - resource: ../../cmd/server/search_backend.go
@@ -91,6 +92,10 @@ view updates and fresh-class expiry to both engines. The daily
 to both staging indexes in this mode. [Promotion](../../internal/search/search/client_rebuild.go)
 waits for both engines before swapping each independently. Rerun the worker
 after a partial publication before moving reads.
+
+A bounded [facet backfill](../../cmd/backfill-derive/search.go) reaches the index
+through the same queue: `BACKFILL_DERIVE_SEARCH=1` corrects a posting and queues it
+for the drain in one transaction.
 
 The [drain](../../cmd/search-drain/recovery.go) records acknowledged job IDs
 in PostgreSQL in the same transaction that completes their queue entries.

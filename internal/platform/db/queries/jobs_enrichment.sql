@@ -80,6 +80,14 @@ SET enrichment         =
     updated_at         = now()
 WHERE id = sqlc.arg(id);
 
+-- name: LockJobNoKey :one
+-- Holds one posting still while its caller reads it, or what hangs on it, in a SECOND statement:
+-- if another writer committed during the wait, that READ COMMITTED snapshot sees its result, and
+-- this statement's does not. NO KEY UPDATE, not LockJob's FOR UPDATE: a crawl that holds the
+-- job_activity row also references the job, and would deadlock against the stronger lock (see
+-- jobs_close_unseen.sql).
+SELECT id FROM jobs WHERE id = $1 FOR NO KEY UPDATE;
+
 -- name: UpdateJobDerived :exec
 -- One-off re-derive (cmd/backfill-derive): rewrite in a single pass every column that
 -- ingest computes as a pure function of a row's own raw/immutable fields — the
