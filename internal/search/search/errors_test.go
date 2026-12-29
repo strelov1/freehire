@@ -154,3 +154,23 @@ func TestSearchBySkillsReportsAnUnreachableEngine(t *testing.T) {
 		t.Errorf("err = %v, want context.Canceled only", err)
 	}
 }
+
+// A width cached before a swap makes the engine reject the vector. When it then breaks down before it
+// says how wide the vectors are now, the client's query was not at fault.
+func TestSearchBySkillsReportsAnEngineLostAfterARejection(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			panic(http.ErrAbortHandler) // drops the connection
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"message":"invalid vector dimensions","code":"invalid_vector_dimensions"}`)
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, "key")
+	c.skillWidth.Store(&liveSkillWidth{dimensions: skillvec.Dimensions, expires: time.Now().Add(time.Minute)})
+	_, err := c.Search(t.Context(), SearchParams{Vector: make([]float32, skillvec.Dimensions)})
+	if !errors.Is(err, ErrUnreachable) || errors.Is(err, ErrBadQuery) {
+		t.Errorf("err = %v, want ErrUnreachable only", err)
+	}
+}

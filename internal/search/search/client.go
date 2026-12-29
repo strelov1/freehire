@@ -414,8 +414,13 @@ func (c *Client) Search(ctx context.Context, p SearchParams) (SearchResult, erro
 	if !errors.Is(err, ErrBadQuery) {
 		return result, err
 	}
-	// A cached width can be stale immediately after a swap.
-	if next, readErr := c.liveSkillDimensions(ctx, false); readErr == nil && next != width {
+	// A cached width can be stale immediately after a swap. Unless the engine says so, there is
+	// no telling whether the client's query was at fault.
+	next, readErr := c.liveSkillDimensions(ctx, false)
+	if readErr != nil {
+		return SearchResult{}, readErr
+	}
+	if next != width {
 		return c.searchWithSkillWidth(ctx, p, next)
 	}
 	return result, err
