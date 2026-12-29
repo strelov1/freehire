@@ -437,7 +437,7 @@ func (c *Client) searchWithSkillWidth(ctx context.Context, p SearchParams, width
 }
 
 func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, error) {
-	p.Filter = withOpenJobs(p.Filter)
+	p.Filter = withSearchDBSkills(withOpenJobs(p.Filter), p.Vector)
 	alts := []Alternative{{Text: literalSearchText(p.Query)}}
 	if !p.LiteralQuery {
 		var err error

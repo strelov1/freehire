@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/dict/skillvec"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestSearchDBFederatedMatchCarriesNativeFilterAndVector(t *testing.T) {
@@ -28,6 +31,59 @@ func TestSearchDBFederatedMatchCarriesNativeFilterAndVector(t *testing.T) {
 		if q.Hybrid == nil || q.Hybrid.Embedder != SkillEmbedder || q.Hybrid.SemanticRatio != 1 {
 			t.Fatalf("query %q lost its hybrid settings", q.Query)
 		}
+	}
+}
+
+// SearchDB reads positions with the registry it was started with, so every match search also names its skills.
+func TestSearchDBGetsProfileSkillsByName(t *testing.T) {
+	const named = `__searchdb_skills = "go,python"`
+	bodies := make(chan string, 1)
+	c := nativePeer(t, func(op byte, body string) (byte, string) {
+		if op == nativeHello {
+			return 0, ""
+		}
+		bodies <- body
+		return 0, `{"hits":[]}`
+	})
+	profile := skillvec.ProfileVector([]string{"python", "go"})
+	filter := [][]string{{`countries = "de"`}}
+	for _, query := range []string{"", "java OR rust"} {
+		if _, err := c.searchJobs(t.Context(), SearchParams{Query: query, Filter: filter, Vector: profile}); err != nil {
+			t.Fatal(err)
+		}
+		body := <-bodies
+		var request struct {
+			Filter  any
+			Queries []struct{ Filter any }
+		}
+		if err := json.Unmarshal([]byte(body), &request); err != nil {
+			t.Fatal(err)
+		}
+		want := []any{[]any{`countries = "de"`}, []any{openJobsFilter}, []any{named}}
+		filters := []any{request.Filter}
+		if query != "" {
+			filters = []any{request.Queries[0].Filter, request.Queries[1].Filter}
+		}
+		for _, got := range filters {
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("query %q: filter = %v, want %v", query, got, want)
+			}
+		}
+		if !strings.Contains(body, `"vector"`) {
+			t.Errorf("query %q: an engine that knows no names got no vector", query)
+		}
+	}
+	// The minimum match names them already, and the engine refuses an option given twice.
+	given := [][]string{{"__searchdb_min_match = 60"}, {`__searchdb_skills = "go"`}}
+	if got := withSearchDBSkills(given, profile); !reflect.DeepEqual(got, given) {
+		t.Errorf("filter = %v, want it unchanged", got)
+	}
+	if got := withSearchDBSkills(filter, nil); !reflect.DeepEqual(got, filter) {
+		t.Errorf("filter without a profile = %v, want it unchanged", got)
+	}
+	t.Setenv("FREEHIRE_SEARCHDB", "0")
+	if got := withSearchDBSkills(filter, profile); !reflect.DeepEqual(got, filter) {
+		t.Errorf("filter for Meilisearch = %v, want it unchanged", got)
 	}
 }
 
