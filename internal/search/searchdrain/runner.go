@@ -66,6 +66,11 @@ type Wait func(ctx context.Context) error
 // already indexed.
 var ErrSkipWave = errors.New("searchdrain: wave left claimed for lease-expiry retry")
 
+// ErrSplitWave is the ErrSkipWave of a damaged row (XX001) that some job of the wave needs. The row
+// never becomes readable by itself, so a wave skipped whole would come back and fail for good. It is
+// split instead until that job is alone, and only that one is left claimed.
+var ErrSplitWave = fmt.Errorf("%w: a damaged row", ErrSkipWave)
+
 // RunOptions are the per-run knobs.
 type RunOptions struct {
 	// BatchSize is the claim wave size and the index-push batch size.
@@ -165,7 +170,7 @@ func (rn *run) submit(ctx context.Context, entries []Claimed) settle {
 			if rn.skipOnContextEnd(ended, entries, err) {
 				return nil
 			}
-			if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
+			if errors.Is(err, ErrSkipWave) && !errors.Is(err, ErrSplitWave) || search.IsUnavailable(err) {
 				log.Printf("search-drain: batch of %d not indexed, leaving claimed for "+
 					"lease-expiry retry: %v", len(entries), err)
 				return nil

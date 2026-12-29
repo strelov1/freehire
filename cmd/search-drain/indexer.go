@@ -10,6 +10,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgerr"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
@@ -92,6 +93,16 @@ func submitJobs(ctx context.Context, client *search.Client, docs []search.JobDoc
 	}, nil
 }
 
+// readErr leaves a wave to its lease after a failed read of rows its documents need. A damaged row
+// keeps back only the jobs that need it.
+func readErr(what string, err error) error {
+	skip := searchdrain.ErrSkipWave
+	if pgerr.IsDataCorrupted(err) {
+		skip = searchdrain.ErrSplitWave
+	}
+	return fmt.Errorf("%w: %s for wave: %w", skip, what, err)
+}
+
 func hideErr(err error) error {
 	return fmt.Errorf("%w: hide withheld jobs: %w", searchdrain.ErrSkipWave, err)
 }
@@ -151,8 +162,7 @@ func (b docBuilder) build(ctx context.Context, jobs []db.Job) ([]search.JobDocum
 			// OVERWRITES the widened values already indexed with the canon's own (see
 			// search.JobDocument.MergeClosureGeography). Skip the wave; the lease expires
 			// and a later run reads the geography again.
-			return nil, nil, fmt.Errorf("%w: duplicate-closure geography for wave: %v",
-				searchdrain.ErrSkipWave, err)
+			return nil, nil, readErr("duplicate-closure geography", err)
 		}
 		for _, r := range rows {
 			geo[r.OwnerID] = r
@@ -164,7 +174,7 @@ func (b docBuilder) build(ctx context.Context, jobs []db.Job) ([]search.JobDocum
 	// above, and the lease brings it back.
 	questions, err := applyform.QuestionCounts(ctx, ix.q, geoIDs)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%w: apply-form question counts for wave: %v", searchdrain.ErrSkipWave, err)
+		return nil, nil, readErr("apply-form question counts", err)
 	}
 
 	// Which jobs a paid campaign serves right now. Same skip as above: a document built
