@@ -4,8 +4,11 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: codex/gpt-6
-  at: 2026-12-28T23:11:15Z
+  at: 2026-12-29T00:05:58Z
 sources:
+  - resource: ../../cmd/build-suggestions/main.go
+  - resource: ../../cmd/reindex-companies/main.go
+  - resource: ../../internal/search/search/client_rebuild.go
   - resource: ../../internal/search/search/job_writers.go
   - resource: ../../cmd/search-drain/rollback.go
   - resource: ../../cmd/rollup-views/main.go
@@ -82,8 +85,12 @@ over TCP when `FREEHIRE_NATIVE_ADDR` is set. The web client preserves
 An optional [rollback mirror](../../cmd/search-drain/rollback.go) requires
 receipts from both jobs indexes before acknowledging a wave. The same
 [worker settings](../../internal/search/search/job_writers.go) send direct
-view updates and fresh-class expiry to both engines. Companies and suggestions
-still require separate builds.
+view updates and fresh-class expiry to both engines. The daily
+[company](../../cmd/reindex-companies/main.go) and
+[suggestion](../../cmd/build-suggestions/main.go) workers stream each batch
+to both staging indexes in this mode. [Promotion](../../internal/search/search/client_rebuild.go)
+waits for both engines before swapping each independently. Rerun the worker
+after a partial publication before moving reads.
 
 The [drain](../../cmd/search-drain/recovery.go) records acknowledged job IDs
 in PostgreSQL in the same transaction that completes their queue entries.

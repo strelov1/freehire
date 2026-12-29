@@ -58,20 +58,36 @@ func suggestSettings() *meilisearch.Settings {
 // off a half-built dictionary.
 func (c *Client) NewSuggestRebuild() *Rebuild {
 	return &Rebuild{
-		c: c, liveUID: suggestIndexUID, rebuildUID: suggestRebuildUID, settings: suggestSettings(),
+		c: c, liveUID: suggestIndexUID, pk: primaryKey, rebuildUID: suggestRebuildUID, settings: suggestSettings(),
 	}
+}
+
+func (w *JobWriters) NewSuggestRebuild() *Rebuild {
+	r := w.Primary.NewSuggestRebuild()
+	if w.Rollback != nil {
+		r.mirror = w.Rollback.NewSuggestRebuild()
+	}
+	return r
 }
 
 // PushAny is Push for documents that are not JobDocuments: enqueued without waiting,
 // awaited by Promote. It takes `any` because the document type belongs to the package that
 // mines it, which this package must not import.
 func (r *Rebuild) PushAny(ctx context.Context, docs any) error {
-	pk := primaryKey
+	pk := r.pk
 	task, err := r.rebuild.UpdateDocuments(ctx, docs, &meilisearch.DocumentOptions{PrimaryKey: &pk})
 	if err != nil {
 		return fmt.Errorf("search: rebuild push: %w", err)
 	}
+	if r.c.confirmWrites && (task == nil || task.TaskUID <= 0 || task.IndexUID != r.rebuildUID) {
+		return fmt.Errorf("search: invalid %s batch receipt", r.rebuildUID)
+	}
 	r.tasks = append(r.tasks, task.TaskUID)
+	if r.mirror != nil {
+		if err := r.mirror.PushAny(ctx, docs); err != nil {
+			return fmt.Errorf("rollback %s push: %w", r.liveUID, err)
+		}
+	}
 	return nil
 }
 
