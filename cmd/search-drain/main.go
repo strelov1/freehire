@@ -79,10 +79,14 @@ func run() int {
 	}
 
 	// Before the mirror is even looked at: it confirmed everything replayed here, and while it
-	// is down reads must still open.
+	// is down reads must still open. Only its settings are checked first, before the key is sent.
 	if search.SearchDBEnabled() {
 		if opt.Stop() {
 			return 0
+		}
+		if err := search.CheckRollbackConfig(cfg.MeiliURL, cfg.MeiliKey); err != nil {
+			log.Printf("config: %v", err)
+			return 1
 		}
 		recovery, err = beginRecovery(ctx, pool, cfg.MeiliURL, cfg.MeiliKey, search.NewClient(cfg.MeiliURL, cfg.MeiliKey), *loadedAt, opt)
 		if errors.Is(err, errDrainPaused) {

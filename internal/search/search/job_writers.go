@@ -24,27 +24,46 @@ type JobWriters struct {
 	Facets   *FacetdClient
 }
 
+// CheckRollbackConfig reports the settings NewJobWriters would refuse. It sends
+// nothing, so call it before the first request that carries the key.
+func CheckRollbackConfig(primaryURL, primaryKey string) error {
+	_, _, err := rollbackMirror(primaryURL, primaryKey)
+	return err
+}
+
+// rollbackMirror returns the mirror's address and key, both empty when it is off.
+func rollbackMirror(primaryURL, primaryKey string) (target, key string, err error) {
+	switch os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") {
+	case "", "0":
+		return "", "", nil
+	case "1":
+	default:
+		return "", "", errors.New("FREEHIRE_SEARCHDB_ROLLBACK must be 0 or 1")
+	}
+	if !SearchDBEnabled() {
+		return "", "", errors.New("rollback mirror requires FREEHIRE_SEARCHDB=1")
+	}
+	target, key = os.Getenv("MEILI_ROLLBACK_URL"), os.Getenv("MEILI_ROLLBACK_KEY")
+	primary, mirror := drainEndpoint(primaryURL), drainEndpoint(target)
+	if primary == "" || mirror == "" || primary == mirror {
+		return "", "", errors.New("MEILI_URL and MEILI_ROLLBACK_URL must be distinct trusted HTTP(S) origins")
+	}
+	if key == primaryKey || !validDrainKey(key) || !validDrainKey(primaryKey) {
+		return "", "", errors.New("MEILI_MASTER_KEY and MEILI_ROLLBACK_KEY must be distinct nonempty tokens")
+	}
+	return target, key, nil
+}
+
 // NewJobWriters checks the rollback target. Call it before writing to both
 // engines or claiming a queue entry.
 // Keep the regular single-engine path free of startup I/O.
 func NewJobWriters(ctx context.Context, primaryURL, primaryKey string) (*JobWriters, error) {
-	switch os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") {
-	case "", "0":
+	target, key, err := rollbackMirror(primaryURL, primaryKey)
+	if err != nil {
+		return nil, err
+	}
+	if target == "" {
 		return &JobWriters{Primary: NewClient(primaryURL, primaryKey)}, nil
-	case "1":
-	default:
-		return nil, errors.New("FREEHIRE_SEARCHDB_ROLLBACK must be 0 or 1")
-	}
-	if !SearchDBEnabled() {
-		return nil, errors.New("rollback mirror requires FREEHIRE_SEARCHDB=1")
-	}
-	target, key := os.Getenv("MEILI_ROLLBACK_URL"), os.Getenv("MEILI_ROLLBACK_KEY")
-	primary, mirror := drainEndpoint(primaryURL), drainEndpoint(target)
-	if primary == "" || mirror == "" || primary == mirror {
-		return nil, errors.New("MEILI_URL and MEILI_ROLLBACK_URL must be distinct trusted HTTP(S) origins")
-	}
-	if key == primaryKey || !validDrainKey(key) || !validDrainKey(primaryKey) {
-		return nil, errors.New("MEILI_MASTER_KEY and MEILI_ROLLBACK_KEY must be distinct nonempty tokens")
 	}
 	// Check authenticated Meili metadata before taking a claim. A second
 	// address for the SearchDB adapter cannot answer the version request.
@@ -56,7 +75,7 @@ func NewJobWriters(ctx context.Context, primaryURL, primaryKey string) (*JobWrit
 	r := &JobWriters{Primary: newConfirmedWriter(primaryURL, primaryKey), Rollback: newConfirmedWriter(target, key)}
 	if raw := os.Getenv("FACETD_ROLLBACK_URL"); raw != "" {
 		endpoint := drainEndpoint(raw)
-		if endpoint == "" || endpoint == primary || endpoint == mirror {
+		if endpoint == "" || endpoint == drainEndpoint(primaryURL) || endpoint == drainEndpoint(target) {
 			return nil, errors.New("FACETD_ROLLBACK_URL must be a distinct trusted HTTP(S) origin")
 		}
 		c := newConfirmedFacetdWriter(raw)

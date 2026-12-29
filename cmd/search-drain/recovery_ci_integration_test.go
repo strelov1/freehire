@@ -394,6 +394,18 @@ func TestRecoveryCIAuditFailureKeepsReadsOpen(t *testing.T) {
 	}
 }
 
+// Settings that rule the mirror out end the run before the engine is sent the key.
+func TestRecoveryCIRefusesMirrorSettingsFirst(t *testing.T) {
+	pool := testdb.Pool(t)
+	engine := newFakeSearchDB(t, loaded(0))
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "1")
+	t.Setenv("MEILI_ROLLBACK_URL", engine.url)
+	t.Setenv("MEILI_ROLLBACK_KEY", "backup")
+	if code := runDrain(t, pool, engine); code != 1 || len(engine.calls) != 0 {
+		t.Fatalf("exit %d after %v", code, engine.calls)
+	}
+}
+
 func TestRecoveryCIMirrorFailureKeepsReadsOpen(t *testing.T) {
 	pool := testdb.Pool(t)
 	done, waiting := liveJob(t, pool, "done"), liveJob(t, pool, "waiting")

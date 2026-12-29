@@ -89,7 +89,8 @@ func auditSearchDB(ctx context.Context, pool *pgxpool.Pool, endpoint, key string
 	// distinguish retained closed rows from missing ones. The source, last-seen
 	// time and description are for search.Withheld, which asks if there is any
 	// text. The size of a long description is known without reading it: a page
-	// of them costs seconds, and a damaged one would fail the audit.
+	// of them costs seconds, and a damaged one would fail the audit. A visible
+	// document as old as its row was built from this text, so it has some.
 	type auditedJob struct {
 		db.Job
 		Unread bool // the description, which has 'long' in its place
