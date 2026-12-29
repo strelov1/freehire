@@ -1,13 +1,13 @@
 # Facet-search drain conventions
 
 ## Scope
-Incremental facet-search indexing via the `search_outbox` queue, mirroring `internal/ai/embed`/`semantic_outbox`. Since 2026-11-05 this queue is the ONLY routine path to the live index: the full `reindex` swap-rebuild no longer runs on a timer and is run by hand after a backfill that writes around the queue.
+Incremental facet-search indexing via the `search_outbox` queue, mirroring `internal/ai/embed`/`semantic_outbox`. Since 2026-11-05 this queue is the ONLY routine path to the live index: the full `reindex` no longer runs on a timer, only by hand after a backfill that writes around the queue.
 
 ## Every document change must reach this queue
 A change that moves a search document without queuing its job waits for a rebuild that no longer comes. The writers that queue:
 - ingest, tg-extract, hydrate-adzuna, employer/moderation writes — `EnqueueSearchOutbox` in the write's transaction;
 - enrichment (`cmd/enrich`'s `Complete`) — the `enrichment.*` facets;
-- `cmd/import-collections` — the collection tags;
+- `cmd/import-collections` (collection tags) and `cmd/backfill-derive` with `BACKFILL_DERIVE_SEARCH=1` (facets);
 - a DUPLICATE's change (joins/leaves a cluster, closes/reopens, geography moves) queues its canonical ROOT — the `jobs_enqueue_duplicate_owner` triggers (migration 0240), since the owner's document carries the closure geography and the cluster counts;
 - a copy that takes over its group when the original closes — `cmd/promote-copies`;
 - a posting re-seen after search withheld it as unseen — `RefreshUnchangedJob`/`TouchJob` (`withheld_if_seen_before`);
@@ -16,7 +16,7 @@ A change that moves a search document without queuing its job waits for a rebuil
 The end of the fresh window (`jobreality.StaleAgeDays`) deliberately does not come through here: every posting reaches it and only `reality.class` changes, so the marker-only run edits it in both engines by filter (`search.ExpireFresh`, `search.FreshExpiry`). Queued, it was up to half a million documents a day.
 A job the drain finds withheld (`search.Withheld`) but still indexed is marked closed by the drain itself (`CloseJobs` in `searchIndexer.IndexBatch`), not routed through `search_delete_outbox` — that queue treats an open canonical job as reopened and requeues it here, a loop. Marked, not deleted: a deletion task costs minutes on this index whatever it is given (2-15 min at the end of 15 production waves on 2026-12-23, for 1 to 3,587 documents), while marking 2,001-8,000 documents took a median of 23 s. A posting that becomes listable again is replaced whole, which clears the marker.
 View counts are the one sortable field that does NOT come through here: `cmd/rollup-views` writes `view_count` straight into existing documents (`search.SetViewCounts`). Queuing them re-built ~1.7M whole documents a day and kept the queue from ever emptying (2026-11-14), which left real changes to older postings waiting for days. It writes only a job whose count crossed into a new step (`viewStep` in `cmd/rollup-views/index.go`: nothing under 5, then every 25%): writing all ~2.5M jobs viewed a day kept Meilisearch busy for hours and the run going a whole day (2026-11-17). The drain's own rewrites carry the exact `jobs.view_count`. The write is a partial update with `skipCreation` in tasks of 50k (`viewCountChunk`), not edit-by-function: every task pays ~40 s of fixed index post-processing, and 2k-document edit tasks kept the engine busy 5.3 h a day (2026-11-22).
-What stays rebuild-only: a backfill that writes columns without queuing (the `backfill-*` notes in the root AGENTS.md say so each), and a settings change that needs re-indexed data.
+What stays rebuild-only: a backfill that writes without queuing (`docs/agents/workers/`), and a settings change that needs re-indexed data.
 
 ## Always true
 - Work flows through `search_outbox` — a reference-only queue (`job_id` + lease/retry, not a copy of the job or a target-version/target-model column: the facet index has no staleness key beyond `content_hash`, which `cmd/ingest`'s cheap-write gate already checks before enqueuing).

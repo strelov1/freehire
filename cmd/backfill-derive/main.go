@@ -50,6 +50,12 @@
 // catalogue afterwards, only for the slugs it moved, in chunks (reconcileMovedSlugs). Follow the
 // run with a reindex (make reindex), whose duplicate_of recompute collapses newly-clustered
 // reposts and unions their geography onto each canon.
+//
+// For a facet correction in a narrow id range use BACKFILL_DERIVE_SEARCH=1 with
+// BACKFILL_DERIVE_MAX from 1 to 10000, which counts scanned rows: each changed row queues its search update in the same transaction, and
+// search-drain publishes it without a rebuild. TITLES_ONLY scans every heap block, so this
+// mode rejects it. It keeps the stored company_slug and role_fingerprint: a posting that
+// moves to another company or role still needs the normal mode.
 package main
 
 import (
@@ -57,10 +63,13 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -150,16 +159,19 @@ func run() int {
 		return 1
 	}
 
+	win := scanWindow{fromID: fromID, maxRows: maxRows, closedSince: closedSince, titlesOnly: titlesOnly > 0}
+	if err := win.configureSearch(os.Getenv("BACKFILL_DERIVE_SEARCH"), pool); err != nil {
+		log.Printf("backfill-derive: %v", err)
+		return 1
+	}
 	queries := db.New(pool)
-	log.Printf("backfill-derive starting: concurrency=%d from_id=%d max=%d closed_within_days=%d titles_only=%t",
-		concurrency, fromID, maxRows, closedWithinDays, titlesOnly > 0)
-	pass, orphaned, err := derivePass(ctx, queries, int64(concurrency), scanWindow{
-		fromID: fromID, maxRows: maxRows, closedSince: closedSince, titlesOnly: titlesOnly > 0,
-	})
+	log.Printf("backfill-derive starting: concurrency=%d from_id=%d max=%d closed_within_days=%d titles_only=%t search_outbox=%t",
+		concurrency, fromID, maxRows, closedWithinDays, win.titlesOnly, win.search != nil)
+	pass, orphaned, err := derivePass(ctx, queries, int64(concurrency), win)
 
 	// ONE report, reached by every path: deciding what to say at each `return` is how the
 	// resume point went missing before.
-	msg, exit := runOutcome(pass, orphaned, err)
+	msg, exit := runOutcome(pass, orphaned, err, win.search != nil)
 	log.Print(msg)
 	if err != nil {
 		log.Printf("backfill-derive: %v", err)
@@ -272,24 +284,30 @@ func reconcileMovedSlugs(ctx context.Context, r companyReconciler, pass backfill
 // runOutcome turns what a run managed into the one line it prints and the code it exits with.
 // Pure, so every ending is a test table. The resume point is the difference between "that was
 // all" and "most of the table is still stale", so it is said plainly whenever there is one,
-// whether or not the run also failed.
-func runOutcome(pass backfillRun, orphaned int64, err error) (string, int) {
+// whether or not the run also failed. A run that queued its search updates says so either way:
+// what it wrote is on its way to search even if it stopped.
+func runOutcome(pass backfillRun, orphaned int64, err error, queued bool) (string, int) {
 	exit := 0
 	if err != nil {
 		exit = 1
 	}
+	next, stopped := "follow with a reindex", ""
+	if queued {
+		next = "search-drain publishes the changes; company and role moves need the normal mode"
+		stopped = " (" + next + ")"
+	}
 	switch {
 	case pass.ResumeID > 0:
 		return fmt.Sprintf("backfill-derive stopped early: scanned=%d updated=%d slugs_moved=%d companies_orphaned=%d — "+
-			"the table is NOT fully derived, continue with BACKFILL_DERIVE_FROM_ID=%d and the other settings unchanged",
-			pass.Scanned, pass.Updated, pass.SlugsMoved, orphaned, pass.ResumeID), exit
+			"the table is NOT fully derived, continue with BACKFILL_DERIVE_FROM_ID=%d and the other settings unchanged%s",
+			pass.Scanned, pass.Updated, pass.SlugsMoved, orphaned, pass.ResumeID, stopped), exit
 	case err != nil:
 		// No resume point and a failure: the run never got far enough to have one (a registry
 		// that would not load, say). Claiming `done` would be a lie about the whole table.
 		return fmt.Sprintf("backfill-derive stopped before it could derive anything: scanned=%d", pass.Scanned), exit
 	default:
-		return fmt.Sprintf("backfill-derive done: scanned=%d updated=%d slugs_moved=%d companies_orphaned=%d (follow with a reindex)",
-			pass.Scanned, pass.Updated, pass.SlugsMoved, orphaned), exit
+		return fmt.Sprintf("backfill-derive done: scanned=%d updated=%d slugs_moved=%d companies_orphaned=%d (%s)",
+			pass.Scanned, pass.Updated, pass.SlugsMoved, orphaned, next), exit
 	}
 }
 
@@ -308,6 +326,8 @@ type scanWindow struct {
 	closedSince time.Time
 	// titlesOnly narrows the scan to the rows titleReader finds.
 	titlesOnly bool
+	// search is set only when this pass also queues its changes for the search index.
+	search *pgxpool.Pool
 }
 
 // pendingRows are the rows handed to the worker pool that have not finished.

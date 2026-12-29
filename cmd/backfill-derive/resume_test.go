@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -157,6 +159,30 @@ func TestBackfill_BudgetEndingOnTheLastRowReportsDone(t *testing.T) {
 	}
 	if pass.ResumeID != 0 {
 		t.Errorf("ResumeID=%d, want 0 — the budget consumed the whole table", pass.ResumeID)
+	}
+}
+
+// lastLookFails serves whole pages, and fails the one-row look past a spent budget once every
+// row before it is written.
+type lastLookFails struct{ *observedStore }
+
+func (s lastLookFails) ListJobsByIDAfter(ctx context.Context, arg db.ListJobsByIDAfterParams) ([]db.Job, error) {
+	if arg.BatchSize > 1 {
+		return s.observedStore.ListJobsByIDAfter(ctx, arg)
+	}
+	for int64(len(s.wroteIDs())) < arg.AfterID {
+		time.Sleep(time.Millisecond)
+	}
+	return nil, errors.New("connection lost")
+}
+
+// Everything the budget covered is written by then, and the run must not deny it.
+func TestBackfill_AFailedLookPastTheBudgetReportsAResumePoint(t *testing.T) {
+	store := lastLookFails{newObservedStore([]db.Job{derivableJob(1), derivableJob(2), derivableJob(3)})}
+
+	pass, err := backfillWindow(context.Background(), store, 1, scanWindow{maxRows: 2}, 0, nil)
+	if err == nil || pass.ResumeID != 3 {
+		t.Fatalf("ResumeID=%d err=%v, want 3 and the error", pass.ResumeID, err)
 	}
 }
 

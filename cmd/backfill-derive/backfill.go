@@ -145,6 +145,7 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 					// pass; one indexed row settles which it was.
 					rest, _, _, e := worker.ResilientPage(ctx, reader, afterID, 1)
 					if e != nil {
+						stoppedAt = afterID
 						fail(e)
 						return
 					}
@@ -204,13 +205,23 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 					pending.done(j.ID)
 					continue
 				}
-				if e := store.UpdateJobDerived(ctx, params); e != nil {
+				var e error
+				if win.search != nil {
+					changed, e = updateAndQueue(ctx, win.search, j.ID)
+					slugMoved = false // this mode keeps the stored slug
+				} else {
+					e = store.UpdateJobDerived(ctx, params)
+				}
+				if e != nil {
 					// Deliberately NOT marked done: this row is why the run is stopping, so
 					// the resume point must land before it.
 					fail(e)
 					return
 				}
 				pending.done(j.ID)
+				if !changed {
+					continue
+				}
 				atomic.AddInt64(&updatedN, 1)
 				if slugMoved {
 					atomic.AddInt64(&slugsN, 1)
