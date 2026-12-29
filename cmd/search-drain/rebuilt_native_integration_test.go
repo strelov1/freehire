@@ -3,16 +3,10 @@
 package main
 
 import (
-	"bufio"
-	"context"
-	"crypto/rand"
 	"errors"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -21,62 +15,18 @@ import (
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
+	"github.com/strelov1/freehire/internal/search/searchdbtest"
 )
-
-// startGuarded runs the SearchDB service over state, as production does.
-func startGuarded(t *testing.T, native, state, key, engineKey string) (endpoint string, stop func()) {
-	t.Helper()
-	//nolint:gosec // Test operator supplies the absolute binary path. The fixture controls every argument.
-	proc := exec.CommandContext(context.Background(), native, "--state", state, "--http", "127.0.0.1:0",
-		"--listen", "127.0.0.1:0", "--keep-snapshots", "2", "--guard-drain")
-	proc.Env = append(os.Environ(), "FREEHIRE_ADAPTER_KEY="+key, "SEARCHDB_KEY="+engineKey)
-	proc.Stderr = os.Stderr
-	out, err := proc.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := proc.Start(); err != nil {
-		t.Fatal(err)
-	}
-	stop = func() {
-		if proc.ProcessState != nil {
-			return
-		}
-		if err := proc.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
-			t.Errorf("signal adapter: %v", err)
-		}
-		if err := proc.Wait(); err != nil {
-			t.Errorf("stop adapter: %v", err)
-		}
-	}
-	t.Cleanup(stop)
-	line, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
-	ports := regexp.MustCompile(`^http=(127\.0\.0\.1:[0-9]+) native=(127\.0\.0\.1:[0-9]+)\n$`).FindStringSubmatch(line)
-	if len(ports) != 3 {
-		t.Fatal("missing native service listeners")
-	}
-	t.Setenv("FREEHIRE_NATIVE_ADDR", ports[2])
-	return "http://" + ports[1], stop
-}
 
 // The first load and a later rebuild over the working index both reach search
 // through a drain run, on the real service.
 func TestSearchDBRebuildPublishedByDrain(t *testing.T) {
-	native := os.Getenv("FREEHIRE_NATIVE_BIN")
-	if native == "" {
-		t.Skip("set FREEHIRE_NATIVE_BIN to test a SearchDB rebuild")
-	}
-	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	state := filepath.Join(t.TempDir(), "state")
+	endpoint, stop := searchdbtest.Start(t, state, "--guard-drain")
 	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "")
 	ctx, pool := t.Context(), testdb.Pool(t)
 	q := db.New(pool)
-	state := filepath.Join(t.TempDir(), "state")
-	key, engineKey := rand.Text(), rand.Text()
-	endpoint, stop := startGuarded(t, native, state, key, engineKey)
-	client := search.NewClient(endpoint, key)
+	client := search.NewClient(endpoint, searchdbtest.Key)
 	ok := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -104,9 +54,9 @@ func TestSearchDBRebuildPublishedByDrain(t *testing.T) {
 		return rb, func() {
 			t.Helper()
 			ok(rb.Wait(ctx))
-			from, err := search.ReadJobsPosition(ctx, endpoint, key, search.RebuiltJobs)
+			from, err := search.ReadJobsPosition(ctx, endpoint, searchdbtest.Key, search.RebuiltJobs)
 			ok(err)
-			_, err = search.SaveJobsPosition(ctx, endpoint, key, search.RebuiltJobs,
+			_, err = search.SaveJobsPosition(ctx, endpoint, searchdbtest.Key, search.RebuiltJobs,
 				search.JobsCheckpoint{From: from, Source: source, Seq: high})
 			ok(err)
 		}
@@ -128,7 +78,7 @@ func TestSearchDBRebuildPublishedByDrain(t *testing.T) {
 	drain := func() string {
 		t.Helper()
 		logs := captureLog(t)
-		if code := drainCommand(t, pool, endpoint, key); code != 0 {
+		if code := drainCommand(t, pool, endpoint, searchdbtest.Key); code != 0 {
 			t.Fatalf("exit %d\n%s", code, logs)
 		}
 		return logs.String()
@@ -138,7 +88,7 @@ func TestSearchDBRebuildPublishedByDrain(t *testing.T) {
 		if !regexp.MustCompile(want).MatchString(logs) {
 			t.Fatalf("log:\n%s", logs)
 		}
-		if _, err := search.ReadJobsPosition(ctx, endpoint, key, search.RebuiltJobs); !errors.Is(err, search.ErrNoIndex) {
+		if _, err := search.ReadJobsPosition(ctx, endpoint, searchdbtest.Key, search.RebuiltJobs); !errors.Is(err, search.ErrNoIndex) {
 			t.Fatalf("the rebuilt index is still there: %v", err)
 		}
 	}
@@ -184,8 +134,8 @@ func TestSearchDBRebuildPublishedByDrain(t *testing.T) {
 	expect("Data Engineer", "New Engineer")
 
 	stop()
-	endpoint, _ = startGuarded(t, native, state, key, engineKey)
-	client = search.NewClient(endpoint, key)
+	endpoint, _ = searchdbtest.Start(t, state, "--guard-drain")
+	client = search.NewClient(endpoint, searchdbtest.Key)
 	drain()
 	expect("Data Engineer", "New Engineer")
 }
