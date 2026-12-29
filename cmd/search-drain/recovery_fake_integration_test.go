@@ -26,15 +26,24 @@ type auditRequest struct {
 	Limit  int
 }
 
+// fakeIndex is what one of the two job indexes holds.
+type fakeIndex struct {
+	position                             search.JobsPosition
+	saves                                []search.JobsCheckpoint
+	liveSaves                            int // how many the live index had when this one saved its last
+	indexed, closed, duplicates, removed []int64
+}
+
 // fakeSearchDB is the only simulated peer. Claims, requeues, acknowledgements and
 // writer exclusion use the migrated Postgres database and the worker's stores.
 type fakeSearchDB struct {
-	url                                  string
-	position                             search.JobsPosition
-	saves                                []search.JobsCheckpoint
-	calls                                []string // read, save, audit, index, mark, delete
-	indexed, closed, duplicates, removed []int64
-	tasks                                int
+	url       string
+	fakeIndex                       // the live one
+	rebuilt   *fakeIndex            // nil: no rebuilt index
+	published []search.JobsPosition // where each published index stood
+	// read, save, audit, index, mark, delete and publish; "rebuilt " marks the other index
+	calls []string
+	tasks int
 
 	audit  func(auditRequest) []auditSearchDBDocument // nil: the engine returns no documents
 	refuse func(call string, ids []int64) int         // a status other than 0 rejects the request
@@ -46,7 +55,7 @@ func newFakeSearchDB(t *testing.T, position search.JobsPosition) *fakeSearchDB {
 	t.Helper()
 	t.Setenv("FREEHIRE_SEARCHDB", "1")
 	t.Setenv("FREEHIRE_NATIVE_ADDR", "")
-	f := &fakeSearchDB{position: position}
+	f := &fakeSearchDB{fakeIndex: fakeIndex{position: position}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Authorization") != "Bearer test" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -81,7 +90,13 @@ func (f *fakeSearchDB) serve(t *testing.T, w http.ResponseWriter, req *http.Requ
 	var call string
 	var ids []int64
 	var audit auditRequest
-	switch req.Method + " " + req.URL.Path {
+	index, prefix, uid, path := &f.fakeIndex, "", search.LiveJobs, req.URL.Path
+	if rest, ok := strings.CutPrefix(path, "/indexes/"+search.RebuiltJobs+"/"); ok {
+		index, prefix, uid, path = f.rebuilt, "rebuilt ", search.RebuiltJobs, "/indexes/jobs/"+rest
+	}
+	switch req.Method + " " + path {
+	case "POST /indexes/jobs/publish":
+		call = "publish"
 	case "GET /indexes/jobs/drain-position":
 		call = "read"
 	case "PUT /indexes/jobs/drain-position":
@@ -125,6 +140,10 @@ func (f *fakeSearchDB) serve(t *testing.T, w http.ResponseWriter, req *http.Requ
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	if call == "publish" {
+		prefix = ""
+	}
+	call = prefix + call
 	f.calls = append(f.calls, call)
 	if f.onCall != nil {
 		f.onCall(call)
@@ -136,20 +155,36 @@ func (f *fakeSearchDB) serve(t *testing.T, w http.ResponseWriter, req *http.Requ
 		}
 	}
 
+	if index == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
 	var reply any
-	switch call {
+	switch strings.TrimPrefix(call, prefix) {
 	case "read":
-		reply = f.position
+		reply = index.position
 	case "save":
 		var c search.JobsCheckpoint
 		decode(body, &c)
-		if c.From != f.position {
+		if c.From != index.position {
 			w.WriteHeader(http.StatusConflict)
 			return
 		}
-		f.saves = append(f.saves, c)
-		f.position = search.JobsPosition{Instance: c.From.Instance, Source: c.Source, Seq: c.Seq, After: c.After, Offset: c.Offset,
+		index.saves = append(index.saves, c)
+		index.liveSaves = len(f.saves)
+		index.position = search.JobsPosition{Instance: c.From.Instance, Source: c.Source, Seq: c.Seq, After: c.After, Offset: c.Offset,
 			Guarded: c.From.Guarded && !c.Ready}
+		reply = index.position
+	case "publish":
+		var publish struct{ From search.JobsPosition }
+		decode(body, &publish)
+		if publish.From != index.position || index.liveSaves != len(f.saves) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		f.published = append(f.published, publish.From)
+		f.position, f.rebuilt = publish.From, nil
+		f.position.Guarded = false
 		reply = f.position
 	case "audit":
 		docs := []auditSearchDBDocument{}
@@ -158,19 +193,19 @@ func (f *fakeSearchDB) serve(t *testing.T, w http.ResponseWriter, req *http.Requ
 		}
 		reply = map[string]any{"results": docs}
 	default:
-		switch call {
+		switch strings.TrimPrefix(call, prefix) {
 		case "index":
-			f.indexed = append(f.indexed, ids...)
+			index.indexed = append(index.indexed, ids...)
 		case "mark":
-			f.closed = append(f.closed, ids...)
+			index.closed = append(index.closed, ids...)
 		case "mark duplicate":
-			f.duplicates = append(f.duplicates, ids...)
+			index.duplicates = append(index.duplicates, ids...)
 		case "delete":
-			f.removed = append(f.removed, ids...)
+			index.removed = append(index.removed, ids...)
 		}
 		f.tasks++
 		w.WriteHeader(http.StatusAccepted)
-		reply = map[string]any{"taskUid": f.tasks, "indexUid": "jobs", "status": "succeeded"}
+		reply = map[string]any{"taskUid": f.tasks, "indexUid": uid, "status": "succeeded"}
 	}
 	if call == f.lose {
 		panic(http.ErrAbortHandler)

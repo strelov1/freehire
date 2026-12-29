@@ -66,9 +66,14 @@ func openRecovery(t *testing.T, pool *pgxpool.Pool, engine *fakeSearchDB) *drain
 // runDrain runs the whole command against the fake engine.
 func runDrain(t *testing.T, pool *pgxpool.Pool, engine *fakeSearchDB, args ...string) int {
 	t.Helper()
+	return drainCommand(t, pool, engine.url, "test", args...)
+}
+
+func drainCommand(t *testing.T, pool *pgxpool.Pool, endpoint, key string, args ...string) int {
+	t.Helper()
 	t.Setenv("DATABASE_URL", pool.Config().ConnString())
-	t.Setenv("MEILI_URL", engine.url)
-	t.Setenv("MEILI_MASTER_KEY", "test")
+	t.Setenv("MEILI_URL", endpoint)
+	t.Setenv("MEILI_MASTER_KEY", key)
 	t.Setenv("FREEHIRE_IGNORE_PAUSE", "1")
 	previousFlags, previousArgs := flag.CommandLine, os.Args
 	flag.CommandLine = flag.NewFlagSet("search-drain", flag.ContinueOnError)
@@ -110,7 +115,7 @@ func TestRecoveryCIRestartOpensBeforeQueueWork(t *testing.T) {
 			return
 		}
 		saved = true
-		if !slices.Equal(engine.calls, []string{"read", "save"}) {
+		if !slices.Equal(engine.calls, []string{"rebuilt read", "read", "save"}) {
 			t.Errorf("work before reads opened: %v", engine.calls)
 		}
 		if n := testdb.Count(t, pool, "SELECT count(*) FROM search_outbox WHERE claimed_at IS NOT NULL"); n != 1 {

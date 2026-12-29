@@ -4,7 +4,7 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: claude-code/opus-5.6
-  at: 2026-12-29T02:46:42Z
+  at: 2026-12-29T03:11:38Z
 sources:
   - resource: ../../cmd/build-suggestions/main.go
   - resource: ../../cmd/reindex-companies/main.go
@@ -20,6 +20,8 @@ sources:
   - resource: ../../internal/api/handler/search_searchdb.go
   - resource: ../../web/src/lib/facetModel.ts
   - resource: ../../cmd/search-drain/recovery.go
+  - resource: ../../cmd/search-drain/rebuilt.go
+  - resource: ../../cmd/search-drain/rebuilt_native_integration_test.go
   - resource: ../../cmd/search-drain/recovery_integration_test.go
   - resource: ../../internal/search/search/jobs_position.go
   - resource: ../../cmd/reindex/main.go
@@ -103,8 +105,10 @@ The [drain](../../cmd/search-drain/recovery.go) records acknowledged job IDs
 in PostgreSQL in the same transaction that completes their queue entries.
 A restarted or restored search node gets the newer revisions written straight
 to its index before reads open. Later runs compare both catalogues for missed
-changes. A [full rebuild](../../cmd/reindex/handover.go) saves the position it
-started from. See the [rollout guide](../agents/workers/searchdb.md)
+changes. A [full rebuild](../../cmd/reindex/handover.go) loads a second jobs
+index and saves the position it started from. The
+[drain](../../cmd/search-drain/rebuilt.go) replays the newer IDs into it and
+publishes it. See the [rollout guide](../agents/workers/searchdb.md)
 for prerequisites, readiness checks and rollback.
 
 Unfiltered anonymous job search can reuse its first page during Meilisearch

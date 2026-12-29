@@ -19,11 +19,13 @@ import (
 type drainRecovery struct {
 	conn                  *pgx.Conn
 	endpoint, key, source string
+	uid                   string              // the jobs index the position belongs to
 	start                 search.JobsPosition // what the engine holds now
 	next, offset          int64               // audit cursors
 	savedAt               time.Time
 	ackErr, auditErr      error
-	restarted             bool // the engine is not the one this run brought up to date
+	restarted             bool  // the engine is not the one this run brought up to date
+	rebuildErr            error // why a rebuilt index was not published; the run goes on
 }
 
 var (
@@ -36,18 +38,19 @@ var (
 
 const auditPageSize = 256
 
-// beginRecovery takes the writer lock, applies to the index whatever PostgreSQL
-// acknowledged since the saved position, opens reads and audits a slice of both
-// catalogues. A loadedAt of 0 or more says where a freshly loaded index starts.
-// The same connection owns the lock and every acknowledgement transaction:
-// losing it stops acknowledgements, even if a second worker has taken over.
+// beginRecovery takes the writer lock, publishes a rebuilt index if one waits
+// (rebuilt.go), applies to the live index whatever PostgreSQL acknowledged since
+// its saved position, opens reads and audits a slice of both catalogues. A
+// loadedAt of 0 or more says where a freshly loaded index starts. The same
+// connection owns the lock and every acknowledgement transaction: losing it
+// stops acknowledgements, even if a second worker has taken over.
 func beginRecovery(ctx context.Context, pool *pgxpool.Pool, endpoint, key string, client *search.Client,
 	loadedAt int64, opt searchdrain.RunOptions) (*drainRecovery, error) {
 	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
 	if err != nil {
 		return nil, err
 	}
-	r := &drainRecovery{conn: conn, endpoint: endpoint, key: key}
+	r := &drainRecovery{conn: conn, endpoint: endpoint, key: key, uid: search.LiveJobs}
 	if err = r.prepare(ctx, pool, client, loadedAt, opt); err != nil {
 		r.close()
 		return nil, err
@@ -70,17 +73,20 @@ func (r *drainRecovery) prepare(ctx context.Context, pool *pgxpool.Pool, client 
 	if !locked {
 		return errors.New("another SearchDB drain is running")
 	}
-	var err error
-	if r.start, err = search.ReadJobsPosition(ctx, r.endpoint, r.key); err != nil {
-		return err
-	}
 	var high int64
 	if err := r.conn.QueryRow(ctx, "SELECT source, high_water FROM searchdb_origin WHERE singleton").Scan(&r.source, &high); err != nil {
 		return err
 	}
-	if r.start.Instance == "" || r.start.Seq < 0 || r.start.After < 0 || r.start.Offset < 0 || r.start.Seq > high ||
-		(r.start.Source != "" && r.start.Source != r.source) || (r.start.Source == "" && r.start.Seq != 0) {
-		return errors.New("SearchDB generation and Postgres history disagree")
+	// Before the live index is read: that one may be unusable, and publishing is what mends it.
+	if err := r.publishRebuilt(ctx, pool, high, opt); err != nil {
+		return err
+	}
+	var err error
+	if r.start, err = search.ReadJobsPosition(ctx, r.endpoint, r.key, r.uid); err != nil {
+		return err
+	}
+	if err := r.checkHistory(high); err != nil {
+		return err
 	}
 	from := r.start.Seq
 	switch {
@@ -95,19 +101,19 @@ func (r *drainRecovery) prepare(ctx context.Context, pool *pgxpool.Pool, client 
 	}
 	r.next, r.offset = r.start.After, r.start.Offset
 
-	// The rollback mirror confirmed these IDs when they were first acknowledged,
-	// so only the SearchDB index gets them again.
-	replay := replayer{
-		index:   searchIndexer{client: client, q: db.New(pool)},
-		remove:  facetDeleter{client: client, q: db.New(pool)},
-		timeout: opt.CallTimeout,
+	var replayed, rejected int
+	// With no gap, a restarted or just loaded index is current as it is.
+	if from == high && (r.start.Guarded || r.start.Source == "") {
+		err = r.save(ctx, high, true)
+	} else {
+		replayed, rejected, err = r.catchUp(ctx, newReplayer(client, pool, opt), from, high, opt)
 	}
-	replayed, rejected, err := r.catchUp(ctx, replay, from, high, opt)
 	if err != nil {
 		return err
 	}
 	repairs := r.audit(ctx, pool, opt.Stop)
-	// Now, because a run without its mirror ends before it claims anything.
+	// Before anything is claimed: a run without its mirror ends there, and a
+	// publication whose reply got lost must not replace what is acknowledged next.
 	if err := r.save(ctx, high, true); err != nil {
 		return err
 	}
@@ -116,15 +122,21 @@ func (r *drainRecovery) prepare(ctx context.Context, pool *pgxpool.Pool, client 
 	return nil
 }
 
+// checkHistory refuses a position that PostgreSQL's log cannot continue.
+func (r *drainRecovery) checkHistory(high int64) error {
+	p := r.start
+	if p.Instance == "" || p.Seq < 0 || p.After < 0 || p.Offset < 0 || p.Seq > high ||
+		(p.Source != "" && p.Source != r.source) || (p.Source == "" && p.Seq != 0) {
+		return errors.New("SearchDB generation and Postgres history disagree")
+	}
+	return nil
+}
+
 // catchUp applies the log from after from through high, saving the position
 // after every page so an interrupted run resumes there. No new revisions are
 // acknowledged meanwhile: this run holds the writer lock.
 func (r *drainRecovery) catchUp(ctx context.Context, replay replayer, from, high int64,
 	opt searchdrain.RunOptions) (replayed, rejected int, err error) {
-	// With no gap, a restarted or just loaded index is current as it is.
-	if from == high && (r.start.Guarded || r.start.Source == "") {
-		return 0, 0, r.save(ctx, high, true)
-	}
 	for cursor := from; cursor < high; {
 		if opt.Stop != nil && opt.Stop() {
 			return replayed, rejected, errDrainPaused
@@ -136,15 +148,19 @@ func (r *drainRecovery) catchUp(ctx context.Context, replay replayer, from, high
 		if next <= cursor {
 			return replayed, rejected, errors.New("incomplete SearchDB recovery history")
 		}
-		n, err := r.replayPage(ctx, replay, ids, opt.Stop)
+		refused, err := r.replayPage(ctx, replay, ids, opt.Stop)
 		if err != nil {
 			return replayed, rejected, fmt.Errorf("replay after position %d: %w", cursor, err)
 		}
-		cursor, replayed, rejected = next, replayed+len(ids), rejected+n
+		// Those move to the ordinary queue, with its attempt budget, so they cannot keep reads closed.
+		if err := r.enqueue(ctx, refused, true); err != nil {
+			return replayed, rejected, err
+		}
+		cursor, replayed, rejected = next, replayed+len(ids), rejected+len(refused)
 		if err := r.save(ctx, cursor, cursor == high); err != nil {
 			return replayed, rejected, err
 		}
-		log.Printf("SearchDB recovery: replayed through position %d of %d", cursor, high)
+		log.Printf("SearchDB recovery: %s replayed through position %d of %d", r.uid, cursor, high)
 	}
 	return replayed, rejected, nil
 }
@@ -166,40 +182,45 @@ func (r *drainRecovery) ackedPage(ctx context.Context, cursor, high int64, limit
 	return ids, next, err
 }
 
-// replayPage applies one page. A page refused over its documents is halved, as
-// the drain halves a wave, until the one at fault is alone. That one moves to the
-// ordinary queue, with its attempt budget, so it cannot keep reads closed. A
-// removal that fails ends the run: a removed posting must not be shown.
-func (r *drainRecovery) replayPage(ctx context.Context, replay replayer, ids []int64, stop func() bool) (rejected int, err error) {
+// replayPage applies one page and returns the IDs whose documents were refused.
+// A page with such documents is halved, as the drain halves a wave, until the one
+// at fault is alone. A removal that fails ends the run: a removed posting must
+// not be shown.
+func (r *drainRecovery) replayPage(ctx context.Context, replay replayer, ids []int64, stop func() bool) (refused []int64, err error) {
 	err = replay.apply(ctx, ids)
 	if err == nil || abortsReplay(err) {
-		return 0, err
+		return nil, err
+	}
+	// An index that was deleted or made anew refuses everything it is sent.
+	now, readErr := search.ReadJobsPosition(ctx, r.endpoint, r.key, r.uid)
+	if readErr != nil || now.Instance != r.start.Instance {
+		return nil, fmt.Errorf("the index is gone: %w", errors.Join(err, readErr))
 	}
 	if len(ids) > 1 {
 		log.Printf("SearchDB recovery: %d jobs failed together, retrying as two halves: %v", len(ids), err)
 		mid := len(ids) / 2
 		for _, half := range [][]int64{ids[:mid], ids[mid:]} {
 			if stop != nil && stop() {
-				return rejected, errDrainPaused
+				return nil, errDrainPaused
 			}
-			n, err := r.replayPage(ctx, replay, half, stop)
-			rejected += n
+			more, err := r.replayPage(ctx, replay, half, stop)
 			if err != nil {
-				return rejected, err
+				return nil, err
 			}
+			refused = append(refused, more...)
 		}
-		return rejected, nil
+		return refused, nil
 	}
 	if pgerr.IsDataCorrupted(err) {
 		// Whether to hide it reads none of the damaged columns.
 		if hideErr := replay.hide(ctx, ids); hideErr != nil {
-			return 0, fmt.Errorf("job %d: %w", ids[0], hideErr)
+			return nil, fmt.Errorf("job %d: %w", ids[0], hideErr)
 		}
 	} else if !errors.Is(err, errDocumentRejected) {
-		return 0, fmt.Errorf("job %d: %w", ids[0], err)
+		return nil, fmt.Errorf("job %d: %w", ids[0], err)
 	}
 	log.Printf("SearchDB recovery: job %d left to the outbox: %v", ids[0], err)
-	return 1, r.enqueue(ctx, ids, true)
+	return ids, nil
 }
 
 var errDocumentRejected = errors.New("document rejected")
@@ -208,6 +229,16 @@ var errDocumentRejected = errors.New("document rejected")
 func abortsReplay(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || search.IsUnavailable(err) ||
 		errors.Is(err, searchdrain.ErrSkipWave) && !errors.Is(err, searchdrain.ErrSplitWave)
+}
+
+// The rollback mirror confirmed these IDs when they were first acknowledged, so
+// only the SearchDB index of client gets them again.
+func newReplayer(client *search.Client, pool *pgxpool.Pool, opt searchdrain.RunOptions) replayer {
+	return replayer{
+		index:   searchIndexer{client: client, q: db.New(pool)},
+		remove:  facetDeleter{client: client, q: db.New(pool)},
+		timeout: opt.CallTimeout,
+	}
 }
 
 // replayer writes acknowledged jobs to one index. A revision describes a set of
@@ -423,7 +454,7 @@ func (r *drainRecovery) checkpointIfDue(ctx context.Context) {
 		return
 	}
 	log.Printf("search-drain: save position: %v", err)
-	now, err := search.ReadJobsPosition(ctx, r.endpoint, r.key)
+	now, err := search.ReadJobsPosition(ctx, r.endpoint, r.key, r.uid)
 	if err != nil {
 		return
 	}
@@ -455,12 +486,14 @@ func (r *drainRecovery) checkpoint(ctx context.Context) error {
 }
 
 // save records that everything acknowledged through seq is in the index, with
-// the audit cursors. ready also opens reads. The engine refuses it after a
-// restart or a promotion, so a different server is never marked current.
+// the audit cursors. ready also opens reads; a rebuilt index serves none and is
+// never ready. The engine refuses the save after a restart or a promotion, so a
+// different server is never marked current.
 func (r *drainRecovery) save(ctx context.Context, seq int64, ready bool) error {
 	r.savedAt = time.Now()
-	saved, err := search.SaveJobsPosition(ctx, r.endpoint, r.key, search.JobsCheckpoint{
-		From: r.start, Source: r.source, Seq: seq, After: r.next, Offset: r.offset, Ready: ready})
+	saved, err := search.SaveJobsPosition(ctx, r.endpoint, r.key, r.uid, search.JobsCheckpoint{
+		From: r.start, Source: r.source, Seq: seq, After: r.next, Offset: r.offset,
+		Ready: ready && r.uid == search.LiveJobs})
 	if err != nil {
 		return err
 	}

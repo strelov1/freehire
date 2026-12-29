@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+- A SearchDB jobs rebuild no longer swaps: the drain replays the
+  [acknowledgement log](catalogue.md) into the new index and publishes it.
+  Evidence is the drain tests, one of them against the real service.
+
 - The SearchDB drain replays the [acknowledgement log](catalogue.md) into the
   index and opens reads before queue work and the audit. A full rebuild saves
   its starting position. Evidence is the recovery and reindex integration tests.

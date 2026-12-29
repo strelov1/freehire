@@ -82,8 +82,7 @@ job and the shared queue no longer flags it for removal.
 Apply [migration 0359](../../../migrations/0359_searchdb_recovery.sql).
 Stop the `search-drain` and `rollup-views` timers and wait for both services to exit
 **before** scanning jobs for the initial SearchDB build. Leave both timers
-stopped through the writer switch. The per-worker Redis pause is insufficient
-because `reindex` clears it on completion. Meilisearch acknowledgements remove
+stopped through the writer switch. Meilisearch acknowledgements remove
 queue entries without recording them in `searchdb_acked`. The view worker
 pushes changed counts directly, outside the queue. Retain its input logs
 so it can process them after the switch.
@@ -105,14 +104,40 @@ leaves the queues for the drain to acknowledge.
 
 ### First load
 
-A drain refuses an index with no saved position and claims nothing. `reindex`
-with `FREEHIRE_SEARCHDB=1` reads `searchdb_origin` before it scans and saves
-that position after the swap. The drain then replays what was acknowledged
-since. If the save fails, `reindex` exits 1 and logs the command to run.
+A drain refuses an index with no saved position and claims nothing. Stop the
+old writer, run `reindex` with `FREEHIRE_SEARCHDB=1`, then start `search-drain`.
+`reindex` loads `jobs_rebuild`, records on it where `searchdb_origin` stood
+before the scan and exits without swapping. The drain run replays what was
+acknowledged since and publishes the index as `jobs`. If the position cannot
+be saved, `reindex` exits 1 and drops `jobs_rebuild`.
 
 For an imported dump, read `SELECT high_water FROM searchdb_origin` **before**
 taking the dump and run the drain once with `-loaded-at=<that value>`. The
 value 0 replays the whole log. The flag is refused once a position is saved.
+
+### Rebuilding the live index
+
+Run `reindex` with `FREEHIRE_SEARCHDB=1` again when index settings or the
+document shape change, or when the live position no longer agrees with
+`searchdb_origin`. Reads keep running, and so does the drain unless the
+positions disagree: then it exits 1 until the rebuilt index is published.
+SearchDB needs memory and disk for a second copy of the jobs index. Run
+`reindex` itself, not a unit that stops the drain for the length of a rebuild.
+
+The next drain run replays into `jobs_rebuild` what was acknowledged since the
+scan began and the queued jobs that a run has already taken, then publishes it.
+The queues wait while it does both. Publishing a large index takes minutes, so a
+proxy between the drain and the service must not time out sooner. A successful
+run logs `SearchDB rebuild published` with the position and the replayed and
+rejected IDs. A failed one logs `SearchDB rebuild not published` with the
+reason, works on the live index as usual and exits 1. The next run resumes the
+log from the last saved batch and takes the queued jobs again.
+
+A service restart before publication deletes `jobs_rebuild`: run `reindex`
+again. To give up a rebuild, send `DELETE /indexes/jobs_rebuild`. View counts
+and stale marks pushed while it loads reach only the old index. The next
+`REINDEX_DEDUP_ONLY=1` run marks stale jobs again. Reconcile view counts with
+PostgreSQL after publication.
 
 ### Restarts and restored copies
 
@@ -178,4 +203,4 @@ WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
 To test recovery, set `FREEHIRE_NATIVE_BIN` to the absolute path of the
 `freehire-search` executable and `FREEHIRE_REGISTRY` to this checkout's
 `internal/dict/skillvec/registry.go`. With the usual disposable test PostgreSQL,
-run `sh scripts/heavy.sh go test -count=1 -tags=integration -run '^TestSearchDBRecovery$' ./cmd/search-drain`.
+run `sh scripts/heavy.sh go test -count=1 -tags=integration -run SearchDB ./cmd/search-drain`.
