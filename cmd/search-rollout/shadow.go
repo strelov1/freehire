@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -50,15 +51,36 @@ func lagging(request any) bool {
 	return false
 }
 
-// untimed is facets without timedAttr.
-func untimed(facets any) any {
+// settled is the part of facets that two releases must agree on: no timedAttr,
+// and names in one letter case. Whether a release shows "Austin" or "austin"
+// depends on every job it has held, even those that are gone.
+func settled(facets any) any {
 	m, ok := facets.(map[string]any)
 	if !ok {
 		return facets
 	}
 	m = maps.Clone(m)
 	delete(m, timedAttr)
+	for attr, values := range m {
+		if counts, ok := values.(map[string]any); ok {
+			m[attr] = folded(counts)
+		}
+	}
 	return m
+}
+
+// folded adds up the counts of names that differ only by letter case. With a
+// value that is not a number it leaves everything as it is.
+func folded(counts map[string]any) any {
+	sums := make(map[string]float64, len(counts))
+	for name, value := range counts {
+		n, ok := value.(json.Number)
+		if !ok {
+			return counts
+		}
+		sums[strings.ToLower(name)] += number(n)
+	}
+	return sums
 }
 
 // compareReplies checks a candidate reply against the writer's for the same
@@ -108,7 +130,7 @@ func compareResult(query, w, c map[string]any, influx map[int64]bool) (verdict, 
 	}
 	if len(influx) == 0 {
 		for _, key := range []string{"facetDistribution", "facetStats"} {
-			if !reflect.DeepEqual(untimed(w[key]), untimed(c[key])) {
+			if !reflect.DeepEqual(settled(w[key]), settled(c[key])) {
 				return mismatch, key + " differ"
 			}
 		}

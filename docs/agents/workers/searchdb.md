@@ -329,8 +329,8 @@ and decide again.
    from current rows, so values computed at indexing time can differ from what A
    stored: if only that differs, set the same `-max-mismatch-rate` on the
    gateway, `share` and `promote`. At 0 one differing reply withdraws B. Each
-   release refreshes `reality.class` and view counts on its own, so reads
-   filtered or sorted by them and `reality.class` counts are not compared.
+   release sets `reality.class`, view counts and a facet's letter case on its
+   own: these are not compared, nor are reads filtered or sorted by the first two.
 9. `search-rollout promote -to b -expected-epoch N`. It refuses before pausing
    anything unless B passed the gate at 100%, its last audit was clean and at
    most `-max-queued` changes wait for A to apply later. Writes answer 503 while
