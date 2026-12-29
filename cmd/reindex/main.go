@@ -26,7 +26,6 @@ import (
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/worker"
 	"github.com/strelov1/freehire/internal/search/search"
 )
@@ -146,6 +145,12 @@ func run() int {
 	// facet-only swap (see the call site near the bottom).
 	startedAt := time.Now()
 
+	history, err := readLoadedHistory(ctx, pool)
+	if err != nil {
+		log.Printf("reindex: SearchDB history: %v", err)
+		return 1
+	}
+
 	// Bootstrap owns config + pool, so this required-config check lands just after the pool opens;
 	// cleanup closes it on this early return.
 	if cfg.MeiliKey == "" && !*facetdOnly {
@@ -250,18 +255,7 @@ func run() int {
 		}
 	}
 
-	// The SearchDB drain records each queued ID for replay after a rollback.
-	if search.SearchDBEnabled() {
-		return 0
-	}
-
-	// Best-effort: the reindex already succeeded, so a purge failure just leaves those rows for the next cycle.
-	if n, err := q.DeleteSearchOutboxCreatedBefore(ctx, pgconv.Instant(startedAt)); err != nil {
-		log.Printf("reindex: purge stale search_outbox entries: %v", err)
-	} else if n > 0 {
-		log.Printf("reindex: purged %d stale search_outbox entries queued before this run", n)
-	}
-	return 0
+	return handOverToDrain(ctx, cfg, q, history, startedAt)
 }
 
 // dedupOnlyExit is the whole of the marker-only mode: what time alone changed, the three passes, and their

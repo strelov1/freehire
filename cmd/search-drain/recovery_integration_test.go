@@ -188,8 +188,8 @@ func TestSearchDBRecovery(t *testing.T) {
 		t.Fatalf("limited %d/%d", u, d)
 	}
 	size(5, 0)
-	var position drainPosition
-	ok(adapterRequest(ctx, endpoint, key, "GET", positionPath, nil, &position))
+	position, err := search.ReadJobsPosition(ctx, endpoint, key)
+	ok(err)
 	if !position.Guarded {
 		t.Fatal("limited drain released queued work")
 	}
@@ -211,10 +211,10 @@ func TestSearchDBRecovery(t *testing.T) {
 	assertFenced := func() {
 		t.Helper()
 		var response struct{ Status string }
-		if err := adapterRequest(ctx, endpoint, key, "GET", "/health", nil, &response); err == nil {
+		if err := search.SearchDBRequest(ctx, endpoint, key, "GET", "/health", nil, &response); err == nil {
 			t.Fatal("restored node was ready before recovery")
 		}
-		if err := adapterRequest(ctx, endpoint, key, "POST", "/indexes/jobs/search", map[string]int{"limit": 10}, &response); err == nil {
+		if err := search.SearchDBRequest(ctx, endpoint, key, "POST", "/indexes/jobs/search", map[string]int{"limit": 10}, &response); err == nil {
 			t.Fatal("restored node served stale jobs")
 		}
 		if native != "" {

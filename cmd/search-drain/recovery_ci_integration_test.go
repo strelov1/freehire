@@ -15,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/testdb"
+	"github.com/strelov1/freehire/internal/search/search"
 )
 
 type auditRequest struct {
@@ -25,7 +26,7 @@ type auditRequest struct {
 }
 
 type positionUpdate struct {
-	From               drainPosition
+	From               search.JobsPosition
 	Ready              bool
 	Source             string
 	Seq, After, Offset int64
@@ -33,7 +34,7 @@ type positionUpdate struct {
 
 // Only the HTTP peer is simulated. Claims, requeues, acknowledgements and
 // writer exclusion use the migrated Postgres database and the worker's stores.
-func recoveryServer(t *testing.T, start drainPosition, page func(auditRequest) []auditSearchDBDocument, save func(positionUpdate) drainPosition) string {
+func recoveryServer(t *testing.T, start search.JobsPosition, page func(auditRequest) []auditSearchDBDocument, save func(positionUpdate) search.JobsPosition) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Authorization") != "Bearer test" {
@@ -97,15 +98,15 @@ func TestRecoveryCIReplayAndCommit(t *testing.T) {
 	testdb.Exec(t, pool, "INSERT INTO search_delete_outbox(job_id,failed_at,attempts) VALUES ($1,now(),3)", gone)
 
 	// A saved cursor must not skip the live row during guarded recovery.
-	start := drainPosition{Instance: "restored", After: job, Guarded: true}
+	start := search.JobsPosition{Instance: "restored", After: job, Guarded: true}
 	empty := func(q auditRequest) []auditSearchDBDocument {
 		if (q.Offset != nil && *q.Offset != 0) || q.Limit != 256 {
 			t.Errorf("unexpected audit %+v", q)
 		}
 		return []auditSearchDBDocument{}
 	}
-	pending := drainPosition{Instance: start.Instance, Source: "origin", Seq: 2, Guarded: true}
-	endpoint := recoveryServer(t, start, empty, func(p positionUpdate) drainPosition {
+	pending := search.JobsPosition{Instance: start.Instance, Source: "origin", Seq: 2, Guarded: true}
+	endpoint := recoveryServer(t, start, empty, func(p positionUpdate) search.JobsPosition {
 		if p != (positionUpdate{From: start, Source: "origin", Seq: 2}) {
 			t.Errorf("pending work must keep the guard: %+v", p)
 		}
@@ -132,11 +133,11 @@ func TestRecoveryCIReplayAndCommit(t *testing.T) {
 			t.Errorf("unexpected IDs %v", q.IDs)
 		}
 		return []auditSearchDBDocument{}
-	}, func(p positionUpdate) drainPosition {
+	}, func(p positionUpdate) search.JobsPosition {
 		if p != (positionUpdate{From: pending, Ready: true, Source: "origin", Seq: 4}) {
 			t.Errorf("wrong committed position %+v", p)
 		}
-		return drainPosition{Instance: start.Instance, Source: "origin", Seq: 4}
+		return search.JobsPosition{Instance: start.Instance, Source: "origin", Seq: 4}
 	})
 	// The second run starts from the pending checkpoint and drains both queues.
 	r = openRecovery(t, pool, endpoint)
@@ -177,7 +178,7 @@ func TestRecoveryCIAuditPreservesLeasesAndFailures(t *testing.T) {
 	testdb.Exec(t, pool, "INSERT INTO search_delete_outbox(job_id,failed_at,attempts) VALUES (701,now(),3)")
 	// The missing job and the orphan both need repair, but an audit must
 	// preserve a live claim and never retry a dead letter on its own.
-	start := drainPosition{Instance: "restored", Guarded: true}
+	start := search.JobsPosition{Instance: "restored", Guarded: true}
 	endpoint := recoveryServer(t, start, func(q auditRequest) []auditSearchDBDocument {
 		if q.IDs != nil {
 			return []auditSearchDBDocument{}
@@ -196,7 +197,7 @@ func TestRecoveryCIAuditPreservesLeasesAndFailures(t *testing.T) {
 
 func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 	ctx, pool := t.Context(), testdb.Pool(t)
-	start := drainPosition{Instance: "restored"}
+	start := search.JobsPosition{Instance: "restored"}
 	endpoint := recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
 		return []auditSearchDBDocument{{ID: 701}}
 	}, nil)
@@ -225,7 +226,7 @@ func TestRecoveryCIFailedAcknowledgementRollsBack(t *testing.T) {
 func TestRecoveryCIPreflight(t *testing.T) {
 	pool := testdb.Pool(t)
 	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin', high_water=1")
-	endpoint := recoveryServer(t, drainPosition{Instance: "a"}, nil, nil)
+	endpoint := recoveryServer(t, search.JobsPosition{Instance: "a"}, nil, nil)
 	if r, err := beginRecovery(t.Context(), pool, endpoint, "wrong-key", nil); err == nil {
 		r.close()
 		t.Fatal("accepted unauthenticated recovery")
@@ -234,17 +235,17 @@ func TestRecoveryCIPreflight(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name  string
-		start drainPosition
+		start search.JobsPosition
 		pause bool
 		want  string
 	}{
-		{"missing generation", drainPosition{}, false, "disagree"},
-		{"other source", drainPosition{Instance: "a", Source: "other"}, false, "disagree"},
-		{"future position", drainPosition{Instance: "a", Source: "origin", Seq: 2}, false, "disagree"},
-		{"unknown history", drainPosition{Instance: "a", Seq: 1}, false, "disagree"},
-		{"incomplete history", drainPosition{Instance: "a"}, false, "incomplete"},
-		{"pause before replay", drainPosition{Instance: "a"}, true, "paused"},
-		{"pause before audit", drainPosition{Instance: "a", Source: "origin", Seq: 1}, true, "paused"},
+		{"missing generation", search.JobsPosition{}, false, "disagree"},
+		{"other source", search.JobsPosition{Instance: "a", Source: "other"}, false, "disagree"},
+		{"future position", search.JobsPosition{Instance: "a", Source: "origin", Seq: 2}, false, "disagree"},
+		{"unknown history", search.JobsPosition{Instance: "a", Seq: 1}, false, "disagree"},
+		{"incomplete history", search.JobsPosition{Instance: "a"}, false, "incomplete"},
+		{"pause before replay", search.JobsPosition{Instance: "a"}, true, "paused"},
+		{"pause before audit", search.JobsPosition{Instance: "a", Source: "origin", Seq: 1}, true, "paused"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			endpoint := recoveryServer(t, tc.start, nil, nil)
@@ -263,8 +264,8 @@ func TestRecoveryCIPreflight(t *testing.T) {
 func TestRecoveryCIAuditFailureKeepsCursor(t *testing.T) {
 	pool := testdb.Pool(t)
 	testdb.Exec(t, pool, "UPDATE searchdb_origin SET source='origin'")
-	start := drainPosition{Instance: "a", Source: "origin", Guarded: true, After: 17, Offset: 4}
-	endpoint := recoveryServer(t, start, nil, func(p positionUpdate) drainPosition {
+	start := search.JobsPosition{Instance: "a", Source: "origin", Guarded: true, After: 17, Offset: 4}
+	endpoint := recoveryServer(t, start, nil, func(p positionUpdate) search.JobsPosition {
 		if p != (positionUpdate{From: start, Source: "origin", After: 17, Offset: 4}) {
 			t.Errorf("failed audit advanced or released the guard: %+v", p)
 		}
@@ -278,8 +279,8 @@ func TestRecoveryCIAuditFailureKeepsCursor(t *testing.T) {
 
 	endpoint = recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
 		return []auditSearchDBDocument{}
-	}, func(positionUpdate) drainPosition {
-		return drainPosition{Instance: "replacement", Source: "origin"}
+	}, func(positionUpdate) search.JobsPosition {
+		return search.JobsPosition{Instance: "replacement", Source: "origin"}
 	})
 	r = openRecovery(t, pool, endpoint)
 	if err := r.finish(t.Context()); err == nil || !strings.Contains(err.Error(), "wrong SearchDB recovery receipt") {
@@ -297,7 +298,7 @@ func TestRecoveryCIAuditEmployerDeleted(t *testing.T) {
 		}
 	}
 	const orphan = 3000
-	endpoint := recoveryServer(t, drainPosition{}, func(q auditRequest) []auditSearchDBDocument {
+	endpoint := recoveryServer(t, search.JobsPosition{}, func(q auditRequest) []auditSearchDBDocument {
 		if q.IDs == nil {
 			return []auditSearchDBDocument{{ID: orphan, IsClosed: true}}
 		}
@@ -315,7 +316,7 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 	b := seedJob(t, pool, "second", "Two", "acme", "fp-second", []string{}, nil)
 	stale := auditSearchDBDocument{ID: a, IsClosed: true}
 	orphan := auditSearchDBDocument{ID: 3000}
-	endpoint := recoveryServer(t, drainPosition{}, func(q auditRequest) []auditSearchDBDocument {
+	endpoint := recoveryServer(t, search.JobsPosition{}, func(q auditRequest) []auditSearchDBDocument {
 		if q.Limit != 2 {
 			t.Errorf("unexpected limit %d", q.Limit)
 		}
@@ -358,7 +359,7 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 		{"invalid reverse ID", b, 2, []auditSearchDBDocument{{ID: 0}}, "invalid audit ID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			endpoint := recoveryServer(t, drainPosition{}, func(auditRequest) []auditSearchDBDocument { return tc.docs }, nil)
+			endpoint := recoveryServer(t, search.JobsPosition{}, func(auditRequest) []auditSearchDBDocument { return tc.docs }, nil)
 			next, offset, repair, err := auditSearchDB(t.Context(), pool, endpoint, "test", tc.after, 1, tc.limit)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || next != 0 || offset != 0 || len(repair) != 0 {
 				t.Fatalf("invalid page %d/%d repairs %v: %v", next, offset, repair, err)
@@ -369,7 +370,7 @@ func TestRecoveryCIAuditPages(t *testing.T) {
 
 func TestRecoveryCIGuardedSecondPage(t *testing.T) {
 	pool := testdb.Pool(t)
-	start := drainPosition{Instance: "restored", Guarded: true, After: 9, Offset: 17}
+	start := search.JobsPosition{Instance: "restored", Guarded: true, After: 9, Offset: 17}
 	endpoint := recoveryServer(t, start, func(q auditRequest) []auditSearchDBDocument {
 		switch *q.Offset {
 		case 0:
@@ -383,11 +384,11 @@ func TestRecoveryCIGuardedSecondPage(t *testing.T) {
 		}
 		t.Errorf("unexpected offset %d", *q.Offset)
 		return nil
-	}, func(p positionUpdate) drainPosition {
+	}, func(p positionUpdate) search.JobsPosition {
 		if p.Ready || p.Offset != 0 || p.After != 0 {
 			t.Errorf("unrepaired generation released: %+v", p)
 		}
-		return drainPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
+		return search.JobsPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
 	})
 	r := openRecovery(t, pool, endpoint)
 	if err := r.finish(t.Context()); err != nil {
@@ -400,14 +401,14 @@ func TestRecoveryCIGuardedSecondPage(t *testing.T) {
 
 func TestRecoveryCIMirrorFailureKeepsGuard(t *testing.T) {
 	pool := testdb.Pool(t)
-	start := drainPosition{Instance: "restored", Guarded: true}
+	start := search.JobsPosition{Instance: "restored", Guarded: true}
 	endpoint := recoveryServer(t, start, func(auditRequest) []auditSearchDBDocument {
 		return []auditSearchDBDocument{}
-	}, func(p positionUpdate) drainPosition {
+	}, func(p positionUpdate) search.JobsPosition {
 		if p.Ready {
 			t.Error("a missing mirror receipt must keep the guard even when the queues are empty")
 		}
-		return drainPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
+		return search.JobsPosition{Instance: start.Instance, Source: p.Source, Guarded: true}
 	})
 	r := openRecovery(t, pool, endpoint)
 	r.rollback = &rollbackWrites{failed: true}

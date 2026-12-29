@@ -43,7 +43,7 @@ func auditSearchDB(ctx context.Context, pool *pgxpool.Pool, endpoint, key string
 		body["fields"] = fields
 		body["limit"] = limit
 		var reply struct{ Results []auditSearchDBDocument }
-		if err := adapterRequest(ctx, endpoint, key, "POST", route, body, &reply); err != nil {
+		if err := search.SearchDBRequest(ctx, endpoint, key, "POST", route, body, &reply); err != nil {
 			return nil, err
 		}
 		if reply.Results == nil || len(reply.Results) > limit {
