@@ -52,17 +52,33 @@ func TestQueryErrTagsAFullSearchQueueAsBusy(t *testing.T) {
 }
 
 // A sitemap page read during a search-queue stall is a busy engine, not a fault, but a 400 on
-// the sitemap's own filter stays an untagged fault.
-func TestSitemapErrTagsOnlyABusyEngine(t *testing.T) {
-	for _, code := range []int{http.StatusServiceUnavailable, http.StatusRequestTimeout} {
-		if err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code}); !errors.Is(err, ErrBusy) {
-			t.Errorf("%d: err = %v, want ErrBusy", code, err)
-		}
+// the sitemap's own filter stays an untagged fault. An engine that is down is neither.
+func TestEngineErrTagsABusyAndAnUnreachableEngine(t *testing.T) {
+	down := func(code meilisearch.ErrCode) error {
+		return (&meilisearch.Error{}).WithErrCode(code, errors.New("connection refused"))
 	}
-	for _, code := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
-		err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code})
-		if errors.Is(err, ErrBusy) || errors.Is(err, ErrBadQuery) {
-			t.Errorf("%d: err = %v, want an untagged fault", code, err)
+	for _, tt := range []struct {
+		name string
+		err  error
+		want error // nil: an untagged fault
+	}{
+		{"503", &meilisearch.Error{StatusCode: http.StatusServiceUnavailable}, ErrBusy},
+		{"408", &meilisearch.Error{StatusCode: http.StatusRequestTimeout}, ErrBusy},
+		{"refused connection", down(meilisearch.CommunicationError), ErrUnreachable},
+		{"timeout", down(meilisearch.TimeoutError), ErrUnreachable},
+		{"reply cut short", fmt.Errorf("read: %w", io.ErrUnexpectedEOF), ErrUnreachable},
+		{"502", &meilisearch.Error{StatusCode: http.StatusBadGateway}, ErrUnreachable},
+		{"400", &meilisearch.Error{StatusCode: http.StatusBadRequest}, nil},
+		{"500", &meilisearch.Error{StatusCode: http.StatusInternalServerError}, nil},
+	} {
+		err := engineErr("search: sitemap page", tt.err)
+		for _, tag := range []error{ErrBusy, ErrUnreachable, ErrBadQuery} {
+			if errors.Is(err, tag) != errors.Is(tt.want, tag) {
+				t.Errorf("%s: err = %v, want tag %v", tt.name, err, tt.want)
+			}
+		}
+		if !errors.Is(err, tt.err) {
+			t.Errorf("%s: %v lost its cause", tt.name, err)
 		}
 	}
 }

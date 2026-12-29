@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -377,75 +376,6 @@ type SearchResult struct {
 	// of the whole match. Search never sets it; a caller that filters the ranking itself
 	// and stops early does (the handler's min_skill_match scan).
 	TotalIsLowerBound bool
-}
-
-// ErrBadQuery marks a request Meilisearch rejected as malformed (400, e.g. an unparseable
-// filter value from client input). A client mistake, not an engine fault: handlers map it
-// to 400 without reporting it (see handler.classify). Match with errors.Is.
-var ErrBadQuery = errors.New("bad query")
-
-// ErrBusy marks a query Meilisearch turned away because its search queue was full (503,
-// "Too many search requests running at the same time") or timed it out in that queue (408,
-// with an empty body): the engine is overloaded or briefly stalled, e.g. while an index
-// compaction or the last batches of a full rebuild finish. Handlers answer 503 with
-// Retry-After and do not report it as a fault (see handler.classify). Match with errors.Is.
-var ErrBusy = errors.New("search engine busy")
-
-// BusyRetryAfter is how long Meilisearch asks a turned-away caller to wait.
-const BusyRetryAfter = 10 * time.Second
-
-func isBusy(err error) bool {
-	var me *meilisearch.Error
-	return errors.As(err, &me) &&
-		(me.StatusCode == http.StatusServiceUnavailable || me.StatusCode == http.StatusRequestTimeout)
-}
-
-// IsUnavailable reports whether err says the engine could not be reached or could not answer
-// (connection refused, a timeout, exhausted retries, a 502/503/504 from a proxy or an
-// overloaded engine, or a 408 for a request cut short) rather than that it rejected the
-// request. Such a failure is not the fault of the documents in the call, so a queue worker
-// must not charge them an attempt for it. A per-document rejection ("task N failed", any
-// other 4xx) is not unavailability.
-func IsUnavailable(err error) bool {
-	var me *meilisearch.Error
-	if !errors.As(err, &me) {
-		// The SDK does not wrap the error of a reply cut short, whose status is lost.
-		return errors.Is(err, io.ErrUnexpectedEOF)
-	}
-	if me.ErrCode == meilisearch.CommunicationError || me.ErrCode == meilisearch.TimeoutError ||
-		me.ErrCode == meilisearch.MaxRetriesExceeded {
-		return true
-	}
-	switch me.StatusCode {
-	case http.StatusRequestTimeout, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return true
-	}
-	return false
-}
-
-// isBadRequest reports whether err is a Meilisearch API rejection with a 400
-// status — the engine refusing a malformed query or filter — as opposed to a
-// transport/engine failure. Such rejections are caused by the request itself.
-func isBadRequest(err error) bool {
-	var me *meilisearch.Error
-	return errors.As(err, &me) && me.StatusCode == http.StatusBadRequest
-}
-
-// queryErr reports a query failure under the caller's op prefix. Cancellation and
-// deadlines take priority over engine errors so a disconnected client does not
-// read as a fault. A 400 is tagged ErrBadQuery and a 503 or 408 ErrBusy.
-// A free function because disjunctiveFacetCounts is one and has no client in scope.
-func queryErr(ctx context.Context, op string, err error) error {
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return fmt.Errorf("%s: %w", op, ctxErr)
-	}
-	if isBadRequest(err) {
-		return fmt.Errorf("%s: %w: %v", op, ErrBadQuery, err)
-	}
-	if isBusy(err) {
-		return fmt.Errorf("%s: %w: %w", op, ErrBusy, err)
-	}
-	return fmt.Errorf("%s: %w", op, err)
 }
 
 // buildSearchRequest translates SearchParams into the SDK request. Split out so the
