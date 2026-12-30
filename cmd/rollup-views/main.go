@@ -278,7 +278,7 @@ func resolveSlugs(ctx context.Context, pool *pgxpool.Pool, counts map[string]map
 	}
 	ids := make(map[string]int64, len(set))
 	for batch := range slices.Chunk(slices.Sorted(maps.Keys(set)), resolveBatch) {
-		rows, err := withLocal(ctx, pool, "enable_indexscan = off", func(q *db.Queries) ([]db.ResolveSlugsToJobIDsRow, error) {
+		rows, err := worker.WithLocal(ctx, pool, "enable_indexscan = off", func(ctx context.Context, q *db.Queries) ([]db.ResolveSlugsToJobIDsRow, error) {
 			return q.ResolveSlugsToJobIDs(ctx, batch)
 		})
 		if err != nil {

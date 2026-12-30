@@ -3,28 +3,11 @@ package main
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/search"
 )
-
-// withLocal runs read in a transaction under one SET LOCAL setting.
-func withLocal[T any](ctx context.Context, pool *pgxpool.Pool, setting string, read func(context.Context, *db.Queries) (T, error)) (T, error) {
-	var result T
-	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SET LOCAL "+setting); err != nil {
-			return err
-		}
-		var err error
-		result, err = read(ctx, db.New(tx))
-		return err
-	})
-	return result, err
-}
 
 // buildRealityLookup precomputes the whole-catalogue role-cluster counts once, so classification is a map read.
 func buildRealityLookup(ctx context.Context, q *db.Queries) (realityLookup, error) {
