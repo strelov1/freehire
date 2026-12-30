@@ -58,7 +58,8 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 		Description: "Save the person's answer to one screening question an employer's form asks, so " +
 			"automatic applications can send it — use the question's wording from auto_apply_get. The " +
 			"answer is sent to employers in the person's name: pass on what THEY said, never an answer " +
-			"you composed or guessed. Replaces an earlier answer to the same question. Where the " +
+			"you composed or guessed. Replaces an earlier answer to the same question; where that was given " +
+			"for one application, it goes back to the person for approval. Where the " +
 			"application lists options for the question, only one option's exact text is taken. " +
 			"Questions about the right to work or visa sponsorship, relocation or on-site work, " +
 			"demographics or nationality, English level and where they heard about the job, and any " +
@@ -116,13 +117,11 @@ const choicesNeedJob = "saved, but a form that lists options for this question t
 // that the answer holds for that posting only (atsapply.AnsweredPerPosting).
 func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, slug, question, answer string) (any, error) {
 	saved := map[string]any{"saved": true}
-	var forJob int64
 	if slug != "" {
 		jobID, info, err := h.attemptOnJob(ctx, userID, slug)
 		if err != nil {
 			return nil, err
 		}
-		forJob = jobID
 		if info != nil {
 			_, options, limits, asked := askedQuestion(info, jobID, question)
 			if limits.NeedsFile {
@@ -138,6 +137,22 @@ func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, 
 			if err := onlyOffered(options, answer); err != nil {
 				return nil, err
 			}
+			// An answer this application has of its own, such as an earlier "No", is read before
+			// the shared one, so a newer one replaces both. That changes what the application sends,
+			// an approved one too, so it takes the same permission and hold as its own answers.
+			own, err := h.hasPostingAnswer(ctx, userID, jobID, question)
+			if err != nil {
+				return nil, toolError(err)
+			}
+			if own && info.Status != autoapply.StatusDeclined {
+				if err := h.requireAgentsMayApply(ctx, userID); err != nil {
+					return nil, err
+				}
+				if err := h.writeApplicationAnswer(ctx, userID, info.QueueID, jobID, question, answer, true); err != nil {
+					return nil, toolError(err)
+				}
+				return saved, nil
+			}
 			if !asked && shown {
 				saved["note"] = questionNotListed
 			}
@@ -149,26 +164,17 @@ func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, 
 	if err := bankSaveError(h.answerBank.Save(ctx, userID, question, answer, answerbank.AuthorCandidate)); err != nil {
 		return nil, toolError(err)
 	}
-	if forJob != 0 {
-		if err := bankSaveError(h.replacePostingAnswer(ctx, userID, forJob, question, answer)); err != nil {
-			return nil, toolError(err)
-		}
-	}
 	return saved, nil
 }
 
-// replacePostingAnswer puts answer over one given to question for this posting alone, such as an
-// earlier "No": that one is read before the shared answer, so the new one would never be sent.
-func (h *assistantHandlers) replacePostingAnswer(ctx context.Context, userID, jobID int64, question, answer string) error {
+// hasPostingAnswer reports whether the bank holds an answer to question for this posting alone.
+func (h *assistantHandlers) hasPostingAnswer(ctx context.Context, userID, jobID int64, question string) (bool, error) {
 	topic, keyed := answertopic.ForPosting(jobID, question)
 	if !keyed {
-		return nil
+		return false, nil
 	}
 	held, err := h.answerBank.List(ctx, userID)
-	if err != nil || !slices.ContainsFunc(held, func(a answerbank.Answer) bool { return a.Topic == topic }) {
-		return err
-	}
-	return h.answerBank.SaveForPosting(ctx, userID, jobID, question, answer, answerbank.AuthorCandidate)
+	return slices.ContainsFunc(held, func(a answerbank.Answer) bool { return a.Topic == topic }), err
 }
 
 // attemptOnJob reads the job behind slug and the caller's live attempt on it, nil when there is none.
@@ -235,18 +241,7 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 	if err := onlyOffered(options, answer); err != nil {
 		return nil, err
 	}
-	// One write, so no worker pass sees the hold without the answer or the answer without the hold.
-	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
-		queries := h.queries.WithTx(tx)
-		if !agentsMayApplyWaived(ctx) {
-			if err := holdForPerson(ctx, queries, userID, info.QueueID); err != nil {
-				return err
-			}
-		}
-		bank := answerbank.NewStore(answerbank.NewQueriesRepository(queries))
-		return bankSaveError(bank.SaveForPosting(ctx, userID, jobID, label, answer, answerbank.AuthorCandidate))
-	})
-	if err != nil {
+	if err := h.writeApplicationAnswer(ctx, userID, info.QueueID, jobID, label, answer, false); err != nil {
 		return nil, toolError(err)
 	}
 	saved := map[string]any{"saved": true, "applies_to": "this application only"}
@@ -254,6 +249,27 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 		saved["note"] = consentRefused
 	}
 	return saved, nil
+}
+
+// writeApplicationAnswer stores an answer for one application, and for every other form too where
+// share says so. An agent's save holds the attempt for the person in the same transaction, so no
+// worker pass sees the hold without the answer or the answer without the hold.
+func (h *assistantHandlers) writeApplicationAnswer(ctx context.Context, userID, queueID, jobID int64, question, answer string, share bool) error {
+	return pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
+		queries := h.queries.WithTx(tx)
+		if !agentsMayApplyWaived(ctx) {
+			if err := holdForPerson(ctx, queries, userID, queueID); err != nil {
+				return err
+			}
+		}
+		bank := answerbank.NewStore(answerbank.NewQueriesRepository(queries))
+		if share {
+			if err := bankSaveError(bank.Save(ctx, userID, question, answer, answerbank.AuthorCandidate)); err != nil {
+				return err
+			}
+		}
+		return bankSaveError(bank.SaveForPosting(ctx, userID, jobID, question, answer, answerbank.AuthorCandidate))
+	})
 }
 
 // holdForPerson makes an attempt wait for the person's own approval, in the transaction that changes

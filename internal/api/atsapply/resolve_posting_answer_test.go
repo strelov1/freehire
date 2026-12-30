@@ -316,3 +316,22 @@ func TestResolve_AProfileYesSurvivesTheSharedYesOrNoRule(t *testing.T) {
 		t.Errorf("plan = %+v, want the profile's yes", plan)
 	}
 }
+
+// Storage trims an answer, so routing reads it trimmed too.
+func TestYesNoForOnePosting_ReadsTheAnswerAsItIsStored(t *testing.T) {
+	for _, answer := range []string{"No\n", "\tyes. "} {
+		if !YesNoForOnePosting("What is your notice period?", answer) {
+			t.Errorf("YesNoForOnePosting(%q) = false, want a yes or no", answer)
+		}
+	}
+}
+
+// Only a yes or no is this posting's own on a value question: a figure is shared, and passes the
+// checks a shared one does, such as the pay period.
+func TestResolve_AFigureIsNotReadAsThisPostingsOwn(t *testing.T) {
+	f := MergedField{ID: "q", Label: "What is your expected monthly salary?", Kind: "text", Required: true}
+	answers := map[string]string{postingAnswerKey(t, 7, f.Label): "120000 USD/year"}
+	if plan := Resolve([]MergedField{f}, answers, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+		t.Errorf("plan = %+v, want the yearly figure left unused for a monthly question", plan)
+	}
+}

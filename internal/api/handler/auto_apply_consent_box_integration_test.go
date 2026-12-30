@@ -107,3 +107,33 @@ func TestAnswerBankSave_ACorrectionReplacesTheApplicationsOwnNo(t *testing.T) {
 		t.Errorf("preview after the correction = %+v, want 30 days", got)
 	}
 }
+
+// Replacing an application's own answer changes what it sends, so an agent's save takes back the
+// approval given before it.
+func TestAnswerBankSave_AnAgentsCorrectionHoldsAnApprovedApplication(t *testing.T) {
+	pool, h, queries, userID, jobID := newAutoApplyMCPFixture(t)
+	ctx := context.Background()
+	mcpc := newMCPToolCaller(t, h, userID)
+	if err := queries.SetAgentsMayApply(ctx, db.SetAgentsMayApplyParams{ID: userID, AgentsMayApply: true}); err != nil {
+		t.Fatal(err)
+	}
+	notice := atsapply.MergedField{ID: "notice", Kind: "text", Required: true, Label: "What is your notice period?"}
+	preview := atsapply.PreviewAnswers([]atsapply.MergedField{notice}, map[string]string{}, true, atsapply.Facts{JobID: jobID})
+	entryID := pendingReviewEntry(t, pool, queries, userID, jobID, previewJSON(t, preview))
+	save := func(answer string) {
+		t.Helper()
+		mcpc.ok("answer_bank_save", map[string]any{"question": notice.Label, "answer": answer, "job_slug": "mcp-gh-job"})
+	}
+	save("No")
+	if _, err := pool.Exec(ctx, `UPDATE auto_apply_queue SET review_decision = 'approved', reviewed_at = now() WHERE id = $1`, entryID); err != nil {
+		t.Fatal(err)
+	}
+	save("30 days")
+	var approved bool
+	if err := pool.QueryRow(ctx, `SELECT review_decision IS NOT NULL FROM auto_apply_queue WHERE id = $1`, entryID).Scan(&approved); err != nil {
+		t.Fatal(err)
+	}
+	if approved {
+		t.Error("the application is still approved after its answer changed")
+	}
+}

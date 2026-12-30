@@ -46,7 +46,7 @@ func yesNoIsAboutOnePosting(question string) bool {
 }
 
 func bareYesNo(answer string) bool {
-	switch strings.ToLower(strings.Trim(answer, " .!")) {
+	switch strings.ToLower(strings.Trim(strings.TrimSpace(answer), " .!")) {
 	case "yes", "no":
 		return true
 	}
@@ -71,14 +71,16 @@ func withoutAnotherPostingsYesNo(f MergedField, answers map[string]string, keys 
 
 // postingAnswer is what the candidate said to this question for this very posting
 // (answerbank.SaveForPosting), asked only of the questions answered per posting, a consent box the
-// page draws among them. It goes before the stored facts, being about this form, and takes an
-// offered choice only verbatim. stated reports that they answered at all: a pick the form no longer
-// offers, or a consent box they refused, leaves the question open, rather than letting the facts
-// or the standing consent say something else in their name.
+// page draws among them, and for a bare yes or no of yesNoIsAboutOnePosting's: a value given to one
+// of those is shared, and is checked as a shared one is. It goes before the stored facts, being
+// about this form, and takes an offered choice only verbatim. stated reports that they answered at
+// all: a pick the form no longer offers, or a consent box they refused, leaves the question open,
+// rather than letting the facts or the standing consent say something else in their name.
 func postingAnswer(f MergedField, answers map[string]string, facts Facts) (resolved ResolvedField, stated, ok bool) {
 	question := questionText(f)
 	consent := isPageConsentBox(f)
-	if !consent && !AnsweredPerPosting(question, len(choices(f)) > 0) && !yesNoIsAboutOnePosting(question) {
+	perPosting := consent || AnsweredPerPosting(question, len(choices(f)) > 0)
+	if !perPosting && !yesNoIsAboutOnePosting(question) {
 		return ResolvedField{}, false, false
 	}
 	topic, keyed := answertopic.ForPosting(facts.JobID, question)
@@ -86,7 +88,7 @@ func postingAnswer(f MergedField, answers map[string]string, facts Facts) (resol
 		return ResolvedField{}, false, false
 	}
 	text, stated := firstStated(answers, []string{bankAnswerKeyPrefix + topic})
-	if !stated {
+	if !stated || !perPosting && !bareYesNo(text) {
 		return ResolvedField{}, false, false
 	}
 	// A box with no options of its own is ticked or left: anything but a yes leaves it, and the
