@@ -28,9 +28,8 @@ It leaves the selected engine unchanged.
 
 ## Keeping Meilisearch current during a SearchDB trial
 
-This mode is off by default. It changes the writers. Follow the
-[writer handoff](#moving-writes) below, starting from matching catalogues.
-The mirror only covers new changes. An old snapshot still needs reconciliation.
+One SearchDB can serve alongside Meilisearch. Keep a Meilisearch API ready.
+The mirror is opt-in and covers new writes only. Start with matching catalogues.
 
 - Configure a single `search-drain`, `rollup-views`, marker-only `reindex`,
   `reindex-companies` and `build-suggestions` with `FREEHIRE_SEARCHDB=1`.
@@ -66,10 +65,14 @@ The mirror only covers new changes. An old snapshot still needs reconciliation.
   target and rerun that worker. A skipped run due to lock contention also
   needs a retry. Check the completion logs and compare company and suggestion
   results before changing reads. The API reloads the dictionary hourly.
-- Once both sides are current, use the [API switch](#temporary-api-reads)
-  independently. Keep the mirror active for read rollback. To move writes
-  back, follow the [full rollback](#returning-to-meilisearch-after-moving-writes)
-  and clear the mirror flags and credentials from all five workers before restart.
+
+### Single-node fallback
+
+Route reads back to Meilisearch first. Mirrored writes still wait for both
+engines. For a prolonged outage, stop all five writers, clear SearchDB and
+mirror settings and restore the Meilisearch URL and key. Release outstanding
+claims only after the drain exits. Restart the writers and verify both queues
+clear and closures stay hidden. Rebuild SearchDB before routing traffic back.
 
 ## Moving writes
 
@@ -202,9 +205,10 @@ WHERE job_id=$1 AND failed_at IS NOT NULL AND claimed_at IS NULL;
 
 ### Testing recovery
 
-To test recovery and rebuilds, set `FREEHIRE_NATIVE_BIN` to the absolute path of
-the `freehire-search` executable. With the usual disposable test PostgreSQL,
-run `sh scripts/heavy.sh go test -count=1 -tags=integration -run SearchDB ./cmd/search-drain`.
+With Docker and a disposable test PostgreSQL, set `FREEHIRE_NATIVE_BIN` to
+the absolute path of `freehire-search` and run
+`sh scripts/heavy.sh go test -count=1 -tags=integration -run 'SearchDB|MeiliFallback' ./cmd/search-drain`.
+Without it, the fallback test simulates SearchDB and runs real Meilisearch.
 With the same variable, `-run Parity ./internal/search/facetidx` compares
 SearchDB's filters and facet counts with facetd's on random queries.
 
