@@ -30,6 +30,7 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 		}
 		preview.Fields = append(preview.Fields, autoapply.PreviewField{
 			AnswerLimits: answerLimits(f),
+			ID:           f.ID,
 			Label:        questionText(f), Value: answerWording(f, resolved.Value), Options: optionsToPick(f),
 		})
 	}
@@ -43,6 +44,7 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 		_, banked := bankedChoice(f, answers)
 		preview.Pending = append(preview.Pending, autoapply.PreviewPending{
 			AnswerLimits:          u.AnswerLimits,
+			ID:                    f.ID,
 			Label:                 questionText(f),
 			WillDraftAtSubmission: draftable(f) || banked,
 			Options:               u.Options,

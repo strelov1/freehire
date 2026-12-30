@@ -51,6 +51,30 @@ func withSalaryUnits(f MergedField, answers map[string]string, keys []string) []
 	return complete
 }
 
+// SalaryFigureRefusal says why the form would not read answer as the pay the question (id, label)
+// asks for, and is empty when it would. It makes Resolve's own checks, so a figure Resolve drops
+// is not reported as saved.
+func SalaryFigureRefusal(id, label, answer string) string {
+	// A question of one posting's own is sent what was said for it, unchecked (postingAnswer).
+	if AnsweredPerPosting(label, false) {
+		return ""
+	}
+	f := MergedField{ID: id, Label: label}
+	// A preview words a field with no label by its id, and Resolve reads no pay period from an id.
+	if label == id {
+		f.Label = ""
+	}
+	if reason, ok := salaryUnitsStated(f, answer); !ok {
+		return reason
+	}
+	const key = "answer"
+	if !passesSalaryChecks(f, map[string]string{key: answer}, key, answer) {
+		// The first period named is the pay's: "annual salary for a 40-hour week".
+		return fmt.Sprintf("this question asks for pay per %s, and %q is not", payPeriods(f.Label)[0], answer)
+	}
+	return ""
+}
+
 // salaryUnits returns the currency and the pay period a stated salary names, when it names
 // exactly one of each: "120000 USD/year" is USD and year.
 func salaryUnits(value string) (currency, period string, ok bool) {
