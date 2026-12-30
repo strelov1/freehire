@@ -10,9 +10,8 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// queueKept is how long a queued job stays for the processes that have not shown it yet. It
-// covers a few failed polls and a crawl's transaction, because a row is dated by the start
-// of its transaction.
+// queueKept is how long a queued job stays for the processes that have not shown it yet, so
+// that a few failed polls lose none.
 const queueKept = 5 * time.Minute
 
 // Poller reads recent_feed_outbox on a fixed interval inside the long-lived
@@ -32,20 +31,20 @@ func NewPoller(store *db.Queries, broadcaster *Broadcaster, batchSize int32) *Po
 	return &Poller{store: store, broadcaster: broadcaster, batchSize: batchSize, shown: make(map[int64]time.Time)}
 }
 
-// Run calls Poll every interval until ctx is cancelled. A failed Poll is logged
-// and never stops the loop — a homepage feed missing a few seconds of ticks is
+// Run calls Poll at once and then every interval until ctx is cancelled. A failed Poll is
+// logged and never stops the loop — a homepage feed missing a few seconds of ticks is
 // cosmetic, not a reason to bring down a poller inside the API process.
 func (p *Poller) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
+		if err := p.Poll(ctx); err != nil {
+			log.Printf("recentfeed: poll: %v", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := p.Poll(ctx); err != nil {
-				log.Printf("recentfeed: poll: %v", err)
-			}
 		}
 	}
 }

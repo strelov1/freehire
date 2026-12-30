@@ -2,9 +2,11 @@
 -- Queue a job for the homepage's live "recently added" feed. Called by cmd/ingest
 -- inside the same transaction as the job's upsert, only for a canonical, non-duplicate,
 -- IT/tech posting (see cmd/ingest/store.go). ON CONFLICT keeps one entry per job, so a
--- job written again while its row is kept is not shown twice.
-INSERT INTO recent_feed_outbox (job_id)
-VALUES (sqlc.arg(job_id))
+-- job written again while its row is kept is not shown twice. clock_timestamp(), because the
+-- default now() is the start of the transaction, and one that waited long for a lock would
+-- commit a row that has expired already.
+INSERT INTO recent_feed_outbox (job_id, created_at)
+VALUES (sqlc.arg(job_id), clock_timestamp())
 ON CONFLICT (job_id) DO NOTHING;
 
 -- name: ListRecentFeedOutbox :many

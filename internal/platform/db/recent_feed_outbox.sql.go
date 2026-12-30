@@ -27,15 +27,17 @@ func (q *Queries) DeleteExpiredRecentFeedOutbox(ctx context.Context, keptSeconds
 }
 
 const enqueueRecentFeedOutbox = `-- name: EnqueueRecentFeedOutbox :exec
-INSERT INTO recent_feed_outbox (job_id)
-VALUES ($1)
+INSERT INTO recent_feed_outbox (job_id, created_at)
+VALUES ($1, clock_timestamp())
 ON CONFLICT (job_id) DO NOTHING
 `
 
 // Queue a job for the homepage's live "recently added" feed. Called by cmd/ingest
 // inside the same transaction as the job's upsert, only for a canonical, non-duplicate,
 // IT/tech posting (see cmd/ingest/store.go). ON CONFLICT keeps one entry per job, so a
-// job written again while its row is kept is not shown twice.
+// job written again while its row is kept is not shown twice. clock_timestamp(), because the
+// default now() is the start of the transaction, and one that waited long for a lock would
+// commit a row that has expired already.
 func (q *Queries) EnqueueRecentFeedOutbox(ctx context.Context, jobID int64) error {
 	_, err := q.db.Exec(ctx, enqueueRecentFeedOutbox, jobID)
 	return err

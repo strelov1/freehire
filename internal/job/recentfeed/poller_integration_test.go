@@ -105,6 +105,50 @@ func TestPoller_EveryProcessPublishesEveryJob(t *testing.T) {
 	}
 }
 
+// A visitor who comes to a process that has just started sees the last minutes, not an empty list.
+func TestPoller_RunPollsAtOnce(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
+	defer stop()
+
+	if err := q.EnqueueRecentFeedOutbox(ctx, insertPollerTestJob(t, pool, "Data Engineer", "Acme")); err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+	b := NewBroadcaster(10)
+	_, entries, cancel := b.Subscribe()
+	defer cancel()
+	go NewPoller(q, b, 100).Run(ctx, time.Hour)
+	select {
+	case <-entries:
+	case <-ctx.Done():
+		t.Fatal("no entry before the first tick")
+	}
+}
+
+// A crawl can wait minutes for a lock before it queues its job.
+func TestEnqueue_DatesARowByItsWriteNotByItsTransaction(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	jobID := insertPollerTestJob(t, pool, "Data Engineer", "Acme")
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := db.New(tx).EnqueueRecentFeedOutbox(ctx, jobID); err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+	var later bool
+	if err := tx.QueryRow(ctx, `SELECT created_at > now() FROM recent_feed_outbox WHERE job_id = $1`, jobID).Scan(&later); err != nil {
+		t.Fatalf("read the row: %v", err)
+	}
+	if !later {
+		t.Error("the row is as old as its transaction")
+	}
+}
+
 func TestPoller_PollReadsALongQueueInBatches(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
