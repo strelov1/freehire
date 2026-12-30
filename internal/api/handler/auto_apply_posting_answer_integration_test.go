@@ -4,10 +4,14 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/dict/answertopic"
@@ -116,7 +120,22 @@ func TestAnswerBankSave_ARightToWorkAnswerBelongsToOneApplication(t *testing.T) 
 		}
 		return rows
 	}
+	setState := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `UPDATE auto_apply_queue SET `+sql+` WHERE job_id = $1`, append([]any{jobID}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A preview pass is computing from the earlier answers when the agent saves.
+	claim := time.Now().Truncate(time.Microsecond)
+	setState(`claimed_at = $2`, claim)
 	mcpc.ok("answer_bank_save", agentAnswers(noSponsorship))
+	_, err = queries.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{
+		ID: entryID, ResolvedPreview: []byte(`{"fields":[]}`), ClaimedAt: pgtype.Timestamptz{Time: claim, Valid: true},
+	})
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("a preview computed before the agent's answer was written: err=%v", err)
+	}
 	if personOnly, _ := held(); !personOnly {
 		t.Error("an agent's answer did not hold the attempt for the person")
 	}
@@ -139,12 +158,6 @@ func TestAnswerBankSave_ARightToWorkAnswerBelongsToOneApplication(t *testing.T) 
 		t.Errorf("approve after the preview was read again = %d rows, want 1", rows)
 	}
 
-	setState := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, `UPDATE auto_apply_queue SET `+sql+` WHERE job_id = $1`, append([]any{jobID}, args...)...); err != nil {
-			t.Fatal(err)
-		}
-	}
 	// An approval given before the answer does not cover it.
 	setState(`person_review_required = false, blocked_at = now(), unmapped = $2::jsonb`,
 		`[{"id":"q","label":"`+question+`","required":true,"options":["`+noSponsorship+`","`+needSponsorship+`"]}]`)
@@ -156,6 +169,16 @@ func TestAnswerBankSave_ARightToWorkAnswerBelongsToOneApplication(t *testing.T) 
 	// While the form is read again there is no preview to answer in.
 	setState(`blocked_at = NULL, unmapped = NULL, resolved_preview = NULL`)
 	refused(agentAnswers(noSponsorship), "still being checked")
+
+	// The submit pass is sending the approved attempt: nothing may change under it.
+	setState(`review_decision = 'approved', claimed_at = now()`)
+	rows, err := queries.HoldAutoApplyForPerson(ctx, db.HoldAutoApplyForPersonParams{ID: entryID, UserID: userID, LeaseSeconds: 60})
+	if err != nil || rows != 0 {
+		t.Errorf("hold during a submit: rows=%d err=%v, want it refused", rows, err)
+	}
+	if _, decision := held(); decision != "approved" {
+		t.Errorf("decision = %q during a submit, want it kept", decision)
+	}
 }
 
 // pendingReviewEntry starts an attempt and leaves it awaiting review with preview.

@@ -325,20 +325,27 @@ func (q *Queries) GetAutoApplyQueueEntryForJob(ctx context.Context, arg GetAutoA
 	return i, err
 }
 
-const holdAutoApplyForPerson = `-- name: HoldAutoApplyForPerson :exec
+const holdAutoApplyForPerson = `-- name: HoldAutoApplyForPerson :execrows
 UPDATE auto_apply_queue
 SET person_review_required = true,
     review_decision        = NULL,
     reviewed_at            = NULL,
     review_cycle           = review_cycle + CASE WHEN review_decision IS NOT NULL THEN 1 ELSE 0 END,
-    preview_version        = -1
+    preview_version        = -1,
+    claimed_at             = NULL
 WHERE id = $1 AND user_id = $2
   AND review_decision IS DISTINCT FROM 'declined' AND submit_uncertain_at IS NULL
+  AND NOT (review_decision IS NOT DISTINCT FROM 'approved'
+           AND blocked_at IS NULL
+           AND failed_at IS NULL
+           AND claimed_at IS NOT NULL
+           AND claimed_at > now() - make_interval(secs => $3::bigint))
 `
 
 type HoldAutoApplyForPersonParams struct {
-	ID     int64 `json:"id"`
-	UserID int64 `json:"user_id"`
+	ID           int64 `json:"id"`
+	UserID       int64 `json:"user_id"`
+	LeaseSeconds int64 `json:"lease_seconds"`
 }
 
 // A connected agent saved an answer this attempt will send, and the preview pass picks such an
@@ -346,9 +353,17 @@ type HoldAutoApplyForPersonParams struct {
 // (RetryAutoApplyEntry), with nothing re-armed. An approval given before the answer does not
 // cover it, and neither does the preview on screen: preview_version -1 marks it stale, so the
 // preview pass reads the form again and it cannot be approved until then (ApproveAutoApplyReview).
-func (q *Queries) HoldAutoApplyForPerson(ctx context.Context, arg HoldAutoApplyForPersonParams) error {
-	_, err := q.db.Exec(ctx, holdAutoApplyForPerson, arg.ID, arg.UserID)
-	return err
+// Releasing the claim (claimed_at) keeps a preview being computed from the earlier answers out.
+//
+// Run it in one transaction with the answer's write, so no pass reads between the two. Zero
+// rows refuses the save: the submit pass holds the row (the window CancelAutoApplyEntry
+// refuses too), or the attempt was declined or may already have reached the employer.
+func (q *Queries) HoldAutoApplyForPerson(ctx context.Context, arg HoldAutoApplyForPersonParams) (int64, error) {
+	result, err := q.db.Exec(ctx, holdAutoApplyForPerson, arg.ID, arg.UserID, arg.LeaseSeconds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listAutoApplyEntries = `-- name: ListAutoApplyEntries :many

@@ -7,11 +7,13 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/candidate/answerbank"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
 	"github.com/strelov1/freehire/internal/ingest/screeninganswers"
+	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
@@ -133,14 +135,25 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 			"the form takes only its own options: ask the person which one is true and pass its exact text: \""+
 				strings.Join(options, `" or "`)+`"`)
 	}
-	// Held before the answer is written, so the preview pass never sees the one without the other.
-	if !agentsMayApplyWaived(ctx) {
-		err := h.queries.HoldAutoApplyForPerson(ctx, db.HoldAutoApplyForPersonParams{ID: info.QueueID, UserID: userID})
-		if err != nil {
-			return nil, err
+	// One write, so no worker pass sees the hold without the answer or the answer without the hold.
+	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
+		queries := h.queries.WithTx(tx)
+		if !agentsMayApplyWaived(ctx) {
+			held, err := queries.HoldAutoApplyForPerson(ctx, db.HoldAutoApplyForPersonParams{
+				ID: info.QueueID, UserID: userID, LeaseSeconds: int64(config.LoadAutoApply().LeaseSeconds),
+			})
+			if err != nil {
+				return err
+			}
+			if held == 0 {
+				return fiber.NewError(fiber.StatusConflict,
+					"this application is being sent or was decided on, so its answers can no longer change")
+			}
 		}
-	}
-	if err := bankSaveError(h.answerBank.SaveForPosting(ctx, userID, job.ID, label, answer, answerbank.AuthorCandidate)); err != nil {
+		bank := answerbank.NewStore(answerbank.NewQueriesRepository(queries))
+		return bankSaveError(bank.SaveForPosting(ctx, userID, job.ID, label, answer, answerbank.AuthorCandidate))
+	})
+	if err != nil {
 		return nil, toolError(err)
 	}
 	return map[string]any{"saved": true, "applies_to": "this application only"}, nil
