@@ -252,15 +252,10 @@ const workAuthUnanswered = "work authorization is answered only from the candida
 //   - neither: the label is none of them, or the field is optional. The ordinary sources apply.
 func resolveStandard(f MergedField, answers map[string]string, facts Facts) (resolved ResolvedField, park string, ok bool) {
 	// A consent box is the candidate's own act, and its legal text names offices and places
-	// without asking about any: no standard rule and no fact reads it. Only the standing
-	// consent (resolvePrivacyConsent) or their own yes to this very text does. A box with no
-	// label is keyed by its id, which every employer shares, so nothing banked answers it.
+	// without asking about any: no standard rule, fact or shared answer reads it. Only the
+	// standing consent (resolvePrivacyConsent) or their yes for this application does, both
+	// read before this.
 	if isPageConsentBox(f) {
-		if key, banked := matchBankAnswerKey(f); banked && f.Label != "" {
-			if value, stated := firstStated(answers, []string{key}); stated && isAffirmative(value) {
-				return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, "", true
-			}
-		}
 		return ResolvedField{}, "a consent box is answered by the standing consent or by the candidate", false
 	}
 	if !f.Required {
@@ -344,4 +339,7 @@ func isWorkModeLabel(label string) bool {
 	return containsAnyTerm(label, onsiteTerms)
 }
 
-var onsiteTerms = []string{"onsite", "on-site", "on site", "in person", "in-person", "office", "hybrid"}
+// placeTerms name work at the employer's premises.
+var placeTerms = []string{"onsite", "on-site", "on site", "in person", "in-person"}
+
+var onsiteTerms = append(slices.Clone(placeTerms), "office", "hybrid")

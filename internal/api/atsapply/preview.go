@@ -29,7 +29,8 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 			continue
 		}
 		preview.Fields = append(preview.Fields, autoapply.PreviewField{
-			Label: questionText(f), Value: answerWording(f, resolved.Value), Options: optionsToPick(f),
+			AnswerLimits: answerLimits(f),
+			Label:        questionText(f), Value: answerWording(f, resolved.Value), Options: optionsToPick(f),
 		})
 	}
 
@@ -41,12 +42,18 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 		// A banked answer to a choice is mapped onto an option at submission (ResolveWithDrafting).
 		_, banked := bankedChoice(f, answers)
 		preview.Pending = append(preview.Pending, autoapply.PreviewPending{
+			AnswerLimits:          u.AnswerLimits,
 			Label:                 questionText(f),
 			WillDraftAtSubmission: draftable(f) || banked,
 			Options:               u.Options,
 		})
 	}
 	return preview
+}
+
+// answerLimits is what a saved answer cannot do for f.
+func answerLimits(f MergedField) autoapply.AnswerLimits {
+	return autoapply.AnswerLimits{ThisApplicationOnly: isPageConsentBox(f), NeedsFile: f.Kind == "file"}
 }
 
 // answerWording is what a person reads for a resolved value: the option's own label, where the

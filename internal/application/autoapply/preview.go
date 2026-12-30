@@ -2,8 +2,18 @@ package autoapply
 
 import "context"
 
+// AnswerLimits says what a saved answer cannot do for a question.
+type AnswerLimits struct {
+	// ThisApplicationOnly marks a consent box only the posting's page draws. Its words are the
+	// employer's and another employer may use the same ones, so an answer to it is never reused.
+	ThisApplicationOnly bool `json:"this_application_only,omitempty"`
+	// NeedsFile marks an upload, which no saved text can fill.
+	NeedsFile bool `json:"needs_file,omitempty"`
+}
+
 // PreviewField is one resolved question/answer pair, shaped for a candidate to read.
 type PreviewField struct {
+	AnswerLimits
 	Label string `json:"label"`
 	Value string `json:"value"`
 	// Options are UnmappedField's, kept so a correction is picked from the same choices.
@@ -16,6 +26,7 @@ type PreviewField struct {
 // unapproved attempt); it only reports whether the field is eligible for drafting, by the same
 // check the real submission's drafting pass applies.
 type PreviewPending struct {
+	AnswerLimits
 	Label                 string `json:"label"`
 	WillDraftAtSubmission bool   `json:"will_draft_at_submission"`
 	// Options are UnmappedField's.

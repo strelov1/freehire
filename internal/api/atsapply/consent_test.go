@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/api/candidateprofile"
+	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
@@ -117,20 +118,57 @@ func TestPrivacyConsent_KeepsAPlatformsCombinedBox(t *testing.T) {
 }
 
 // A consent box is none of the standard questions, whatever its legal text mentions, so what
-// the candidate answered to it is used instead of being asked again forever.
-func TestResolve_AConsentBoxTakesTheCandidatesBankedYes(t *testing.T) {
+// the candidate answered for this application is used instead of being asked again forever. Its
+// words are the employer's and another employer may use the same ones, so a yes given anywhere
+// else ticks nothing.
+func TestResolve_AConsentBoxTakesOnlyThisApplicationsYes(t *testing.T) {
 	for _, label := range []string{
 		"I agree to Acme processing my personal data. Questions go to our Data Protection Officer.",
 		"I consent to Acme processing my survey answers on race, ethnicity and gender.",
+		"J'accepte les termes et conditions.",
 	} {
 		box := MergedField{ID: "gdpr_demographic_data_consent_given", Kind: "checkbox_group", Required: true, Label: label}
-		topic, ok := answertopic.Of(label)
+		shared, ok := answertopic.Of(label)
 		if !ok {
 			t.Fatalf("no topic for %q", label)
 		}
-		plan := Resolve([]MergedField{box}, map[string]string{bankAnswerKeyPrefix + topic: "yes"}, false)
-		if len(plan.Fields) != 1 || plan.Fields[0].Value != "yes" {
-			t.Errorf("plan for %q = %+v, want the banked yes", label, plan)
+		elsewhere := map[string]string{
+			bankAnswerKeyPrefix + shared:  "yes",
+			postingAnswerKey(t, 8, label): "Yes",
+		}
+		if plan := Resolve([]MergedField{box}, elsewhere, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+			t.Errorf("plan for %q = %+v, want the box asked about this application", label, plan)
+		}
+		plan := Resolve([]MergedField{box}, map[string]string{postingAnswerKey(t, 7, label): "Yes"}, false, Facts{JobID: 7})
+		if len(plan.Fields) != 1 || plan.Fields[0].Value != "Yes" {
+			t.Errorf("plan for %q = %+v, want this application's yes", label, plan)
+		}
+	}
+}
+
+// Their no for this application is not overruled by the standing consent.
+func TestResolve_AConsentBoxTheyRefusedStaysUnticked(t *testing.T) {
+	const label = "I agree to Acme processing my personal data."
+	box := MergedField{ID: "candidate.agreements.0.consent", Kind: "checkbox_group", Required: true, Label: label}
+	answers := map[string]string{privacyConsentKey: "yes", postingAnswerKey(t, 7, label): "No"}
+	if plan := Resolve([]MergedField{box}, answers, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+		t.Errorf("plan = %+v, want the refused box left unticked", plan)
+	}
+}
+
+// The question carries what a saved answer cannot do for it, for the chat to act on.
+func TestPreviewAnswers_MarksConsentBoxesAndUploads(t *testing.T) {
+	preview := PreviewAnswers([]MergedField{
+		{ID: "gdpr_consent_given", Kind: "checkbox_group", Required: true, Label: "I agree to the terms."},
+		{ID: "cover_letter", Kind: "file", Required: true, Label: "Cover letter"},
+	}, map[string]string{}, true, Facts{JobID: 7})
+	want := []autoapply.AnswerLimits{{ThisApplicationOnly: true}, {NeedsFile: true}}
+	if len(preview.Pending) != len(want) {
+		t.Fatalf("pending = %+v, want %d questions", preview.Pending, len(want))
+	}
+	for i, q := range preview.Pending {
+		if q.AnswerLimits != want[i] {
+			t.Errorf("%q: limits = %+v, want %+v", q.Label, q.AnswerLimits, want[i])
 		}
 	}
 }

@@ -273,3 +273,86 @@ func TestResolve_ALoneCheckboxIsAYes(t *testing.T) {
 		}
 	}
 }
+
+// A yes or no saved for a question that asks a figure, a place or a date was about one posting: it
+// never answers another, whether the next one takes text or a choice, and no model answers it.
+func TestResolve_ASharedYesOrNoAnswersNoValueQuestion(t *testing.T) {
+	for _, c := range []struct {
+		label, kind string
+		opts        []applyform.Option
+	}{
+		{"What are your monthly salary expectations?", "text", nil},
+		{"Are you based in the location of this role?", "select", yesNo()},
+		{"What is your notice period?", "text", nil},
+		{"Are you comfortable with the salary range for this role?", "select", yesNo()},
+		{"Are you okay with the hourly rate for this position?", "select", yesNo()},
+		{"Do your compensation requirements fall within our range?", "select", yesNo()},
+	} {
+		f := MergedField{ID: "q", Label: c.label, Kind: c.kind, Required: true, Options: c.opts}
+		topic, _ := answertopic.Of(c.label)
+		if plan := Resolve([]MergedField{f}, map[string]string{bankAnswerKeyPrefix + topic: "No"}, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+			t.Errorf("%q: plan = %+v, want the shared no left unused", c.label, plan)
+		}
+		if _, banked := bankedChoice(f, map[string]string{bankAnswerKeyPrefix + topic: "No"}); banked {
+			t.Errorf("%q: the shared no would be mapped onto an option at submission", c.label)
+		}
+		if c.opts != nil && draftable(f) {
+			t.Errorf("%q: draftable, want the candidate asked", c.label)
+		}
+		plan := Resolve([]MergedField{f}, map[string]string{postingAnswerKey(t, 7, c.label): "No"}, false, Facts{JobID: 7})
+		if len(plan.Fields) != 1 {
+			t.Errorf("%q: plan = %+v, want this posting's no", c.label, plan)
+		}
+	}
+}
+
+// A question that names a start date may still be answered from the profile: only a shared answer
+// is dropped, never a fact.
+func TestResolve_AProfileYesSurvivesTheSharedYesOrNoRule(t *testing.T) {
+	f := MergedField{ID: "q", Label: "Will you be at least 18 years of age by your start date?", Kind: "select",
+		Required: true, Options: yesNo()}
+	plan := Resolve([]MergedField{f}, map[string]string{"age_18_or_older": "yes"}, false, Facts{JobID: 7})
+	if len(plan.Fields) != 1 {
+		t.Errorf("plan = %+v, want the profile's yes", plan)
+	}
+}
+
+// Storage trims an answer, so routing reads it trimmed too.
+func TestYesNoForOnePosting_ReadsTheAnswerAsItIsStored(t *testing.T) {
+	for _, answer := range []string{"No\n", "\tyes. "} {
+		if !YesNoForOnePosting("What is your notice period?", answer) {
+			t.Errorf("YesNoForOnePosting(%q) = false, want a yes or no", answer)
+		}
+	}
+}
+
+// A figure given for this posting is read before the profile's, and held to the checks a shared one
+// passes, such as the pay period.
+func TestResolve_AFigureForThisPostingIsHeldToTheSharedChecks(t *testing.T) {
+	salary := MergedField{ID: "q", Label: "What is your expected monthly salary?", Kind: "text", Required: true}
+	yearly := map[string]string{postingAnswerKey(t, 7, salary.Label): "120000 USD/year"}
+	if plan := Resolve([]MergedField{salary}, yearly, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+		t.Errorf("plan = %+v, want the yearly figure left unused for a monthly question", plan)
+	}
+	manatal := MergedField{ID: "expected_salary", Label: "Expected salary", Kind: "number", Required: true}
+	for figure, want := range map[string]int{"120000": 0, "120000 USD/year": 1} {
+		answers := map[string]string{postingAnswerKey(t, 7, manatal.Label): figure}
+		if plan := Resolve([]MergedField{manatal}, answers, false, Facts{JobID: 7}); len(plan.Fields) != want {
+			t.Errorf("%q: plan = %+v, want %d filled", figure, plan, want)
+		}
+	}
+	// A field only its id names as pay is checked as one too.
+	byID := MergedField{ID: "desired_salary", Label: "Expected annual pay for this role", Kind: "number", Required: true}
+	for figure, want := range map[string]int{"5000 USD/month": 0, "60000 USD/year": 1} {
+		answers := map[string]string{postingAnswerKey(t, 7, byID.Label): figure}
+		if plan := Resolve([]MergedField{byID}, answers, false, Facts{JobID: 7}); len(plan.Fields) != want {
+			t.Errorf("%q: plan = %+v, want %d filled", figure, plan, want)
+		}
+	}
+	notice := MergedField{ID: "notice_period", Label: "What is your notice period?", Kind: "text", Required: true}
+	answers := map[string]string{"notice_period": "60 days", postingAnswerKey(t, 7, notice.Label): "30 days"}
+	plan := Resolve([]MergedField{notice}, answers, false, Facts{JobID: 7})
+	if len(plan.Fields) != 1 || plan.Fields[0].Value != "30 days" {
+		t.Errorf("plan = %+v, want this posting's 30 days over the profile's 60", plan)
+	}
+}

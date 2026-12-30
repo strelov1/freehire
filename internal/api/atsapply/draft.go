@@ -61,6 +61,10 @@ func draftable(f MergedField) bool {
 	if !f.Required || f.Label == "" || f.PageOnly {
 		return false
 	}
+	// Whether this posting's pay, place or date suits them is theirs to say, not a model's.
+	if _, _, yesNo := plainYesNo(f); yesNo && yesNoIsAboutOnePosting(questionText(f)) {
+		return false
+	}
 	switch f.Kind {
 	case "text", "textarea", "select", "number":
 	default:
@@ -94,7 +98,8 @@ func isManatalStatedOnly(f MergedField) bool {
 // and an unlabeled or sensitive question never reaches the model even to map the candidate's
 // own words: an unlabeled one cannot be verified non-sensitive, as in draftable.
 func bankedChoice(f MergedField, answers map[string]string) (string, bool) {
-	if len(f.Options) == 0 || f.Label == "" || isSensitiveLabel(f.Label) || isStandardLabel(f.Label) || isManatalStatedOnly(f) {
+	if len(f.Options) == 0 || f.Label == "" || isSensitiveLabel(f.Label) || isStandardLabel(f.Label) || isManatalStatedOnly(f) ||
+		isPageConsentBox(f) {
 		return "", false
 	}
 	bankKey, ok := matchBankAnswerKey(f)
@@ -102,7 +107,7 @@ func bankedChoice(f MergedField, answers map[string]string) (string, bool) {
 		return "", false
 	}
 	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, answerKeysFor(f)))
-	if !stated || value != strings.TrimSpace(answers[bankKey]) {
+	if !stated || value != strings.TrimSpace(answers[bankKey]) || YesNoForOnePosting(f.Label, value) {
 		return "", false
 	}
 	return value, true

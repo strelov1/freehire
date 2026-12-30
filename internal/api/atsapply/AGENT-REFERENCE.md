@@ -36,7 +36,9 @@ markers and the default-off flag are specified in
   candidate's banked answer for it decides both, and one the number's own code rules out
   parks (`standard_country.go`). A `gdpr_*` or agreement box is read by
   no standard rule and no fact, whose words its legal text trips over: the standing consent or
-  the candidate's own banked yes to that text fills it, else it is asked.
+  the candidate's yes for that application fills it, else it is asked. A shared answer never
+  does, since another employer may word its box the same. Its question is marked
+  `this_application_only`, and an upload's `needs_file`, which the save tool refuses.
 - **Recruitee's agreement boxes are only on the offer page**, not in the stored form, so both
   preview and submission read them there before resolving (`page_fields.go`,
   `applyform.PageFields`). Best effort: an unreadable page leaves the stored form as it is.
