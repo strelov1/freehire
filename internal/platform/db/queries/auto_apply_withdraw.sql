@@ -34,3 +34,15 @@ WITH deleted AS (
            jsonb_build_object('reason', sqlc.arg(reason)::text) FROM deleted
 )
 SELECT count(*) FROM deleted;
+
+-- name: RetireAlreadyAppliedAutoApplyEntry :exec
+-- Retires one attempt the employer's form turned away as a duplicate. Its event is its own kind,
+-- not `submitted`: the employer holds the application and this attempt cannot say it sent it.
+-- Not fenced on the claim, unlike a withdrawal: whoever holds the row now must not send it either.
+WITH deleted AS (
+    DELETE FROM auto_apply_queue q
+    WHERE q.id = sqlc.arg(id)
+    RETURNING q.id, q.user_id, q.job_id
+)
+INSERT INTO auto_apply_events (user_id, job_id, queue_id, kind)
+SELECT user_id, job_id, id, 'already_applied' FROM deleted;

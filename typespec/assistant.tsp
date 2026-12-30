@@ -404,10 +404,11 @@ op deleteJobAutoApply(@path slug: string): Data<AutoApplyCancelled> | Problem;
 op postAutoApplyReview(@path queueId: string, @body body: AutoApplyReviewRequest):
   Data<AutoApplyDecision> | Problem;
 
-/** A live attempt status, or a confirmed submission whose queue entry was retired. */
+/** A live attempt status, or how an attempt whose queue entry was retired ended. */
 enum AutoApplyListStatus {
   ...AutoApplyReviewStatus,
   submitted,
+  already_applied,
 }
 
 /** One of the caller's automatic applications. */

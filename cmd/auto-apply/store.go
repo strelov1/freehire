@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -66,16 +67,30 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]autoapp
 	return out, nil
 }
 
-// Submit records the application and retires the queue entry in ONE transaction. Split, a
-// recorded application with a live queue entry is reclaimed and submitted again (the "never
-// twice" requirement), and a retired entry with no application loses the fact that a
-// submission happened.
+// Submit records a submission of ours. EventSource is appevent.SourceAutoApply, not
+// SourceSystem, so internal/engage/nudge can query a successful auto-apply submission as a
+// stated fact.
+func (s *dbStore) Submit(ctx context.Context, c autoapply.Claimed) error {
+	return s.retireAsApplied(ctx, c, pgtype.Timestamptz{}, appevent.SourceAutoApply, (*db.Queries).DeleteAutoApplyEntry)
+}
+
+// AlreadyApplied records an application the employer's form says it already holds. We cannot
+// say we sent it, so it is the system's event, not auto-apply's, and nothing announces that we
+// did. The date is a ceiling: MarkJobApplied keeps an earlier one.
+func (s *dbStore) AlreadyApplied(ctx context.Context, c autoapply.Claimed) error {
+	return s.retireAsApplied(ctx, c, pgconv.Instant(time.Now()), appevent.SourceSystem, (*db.Queries).RetireAlreadyAppliedAutoApplyEntry)
+}
+
+// retireAsApplied records the application and retires the queue entry in ONE transaction.
+// Split, a recorded application with a live queue entry is reclaimed and submitted again (the
+// "never twice" requirement), and a retired entry with no application loses the fact that there
+// is one.
 //
 // LockJob then MarkJobApplied is the same locked shape as
 // jobtracking.QueriesRepository.MarkApplied, reused so the applied_count/ledger guarantee has
-// one implementation. EventSource is appevent.SourceAutoApply, not SourceSystem, so
-// internal/engage/nudge can query a successful auto-apply submission as a stated fact.
-func (s *dbStore) Submit(ctx context.Context, c autoapply.Claimed) error {
+// one implementation.
+func (s *dbStore) retireAsApplied(ctx context.Context, c autoapply.Claimed, at pgtype.Timestamptz, source string,
+	retire func(*db.Queries, context.Context, int64) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -89,12 +104,12 @@ func (s *dbStore) Submit(ctx context.Context, c autoapply.Claimed) error {
 	if _, err := qtx.MarkJobApplied(ctx, db.MarkJobAppliedParams{
 		UserID:      c.UserID,
 		JobID:       c.JobID,
-		At:          pgtype.Timestamptz{},
-		EventSource: appevent.SourceAutoApply,
+		At:          at,
+		EventSource: source,
 	}); err != nil {
 		return fmt.Errorf("mark job %d applied for user %d: %w", c.JobID, c.UserID, err)
 	}
-	if err := qtx.DeleteAutoApplyEntry(ctx, c.QueueID); err != nil {
+	if err := retire(qtx, ctx, c.QueueID); err != nil {
 		return fmt.Errorf("retire queue entry %d: %w", c.QueueID, err)
 	}
 	return tx.Commit(ctx)

@@ -6490,6 +6490,8 @@ func (s *AutoApplyListStatus) Decode(d *jx.Decoder) error {
 		*s = AutoApplyListStatusTailorFailed
 	case AutoApplyListStatusSubmitted:
 		*s = AutoApplyListStatusSubmitted
+	case AutoApplyListStatusAlreadyApplied:
+		*s = AutoApplyListStatusAlreadyApplied
 	default:
 		*s = AutoApplyListStatus(v)
 	}
