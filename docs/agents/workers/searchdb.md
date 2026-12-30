@@ -28,18 +28,18 @@ It leaves the selected engine unchanged.
 
 ## Keeping Meilisearch current during a SearchDB trial
 
-Keep a Meilisearch API ready alongside the single SearchDB instance.
-The mirror is opt-in and covers new writes only. Start with matching
-catalogues and follow the [writer handoff](#moving-writes) to establish
-a saved SearchDB position before enabling the mirror.
+The mirror covers new writes only. Start with matching catalogues.
+Follow the [writer handoff](#moving-writes) and [first load](#first-load).
+Run full `reindex` without the mirror to save the starting position.
+Enable the mirror before the first `search-drain` (including `-loaded-at`
+for an imported dump) and keep it on for every drain during the trial.
 
 - Configure a single `search-drain`, `rollup-views`, marker-only `reindex`,
   `reindex-companies` and `build-suggestions` with `FREEHIRE_SEARCHDB=1`.
   Point `MEILI_URL` and `MEILI_MASTER_KEY` at SearchDB.
-  On these workers set `FREEHIRE_SEARCHDB_ROLLBACK=1` and
-  supply separate `MEILI_ROLLBACK_URL` and `MEILI_ROLLBACK_KEY` for Meilisearch.
-  Use distinct trusted origins and keys. Use loopback, encrypted private
-  links or HTTPS. Keep worker settings separate from the API environment.
+  Set `FREEHIRE_SEARCHDB_ROLLBACK=1`, `MEILI_ROLLBACK_URL` and
+  `MEILI_ROLLBACK_KEY` on these workers only. Use distinct trusted origins
+  and keys over loopback, encrypted private links or HTTPS.
 - Check the Meilisearch jobs index is populated and both visibility markers
   are filterable. Enable `editDocumentsByFunction`. The mirror checks metadata
   and feature availability before queue claims and direct writes. Database
@@ -48,20 +48,16 @@ a saved SearchDB position before enabling the mirror.
   verify it is current and `facetd_outbox` is empty. Set `FACETD_ROLLBACK_URL`
   explicitly for the drain and marker pass. Otherwise leave it unset and
   route rollback counts to Meilisearch.
-- Each outbox wave requires positive jobs task receipts from both engines
-  and a generation receipt from the optional facetd mirror. A partial write
-  can be visible on one side. Stop public reads on any stale backend, repair
-  connectivity and let the lease expire. Verify retries succeed, both queues
-  clear and removals agree before resuming. A mirror outage delays fresh jobs.
+- Each wave needs receipts from both engines and a generation receipt from
+  optional facetd. A partial write can reach just one side. Stop reads on
+  stale backends. Repair connectivity and let leases expire for retries.
 - The view worker pushes the same absolute counts to both indexes. Its usual
   time budget and best-effort delivery still apply. Reconcile missed counts
   after any failed or truncated run. The marker pass repeats stale-class
   edits on each run. Do not run a full jobs rebuild during the trial.
-- Keep the existing daily timers for `reindex-companies` and `build-suggestions`.
-  Each worker reads one dataset under the shared index lock. Suggestions
-  use the primary jobs facets and the PostgreSQL demand counters. Both engines
-  receive the same batches. Use writable endpoints with index management
-  permissions. A read-only shadow cannot serve as a worker target.
+- Keep daily company and suggestion builds. Both engines need index management
+  rights and receive identical batches under the shared index lock.
+  Suggestions use primary jobs facets and PostgreSQL demand counters.
 - Both staging indexes must finish before the first swap. Each engine swaps
   independently, starting with SearchDB. On a partial swap, repair the failed
   target and rerun that worker. A skipped run due to lock contention also
@@ -70,11 +66,17 @@ a saved SearchDB position before enabling the mirror.
 
 ### Single-node fallback
 
-Route reads back to Meilisearch first. Mirrored writes still wait for both
-engines. For a prolonged outage, stop all five writers, clear SearchDB and
-mirror settings and restore the Meilisearch URL and key. Release outstanding
-claims only after the drain exits. Restart the writers and verify both queues
-clear and closures stay hidden. Rebuild SearchDB before routing traffic back.
+Switch reads immediately only if Meilisearch is current. Otherwise keep
+reads offline until both queues clear and removals agree.
+
+For a prolonged outage, stop all five writers. Release claims only after
+the drain exits. Clear SearchDB and mirror settings and restore the
+Meilisearch URL and key. Use Meilisearch for facets or restore `FACETD_URL`
+for the drain and marker pass. Restart writers and verify closures stay hidden.
+
+Before returning to SearchDB, repeat the [writer handoff](#moving-writes).
+Stop the drain and view worker before scanning jobs. Retain view logs,
+rebuild all three indexes and enable the mirror before the first drain.
 
 ## Moving writes
 
