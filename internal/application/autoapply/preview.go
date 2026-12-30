@@ -14,6 +14,8 @@ type AnswerLimits struct {
 // PreviewField is one resolved question/answer pair, shaped for a candidate to read.
 type PreviewField struct {
 	AnswerLimits
+	// ID is UnmappedField's: some forms say what they take by a field's id alone.
+	ID    string `json:"id,omitempty"`
 	Label string `json:"label"`
 	Value string `json:"value"`
 	// Options are UnmappedField's, kept so a correction is picked from the same choices.
@@ -27,6 +29,7 @@ type PreviewField struct {
 // check the real submission's drafting pass applies.
 type PreviewPending struct {
 	AnswerLimits
+	ID                    string `json:"id,omitempty"`
 	Label                 string `json:"label"`
 	WillDraftAtSubmission bool   `json:"will_draft_at_submission"`
 	// Options are UnmappedField's.

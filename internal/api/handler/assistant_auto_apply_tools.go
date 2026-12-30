@@ -347,11 +347,11 @@ func autoApplyNextStep(status string, mayHaveReachedEmployer, byAgent bool) stri
 		return "Wait: the CV is being tailored and the application form checked. Check again in a few minutes."
 	case autoapply.StatusPendingReview:
 		if byAgent {
-			return "Only the person can send it. If pending_answers lists questions they can answer, save them with answer_bank_save and call auto_apply_retry to refresh. " +
+			return "Only the person can send it. If pending_answers lists questions they can answer, save them with answer_bank_save and job_slug and call auto_apply_retry to refresh. " +
 				pickFromOptions +
 				"Then give them review_url: freehire shows the tailored CV, the answers and the employer there, and they approve or decline it themselves. Do not approve it for them."
 		}
-		return "Review the answers below. If pending_answers lists questions the person can answer, save them with answer_bank_save and call auto_apply_retry to refresh; then call auto_apply_review. " +
+		return "Review the answers below. If pending_answers lists questions the person can answer, save them with answer_bank_save and job_slug and call auto_apply_retry to refresh; then call auto_apply_review. " +
 			pickFromOptions
 	case autoapply.StatusApproved:
 		return "Wait: it is queued for submission."
