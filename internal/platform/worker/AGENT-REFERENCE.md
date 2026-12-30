@@ -248,6 +248,11 @@ are bounded to thirty minutes, idle transactions to one minute, and two pool
 connections. Rollups compute their complete results before opening the primary
 publication transaction; failures preserve the previous published snapshot.
 
+The standby's data is on a network volume: a sequential scan reads 220 MB/s, but a
+bitmap scan only 10 MB/s where it takes single pages. The planner can price the two
+alike, as it did for the company recount. Look at the plan of a new whole-table read,
+and rule the slow scan out through `WithLocal` as `cmd/recount-companies` does.
+
 The analytics standby needs `hot_standby_feedback=on` to protect active
 aggregates from primary vacuum cleanup. Statements retain tuples only for their
 own bounded read transaction; do not hold one snapshot across the entire run.
