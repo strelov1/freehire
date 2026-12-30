@@ -51,6 +51,7 @@ type Claimed struct {
 // UnmappedField is one required question on the job's form that no known answer covers —
 // the reason a sidecar attempt parked rather than submitting.
 type UnmappedField struct {
+	AnswerLimits
 	ID       string `json:"id"`
 	Label    string `json:"label"`
 	Required bool   `json:"required"`

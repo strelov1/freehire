@@ -86,7 +86,7 @@ var answerKeyFor = map[string]string{
 // Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
 // every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
 // new resolver fully answers goes out without asking.
-const PreviewResolverVersion = 5
+const PreviewResolverVersion = 6
 
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
@@ -111,7 +111,8 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 			plan.Fields = append(plan.Fields, resolved)
 		case f.Required:
 			plan.Unmapped = append(plan.Unmapped, autoapply.UnmappedField{
-				ID: f.ID, Label: f.Label, Required: true, Reason: reason, Options: optionsToPick(f),
+				AnswerLimits: answerLimits(f),
+				ID:           f.ID, Label: f.Label, Required: true, Reason: reason, Options: optionsToPick(f),
 			})
 		}
 		// An optional, unresolved field is neither filled nor reported.
@@ -296,7 +297,7 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 
 	if resolved, stated, ok := postingAnswer(f, answers, facts); stated {
 		if !ok {
-			return ResolvedField{}, "the candidate's answer for this posting is not one of the form's choices", false
+			return ResolvedField{}, "the candidate's answer for this posting cannot be sent as it is", false
 		}
 		return resolved, "", true
 	}
@@ -321,7 +322,7 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	usable := withSalaryUnits(f, answers, withoutOtherPayPeriods(f, answers, keys))
+	usable := withoutAnotherPostingsYesNo(f, answers, withSalaryUnits(f, answers, withoutOtherPayPeriods(f, answers, keys)))
 	value, stated := firstStated(answers, usable)
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.

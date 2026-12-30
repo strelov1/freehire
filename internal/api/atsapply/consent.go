@@ -48,7 +48,13 @@ var pageBoxExclusions = []string{
 // isPageConsentBox reports a consent box only the application page draws: Greenhouse's gdpr_*
 // boxes and Recruitee's agreements. Their wording is the employer's own.
 func isPageConsentBox(f MergedField) bool {
-	return strings.HasPrefix(f.ID, "gdpr_") || strings.HasPrefix(f.ID, "candidate.agreements.")
+	return IsPageConsentBoxID(f.ID)
+}
+
+// IsPageConsentBoxID is the same test for a question recorded without its mark
+// (autoapply.AnswerLimits), by the field's id alone.
+func IsPageConsentBoxID(id string) bool {
+	return strings.HasPrefix(id, "gdpr_") || strings.HasPrefix(id, "candidate.agreements.")
 }
 
 // isPrivacyConsentField reports whether f asks the candidate to accept the employer's

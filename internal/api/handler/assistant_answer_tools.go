@@ -63,7 +63,8 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 			"Questions about the right to work or visa sponsorship, relocation or on-site work, " +
 			"demographics or nationality, English level and where they heard about the job, and any " +
 			"question with options about their salary or where they are, are answered for one application " +
-			"at a time: pass job_slug.",
+			"at a time: pass job_slug. So is a question auto_apply_get marks this_application_only (a " +
+			"consent box on the employer's page). A question it marks needs_file takes no text.",
 		Effect: assistant.EffectOverwrites,
 		Schema: map[string]any{
 			"type": "object",
@@ -71,7 +72,8 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 				"question": map[string]any{"type": "string", "description": "The question as the form words it."},
 				"answer":   map[string]any{"type": "string", "description": "The person's answer, in their words."},
 				"job_slug": map[string]any{"type": "string", "description": "The application being answered. " +
-					"Needed for a question answered for one application at a time."},
+					"Pass it whenever you answer an application's question, so the answer is checked " +
+					"against that form; needed for a question answered for one application at a time."},
 			},
 			"required":             []string{"question", "answer"},
 			"additionalProperties": false,
@@ -85,7 +87,7 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 				return nil, err
 			}
 			// Kept for the one application that asks: a plain save would report a reuse that never happens.
-			if atsapply.AnsweredPerPosting(in.Question, false) {
+			if atsapply.AnsweredPerPosting(in.Question, false) || atsapply.YesNoForOnePosting(in.Question, in.Answer) {
 				return h.saveApplicationAnswer(ctx, userID, in.JobSlug, in.Question, in.Answer)
 			}
 			return h.saveBankedAnswer(ctx, userID, in.JobSlug, in.Question, in.Answer)
@@ -97,6 +99,14 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 const questionNotListed = "saved, but this application lists no question worded like that: to answer one it " +
 	"asks, save again with the exact wording from auto_apply_get"
 
+// needsFileAnswer refuses text for an upload: saved, the question would only be asked again.
+const needsFileAnswer = "this question takes a file, which a saved answer cannot send: tell the person " +
+	"to apply on the employer's page themselves, or cancel this application"
+
+// consentRefused tells an agent what a "No" to a consent box means: saved, the box stays unticked.
+const consentRefused = "saved: the employer's form will not take this application with that box " +
+	"unticked, so tell the person, and cancel the application if they will not agree"
+
 // choicesNeedJob tells an agent that what it just saved may not reach a form offering choices.
 const choicesNeedJob = "saved, but a form that lists options for this question takes the answer only for " +
 	"one application: to answer one, save again with job_slug"
@@ -106,18 +116,23 @@ const choicesNeedJob = "saved, but a form that lists options for this question t
 // that the answer holds for that posting only (atsapply.AnsweredPerPosting).
 func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, slug, question, answer string) (any, error) {
 	saved := map[string]any{"saved": true}
+	var forJob int64
 	if slug != "" {
 		jobID, info, err := h.attemptOnJob(ctx, userID, slug)
 		if err != nil {
 			return nil, err
 		}
+		forJob = jobID
 		if info != nil {
-			_, options, asked := askedQuestion(info, jobID, question)
+			_, options, limits, asked := askedQuestion(info, jobID, question)
+			if limits.NeedsFile {
+				return nil, fiber.NewError(fiber.StatusBadRequest, needsFileAnswer)
+			}
 			shown := info.ResolvedPreview != nil || len(info.Unmapped) > 0
 			// Only the form says whether it offers choices. While none of its questions are there to
 			// look in, take it that it may: saveApplicationAnswer then says to try again, rather than
 			// filing the answer where it may never be read.
-			if atsapply.AnsweredPerPosting(question, len(options) > 0 || !shown) {
+			if limits.ThisApplicationOnly || atsapply.AnsweredPerPosting(question, len(options) > 0 || !shown) {
 				return h.saveApplicationAnswer(ctx, userID, slug, question, answer)
 			}
 			if err := onlyOffered(options, answer); err != nil {
@@ -134,7 +149,26 @@ func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, 
 	if err := bankSaveError(h.answerBank.Save(ctx, userID, question, answer, answerbank.AuthorCandidate)); err != nil {
 		return nil, toolError(err)
 	}
+	if forJob != 0 {
+		if err := bankSaveError(h.replacePostingAnswer(ctx, userID, forJob, question, answer)); err != nil {
+			return nil, toolError(err)
+		}
+	}
 	return saved, nil
+}
+
+// replacePostingAnswer puts answer over one given to question for this posting alone, such as an
+// earlier "No": that one is read before the shared answer, so the new one would never be sent.
+func (h *assistantHandlers) replacePostingAnswer(ctx context.Context, userID, jobID int64, question, answer string) error {
+	topic, keyed := answertopic.ForPosting(jobID, question)
+	if !keyed {
+		return nil
+	}
+	held, err := h.answerBank.List(ctx, userID)
+	if err != nil || !slices.ContainsFunc(held, func(a answerbank.Answer) bool { return a.Topic == topic }) {
+		return err
+	}
+	return h.answerBank.SaveForPosting(ctx, userID, jobID, question, answer, answerbank.AuthorCandidate)
 }
 
 // attemptOnJob reads the job behind slug and the caller's live attempt on it, nil when there is none.
@@ -183,7 +217,7 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 	if info == nil {
 		return nil, fiber.NewError(fiber.StatusNotFound, autoApplyNoAttemptMessage)
 	}
-	label, options, ok := askedQuestion(info, jobID, question)
+	label, options, limits, ok := askedQuestion(info, jobID, question)
 	if !ok {
 		// There is no preview to look in while the form is read again, after a retry or a save.
 		if info.Status == autoapply.StatusTailoring {
@@ -192,6 +226,11 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 		}
 		return nil, fiber.NewError(fiber.StatusConflict,
 			"this application is not asking that right now: use the question's wording from auto_apply_get")
+	}
+	// A label such as "Upload your work permit" is per posting by its words alone, and reaches
+	// here without the check saveBankedAnswer makes.
+	if limits.NeedsFile {
+		return nil, fiber.NewError(fiber.StatusBadRequest, needsFileAnswer)
 	}
 	if err := onlyOffered(options, answer); err != nil {
 		return nil, err
@@ -210,7 +249,11 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 	if err != nil {
 		return nil, toolError(err)
 	}
-	return map[string]any{"saved": true, "applies_to": "this application only"}, nil
+	saved := map[string]any{"saved": true, "applies_to": "this application only"}
+	if limits.ThisApplicationOnly && strings.EqualFold(strings.TrimSpace(answer), "no") {
+		saved["note"] = consentRefused
+	}
+	return saved, nil
 }
 
 // holdForPerson makes an attempt wait for the person's own approval, in the transaction that changes
@@ -230,11 +273,12 @@ func holdForPerson(ctx context.Context, queries *db.Queries, userID, queueID int
 }
 
 // askedQuestion finds the attempt's question worded like question, open or already answered in
-// its preview, with the wording the form uses and the choices it offers.
-func askedQuestion(info *autoapply.AutoApplyReviewInfo, jobID int64, question string) (label string, options []string, ok bool) {
+// its preview, with the wording the form uses, the choices it offers and what a saved answer
+// cannot do for it.
+func askedQuestion(info *autoapply.AutoApplyReviewInfo, jobID int64, question string) (label string, options []string, limits autoapply.AnswerLimits, ok bool) {
 	want, keyed := answertopic.ForPosting(jobID, question)
 	if !keyed {
-		return "", nil, false
+		return "", nil, limits, false
 	}
 	same := func(other string) bool {
 		got, _ := answertopic.ForPosting(jobID, other)
@@ -243,22 +287,25 @@ func askedQuestion(info *autoapply.AutoApplyReviewInfo, jobID int64, question st
 	if p := info.ResolvedPreview; p != nil {
 		for _, q := range p.Pending {
 			if same(q.Label) {
-				return q.Label, q.Options, true
+				return q.Label, q.Options, q.AnswerLimits, true
 			}
 		}
 		for _, f := range p.Fields {
 			if same(f.Label) {
-				return f.Label, f.Options, true
+				return f.Label, f.Options, f.AnswerLimits, true
 			}
 		}
 	}
 	for _, u := range info.Unmapped {
 		// A field with no label goes by its id, as the resolver and the preview word it.
 		if wording := cmp.Or(u.Label, u.ID); same(wording) {
-			return wording, u.Options, true
+			// A question recorded before it was marked is still a consent box by its id.
+			limits = u.AnswerLimits
+			limits.ThisApplicationOnly = limits.ThisApplicationOnly || atsapply.IsPageConsentBoxID(u.ID)
+			return wording, u.Options, limits, true
 		}
 	}
-	return "", nil, false
+	return "", nil, limits, false
 }
 
 func (h *assistantHandlers) answerBankDeleteTool() assistant.Tool {
