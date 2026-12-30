@@ -251,6 +251,18 @@ const workAuthUnanswered = "work authorization is answered only from the candida
 //     one stays blank);
 //   - neither: the label is none of them, or the field is optional. The ordinary sources apply.
 func resolveStandard(f MergedField, answers map[string]string, facts Facts) (resolved ResolvedField, park string, ok bool) {
+	// A consent box is the candidate's own act, and its legal text names offices and places
+	// without asking about any: no standard rule and no fact reads it. Only the standing
+	// consent (resolvePrivacyConsent) or their own yes to this very text does. A box with no
+	// label is keyed by its id, which every employer shares, so nothing banked answers it.
+	if isPageConsentBox(f) {
+		if key, banked := matchBankAnswerKey(f); banked && f.Label != "" {
+			if value, stated := firstStated(answers, []string{key}); stated && isAffirmative(value) {
+				return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, "", true
+			}
+		}
+		return ResolvedField{}, "a consent box is answered by the standing consent or by the candidate", false
+	}
 	if !f.Required {
 		// The label rules read an optional question too, and give every one with "visa" and "sponsor"
 		// in it the same answer.
@@ -272,6 +284,9 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 		if resolved, ok := resolve(f, answers); ok {
 			return resolved, "", true
 		}
+	}
+	if resolved, park, ok := resolvePhoneCountry(f, answers); ok || park != "" {
+		return resolved, park, ok
 	}
 	if resolved, ok := resolveWorkAuth(f, answers, facts); ok {
 		return resolved, "", true

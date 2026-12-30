@@ -55,10 +55,10 @@ func answerFor(ctx context.Context, f MergedField, drafter Drafter, grounding Gr
 
 // draftable reports whether a field may be drafted: required, labeled (an unlabeled field
 // cannot be verified non-sensitive, so it fails closed), a free-text or single-choice kind
-// (never file or checkbox_group), not sensitive, and not a geography question
-// (geography.go), which parks as unverifiable.
+// (never file or checkbox_group), not sensitive, not a geography question (geography.go),
+// which parks as unverifiable, and not a field only the page names (MergedField.PageOnly).
 func draftable(f MergedField) bool {
-	if !f.Required || f.Label == "" {
+	if !f.Required || f.Label == "" || f.PageOnly {
 		return false
 	}
 	switch f.Kind {

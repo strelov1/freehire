@@ -37,7 +37,7 @@ func (c *Client) fetchSchema(ctx context.Context, claimed autoapply.Claimed) (ap
 		if err := c.checkPostingPage(ctx, claimed.JobURL); err != nil {
 			return applyform.Form{}, err
 		}
-		return form, nil
+		return withPageFields(ctx, c.pages, claimed, form), nil
 	}
 	form, fetchErr := fetcher.Fetch(ctx, applyform.Claimed{
 		JobID:      claimed.JobID,
