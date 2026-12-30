@@ -210,7 +210,7 @@ WHERE j.id = sqlc.arg(job_id) AND j.closed_at IS NULL AND NOT j.is_private
 ON CONFLICT (job_id) DO UPDATE
     SET id = DEFAULT, created_at = now(), attempts = 0, last_error = '', failed_at = NULL;
 
--- name: EnqueueSearchAgeCrossings :execrows
+-- name: EnqueueSearchAgeCrossings :one
 -- Queue the open canonical postings whose search document changed in the window (since, until]
 -- through their age alone, with no write to the row, and has to be built again to show it:
 --   * first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
@@ -230,31 +230,51 @@ ON CONFLICT (job_id) DO UPDATE
 -- average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 -- jobs_company_slug_idx instead.
 --
--- DO NOTHING and id order, unlike the per-row writers' re-stamp: this one statement upserts
--- thousands of entries while every ingest transaction upserts its own, and the re-stamp's row
--- locks taken in scan order deadlocked against them on its first prod run (2026-11-05). An
+-- Commit each chunk separately so a writer of an early job need only wait for that chunk.
+-- Advance by the last candidate read, even when every entry was already queued.
+-- Each band has unique job IDs, so its first chunk contains every job it can contribute
+-- to the first chunk of the union. This bounds the rows to deduplicate on every call.
+-- DO NOTHING and id order avoid the deadlocks that re-stamping entries in scan order
+-- caused with concurrent ingest transactions on the first prod run (2026-11-05). An
 -- entry already queued is pushed from the row as it stands when claimed. A wave already in
 -- flight at the crossing misses it and deletes its entry; the caller's next run re-covers the
 -- last hour of this window for exactly that case (cmd/reindex timeCrossingsOverlap).
-INSERT INTO search_outbox (job_id, job_posted_at)
-SELECT c.id, c.posted_at
-FROM (
-    SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
-      AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
-      AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
+WITH chunk AS MATERIALIZED (
+    (
+        SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
+        FROM jobs j
+        WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+          AND j.id > sqlc.arg(after_id)::bigint
+          AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
+          AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
+        ORDER BY j.id
+        LIMIT sqlc.arg(chunk_size)::int
+    )
     UNION
-    SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
-      AND j.posted_at IS NOT NULL
-      AND COALESCE(j.posted_at, j.created_at) >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
-      AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
-      AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
-) c
-ORDER BY c.id
-ON CONFLICT (job_id) DO NOTHING;
+    (
+        SELECT j.id, COALESCE(j.posted_at, j.created_at)
+        FROM jobs j
+        WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+          AND j.id > sqlc.arg(after_id)::bigint
+          AND j.posted_at IS NOT NULL
+          AND COALESCE(j.posted_at, j.created_at) >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
+          AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
+          AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
+        ORDER BY j.id
+        LIMIT sqlc.arg(chunk_size)::int
+    )
+    ORDER BY id
+    LIMIT sqlc.arg(chunk_size)::int
+), ins AS (
+    INSERT INTO search_outbox (job_id, job_posted_at)
+    SELECT c.id, c.posted_at
+    FROM chunk c
+    ORDER BY c.id
+    ON CONFLICT (job_id) DO NOTHING
+    RETURNING 1
+)
+SELECT COALESCE((SELECT max(id) FROM chunk), 0)::bigint AS last_id,
+       (SELECT count(*) FROM ins)::bigint AS enqueued;
 
 -- name: EnqueueSearchUnseenCrossings :one
 -- Queue the open canonical postings whose source's unseen window ran out in (since, until]
