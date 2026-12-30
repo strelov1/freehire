@@ -39,7 +39,9 @@ no live browser needed):
    careers pages, where a false positive would withdraw a live application. Text is
    deliberately not a footprint. The footprint is evidence only on Greenhouse's own hosts
    (`greenhousePage`, the same pair `postingClosedURL` accepts); the same text on any other
-   page is not a closure.
+   page is not a closure. Lever redirects nowhere: a gone posting is a 404 page titled "Not
+   found" saying the job "might have closed, or it has been removed" (`leverClosedPage`, on
+   Lever's two hosts, both texts together).
 2. **A reCAPTCHA-gated form → `StatusParked` with `form_captcha_protected`.**
    `"recaptcha"` appearing anywhere in the page's HTML (an unscoped substring search, not
    parsed against a specific iframe/script element — see `hasRecaptchaMarker`'s doc

@@ -31,6 +31,7 @@ type StoredFormReader interface {
 // rendering) that Preview never touches.
 type PreviewClient struct {
 	fetchers      map[string]applyform.Fetcher
+	pages         applyform.Transport
 	forms         StoredFormReader
 	allocatorOpts []chromedp.ExecAllocatorOption
 }
@@ -40,6 +41,7 @@ type PreviewClient struct {
 func NewPreviewClient(transport applyform.Transport, forms StoredFormReader) *PreviewClient {
 	return &PreviewClient{
 		fetchers:      applyform.Fetchers(transport),
+		pages:         transport,
 		forms:         forms,
 		allocatorOpts: browser.LaunchOptions(),
 	}
@@ -79,7 +81,7 @@ func (p *PreviewClient) schemaFor(ctx context.Context, claimed autoapply.Claimed
 		if form, ok, err := p.forms.GetStoredForm(ctx, claimed.JobID); err != nil {
 			return applyform.Form{}, err
 		} else if ok {
-			return form, nil
+			return withPageFields(ctx, p.pages, claimed, form), nil
 		}
 	}
 	fetcher, ok := p.fetchers[claimed.Provider]

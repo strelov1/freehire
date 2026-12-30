@@ -106,8 +106,9 @@ type Client struct {
 	// a provider with no live fetcher (today: Recruitee), which is also the schema its cloud-agent
 	// submission is resolved from. Nil is the unconfigured deployment.
 	forms StoredFormReader
-	// pages is NewClient's transport, kept to ask a posting's own page whether it is still there
-	// before a stored form stands in for a live one (checkPostingPage).
+	// pages is NewClient's transport, kept to read a posting's own page: whether it is still
+	// there before a stored form stands in for a live one (checkPostingPage), and what it asks
+	// that the form does not state (withPageFields).
 	pages applyform.Transport
 	// entitlement answers whether the candidate is still on a paid plan before a draft call
 	// spends for them. Required, not optional like the dependencies above: a nil one means
