@@ -117,12 +117,14 @@ const choicesNeedJob = "saved, but a form that lists options for this question t
 // that the answer holds for that posting only (atsapply.AnsweredPerPosting).
 func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, slug, question, answer string) (any, error) {
 	saved := map[string]any{"saved": true}
+	heldToForm := false
 	if slug != "" {
 		jobID, info, err := h.attemptOnJob(ctx, userID, slug)
 		if err != nil {
 			return nil, err
 		}
 		if info != nil {
+			heldToForm = true
 			q, asked := askedQuestion(info, jobID, question)
 			if q.NeedsFile {
 				return nil, fiber.NewError(fiber.StatusBadRequest, needsFileAnswer)
@@ -167,14 +169,14 @@ func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, 
 			}
 		}
 	}
-	if slug == "" {
+	if !heldToForm {
 		// There is no form to hold it to, but the question's own words say what pay it asks for.
 		if err := formTakes(askedField{label: question}, answer); err != nil {
 			return nil, err
 		}
-		if atsapply.AnsweredPerPosting(question, true) {
-			saved["note"] = choicesNeedJob
-		}
+	}
+	if slug == "" && atsapply.AnsweredPerPosting(question, true) {
+		saved["note"] = choicesNeedJob
 	}
 	if err := bankSaveError(h.answerBank.Save(ctx, userID, question, answer, answerbank.AuthorCandidate)); err != nil {
 		return nil, toolError(err)

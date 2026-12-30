@@ -74,6 +74,16 @@ func TestAnswerBankSave_ASalaryTheFormCannotTakeIsRefused(t *testing.T) {
 	// Manatal reads a currency and a pay period from two selects beside the figure, and only the
 	// field's id says it is one.
 	manatal := atsapply.MergedField{ID: "expected_salary", Label: "What figure do you have in mind?", Kind: "text", Required: true}
+	// With no application to hold it to, the question's own words still give the period away.
+	for _, slug := range []string{"", "mcp-gh-job"} {
+		args := map[string]any{"question": yearly.Label, "answer": "5000 USD/month"}
+		if slug != "" {
+			args["job_slug"] = slug
+		}
+		if text, failed := mcpc.call("answer_bank_save", args); !failed || !strings.Contains(text, "per year") {
+			t.Errorf("an agent saving with job_slug %q = %q failed=%v, want a refusal naming the period", slug, text, failed)
+		}
+	}
 	pendingReviewEntry(t, pool, queries, userID, jobID, previewJSON(t, resolvedForm(t, h, userID, jobID, yearly, manatal)))
 	chatSave := applyChatSave(t, h, userID, jobID)
 
@@ -89,11 +99,6 @@ func TestAnswerBankSave_ASalaryTheFormCannotTakeIsRefused(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), refused.says) {
 			t.Errorf("the chat saving %q err = %v, want a refusal naming %q", refused.answer, err, refused.says)
 		}
-	}
-	// With no application named, the question's own words still give the period away.
-	if text, failed := mcpc.call("answer_bank_save", map[string]any{"question": yearly.Label, "answer": "5000 USD/month"}); !failed ||
-		!strings.Contains(text, "per year") {
-		t.Errorf("an agent saving for no application = %q failed=%v, want a refusal naming the period", text, failed)
 	}
 	if sendable, err := h.answerBank.Sendable(ctx, userID); err != nil || len(sendable) != 0 {
 		t.Fatalf("sendable = %v err=%v, want nothing saved by the refused calls", sendable, err)
