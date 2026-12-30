@@ -70,7 +70,11 @@ func (im *Importer) WriteNative(ctx context.Context, previous *db.Job, native Na
 			return Result{}, err
 		}
 	}
-	res, err := job.Upsert(ctx, tx, j.Fields().UpsertParams())
+	f := j.Fields()
+	if err := f.ResolveCompany(ctx, qtx); err != nil {
+		return Result{}, err
+	}
+	res, err := job.Upsert(ctx, tx, f.UpsertParams())
 	if err != nil {
 		return Result{}, err
 	}

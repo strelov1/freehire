@@ -95,3 +95,21 @@ func TestUpdateQueuesTheEditedJobForTheLiveIndex(t *testing.T) {
 		t.Errorf("job %d is not in search_outbox after Update", edited.Fields().ID)
 	}
 }
+
+// A moderator's own correction names the right employer: a new posting under the wrong name takes both
+// its page and its name.
+func TestCreateFilesAMergedCompanyUnderThePageItMovedTo(t *testing.T) {
+	svc, pool, actorID := liveService(t)
+	ctx := t.Context()
+	if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO companies (slug, name) VALUES ('acme', 'Acme'))
+		INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason) VALUES ('acme-jobs', 'acme', 'acmejobs', 'moderator')`); err != nil {
+		t.Fatal(err)
+	}
+	j, _, err := svc.Create(ctx, actorID, moderation.CreateInput{URL: "https://example.test/jobs/moderated-3", Title: "Backend Engineer", Company: "Acme Jobs"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if f := j.Fields(); f.CompanySlug != "acme" || f.Company != "Acme" {
+		t.Errorf("filed under %q as %q, want acme as Acme", f.CompanySlug, f.Company)
+	}
+}
