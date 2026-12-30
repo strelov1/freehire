@@ -198,33 +198,57 @@ func (q *Queries) DeleteSearchOutboxCreatedBefore(ctx context.Context, before pg
 	return result.RowsAffected(), nil
 }
 
-const enqueueSearchAgeCrossings = `-- name: EnqueueSearchAgeCrossings :execrows
-INSERT INTO search_outbox (job_id, job_posted_at)
-SELECT c.id, c.posted_at
-FROM (
-    SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
-      AND j.created_at >  $1::timestamptz - make_interval(days => $2::int)
-      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
+const enqueueSearchAgeCrossings = `-- name: EnqueueSearchAgeCrossings :one
+WITH chunk AS MATERIALIZED (
+    (
+        SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
+        FROM jobs j
+        WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+          AND j.id > $2::bigint
+          AND j.created_at >  $3::timestamptz - make_interval(days => $4::int)
+          AND j.created_at <= $5::timestamptz - make_interval(days => $4::int)
+        ORDER BY j.id
+        LIMIT $1::int
+    )
     UNION
-    SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
-      AND j.posted_at IS NOT NULL
-      AND COALESCE(j.posted_at, j.created_at) >  $1::timestamptz - make_interval(days => $4::int)
-      AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => $4::int)
-      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
-) c
-ORDER BY c.id
-ON CONFLICT (job_id) DO NOTHING
+    (
+        SELECT j.id, COALESCE(j.posted_at, j.created_at)
+        FROM jobs j
+        WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+          AND j.id > $2::bigint
+          AND j.posted_at IS NOT NULL
+          AND COALESCE(j.posted_at, j.created_at) >  $3::timestamptz - make_interval(days => $6::int)
+          AND COALESCE(j.posted_at, j.created_at) <= $5::timestamptz - make_interval(days => $6::int)
+          AND j.created_at <= $5::timestamptz - make_interval(days => $4::int)
+        ORDER BY j.id
+        LIMIT $1::int
+    )
+    ORDER BY id
+    LIMIT $1::int
+), ins AS (
+    INSERT INTO search_outbox (job_id, job_posted_at)
+    SELECT c.id, c.posted_at
+    FROM chunk c
+    ORDER BY c.id
+    ON CONFLICT (job_id) DO NOTHING
+    RETURNING 1
+)
+SELECT COALESCE((SELECT max(id) FROM chunk), 0)::bigint AS last_id,
+       (SELECT count(*) FROM ins)::bigint AS enqueued
 `
 
 type EnqueueSearchAgeCrossingsParams struct {
+	ChunkSize int32              `json:"chunk_size"`
+	AfterID   int64              `json:"after_id"`
 	Since     pgtype.Timestamptz `json:"since"`
 	OldDays   int32              `json:"old_days"`
 	Until     pgtype.Timestamptz `json:"until"`
 	StaleDays int32              `json:"stale_days"`
+}
+
+type EnqueueSearchAgeCrossingsRow struct {
+	LastID   int64 `json:"last_id"`
+	Enqueued int64 `json:"enqueued"`
 }
 
 // Queue the open canonical postings whose search document changed in the window (since, until]
@@ -247,23 +271,27 @@ type EnqueueSearchAgeCrossingsParams struct {
 // average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 // jobs_company_slug_idx instead.
 //
-// DO NOTHING and id order, unlike the per-row writers' re-stamp: this one statement upserts
-// thousands of entries while every ingest transaction upserts its own, and the re-stamp's row
-// locks taken in scan order deadlocked against them on its first prod run (2026-11-05). An
+// Commit each chunk separately so a writer of an early job need only wait for that chunk.
+// Advance by the last candidate read, even when every entry was already queued.
+// Each band has unique job IDs, so its first chunk contains every job it can contribute
+// to the first chunk of the union. This bounds the rows to deduplicate on every call.
+// DO NOTHING and id order avoid the deadlocks that re-stamping entries in scan order
+// caused with concurrent ingest transactions on the first prod run (2026-11-05). An
 // entry already queued is pushed from the row as it stands when claimed. A wave already in
 // flight at the crossing misses it and deletes its entry; the caller's next run re-covers the
 // last hour of this window for exactly that case (cmd/reindex timeCrossingsOverlap).
-func (q *Queries) EnqueueSearchAgeCrossings(ctx context.Context, arg EnqueueSearchAgeCrossingsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, enqueueSearchAgeCrossings,
+func (q *Queries) EnqueueSearchAgeCrossings(ctx context.Context, arg EnqueueSearchAgeCrossingsParams) (EnqueueSearchAgeCrossingsRow, error) {
+	row := q.db.QueryRow(ctx, enqueueSearchAgeCrossings,
+		arg.ChunkSize,
+		arg.AfterID,
 		arg.Since,
 		arg.OldDays,
 		arg.Until,
 		arg.StaleDays,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i EnqueueSearchAgeCrossingsRow
+	err := row.Scan(&i.LastID, &i.Enqueued)
+	return i, err
 }
 
 const enqueueSearchOutbox = `-- name: EnqueueSearchOutbox :exec

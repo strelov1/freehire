@@ -18,6 +18,8 @@ type crossingsFake struct {
 	getErr   error
 	enqErr   error
 	enqueued []db.EnqueueSearchAgeCrossingsParams
+	// Once these chunks run out, the next call returns enqErr or an empty chunk.
+	ageChunks []db.EnqueueSearchAgeCrossingsRow
 	// unseenLast is the cursor each unseen call returns in turn (0 ends the walk).
 	unseenLast []int64
 	unseenErr  error
@@ -34,9 +36,14 @@ func (f *crossingsFake) SetMarkerPassCursor(_ context.Context, arg db.SetMarkerP
 	return nil
 }
 
-func (f *crossingsFake) EnqueueSearchAgeCrossings(_ context.Context, arg db.EnqueueSearchAgeCrossingsParams) (int64, error) {
+func (f *crossingsFake) EnqueueSearchAgeCrossings(_ context.Context, arg db.EnqueueSearchAgeCrossingsParams) (db.EnqueueSearchAgeCrossingsRow, error) {
 	f.enqueued = append(f.enqueued, arg)
-	return 3, f.enqErr
+	if len(f.ageChunks) == 0 {
+		return db.EnqueueSearchAgeCrossingsRow{}, f.enqErr
+	}
+	row := f.ageChunks[0]
+	f.ageChunks = f.ageChunks[1:]
+	return row, nil
 }
 
 func (f *crossingsFake) EnqueueSearchUnseenCrossings(_ context.Context, arg db.EnqueueSearchUnseenCrossingsParams) (db.EnqueueSearchUnseenCrossingsRow, error) {
@@ -90,6 +97,42 @@ func TestEnqueueTimeCrossings(t *testing.T) {
 		}
 		if f.savedTo != "" {
 			t.Errorf("cursor moved to %q after a failure", f.savedTo)
+		}
+	})
+
+	t.Run("a failed age chunk retries the whole window past an already queued chunk", func(t *testing.T) {
+		last := now.Add(-8 * time.Hour)
+		failed := errors.New("second chunk failed")
+		f := &crossingsFake{
+			cursor:    last.Format(time.RFC3339Nano),
+			ageChunks: []db.EnqueueSearchAgeCrossingsRow{{LastID: 1500, Enqueued: 1}},
+			enqErr:    failed,
+		}
+		if err := enqueueTimeCrossings(ctx, f, now); !errors.Is(err, failed) {
+			t.Fatalf("got %v, want the age chunk failure", err)
+		}
+		if f.savedTo != "" || len(f.unseen) != 0 {
+			t.Fatalf("after failure: cursor = %q, unseen calls = %d", f.savedTo, len(f.unseen))
+		}
+
+		f.enqErr = nil
+		f.ageChunks = []db.EnqueueSearchAgeCrossingsRow{{LastID: 1500}, {LastID: 78000, Enqueued: 1}}
+		if err := enqueueTimeCrossings(ctx, f, now); err != nil {
+			t.Fatal(err)
+		}
+		var after []int64
+		for _, a := range f.enqueued {
+			after = append(after, a.AfterID)
+			if a.ChunkSize != ageCrossingsChunk || a.OldDays != 90 || a.StaleDays != 15 ||
+				!a.Since.Time.Equal(last.Add(-timeCrossingsOverlap)) || !a.Until.Time.Equal(now) {
+				t.Errorf("unexpected age chunk: %+v", a)
+			}
+		}
+		if want := []int64{0, 1500, 0, 1500, 78000}; !reflect.DeepEqual(after, want) {
+			t.Errorf("chunks started after %v, want %v", after, want)
+		}
+		if f.savedTo != now.Format(time.RFC3339Nano) || len(f.unseen) != 1 || f.unseen[0].AfterID != 0 {
+			t.Errorf("after retry: cursor = %q, unseen calls = %d", f.savedTo, len(f.unseen))
 		}
 	})
 
