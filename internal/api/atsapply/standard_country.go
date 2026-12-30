@@ -36,7 +36,9 @@ func resolvePhoneCountry(f MergedField, answers map[string]string) (ResolvedFiel
 		return ResolvedField{}, false
 	}
 	place := phonePlace(answers)
-	dialled, ok := strings.CutPrefix(normalizePhoneE164(answers["phone"], place), "+")
+	// The number is whatever answers the phone field beside the picker, the bank included.
+	phone, _ := firstStated(answers, answerKeysFor(MergedField{ID: "phone", Label: "Phone"}))
+	dialled, ok := strings.CutPrefix(normalizePhoneE164(phone, place), "+")
 	if !ok {
 		return ResolvedField{}, false
 	}

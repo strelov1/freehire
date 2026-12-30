@@ -35,6 +35,9 @@ func TestResolvePhoneCountry(t *testing.T) {
 		{"banked answer beats the location's code", map[string]string{"phone": "0612345678", "location": "Amsterdam, Netherlands", "topic:phone country code": "France"}, "France"},
 		{"banked answer tells a shared code apart", map[string]string{"phone": "+1 416 555 0100", "location": "Berlin, Germany", "topic:phone country code": "Canada"}, "Canada"},
 		{"unknown dialling code", map[string]string{"phone": "+999 12345678", "location": "Madrid, Spain"}, ""},
+		// The phone field beside the picker is also answered from the bank.
+		{"banked phone number", map[string]string{"topic:phone": "+351 912 000 000"}, "Portugal"},
+		{"profile phone wins over a banked one", map[string]string{"phone": "+34 612 345 678", "topic:phone": "+351 912 000 000"}, "Spain"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
