@@ -279,11 +279,14 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 		return ResolvedField{}, "the question spans two standard categories, and no single fact answers it whole", false
 	}
 	for _, resolve := range []func(MergedField, map[string]string) (ResolvedField, bool){
-		resolveDecline, resolveEnglishLevel, resolveHearAbout, resolveWorkMode, resolvePhoneCountry,
+		resolveDecline, resolveEnglishLevel, resolveHearAbout, resolveWorkMode,
 	} {
 		if resolved, ok := resolve(f, answers); ok {
 			return resolved, "", true
 		}
+	}
+	if resolved, park, ok := resolvePhoneCountry(f, answers); ok || park != "" {
+		return resolved, park, ok
 	}
 	if resolved, ok := resolveWorkAuth(f, answers, facts); ok {
 		return resolved, "", true

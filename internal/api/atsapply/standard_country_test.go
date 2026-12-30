@@ -38,6 +38,10 @@ func TestResolvePhoneCountry(t *testing.T) {
 		// The phone field beside the picker is also answered from the bank.
 		{"banked phone number", map[string]string{"topic:phone": "+351 912 000 000"}, "Portugal"},
 		{"profile phone wins over a banked one", map[string]string{"phone": "+34 612 345 678", "topic:phone": "+351 912 000 000"}, "Spain"},
+		// A saved country the number's own code rules out is not sent beside it; a number with
+		// no code has nothing to rule it out with.
+		{"banked answer the code rules out", map[string]string{"phone": "+1 416 555 0100", "location": "Berlin, Germany", "topic:phone country code": "Germany"}, ""},
+		{"banked answer beside a number with no code", map[string]string{"phone": "612 34 56 78", "topic:phone country code": "Spain"}, "Spain"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
