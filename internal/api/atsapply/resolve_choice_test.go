@@ -72,6 +72,22 @@ func TestResolve_AFactThatIsNoChoiceLeavesTheSavedAnswer(t *testing.T) {
 	}
 }
 
+// A notice period the select does not offer is the candidate's to pick, and the pick is kept in
+// the bank: stopping at the profile's own figure would park the question again after every save.
+func TestResolve_APickedNoticePeriodServesWhereTheProfilesIsNoOption(t *testing.T) {
+	f := mergedField(t, mergedFromAPIOnly(loadManatalForm(t)), applyform.ManatalNoticePeriodID)
+	key, ok := matchBankAnswerKey(f)
+	if !ok {
+		t.Fatal("the question has no bank key")
+	}
+
+	got, reason, ok := resolveOne(f, map[string]string{"notice_period": "14 days", key: "30 days"}, false, Facts{})
+
+	if !ok || got.Value != "30 00:00:00" {
+		t.Errorf("resolved %+v (%s), want the picked 30 days", got, reason)
+	}
+}
+
 // A question the form answers with a choice is put to the candidate with the choices, whoever it
 // is that asks: free text they type instead is taken by no form.
 func TestResolve_AChoiceQuestionListsItsChoices(t *testing.T) {

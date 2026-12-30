@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -252,8 +253,9 @@ func askedQuestion(info *autoapply.AutoApplyReviewInfo, jobID int64, question st
 		}
 	}
 	for _, u := range info.Unmapped {
-		if same(u.Label) {
-			return u.Label, u.Options, true
+		// A field with no label goes by its id, as the resolver and the preview word it.
+		if wording := cmp.Or(u.Label, u.ID); same(wording) {
+			return wording, u.Options, true
 		}
 	}
 	return "", nil, false
