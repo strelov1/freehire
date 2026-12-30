@@ -59,6 +59,11 @@ the most recently produced entries rather than starting with an empty feed.
 - **THEN** the visitor's feed updates with the new entry without the visitor
   reloading the page
 
+#### Scenario: Several server processes run at once
+- **WHEN** more than one server process is running, as both colors of a
+  blue-green release are
+- **THEN** each of them presents every eligible posting to its own visitors
+
 ### Requirement: Entry Presentation
 Every feed entry SHALL display the role title and a company logo (or a
 placeholder when the company has none), and an aggregated entry SHALL make
