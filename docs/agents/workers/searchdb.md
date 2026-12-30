@@ -28,8 +28,10 @@ It leaves the selected engine unchanged.
 
 ## Keeping Meilisearch current during a SearchDB trial
 
-One SearchDB can serve alongside Meilisearch. Keep a Meilisearch API ready.
-The mirror is opt-in and covers new writes only. Start with matching catalogues.
+Keep a Meilisearch API ready alongside the single SearchDB instance.
+The mirror is opt-in and covers new writes only. Start with matching
+catalogues and follow the [writer handoff](#moving-writes) to establish
+a saved SearchDB position before enabling the mirror.
 
 - Configure a single `search-drain`, `rollup-views`, marker-only `reindex`,
   `reindex-companies` and `build-suggestions` with `FREEHIRE_SEARCHDB=1`.
