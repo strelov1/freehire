@@ -9,7 +9,7 @@ import (
 // jobsczSlackPercent and jobsczSlackCards are how far short of its stated total a finished listing
 // may end: a total can run a card or two above what the pages carry, and postings move between the
 // pages while they are read. On 2026-12-27 the worst slice ended 0.3% short, and the fields together
-// 0.9% short of the site's total.
+// named the site's whole total.
 const (
 	jobsczSlackPercent = 5
 	jobsczSlackCards   = 3

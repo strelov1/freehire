@@ -30,7 +30,9 @@ import (
 // Roughly half the postings are a "partner" page: the employer runs its own career site on the
 // site's platform (kaufland.jobs.cz), /rpd/<id>/ redirects there, and that page paints its body
 // in the browser from an API robots.txt disallows. Such a posting has no body this adapter may
-// read, so it is not stored. See providers/jobscz.md.
+// read, so it is not stored. An employer with a profile on www.jobs.cz itself is no partner: its
+// postings redirect to the profile (/fp/<company>/<id>/), which carries the usual page. See
+// providers/jobscz.md.
 type jobscz struct {
 	http HeaderTextGetter // the pages, with the bucket cookie attached
 	// detailBudget bounds one run's detail reads; zero takes jobsczDetailBudget.
@@ -70,15 +72,15 @@ const (
 // 2026): when pages start to redirect, read it from the Set-Cookie of a plain request.
 var jobsczHeaders = map[string]string{"Cookie": "beta_bucket=6%3AB"}
 
-// jobsczFields are the site's "obor" filter values (field[0]=...): 200900001-200900045, minus
-// the seven ids that match nothing. A new field is not named here until it is added.
+// jobsczFields are the site's "obor" filter values (field[0]=...): 200900001-200900047, minus
+// the eight ids that match nothing. A new field is not named here until it is added.
 var jobsczFields = []string{
 	"200900001", "200900002", "200900003", "200900004", "200900005", "200900007", "200900008",
 	"200900009", "200900011", "200900012", "200900013", "200900014", "200900015", "200900017",
 	"200900018", "200900019", "200900020", "200900021", "200900022", "200900023", "200900025",
 	"200900026", "200900027", "200900029", "200900030", "200900031", "200900032", "200900033",
 	"200900034", "200900038", "200900039", "200900040", "200900041", "200900042", "200900043",
-	"200900044", "200900045",
+	"200900044", "200900045", "200900046", "200900047",
 }
 
 // jobsczITFields are the three IT fields, walked first so the detail budget reaches them first.
@@ -116,13 +118,19 @@ func jobsCzClient() *Client {
 	return c
 }
 
+// jobsCzRedirect follows a posting to the same posting on its employer's profile and names the
+// redirect to a partner's site. Any other redirect is left unfollowed, so the read fails.
 func jobsCzRedirect(req *http.Request, via []*http.Request) error {
 	previous := via[len(via)-1].URL
 	id := strings.Trim(strings.TrimPrefix(previous.Path, "/rpd/"), "/")
 	host := req.URL.Hostname()
-	if previous.Hostname() == "www.jobs.cz" && strings.HasPrefix(previous.Path, "/rpd/") &&
-		req.URL.Scheme == "https" && host != "www.jobs.cz" && strings.HasSuffix(host, ".jobs.cz") &&
-		req.URL.Path == "/pd/"+id+"/" {
+	if previous.Hostname() != "www.jobs.cz" || !strings.HasPrefix(previous.Path, "/rpd/") || req.URL.Scheme != "https" {
+		return http.ErrUseLastResponse
+	}
+	switch {
+	case host == "www.jobs.cz" && strings.HasPrefix(req.URL.Path, "/fp/") && strings.HasSuffix(req.URL.Path, "/"+id+"/"):
+		return nil
+	case host != "www.jobs.cz" && strings.HasSuffix(host, ".jobs.cz") && req.URL.Path == "/pd/"+id+"/":
 		return errJobsCzPartner
 	}
 	return http.ErrUseLastResponse
