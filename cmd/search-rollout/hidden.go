@@ -454,7 +454,7 @@ func (g *gateway) barrier(ctx context.Context, state *rollout.State, release str
 	// The engine answers once every write it admitted has finished, and a caller
 	// that gives up first leaves a thread of it waiting on the fence: wait as
 	// long as a write may run.
-	ctx, cancel := context.WithTimeout(ctx, swapTimeout)
+	ctx, cancel := context.WithTimeout(ctx, catalogueTimeout)
 	defer cancel()
 	engine := g.engines[release]
 	engine.Client = &http.Client{Transport: engine.Client.Transport}

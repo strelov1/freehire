@@ -203,7 +203,7 @@ func (b *blueGreen) spawn(name string, env []string, bin string, args ...string)
 }
 
 // ports reads the listener line of an engine or the gateway.
-func (b *blueGreen) ports(name string, lines <-chan string) (string, string) {
+func (b *blueGreen) ports(name string, lines <-chan string, timeout time.Duration) (string, string) {
 	b.t.Helper()
 	select {
 	case line := <-lines:
@@ -212,8 +212,8 @@ func (b *blueGreen) ports(name string, lines <-chan string) (string, string) {
 			b.t.Fatalf("%s listeners: %q", name, line)
 		}
 		return found[1], found[2]
-	case <-time.After(30 * time.Second):
-		b.t.Fatalf("%s did not report its listeners", name)
+	case <-time.After(timeout):
+		b.t.Fatalf("%s did not report its listeners within %s", name, timeout)
 		return "", ""
 	}
 }
@@ -284,13 +284,15 @@ func (e *engineProc) url() string { return "http://" + e.http }
 
 var listeners = regexp.MustCompile(`^http=(127\.0\.0\.1:[0-9]+) native=(127\.0\.0\.1:[0-9]+)\n$`)
 
+const listenerTimeout = 30 * time.Second
+
 func (b *blueGreen) engine(name, bin, key string) *engineProc {
 	e := &engineProc{b: b, name: name, bin: bin, key: key, state: filepath.Join(b.dir, "state-"+name)}
-	e.start()
+	e.start(listenerTimeout)
 	return e
 }
 
-func (e *engineProc) start() {
+func (e *engineProc) start(timeout time.Duration) {
 	e.b.t.Helper()
 	httpAddr, nativeAddr := "127.0.0.1:0", "127.0.0.1:0"
 	if e.http != "" {
@@ -300,17 +302,22 @@ func (e *engineProc) start() {
 	process, lines := e.b.spawn("engine-"+e.name, env, e.bin, "--state", e.state, "--http", httpAddr,
 		"--listen", nativeAddr, "--keep-snapshots", "2", "--guard-drain")
 	e.process = process
-	e.http, e.native = e.b.ports("engine "+e.name, lines)
+	e.http, e.native = e.b.ports("engine "+e.name, lines, timeout)
 }
 
-func (e *engineProc) kill()    { e.process.stop(syscall.SIGKILL) }
-func (e *engineProc) restart() { e.start() }
+func (e *engineProc) kill() { e.process.stop(syscall.SIGKILL) }
+
+func (e *engineProc) restart() {
+	// Only a restart loads a saved catalogue before reporting listeners.
+	// Restoring 300k took 53s and 10M took 12 minutes on the rehearsal host.
+	e.start(listenerTimeout + time.Duration(e.b.bulk)*250*time.Microsecond)
+}
 
 // reset replaces the engine's state, as after losing its volume.
 func (e *engineProc) reset() {
 	e.generation++
 	e.state = filepath.Join(e.b.dir, fmt.Sprintf("state-%s-%d", e.name, e.generation))
-	e.start()
+	e.start(listenerTimeout)
 }
 
 // registry is the skill list of the releases under test.
@@ -483,7 +490,7 @@ func (b *blueGreen) startGateway() {
 		"-native", nativeAt, "-shadow-every", "1", "-max-lag", "5s", "-heartbeat", "4s", "-refresh", "100ms",
 		"-attempt-timeout", "2s")
 	b.gateway = gateway
-	httpAddr, nativeAddr := b.ports("gateway", lines)
+	httpAddr, nativeAddr := b.ports("gateway", lines, listenerTimeout)
 	b.gatewayURL, b.nativeAddr = "http://"+httpAddr, nativeAddr
 }
 

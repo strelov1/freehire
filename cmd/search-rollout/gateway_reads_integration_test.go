@@ -119,7 +119,7 @@ func (x *readCIRig) readCIAsk(t *testing.T, path, body string, status int, relea
 		t.Fatal("want one header override")
 	}
 	w := httptest.NewRecorder()
-	x.ServeHTTP(w, r)
+	x.handleHTTP(t.Context(), w, r)
 	if got := w.Header().Get(rollout.ReleaseHeader); w.Code != status || got != release || w.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("%s %s: got %d from %q, want %d from %q: %s", method, path, w.Code, got, status, release, w.Body)
 	}

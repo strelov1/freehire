@@ -25,10 +25,9 @@ const (
 	maxRequest  = 128 << 20
 	maxReply    = 70 << 20
 	readTimeout = 30 * time.Second
-	// Large batches take minutes on a full catalogue, a swap longer: it
-	// prepares the new index before exchanging it.
-	writeTimeout = 10 * time.Minute
-	swapTimeout  = 2 * time.Hour
+	// A swap, publication or freshness expiry can touch the whole catalogue.
+	writeTimeout     = 10 * time.Minute
+	catalogueTimeout = 2 * time.Hour
 	// A view older than this no longer proves the candidate is fit.
 	viewMaxAge = 2 * time.Second
 	// recordTimeout bounds recording the jobs a full write names, thousands a wave.

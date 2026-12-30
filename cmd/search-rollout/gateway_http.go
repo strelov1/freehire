@@ -61,7 +61,7 @@ func readBody(w http.ResponseWriter, r *http.Request) (raw, plain []byte, err er
 	return nil, nil, errors.New("unsupported encoding")
 }
 
-func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (g *gateway) handleHTTP(writes context.Context, w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimRight(r.URL.Path, "/")
 	if r.Method == http.MethodGet && path == "/health" {
 		g.forwardRead(w, r, "", path, nil, nil)
@@ -97,7 +97,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		(path == "/multi-search" || strings.HasSuffix(path, "/search") ||
 			strings.HasSuffix(path, "/documents/fetch") || path == "/indexes/jobs/drain-audit")
 	if !read {
-		g.write(w, r, target, path, raw, plain)
+		g.write(writes, w, r, target, path, raw, plain)
 		return
 	}
 	indexes := readIndexes(r.Method, path, plain)
