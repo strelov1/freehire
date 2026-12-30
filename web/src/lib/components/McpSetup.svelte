@@ -207,9 +207,9 @@
             style:background-color="#{d.brand.hex}"
             style:color={glyphColorFor(`#${d.brand.hex}`)}
           >
-            <svg viewBox={d.brand.viewBox ?? '0 0 24 24'} class="size-4 fill-current" aria-hidden="true"
-              ><path d={d.brand.path} /></svg
-            >
+            <svg viewBox={d.brand.viewBox ?? '0 0 24 24'} class="size-4 fill-current" aria-hidden="true">
+              <path d={d.brand.path} />
+            </svg>
             Add to {selected?.label} ↗
           </a>
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -261,9 +261,9 @@
                 style:background-color="#{h.directory.brand.hex}"
                 style:color={glyphColorFor(`#${h.directory.brand.hex}`)}
               >
-                <svg viewBox={h.directory.brand.viewBox ?? '0 0 24 24'} class="size-4 fill-current" aria-hidden="true"
-                  ><path d={h.directory.brand.path} /></svg
-                >
+                <svg viewBox={h.directory.brand.viewBox ?? '0 0 24 24'} class="size-4 fill-current" aria-hidden="true">
+                  <path d={h.directory.brand.path} />
+                </svg>
                 Add to {h.label} ↗
               </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -292,8 +292,9 @@
                 <li class="flex gap-4">
                   <span
                     class="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background"
-                    >{i + 1}</span
                   >
+                    {i + 1}
+                  </span>
                   <span class={['leading-relaxed text-muted-foreground', compact && 'text-sm']}>{step}</span>
                 </li>
               {/each}
@@ -314,8 +315,8 @@
               {#if h.id === 'codex'}
                 Then run <code>codex mcp login freehire</code> and approve the connection in your browser.
               {:else if h.id === 'claude-code'}
-                Then use <code>/mcp</code> inside Claude Code and choose Authenticate for freehire, and approve the connection
-                in your browser.
+                Then use <code>/mcp</code> inside Claude Code and choose Authenticate for freehire, and approve the
+                connection in your browser.
               {:else if h.id === 'gemini-cli'}
                 For personal tools, open <code>/mcp</code> in Antigravity CLI, select freehire, and choose Authenticate.
               {:else}

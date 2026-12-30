@@ -14,17 +14,17 @@
   <States state="empty" message="No jobs at your former employers match the current filters." />
   <p class="mt-2 text-center text-sm text-muted-foreground">
     We match the companies in
-    <a href={resolve('/my/profile/experience')} class="font-medium text-foreground underline underline-offset-2"
-      >your experience</a
-    >, and leave out any name that could be more than one company.
+    <a href={resolve('/my/profile/experience')} class="font-medium text-foreground underline underline-offset-2">
+      your experience
+    </a>, and leave out any name that could be more than one company.
   </p>
 {:else if kind === 'watchlist'}
   <States state="empty" message="No jobs at the companies on your watchlist match the current filters." />
   <p class="mt-2 text-center text-sm text-muted-foreground">
     Add more companies on
-    <a href={resolve('/my/watchlist')} class="font-medium text-foreground underline underline-offset-2"
-      >your watchlist</a
-    >.
+    <a href={resolve('/my/watchlist')} class="font-medium text-foreground underline underline-offset-2">
+      your watchlist
+    </a>.
   </p>
 {:else}
   <States state="empty" message="No matching jobs." />

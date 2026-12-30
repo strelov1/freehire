@@ -73,9 +73,9 @@
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
           <p class="text-sm">
             <span class="font-semibold tabular-nums {cancelled ? 'text-muted-foreground line-through' : ''}">
-              <span class="sr-only">{when.weekday} {when.day} {when.month}, </span>{when.time}
+              <span class="sr-only">{when.weekday} {when.day} {when.month},</span>{when.time}
             </span>
-            <span class="text-muted-foreground"> · {zone}</span>
+            <span class="text-muted-foreground">· {zone}</span>
           </p>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
             {#if mock.counterpart}

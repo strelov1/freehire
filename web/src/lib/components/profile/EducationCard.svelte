@@ -238,7 +238,8 @@
       aria-labelledby={languagesHeadingId}
       rows="3"
       class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-      placeholder={s.languages.placeholder}></textarea>
+      placeholder={s.languages.placeholder}
+    ></textarea>
   </div>
 
   <div class="flex flex-col gap-2" onfocusout={() => certifications.commit()}>
@@ -254,6 +255,7 @@
       aria-labelledby={certificationsHeadingId}
       rows="3"
       class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-      placeholder={s.certifications.placeholder}></textarea>
+      placeholder={s.certifications.placeholder}
+    ></textarea>
   </div>
 </div>

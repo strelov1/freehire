@@ -65,9 +65,7 @@
           </span>
           <span class="min-w-0 flex-1 text-foreground">{row.requirement}</span>
         </div>
-        <p class="ml-5 text-xs text-muted-foreground">
-          {meta.label}{row.note ? ` — ${row.note}` : ''}
-        </p>
+        <p class="ml-5 text-xs text-muted-foreground">{meta.label}{row.note ? ` — ${row.note}` : ''}</p>
         {#if row.unverified}
           <p class="ml-5 text-xs text-muted-foreground">Still unverified: {row.unverified}</p>
         {/if}
@@ -77,8 +75,8 @@
 
   {#if summary.notReached > 0}
     <p class="mt-2 text-xs text-muted-foreground">
-      {summary.notReached} requirement{summary.notReached === 1 ? '' : 's'} were not reached — running again picks up from
-      there.
+      {summary.notReached} requirement{summary.notReached === 1 ? '' : 's'} were not reached — running again picks up
+      from there.
     </p>
   {:else if rows.length === 0}
     <p class="text-sm text-muted-foreground">

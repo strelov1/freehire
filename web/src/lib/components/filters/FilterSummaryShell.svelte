@@ -97,8 +97,10 @@
         <button
           type="button"
           class="relative text-xs text-muted-foreground transition-colors after:absolute after:-inset-1 hover:text-foreground"
-          onclick={() => removeThenRefocus(onReset, null)}>Clear all</button
+          onclick={() => removeThenRefocus(onReset, null)}
         >
+          Clear all
+        </button>
       {/if}
     </div>
     {#if description}
@@ -116,17 +118,16 @@
     {#if active > 0}
       <span
         class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-foreground"
-        >{active}</span
       >
+        {active}
+      </span>
     {/if}
   </button>
 
   {@render afterButton?.()}
 
   {#if groups.length === 0}
-    <div class="px-1 text-sm text-muted-foreground">
-      No filters yet.<br />Open <b>All filters</b> to refine.
-    </div>
+    <div class="px-1 text-sm text-muted-foreground">No filters yet.<br />Open <b>All filters</b> to refine.</div>
   {:else}
     {#each groups as g (g.label)}
       <div class="flex flex-col gap-2">

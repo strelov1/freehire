@@ -109,9 +109,11 @@
 
   {#if coverage}
     <p class="mt-4 text-sm">
-      Your profile covers <strong>{coverage.exact_count} of {coverage.total}</strong>
-      of these skills outright{#if coverage.adjacent_count > 0}, plus {coverage.adjacent_count}
-        you have a close match for{/if}.
+      Your profile covers <strong>{coverage.exact_count} of {coverage.total}</strong> of these skills outright{#if
+        coverage.adjacent_count > 0
+      }
+        , plus {coverage.adjacent_count} you have a close match for
+      {/if}.
     </p>
   {/if}
 

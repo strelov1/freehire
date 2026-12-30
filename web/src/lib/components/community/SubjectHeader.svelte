@@ -65,9 +65,11 @@
   <!-- resolve() inline, not through a derived: the no-navigation-without-resolve rule
        reads the href expression itself, as it does in DiscussionFeed. -->
   <a
-    href={subjectType === 'company'
-      ? resolve('/companies/[slug]', { slug: subjectSlug })
-      : resolve('/jobs/[slug]', { slug: subjectSlug })}
+    href={
+      subjectType === 'company'
+        ? resolve('/companies/[slug]', { slug: subjectSlug })
+        : resolve('/jobs/[slug]', { slug: subjectSlug })
+    }
     class={[box, 'transition-colors hover:bg-muted/50', className]}
   >
     {@render mark(subject.company)}

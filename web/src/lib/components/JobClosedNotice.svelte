@@ -20,9 +20,7 @@
   >
     <p class="inline-flex items-center gap-2 font-medium">
       <CircleSlash class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span>
-        This posting is no longer listed as open{closedOn ? ` (closed ${closedOn})` : ''}.
-      </span>
+      <span>This posting is no longer listed as open{closedOn ? ` (closed ${closedOn})` : ''}.</span>
     </p>
     <!-- The posting's own page stays reachable: a reader who doubts the closure (or
          a crawl that read it wrong) has nowhere else to check, and the Apply buttons

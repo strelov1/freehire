@@ -74,7 +74,8 @@
       maxlength={MAX}
       rows="5"
       class="w-full rounded-md border border-border bg-background p-3 text-sm"
-      aria-label="Message"></textarea>
+      aria-label="Message"
+    ></textarea>
     <span class="text-right text-xs text-muted-foreground">{body.length}/{MAX}</span>
     {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
     <Button type="submit" variant="primary" disabled={busy || !body.trim()}>Send message</Button>

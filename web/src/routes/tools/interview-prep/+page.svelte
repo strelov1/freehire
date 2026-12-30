@@ -87,9 +87,9 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
           <h2 class="wrap-break-word font-semibold">
-            <a href={resolve('/jobs/[slug]', { slug: sheet.job.public_slug })} class="hover:underline"
-              >{sheet.job.title}</a
-            >
+            <a href={resolve('/jobs/[slug]', { slug: sheet.job.public_slug })} class="hover:underline">
+              {sheet.job.title}
+            </a>
           </h2>
           <p class="wrap-break-word text-sm text-muted-foreground">
             {[sheet.job.company, sheet.job.location].filter(Boolean).join(' · ')}
@@ -139,8 +139,10 @@
           href={signinUrl({
             returnTo: `${resolve('/tools/interview-prep')}?job=${encodeURIComponent(sheet.job.public_slug)}`,
             mode: 'login',
-          })}>Sign in to find examples</Button
+          })}
         >
+          Sign in to find examples
+        </Button>
       {:else if sheet.examples_unavailable}
         <p role="alert" class="mt-2 text-sm text-destructive">We couldn’t load examples from your Experience Bank.</p>
         <Button class="mt-3" variant="outline" onclick={() => attempt++}>Try again</Button>

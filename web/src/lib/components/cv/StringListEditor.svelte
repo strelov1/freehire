@@ -49,7 +49,5 @@
       </Button>
     </div>
   {/each}
-  <Button variant="outline" size="sm" onclick={add}>
-    <Plus class="mr-1 h-4 w-4" />{addLabel}
-  </Button>
+  <Button variant="outline" size="sm" onclick={add}><Plus class="mr-1 h-4 w-4" />{addLabel}</Button>
 </div>

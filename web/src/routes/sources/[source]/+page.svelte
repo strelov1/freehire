@@ -104,8 +104,9 @@
             <a
               href={searchHref(starter.filters)}
               class="inline-flex rounded-full border border-border px-3 py-1 text-sm transition-colors hover:bg-accent"
-              >{starter.label}</a
             >
+              {starter.label}
+            </a>
           </li>
         {/each}
       </ul>
@@ -134,9 +135,9 @@
       <code class="font-mono text-sm text-foreground">site:{ats.hosts[0]} {SITE_EXAMPLE.terms}</code>, the closest
       search here is
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- internal /jobs filter link; resolve()d base plus a query string, no dynamic route to resolve -->
-      <a href={searchHref(SITE_EXAMPLE.filters)} class="text-foreground underline underline-offset-4"
-        >remote software engineer jobs on {ats.name}</a
-      >.
+      <a href={searchHref(SITE_EXAMPLE.filters)} class="text-foreground underline underline-offset-4">
+        remote software engineer jobs on {ats.name}
+      </a>.
     </p>
     <div class="mt-8 w-full overflow-x-auto rounded-lg border border-border">
       <table class={table.base()}>
@@ -161,8 +162,8 @@
     <h3 class="mt-10 text-xl font-semibold tracking-tight">Where a Google search is better</h3>
     <p class="mt-3 max-w-2xl leading-relaxed text-muted-foreground">
       It can reach {ats.aBoard} we have not added yet. If you find one,
-      <a href={resolve('/contribute')} class="text-foreground underline underline-offset-4">send us a link</a> to one of its
-      jobs and we add the board.
+      <a href={resolve('/contribute')} class="text-foreground underline underline-offset-4">send us a link</a> to one of
+      its jobs and we add the board.
     </p>
   </section>
 
@@ -196,9 +197,12 @@
     <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
       {#each others as other (other.source)}
         <li>
-          <a href={resolve('/sources/[source]', { source: other.source })} class="text-muted-foreground hover:underline"
-            >{other.name} jobs</a
+          <a
+            href={resolve('/sources/[source]', { source: other.source })}
+            class="text-muted-foreground hover:underline"
           >
+            {other.name} jobs
+          </a>
         </li>
       {/each}
       <li><a href={resolve('/sources')} class="text-muted-foreground hover:underline">All sources</a></li>

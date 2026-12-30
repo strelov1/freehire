@@ -112,30 +112,37 @@
             disabled={saving || loading}
             onchange={() => toggle(atom.id)}
           />
-          <span
-            >{atom.claim}<span class="mt-1 block text-xs text-muted-foreground"
-              >{atom.provenance === 'cv_import' ? 'From your CV' : 'Confirmed experience'}
+          <span>
+            {atom.claim}<span class="mt-1 block text-xs text-muted-foreground">
+              {atom.provenance === 'cv_import' ? 'From your CV' : 'Confirmed experience'}
               {#if atom.employment_id && view?.employment_labels?.[atom.employment_id]}
-                · {view.employment_labels[atom.employment_id]}{/if}</span
-            ></span
-          >
+                · {view.employment_labels[atom.employment_id]}
+              {/if}
+            </span>
+          </span>
         </label>
-        {#if atom.context}<details class="ml-7 mt-2 text-xs text-muted-foreground">
+        {#if atom.context}
+          <details class="ml-7 mt-2 text-xs text-muted-foreground">
             <summary class="cursor-pointer">Details</summary>
             <p class="mt-2 whitespace-pre-wrap">{atom.context}</p>
-          </details>{/if}
+          </details>
+        {/if}
       </div>
     {/snippet}
     {#each suggested as atom (atom.id)}{@render fact(atom)}{/each}
-    {#if other.length}<details class="mt-3">
+    {#if other.length}
+      <details class="mt-3">
         <summary class="cursor-pointer text-xs font-medium">More from your experience ({other.length})</summary>
         <div class="mt-3">
           {#each other as atom (atom.id)}{@render fact(atom)}{/each}
         </div>
-      </details>{/if}
-    {#if !view.available.length}<p class="my-3 text-sm text-muted-foreground">
+      </details>
+    {/if}
+    {#if !view.available.length}
+      <p class="my-3 text-sm text-muted-foreground">
         Add or confirm an achievement in your Experience Bank to get started.
-      </p>{/if}
+      </p>
+    {/if}
     {#if invalid.length}
       <div class="my-3 text-xs text-destructive">
         <p>{invalid.length} selected fact(s) are no longer available to cite.</p>
@@ -144,8 +151,10 @@
           class="mt-1 underline"
           onclick={() => {
             selected = selected.filter((id) => !invalid.includes(id));
-          }}>Remove unavailable facts</button
+          }}
         >
+          Remove unavailable facts
+        </button>
       </div>
     {/if}
     <div class="my-4 flex gap-4 text-xs">
@@ -153,31 +162,41 @@
         class="text-primary underline"
         href={resolve('/my/profile/experience')}
         target="_blank"
-        rel="noopener noreferrer">Add or edit experience ↗</a
-      ><button
+        rel="noopener noreferrer"
+      >
+        Add or edit experience ↗
+      </a><button
         type="button"
         class="text-primary underline"
         disabled={loading || saving}
-        onclick={() => void load(cvId, 'facts')}>Refresh facts</button
+        onclick={() => void load(cvId, 'facts')}
       >
+        Refresh facts
+      </button>
     </div>
     <div class="flex flex-wrap gap-2">
       <button
         type="button"
         class="rounded-md border border-border px-3 py-2 text-xs disabled:opacity-50"
         disabled={saving || loading || invalid.length > 0 || selected.length > 50}
-        onclick={() => void save(false)}>Save selection</button
+        onclick={() => void save(false)}
       >
+        Save selection
+      </button>
       <button
         type="button"
         class="rounded-md bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-50"
         disabled={saving || loading || !selected.length || invalid.length > 0 || selected.length > 50}
-        onclick={() => void save(true)}>{saving ? 'Saving…' : 'Write using these facts'}</button
+        onclick={() => void save(true)}
       >
+        {saving ? 'Saving…' : 'Write using these facts'}
+      </button>
     </div>
-    {#if !selected.length}<p class="mt-2 text-xs text-muted-foreground">
-        Select at least one confirmed experience to write a letter.
-      </p>{:else if selected.length > 50}<p class="mt-2 text-xs text-destructive">Choose at most 50 facts.</p>{/if}
+    {#if !selected.length}
+      <p class="mt-2 text-xs text-muted-foreground">Select at least one confirmed experience to write a letter.</p>
+    {:else if selected.length > 50}
+      <p class="mt-2 text-xs text-destructive">Choose at most 50 facts.</p>
+    {/if}
   {/if}
   {#if error}<p class="mt-3 text-xs text-destructive" role="alert">{error}</p>{/if}
   {#if message}<p class="mt-2 text-xs text-muted-foreground" role="status">{message}</p>{/if}

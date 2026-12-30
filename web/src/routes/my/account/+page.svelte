@@ -48,7 +48,9 @@
   }
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <AccountPageHeading class="mb-1">{s.title}</AccountPageHeading>
 <p class="mb-6 text-sm text-muted-foreground max-lg:sr-only">{s.subtitle}</p>

@@ -96,9 +96,9 @@
             Use a public link starting with https:// or http://.
           </p>
         </div>
-        <Button type="submit" variant="primary" size="lg"
-          >Open email draft <Mail class="size-4" aria-hidden="true" /></Button
-        >
+        <Button type="submit" variant="primary" size="lg">
+          Open email draft <Mail class="size-4" aria-hidden="true" />
+        </Button>
       </form>
       <p class="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
         You can also send the vacancy link from your work email to

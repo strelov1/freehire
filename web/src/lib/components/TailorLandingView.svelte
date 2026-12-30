@@ -89,9 +89,9 @@
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
-        <a href="#how-it-works" class="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >See how it works ↓</a
-        >
+        <a href="#how-it-works" class="text-sm font-medium text-muted-foreground hover:text-foreground">
+          See how it works ↓
+        </a>
       </div>
       <p class="mt-3 text-xs text-muted-foreground">
         Cancel any time · 14-day refund · Your original CV is never touched.
@@ -128,8 +128,11 @@
             <p class="text-xs text-foreground">After</p>
             <p class="mt-1 text-sm text-pretty">
               {#each highlight(b.after, b.keywords) as part, i (i)}
-                {#if part.hit}<mark class="rounded bg-brand/15 px-0.5 text-foreground">{part.text}</mark
-                  >{:else}{part.text}{/if}
+                {#if part.hit}
+                  <mark class="rounded bg-brand/15 px-0.5 text-foreground">{part.text}</mark>
+                {:else}
+                  {part.text}
+                {/if}
               {/each}
             </p>
           </div>
@@ -154,8 +157,10 @@
               <span
                 class="rounded-md border px-2 py-0.5 font-mono text-xs {s.key === 'have'
                   ? 'border-success-strong/50 text-success-strong'
-                  : 'border-warning/50 text-warning-strong'}">{item}</span
+                  : 'border-warning/50 text-warning-strong'}"
               >
+                {item}
+              </span>
             {/each}
           </div>
         </div>
@@ -188,9 +193,9 @@
         </p>
         <div class="mt-8 flex flex-wrap items-center gap-3">
           <ProCheckoutButton {price} />
-          <a href={resolve('/pricing')} class="text-sm font-medium text-muted-foreground hover:text-foreground"
-            >Compare plans</a
-          >
+          <a href={resolve('/pricing')} class="text-sm font-medium text-muted-foreground hover:text-foreground">
+            Compare plans
+          </a>
         </div>
       </div>
       <ul class="grid gap-px overflow-hidden rounded-xl border border-border bg-border">
@@ -263,9 +268,9 @@
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
-        <a href={resolve('/jobs')} class="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >Browse jobs first</a
-        >
+        <a href={resolve('/jobs')} class="text-sm font-medium text-muted-foreground hover:text-foreground">
+          Browse jobs first
+        </a>
       </div>
     </div>
   </section>

@@ -50,8 +50,10 @@
         <a
           href={resolve('/jobs/[slug]', { slug: job.public_slug })}
           title={s.viewVacancy}
-          class="truncate underline-offset-2 hover:underline">{job.title}</a
+          class="truncate underline-offset-2 hover:underline"
         >
+          {job.title}
+        </a>
         {#if job.direct_apply}
           <span class="rounded-full bg-brand-muted px-2 py-0.5 text-xs font-medium text-brand-strong">
             {s.onSiteLabel}
@@ -82,8 +84,9 @@
         size="sm"
         aria-expanded={analytics !== null}
         onclick={() => (analytics = analytics ? null : api.getEmployerVacancyAnalytics(job.public_slug))}
-        >{s.analytics}</Button
       >
+        {s.analytics}
+      </Button>
       {#if canManage && authored}
         <Button variant="ghost" size="sm" onclick={onEdit}>{s.editVacancy}</Button>
         {#if !job.closed_at}
@@ -110,7 +113,16 @@
       {:then report}
         <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <!-- Apply clicks and applications are recorded only for a vacancy published here. -->
-          {#each authored ? [[s.analyticsViews, number.format(report.views)], [s.analyticsClicks, number.format(report.apply_clicks)], [s.analyticsApplications, number.format(report.applications)], [s.analyticsClickRate, report.views > 0 ? percent.format(report.apply_clicks / report.views) : '—']] : [[s.analyticsViews, number.format(report.views)]] as [label, value] (label)}
+          {#each
+            authored
+              ? [
+                  [s.analyticsViews, number.format(report.views)],
+                  [s.analyticsClicks, number.format(report.apply_clicks)],
+                  [s.analyticsApplications, number.format(report.applications)],
+                  [s.analyticsClickRate, report.views > 0 ? percent.format(report.apply_clicks / report.views) : '—'],
+                ]
+              : [[s.analyticsViews, number.format(report.views)]] as [label, value] (label)
+          }
             <div class="flex flex-col gap-1">
               <dt class="text-xs text-muted-foreground">{label}</dt>
               <dd class="text-lg font-semibold tabular-nums">{value}</dd>

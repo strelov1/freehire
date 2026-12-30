@@ -103,8 +103,7 @@
         seniority: roleSeniority,
       })}
     >
-      What {seniorityLabel(roleSeniority)}
-      {categoryLabel(roleCategory)} jobs ask for — and how much of it you have →
+      What {seniorityLabel(roleSeniority)} {categoryLabel(roleCategory)} jobs ask for — and how much of it you have →
     </a>
   </section>
 {/if}

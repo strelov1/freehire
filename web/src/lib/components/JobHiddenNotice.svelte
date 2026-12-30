@@ -12,6 +12,8 @@
   <button
     type="button"
     class="font-medium text-brand-strong underline underline-offset-4 hover:opacity-80"
-    onclick={onUndo}>Undo hide</button
+    onclick={onUndo}
   >
+    Undo hide
+  </button>
 </div>

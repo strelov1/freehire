@@ -70,9 +70,9 @@
   {#if parent}
     <p class="text-muted-foreground">
       Part of
-      <a class="font-medium text-primary hover:underline" href={resolve('/companies/[slug]', { slug: parent.slug })}
-        >{parent.name}</a
-      >
+      <a class="font-medium text-primary hover:underline" href={resolve('/companies/[slug]', { slug: parent.slug })}>
+        {parent.name}
+      </a>
       · {jobs(parent.job_count)}
     </p>
   {/if}
@@ -81,9 +81,9 @@
       <span>Subsidiaries:</span>
       {#each subsidiaries as s (s.slug)}
         <span>
-          <a class="font-medium text-primary hover:underline" href={resolve('/companies/[slug]', { slug: s.slug })}
-            >{s.name}</a
-          >
+          <a class="font-medium text-primary hover:underline" href={resolve('/companies/[slug]', { slug: s.slug })}>
+            {s.name}
+          </a>
           <span class="text-xs">({jobs(s.job_count)})</span>
         </span>
       {/each}
@@ -123,7 +123,7 @@
           <input type="radio" class="mt-0.5" name="kind" value="subsidiary" bind:group={kind} />
           <span>
             a subsidiary or local entity of another company
-            <span class="block text-xs text-muted-foreground"> Both pages stay, and each links to the other. </span>
+            <span class="block text-xs text-muted-foreground">Both pages stay, and each links to the other.</span>
           </span>
         </label>
       </fieldset>

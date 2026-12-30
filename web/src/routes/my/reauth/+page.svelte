@@ -38,7 +38,9 @@
   });
 </script>
 
-<svelte:head><title>Confirm identity · freehire</title></svelte:head>
+<svelte:head>
+  <title>Confirm identity · freehire</title>
+</svelte:head>
 <div class="mx-auto max-w-md py-16 text-center">
   <AccountPageHeading class="mb-3">Confirm your identity</AccountPageHeading>
   {#if error}

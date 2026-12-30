@@ -113,7 +113,8 @@
         </div>
       </dl>
       <pre
-        class="whitespace-pre-wrap rounded-lg border border-border bg-muted/40 p-3 font-sans text-sm leading-relaxed">{draft.body}</pre>
+        class="whitespace-pre-wrap rounded-lg border border-border bg-muted/40 p-3 font-sans text-sm leading-relaxed"
+        >{draft.body}</pre>
       <p class="mt-3 text-xs text-muted-foreground">
         {s.privacyNote}
       </p>
@@ -135,8 +136,10 @@
             target="_blank"
             rel="noopener noreferrer"
             onclick={record}
-            class="font-medium text-brand-strong hover:underline">Gmail</a
+            class="font-medium text-brand-strong hover:underline"
           >
+            Gmail
+          </a>
           <span aria-hidden="true">·</span>
           <a href={mailtoHref(draft)} onclick={record} class="font-medium text-brand-strong hover:underline">
             {s.mailApp}

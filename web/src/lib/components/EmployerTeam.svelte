@@ -104,11 +104,11 @@
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-sm font-medium">
               {m.work_email}
-              {#if m.user_id === me}<span class="font-normal text-muted-foreground"> ({s.you})</span>{/if}
+              {#if m.user_id === me}<span class="font-normal text-muted-foreground">({s.you})</span>{/if}
             </span>
-            <span class="text-xs text-muted-foreground"
-              >{format(s.joined, { date: formatDate(m.joined_at, locale()) })}</span
-            >
+            <span class="text-xs text-muted-foreground">
+              {format(s.joined, { date: formatDate(m.joined_at, locale()) })}
+            </span>
           </span>
           {#if m.holder}
             <Badge variant="outline">{s.holder}</Badge>
@@ -166,9 +166,9 @@
 
 <ConfirmDialog
   bind:open={confirmOpen}
-  title={target?.user_id === me
-    ? s.leaveConfirmTitle
-    : format(s.removeConfirmTitle, { email: target?.work_email ?? '' })}
+  title={
+    target?.user_id === me ? s.leaveConfirmTitle : format(s.removeConfirmTitle, { email: target?.work_email ?? '' })
+  }
   description={target?.user_id === me ? s.leaveConfirmBody : s.removeConfirmBody}
   confirmLabel={target?.user_id === me ? s.leave : s.remove}
   cancelLabel={s.cancel}

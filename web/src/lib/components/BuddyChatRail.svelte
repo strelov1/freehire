@@ -41,17 +41,15 @@
     {#if summary}
       <p class="flex items-center gap-1.5 font-semibold">
         {buddyHeading(summary)}
-        {#if summary.country}<CountryFlag
-            code={summary.country}
-            label={countryLabel(summary.country)}
-            class="text-xs"
-          />{/if}
+        {#if summary.country}
+          <CountryFlag code={summary.country} label={countryLabel(summary.country)} class="text-xs" />
+        {/if}
       </p>
     {/if}
     <p class="text-xs text-muted-foreground">{handle}</p>
-    <Button href={resolve('/buddies/[handle]', { handle })} variant="outline" size="sm" class="mt-2"
-      >View profile</Button
-    >
+    <Button href={resolve('/buddies/[handle]', { handle })} variant="outline" size="sm" class="mt-2">
+      View profile
+    </Button>
   </section>
 
   {#if companies.length}

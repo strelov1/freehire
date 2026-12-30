@@ -137,8 +137,11 @@
     <Button variant="primary" size="sm" disabled={saving || !dirty || !linkOk || topics.length === 0} onclick={save}>
       {saving ? 'Saving…' : 'Save settings'}
     </Button>
-    {#if saved && !dirty}<span class="text-sm text-muted-foreground" role="status">Saved.</span>
-    {:else if dirty && settings}<span class="text-sm text-muted-foreground">Unsaved changes</span>{/if}
+    {#if saved && !dirty}
+      <span class="text-sm text-muted-foreground" role="status">Saved.</span>
+    {:else if dirty && settings}
+      <span class="text-sm text-muted-foreground">Unsaved changes</span>
+    {/if}
   </div>
   {#if error}<p role="alert" class="border-t border-border px-5 py-3 text-sm text-destructive">{error}</p>{/if}
 </Card>

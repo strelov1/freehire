@@ -76,12 +76,8 @@
   </button>
 </div>
 
-{#if msg.to_addrs}<div class="mt-2 break-words text-xs text-muted-foreground">
-    {s.to}: {msg.to_addrs}
-  </div>{/if}
-{#if msg.cc_addrs}<div class="mt-1 break-words text-xs text-muted-foreground">
-    {s.cc}: {msg.cc_addrs}
-  </div>{/if}
+{#if msg.to_addrs}<div class="mt-2 break-words text-xs text-muted-foreground">{s.to}: {msg.to_addrs}</div>{/if}
+{#if msg.cc_addrs}<div class="mt-1 break-words text-xs text-muted-foreground">{s.cc}: {msg.cc_addrs}</div>{/if}
 <div class="mt-3 flex shrink-0 flex-wrap items-center gap-2">
   {#if msg.direction !== 'outgoing'}<StatusChip signal={msg.status_signal} /><ReplyDraft emailId={msg.id} />{/if}
   {#if linkState === 'linked' && msg.linked_slug}
@@ -95,8 +91,9 @@
       type="button"
       onclick={onunlink}
       class="relative text-xs text-muted-foreground after:absolute after:-inset-1 hover:text-destructive"
-      >{s.unlink}</button
     >
+      {s.unlink}
+    </button>
   {:else if linkState === 'suggested'}
     <span
       class="inline-flex items-center gap-2 rounded-full border border-brand-ring/50 bg-brand-muted/40 px-2.5 py-0.5 text-xs"
@@ -105,14 +102,18 @@
       <button
         type="button"
         onclick={onconfirm}
-        class="relative font-medium text-brand-strong after:absolute after:-inset-1 hover:underline">{s.link}</button
+        class="relative font-medium text-brand-strong after:absolute after:-inset-1 hover:underline"
       >
+        {s.link}
+      </button>
       <span aria-hidden="true">·</span>
       <button
         type="button"
         onclick={onreject}
-        class="relative text-muted-foreground after:absolute after:-inset-1 hover:text-foreground">{s.notThis}</button
+        class="relative text-muted-foreground after:absolute after:-inset-1 hover:text-foreground"
       >
+        {s.notThis}
+      </button>
     </span>
   {:else}
     {#if linkState === 'undo'}
@@ -122,8 +123,10 @@
         <button
           type="button"
           onclick={onundo}
-          class="relative font-medium text-brand-strong after:absolute after:-inset-1 hover:underline">{s.undo}</button
+          class="relative font-medium text-brand-strong after:absolute after:-inset-1 hover:underline"
         >
+          {s.undo}
+        </button>
       </span>
     {/if}
     <ApplicationLinkPicker applications={trackedApps} loading={trackedLoading} {onpick} />
@@ -138,7 +141,8 @@
       target="_blank"
       rel="noopener noreferrer"
       class="text-xs font-medium text-brand-strong hover:underline"
-      ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+    >
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {s.openInGmail} ↗
     </a>
   </div>
@@ -155,6 +159,7 @@
     class="min-h-0 w-full flex-1 rounded-md border border-border bg-white"
   ></iframe>
 {:else}
-  <pre
-    class="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{msg.body_text}</pre>
+  <pre class="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{
+    msg.body_text
+  }</pre>
 {/if}

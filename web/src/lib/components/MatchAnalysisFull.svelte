@@ -286,9 +286,9 @@
               />
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center">
-              <span class="text-4xl font-medium tabular-nums leading-none tracking-tight {toneText[tone]}"
-                >{analysis.overall_score}</span
-              >
+              <span class="text-4xl font-medium tabular-nums leading-none tracking-tight {toneText[tone]}">
+                {analysis.overall_score}
+              </span>
               <span class="text-xs font-medium text-muted-foreground">/ 100</span>
             </div>
           </div>
@@ -299,7 +299,8 @@
               Across <strong class="font-semibold text-foreground">{dimensions.length}</strong> dimensions, covering
               <strong class="font-semibold text-foreground">{covered}</strong>
               of
-              <strong class="font-semibold text-foreground">{requirements.length}</strong> requirements an ATS screens for.
+              <strong class="font-semibold text-foreground">{requirements.length}</strong> requirements an ATS screens
+              for.
             </p>
             <Button variant="ghost" size="sm" onclick={start} disabled={streaming}>
               <RefreshCw class="size-3.5 {streaming ? 'animate-spin' : ''}" />{streaming ? 'Analysing…' : 'Recompute'}
@@ -443,8 +444,9 @@
                   <li class="flex gap-2.5 text-sm leading-relaxed">
                     <span
                       class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-muted text-brand-strong"
-                      >+</span
                     >
+                      +
+                    </span>
                     {s}
                   </li>
                 {/each}
@@ -459,8 +461,9 @@
                   <li class="flex gap-2.5 text-sm leading-relaxed">
                     <span
                       class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-destructive/15 text-destructive-strong"
-                      >−</span
                     >
+                      −
+                    </span>
                     {g}
                   </li>
                 {/each}

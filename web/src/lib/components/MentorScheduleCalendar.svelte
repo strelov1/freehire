@@ -99,15 +99,19 @@
       type="button"
       class="hover:bg-muted rounded px-2 py-1 text-sm"
       onclick={() => stepMonth(-1)}
-      aria-label="Previous month">‹</button
+      aria-label="Previous month"
     >
+      ‹
+    </button>
     <span class="text-sm font-medium">{monthLabel}</span>
     <button
       type="button"
       class="hover:bg-muted rounded px-2 py-1 text-sm"
       onclick={() => stepMonth(1)}
-      aria-label="Next month">›</button
+      aria-label="Next month"
     >
+      ›
+    </button>
   </div>
 
   <div class="text-muted-foreground grid grid-cols-7 gap-1 text-center text-xs">

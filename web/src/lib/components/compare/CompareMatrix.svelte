@@ -54,8 +54,9 @@
     <tbody class={slots.tbody()}>
       {#each rows as key (key)}
         <tr class="border-b border-border">
-          <th scope="row" class={cn(slots.td(), pinned, 'text-left align-top text-sm font-medium')}>{ROW_LABEL[key]}</th
-          >
+          <th scope="row" class={cn(slots.td(), pinned, 'text-left align-top text-sm font-medium')}>
+            {ROW_LABEL[key]}
+          </th>
           {#each columns as column (column.name)}
             {@const cell = column.cells[key]}
             <td class={cn(slots.td(), 'align-top')}>

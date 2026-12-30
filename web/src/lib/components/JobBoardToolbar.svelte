@@ -133,9 +133,9 @@
     {/if}
   </div>
   {#if filtering}
-    <span role="status" class="text-xs tabular-nums text-muted-foreground"
-      >{format(s.matchedOfTotal, { matched: String(matched), total: String(total) })}</span
-    >
+    <span role="status" class="text-xs tabular-nums text-muted-foreground">
+      {format(s.matchedOfTotal, { matched: String(matched), total: String(total) })}
+    </span>
   {/if}
   <!-- The page's forward action, so the one primary button here. Icon-only on a phone, where
        the row it shares with the sort and the stage has no room for the label. -->

@@ -85,9 +85,9 @@
             }}
           >
             {#each categories as category (category)}
-              <option value={category} disabled={category === (isFirst ? second : first)}
-                >{categoryLabel(category)}</option
-              >
+              <option value={category} disabled={category === (isFirst ? second : first)}>
+                {categoryLabel(category)}
+              </option>
             {/each}
           </select>
           <div class="mt-4 border-t border-border pt-3" aria-live="polite" aria-atomic="true">
@@ -164,8 +164,10 @@
                     : index === 11
                       ? '-translate-x-full'
                       : '-translate-x-1/2'} {index === 3 || index === 9 ? 'hidden sm:block' : ''}"
-                  style:left={`${x(index)}%`}>{shortDate.format(date(week))}</span
+                  style:left={`${x(index)}%`}
                 >
+                  {shortDate.format(date(week))}
+                </span>
               {/if}
             {/each}
           </div>
@@ -183,9 +185,9 @@
             <tbody>
               {#each weeks as point (point.week)}
                 <tr class="border-b border-border last:border-b-0">
-                  <th scope="row" class="py-1.5 pr-2 font-normal"
-                    ><time datetime={point.week}>{shortDate.format(date(point.week))}</time></th
-                  >
+                  <th scope="row" class="py-1.5 pr-2 font-normal">
+                    <time datetime={point.week}>{shortDate.format(date(point.week))}</time>
+                  </th>
                   <td class="py-1.5 pr-2 text-right tabular-nums">{count.format(point.first)}</td>
                   <td class="py-1.5 text-right tabular-nums">{count.format(point.second)}</td>
                 </tr>

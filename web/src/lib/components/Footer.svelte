@@ -390,14 +390,18 @@
           href={BYTEFUL_URL}
           target="_blank"
           rel="noopener sponsored"
-          class="font-medium text-foreground transition-colors hover:text-muted-foreground">Byteful</a
-        >'s infrastructure. Hosted on
+          class="font-medium text-foreground transition-colors hover:text-muted-foreground"
+        >
+          Byteful
+        </a>'s infrastructure. Hosted on
         <a
           href={infracircleUrl}
           target="_blank"
           rel="noopener noreferrer"
-          class="font-medium text-foreground transition-colors hover:text-muted-foreground">Hetzner metal</a
-        >.<!-- eslint-enable svelte/no-navigation-without-resolve -->
+          class="font-medium text-foreground transition-colors hover:text-muted-foreground"
+        >
+          Hetzner metal
+        </a>.<!-- eslint-enable svelte/no-navigation-without-resolve -->
       </p>
     </div>
   </div>

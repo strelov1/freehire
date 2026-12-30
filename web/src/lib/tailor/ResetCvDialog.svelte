@@ -11,12 +11,14 @@
 
 <ConfirmDialog
   bind:open
-  title={baseMode
-    ? 'Replace this CV’s content with your current CV?'
-    : 'Rebuild this tailored CV from your current seed?'}
-  description={baseMode
-    ? 'Anything you or the assistant edited in this CV is replaced. Your template and typography stay; the edits can be undone from History.'
-    : 'Your template and typography stay; content edits can be undone from History.'}
+  title={
+    baseMode ? 'Replace this CV’s content with your current CV?' : 'Rebuild this tailored CV from your current seed?'
+  }
+  description={
+    baseMode
+      ? 'Anything you or the assistant edited in this CV is replaced. Your template and typography stay; the edits can be undone from History.'
+      : 'Your template and typography stay; content edits can be undone from History.'
+  }
   confirmLabel={baseMode ? 'Replace content' : 'Reset'}
   {onConfirm}
 />

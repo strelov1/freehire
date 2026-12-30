@@ -652,7 +652,8 @@
   bind:this={switchConfirm}
   bind:open={confirmSwitchOpen}
   onConfirm={(target) =>
-    openSession(target.id, target.fromAddress, true).catch((err: unknown) => alerts.report(err, s.openChatFailed))}
+    openSession(target.id, target.fromAddress, true).catch((err: unknown) => alerts.report(err, s.openChatFailed))
+  }
   onDecline={declineSwitch}
 />
 
