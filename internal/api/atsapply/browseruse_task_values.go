@@ -29,7 +29,7 @@ import (
 func taskValue(f MergedField, resolved ResolvedField, answers map[string]string) string {
 	switch {
 	case isPhoneField(f):
-		return normalizePhoneE164(resolved.Value, answers["location"])
+		return normalizePhoneE164(resolved.Value, phonePlace(answers))
 	case applyform.ManatalSalaryFields[f.ID]:
 		return manatalSalaryTaskValue(resolved.Value)
 	case isNumberField(f):

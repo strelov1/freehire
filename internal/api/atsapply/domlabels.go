@@ -31,6 +31,10 @@ var sectionClasses = map[string]formSection{
 	"employment-form":      sectionEmployment,
 }
 
+// phoneCountryLabel is what the phone's picker asks, in words no other form uses for where
+// the candidate lives. The candidate's answer is banked under them.
+const phoneCountryLabel = "Phone country code"
+
 // historyNames prefix the labels of the two history blocks, which repeat the same words,
 // while an answer is banked by the question's words.
 var historyNames = map[formSection]string{sectionEducation: "Education", sectionEmployment: "Employment"}
@@ -73,12 +77,12 @@ func shownText(label *html.Node) string {
 }
 
 // pageLabel is the question a page label asks in section. The phone's picker says "Country",
-// which other forms ask of where the candidate lives, so it is named for what it sets. A
-// history block's label drops "date": answertopic keys every "start date" question as when
-// the candidate can start, so "Start date month" would take that answer and give its own to it.
+// so it takes phoneCountryLabel. A history block's label drops "date": answertopic keys every
+// "start date" question as when the candidate can start, so "Start date month" would take
+// that answer and give its own to it.
 func pageLabel(text string, section formSection) string {
 	if section == sectionPhoneCountry && text != "" {
-		return "Phone country code"
+		return phoneCountryLabel
 	}
 	name, ok := historyNames[section]
 	if !ok || text == "" {

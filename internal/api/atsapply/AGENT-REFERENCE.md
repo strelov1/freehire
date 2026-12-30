@@ -33,7 +33,8 @@ markers and the default-off flag are specified in
   otherwise be keyed as when the candidate can start. A field only the page names is never
   drafted (`MergedField.PageOnly`). The phone's picker is asked as "Phone country code" and
   comes from the dialling code the phone carries, else from the candidate's banked answer,
-  never from where they live (`standard_country.go`). A `gdpr_*` or agreement box is read by
+  never from where they live. That answer also sets the code a number typed without one is
+  sent under (`standard_country.go`, `phonePlace`). A `gdpr_*` or agreement box is read by
   no standard rule and no fact, whose words its legal text trips over: the standing consent or
   the candidate's own banked yes to that text fills it, else it is asked.
 - **Recruitee's agreement boxes are only on the offer page**, not in the stored form, so both

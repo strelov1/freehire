@@ -30,6 +30,10 @@ func TestResolvePhoneCountry(t *testing.T) {
 		// The picker's own spelling, where the English country name differs from it.
 		{"north macedonia", map[string]string{"phone": "+389 70 123 456"}, "North Macedonia"},
 		{"macao", map[string]string{"phone": "+853 6612 3456"}, "Macao SAR China"},
+		// A number typed without a code is rewritten under the country they named, not the one
+		// they live in.
+		{"banked answer beats the location's code", map[string]string{"phone": "0612345678", "location": "Amsterdam, Netherlands", "topic:phone country code": "France"}, "France"},
+		{"banked answer tells a shared code apart", map[string]string{"phone": "+1 416 555 0100", "location": "Berlin, Germany", "topic:phone country code": "Canada"}, "Canada"},
 		{"unknown dialling code", map[string]string{"phone": "+999 12345678", "location": "Madrid, Spain"}, ""},
 	}
 	for _, c := range cases {
@@ -53,5 +57,14 @@ func TestResolvePhoneCountry_LeavesAnotherCountryQuestionAlone(t *testing.T) {
 	plan := Resolve([]MergedField{f}, map[string]string{"phone": "+351 912 000 000"}, false)
 	if len(plan.Fields) != 0 {
 		t.Errorf("plan = %+v, want the question left to the candidate", plan)
+	}
+}
+
+// The number sent and the picker beside it must name the same country.
+func TestTaskValue_WritesTheCodeOfTheCountryTheCandidateNamed(t *testing.T) {
+	answers := map[string]string{"location": "Amsterdam, Netherlands", "topic:phone country code": "France"}
+	got := taskValue(MergedField{ID: "phone"}, ResolvedField{ID: "phone", Value: "0612345678"}, answers)
+	if got != "+33612345678" {
+		t.Errorf("phone = %q, want +33612345678", got)
 	}
 }

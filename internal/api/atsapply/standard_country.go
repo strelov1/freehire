@@ -8,6 +8,7 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
 
+	"github.com/strelov1/freehire/internal/dict/answertopic"
 	"github.com/strelov1/freehire/internal/dict/location"
 )
 
@@ -15,19 +16,31 @@ import (
 // read off a live list.
 var pickerCountryNames = map[string]string{"mk": "North Macedonia", "mo": "Macao SAR China"}
 
+// phonePlace is where the phone number is from as far as the candidate has said: the country
+// they named when asked for its calling code, else where they live. The number and the picker
+// beside it are both read through it, so they never name two countries.
+func phonePlace(answers map[string]string) string {
+	topic, _ := answertopic.Of(phoneCountryLabel)
+	if named := strings.TrimSpace(answers[bankAnswerKeyPrefix+topic]); named != "" {
+		return named
+	}
+	return answers["location"]
+}
+
 // resolvePhoneCountry answers the country picker beside Greenhouse's phone field, which sets
-// the number's dialling code, from the code the phone itself carries, told apart by the
-// location where countries share one. A number with no code is not placed by where the
-// candidate lives (normalizePhoneE164): their banked answer, or they, say.
+// the number's dialling code, from the code the number is sent under (normalizePhoneE164 over
+// phonePlace), told apart by the place where countries share one. A number no rule gives a
+// code is left to their banked answer, or to them.
 func resolvePhoneCountry(f MergedField, answers map[string]string) (ResolvedField, bool) {
 	if f.Section != sectionPhoneCountry {
 		return ResolvedField{}, false
 	}
-	dialled, ok := strings.CutPrefix(normalizePhoneE164(answers["phone"], answers["location"]), "+")
+	place := phonePlace(answers)
+	dialled, ok := strings.CutPrefix(normalizePhoneE164(answers["phone"], place), "+")
 	if !ok {
 		return ResolvedField{}, false
 	}
-	code := countryOfDialCode(dialled, location.Parse(firstLocation(answers["location"])).Countries)
+	code := countryOfDialCode(dialled, location.Parse(firstLocation(place)).Countries)
 	region, err := language.ParseRegion(code)
 	if err != nil {
 		return ResolvedField{}, false
