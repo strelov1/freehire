@@ -39,7 +39,7 @@ const progressInterval = 60 * time.Second
 // drainHoldTTL is how long the drain stays paused if this process dies without lifting it.
 const drainHoldTTL = 30 * time.Minute
 
-// The settings the two whole-catalogue lookups run under (see withLocal).
+// The settings the two whole-catalogue lookups run under (see worker.WithLocal).
 const (
 	// sortInMemory is the sort and hash budget for the closure geo lookup on the primary, as in the
 	// rollups: at the default it spills to disk for hours.
@@ -193,7 +193,7 @@ func run() int {
 	defer analytics.Close()
 	done := worker.Stage("reality lookup")
 	lookup, err := worker.RetryStandbyConflict(ctx, "RoleClusterCountsAll", func() (realityLookup, error) {
-		return withLocal(ctx, analytics, readInHeapOrder, buildRealityLookup)
+		return worker.WithLocal(ctx, analytics, readInHeapOrder, buildRealityLookup)
 	})
 	if err != nil {
 		log.Printf("reindex: build reality lookup: %v", err)
@@ -204,7 +204,7 @@ func run() int {
 	// The closure geo lookup stays on the primary: measured 2026-11-23 it ran 72 min on the standby,
 	// past the reader's 30-minute statement_timeout, with the volume's reads as the bottleneck.
 	done = worker.Stage("closure geo lookup")
-	geo, err := withLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
+	geo, err := worker.WithLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
 	if err != nil {
 		log.Printf("reindex: build closure geo lookup: %v", err)
 		return 1

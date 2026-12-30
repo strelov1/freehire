@@ -20,6 +20,11 @@ import (
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
+// noBitmapScan leaves the planner a sequential scan of jobs. It prices a bitmap scan within 0.2% of that and takes
+// either, but the bitmap scan reads the older part of the table page by page: 10 MB/s instead of 220 on the
+// replica's network volume, so it runs into the reader's 30-minute statement_timeout (2026-12-30).
+const noBitmapScan = "enable_bitmapscan = off"
+
 func main() {
 	worker.Main(run)
 }
@@ -48,9 +53,11 @@ func run() int {
 	}
 	defer analytics.Close()
 	rows, err := worker.RetryStandbyConflict(ctx, "ComputeCompanyJobFacets", func() ([]db.ComputeCompanyJobFacetsRow, error) {
-		return db.New(analytics).ComputeCompanyJobFacets(ctx, db.ComputeCompanyJobFacetsParams{
-			UnseenSources: unseenSources,
-			UnseenSeconds: unseenSeconds,
+		return worker.WithLocal(ctx, analytics, noBitmapScan, func(ctx context.Context, q *db.Queries) ([]db.ComputeCompanyJobFacetsRow, error) {
+			return q.ComputeCompanyJobFacets(ctx, db.ComputeCompanyJobFacetsParams{
+				UnseenSources: unseenSources,
+				UnseenSeconds: unseenSeconds,
+			})
 		})
 	})
 	if err != nil {
