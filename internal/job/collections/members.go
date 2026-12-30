@@ -170,16 +170,19 @@ func (c Collection) Members(records []Record, companies map[string]Company, merg
 	admitted := make(map[string]struct{}, len(records))
 	gatedOut := make(map[string]struct{}, len(records))
 	mismatched := make(map[string]struct{}, len(records))
-	for _, r := range records {
-		slug := normalize.CompanySlug(r.Name)
-		company, known := companies[slug]
+	// find looks a page up by slug, preferring the one it was merged into when that holds the tag.
+	find := func(slug string) (string, Company, bool) {
 		if canon := companies[merged[normalize.FoldSlug(slug)]]; slices.Contains(canon.Collections, c.Slug) {
-			slug, company, known = canon.Slug, canon, true
+			return canon.Slug, canon, true
 		}
+		company, known := companies[slug]
+		return slug, company, known
+	}
+	for _, r := range records {
+		slug, company, known := find(normalize.CompanySlug(r.Name))
 		if !known && c.Country != "" {
 			if parent := withoutCountrySuffix(slug, c.Country); parent != "" {
-				slug = parent
-				company, known = companies[slug]
+				slug, company, known = find(parent)
 			}
 		}
 		if slug == "" || !known {

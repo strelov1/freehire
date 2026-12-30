@@ -60,3 +60,36 @@ func TestRenameSlugBoardCompany(t *testing.T) {
 		}
 	}
 }
+
+// TestRenameSlugCompany_LeavesAnEmployersPosting: an employer's own posting shares the page with
+// crawled ones, and stays on it when they move.
+func TestRenameSlugCompany_LeavesAnEmployersPosting(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	q := New(pool)
+	truncate(t, pool)
+
+	ids := map[string]int64{}
+	for _, source := range []string{"ashby", "employer"} {
+		p := ingestParams("acme:"+source, "Backend Engineer")
+		p.Source, p.CompanySlug, p.Company = source, "freedom24", "freedom24"
+		j, err := ingestUpsert(ctx, q, p)
+		if err != nil {
+			t.Fatalf("upsert %s: %v", source, err)
+		}
+		ids[source] = j.ID
+	}
+
+	if n, err := q.RenameSlugCompany(ctx, RenameSlugCompanyParams{Name: "Freedom24", NewSlug: "freedom-24", OldSlug: "freedom24"}); err != nil || n != 1 {
+		t.Fatalf("RenameSlugCompany = %d, %v; want 1, nil", n, err)
+	}
+	for source, want := range map[string]string{"ashby": "freedom-24", "employer": "freedom24"} {
+		var got string
+		if err := pool.QueryRow(ctx, "SELECT company_slug FROM jobs WHERE id = $1", ids[source]).Scan(&got); err != nil {
+			t.Fatalf("read %s: %v", source, err)
+		}
+		if got != want {
+			t.Errorf("%s posting is on %q, want %q", source, got, want)
+		}
+	}
+}
