@@ -1,4 +1,4 @@
-// Package recentfeed drains recent_feed_outbox and turns it into the homepage's
+// Package recentfeed reads recent_feed_outbox and turns it into the homepage's
 // live "recently added jobs" feed: grouping bursts of same-role or same-company
 // postings into one aggregated entry, and broadcasting the result to SSE clients.
 package recentfeed
