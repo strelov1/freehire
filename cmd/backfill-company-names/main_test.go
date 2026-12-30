@@ -98,10 +98,21 @@ func TestApplyRenames_ContinuesPastAFailure(t *testing.T) {
 }
 
 // fakeRenamer records the writes writeRename makes, in order, and can fail the board
-// write.
+// write. canon is the alias registry: folded key to canonical slug.
 type fakeRenamer struct {
 	calls    []string
+	canon    map[string]string
 	boardErr error
+}
+
+func (f *fakeRenamer) ResolveCompanySlugAliases(_ context.Context, keys []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+	var out []db.ResolveCompanySlugAliasesRow
+	for _, k := range keys {
+		if c, ok := f.canon[k]; ok {
+			out = append(out, db.ResolveCompanySlugAliasesRow{FoldedKey: k, CanonicalSlug: c})
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeRenamer) RenameSlugBoardCompany(_ context.Context, arg db.RenameSlugBoardCompanyParams) (int64, error) {
@@ -122,7 +133,7 @@ func TestWriteRename_BoardBeforeJobs(t *testing.T) {
 	f := &fakeRenamer{}
 	r := rename{oldSlug: "a-place-for-mom", oldName: "a-place-for-mom", name: "A Place for Mom", source: "ashby", board: "a-place-for-mom"}
 
-	if _, err := writeRename(context.Background(), f, r); err != nil {
+	if _, _, err := writeRename(context.Background(), f, r); err != nil {
 		t.Fatalf("writeRename: %v", err)
 	}
 	want := []string{"board ashby/a-place-for-mom a-place-for-mom->A Place for Mom", "jobs a-place-for-mom->a-place-for-mom"}
@@ -138,11 +149,30 @@ func TestWriteRename_BoardFailureLeavesJobs(t *testing.T) {
 	f := &fakeRenamer{boardErr: errors.New("boom")}
 	r := rename{oldSlug: "airgarage", oldName: "airgarage", name: "AirGarage", source: "ashby", board: "airgarage"}
 
-	if _, err := writeRename(context.Background(), f, r); err == nil {
+	if _, _, err := writeRename(context.Background(), f, r); err == nil {
 		t.Fatal("writeRename: want the board error, got nil")
 	}
 	if len(f.calls) != 1 {
 		t.Fatalf("calls = %q, want only the board write", f.calls)
+	}
+}
+
+// TestWriteRename_LandsOnTheCrawlsPage: the jobs move to the slug the next crawl writes for the same
+// name. Any other opens a second page: one with the legal form in it, or one a merge retired.
+func TestWriteRename_LandsOnTheCrawlsPage(t *testing.T) {
+	f := &fakeRenamer{canon: map[string]string{"freedom24": "freedom-24"}}
+	for name, want := range map[string]string{
+		"Freedom24":          "freedom-24",
+		"Acme Robotics Inc.": "acme-robotics",
+	} {
+		f.calls = nil
+		slug, changed, err := writeRename(context.Background(), f, rename{oldSlug: "old", oldName: "old", name: name})
+		if err != nil || slug != want || !changed {
+			t.Errorf("writeRename(%q) = %q, %v, %v; want %q, true, nil", name, slug, changed, err, want)
+		}
+		if !slices.Contains(f.calls, "jobs old->"+want) {
+			t.Errorf("writeRename(%q): calls = %q, want the jobs on %s", name, f.calls, want)
+		}
 	}
 }
 

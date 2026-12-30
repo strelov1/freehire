@@ -301,7 +301,6 @@ func (im *Importer) Write(ctx context.Context, r linksource.Resolved) (Result, b
 	if err != nil {
 		return Result{}, false, err
 	}
-	params := j.Fields().UpsertParams()
 
 	tx, err := im.pool.Begin(ctx)
 	if err != nil {
@@ -309,6 +308,11 @@ func (im *Importer) Write(ctx context.Context, r linksource.Resolved) (Result, b
 	}
 	defer tx.Rollback(ctx)
 	qtx := im.q.WithTx(tx)
+	f := j.Fields()
+	if err := f.ResolveCompany(ctx, qtx); err != nil {
+		return Result{}, false, err
+	}
+	params := f.UpsertParams()
 	res, err := job.Upsert(ctx, tx, params)
 	if err != nil {
 		return Result{}, false, err

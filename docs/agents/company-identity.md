@@ -206,6 +206,15 @@ user's private JD keeps the name its owner gave it) and queues the open public o
 `RekeyCompanySlugChunk`, which renames and queues nothing. Writing the canon's name back is a
 fixed point, since `company_upsert` keeps `companies.name` equal to the latest spelling written.
 
+**Every writer of a public posting asks the registry.** The crawl does it for a whole board; Telegram
+extraction, link import and a moderator's create or rename do it for one posting with
+`job.Fields.ResolveCompany`, and `cmd/backfill-company-names` for a renamed company with
+`boardcatalog.CompanySlug`. Until 2026-12-30 those four did not, and a single channel post opened
+`freedom24` again after its merge into `freedom-24`. A slug that belongs to the posting itself (an
+employer account's, or an edit that keeps the company) is not asked about, and a private JD opens no
+page. `cmd/import-collections` asks it for one thing: a list that still names the retired spelling
+keeps a tag the staying page already holds, but gives no new one. The merge itself carries no tags.
+
 **Any worker that re-derives `company_slug` must resolve through the registry.** `jobderive` is
 pure, so a re-derive yields the spelling the SOURCE used — which for a merged posting is the
 retired one. `cmd/backfill-derive` loads the registry once per run and resolves before it

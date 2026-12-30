@@ -43,8 +43,8 @@ var AINativeSlugs = []string{
 	// Agent & developer tooling.
 	"langchain", "composio", "livekit", "linear", "resend",
 	// Other AI-native companies.
-	"trmlabs", "jasper", "concentrate-ai", "andromeda",
-	"infinity-constellation", "vclusterlabs", "urun", "tollbit",
+	"trm-labs", "jasper", "concentrate-ai", "andromeda",
+	"infinity-constellation", "vcluster-labs", "urun", "tollbit",
 }
 
 // Mag7Slugs is the Magnificent Seven mega-cap tech cohort. Name variants (alphabet/google,
@@ -141,13 +141,19 @@ type MatchStat struct {
 // ambiguity drop: a credential first discards rows whose name identifies more than one
 // organisation.
 //
+// merged maps the folded spelling of each company merged into another to the slug it moved to
+// (company_slug_aliases). A list that still names the retired spelling keeps a tag the staying page
+// already holds, also while the retired page has a row left, and gives no new one: a merge joins
+// short names of different firms, and of 45 tags this would have added on 2026-12-30 about ten were
+// wrong ("Nix" of Techstars on n-ix).
+//
 // A record the source describes as a different organisation — another website, or a
 // headcount the company's postings outgrow — is refused before the gate (see
 // mismatch): the name matched, the organisation did not.
 //
 // A company is tagged when ANY of its records passes the gate: a register lists an
 // organisation once per route, so a work-route row must win over an earlier temporary one.
-func (c Collection) Members(records []Record, companies map[string]Company) ([]string, MatchStat) {
+func (c Collection) Members(records []Record, companies map[string]Company, merged map[string]string) ([]string, MatchStat) {
 	var stat MatchStat
 	// Both kinds slug the same way, because both look the result up in a map keyed by the
 	// CATALOGUE's company slug — and that is normalize.CompanySlug. Editorial matching used
@@ -167,6 +173,9 @@ func (c Collection) Members(records []Record, companies map[string]Company) ([]s
 	for _, r := range records {
 		slug := normalize.CompanySlug(r.Name)
 		company, known := companies[slug]
+		if canon := companies[merged[normalize.FoldSlug(slug)]]; slices.Contains(canon.Collections, c.Slug) {
+			slug, company, known = canon.Slug, canon, true
+		}
 		if !known && c.Country != "" {
 			if parent := withoutCountrySuffix(slug, c.Country); parent != "" {
 				slug = parent
