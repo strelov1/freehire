@@ -29,10 +29,11 @@ It leaves the selected engine unchanged.
 ## Keeping Meilisearch current during a SearchDB trial
 
 The mirror covers new writes only. Start with matching catalogues.
-Follow the [writer handoff](#moving-writes) and [first load](#first-load).
-Run full `reindex` without the mirror to save the starting position.
-Enable the mirror before the first `search-drain` (including `-loaded-at`
-for an imported dump) and keep it on for every drain during the trial.
+Follow the [writer handoff](#moving-writes). Choose one [first load](#first-load).
+Either run full `reindex` with the mirror off and omit `-loaded-at`, or
+import a dump, skip `reindex` and pass `-loaded-at` on the first drain.
+In both cases enable the mirror before the first `search-drain` and keep
+it on for every drain during the trial.
 
 - Configure a single `search-drain`, `rollup-views`, marker-only `reindex`,
   `reindex-companies` and `build-suggestions` with `FREEHIRE_SEARCHDB=1`.
