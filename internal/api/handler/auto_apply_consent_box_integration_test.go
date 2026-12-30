@@ -136,4 +136,50 @@ func TestAnswerBankSave_AnAgentsCorrectionHoldsAnApprovedApplication(t *testing.
 	if approved {
 		t.Error("the application is still approved after its answer changed")
 	}
+	var shared string
+	if err := pool.QueryRow(ctx, `SELECT answer FROM screening_answer_bank WHERE user_id = $1 AND topic = 'notice_period'`, userID).Scan(&shared); err != nil {
+		t.Fatal(err)
+	}
+	if shared != "30 days" {
+		t.Errorf("shared notice period = %q, want the value every other form reads", shared)
+	}
+}
+
+// A correction to a consent box stays with its application however little of the form is in
+// sight, since a shared "yes" would answer the next employer's.
+func TestAnswerBankSave_AConsentCorrectionIsNeverShared(t *testing.T) {
+	pool, h, queries, userID, jobID := newAutoApplyMCPFixture(t)
+	ctx := context.Background()
+	mcpc := newMCPToolCaller(t, h, userID)
+	if err := queries.SetAgentsMayApply(ctx, db.SetAgentsMayApplyParams{ID: userID, AgentsMayApply: true}); err != nil {
+		t.Fatal(err)
+	}
+	box := atsapply.MergedField{ID: "candidate.agreements.0.consent", Kind: "checkbox_group", Required: true,
+		Label: "I accept the terms."}
+	preview := atsapply.PreviewAnswers([]atsapply.MergedField{box}, map[string]string{}, true, atsapply.Facts{JobID: jobID})
+	entryID := pendingReviewEntry(t, pool, queries, userID, jobID, previewJSON(t, preview))
+	save := func(answer string) {
+		t.Helper()
+		mcpc.ok("answer_bank_save", map[string]any{"question": box.Label, "answer": answer, "job_slug": "mcp-gh-job"})
+	}
+	exec := func(statement string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, statement, entryID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("Yes")
+	exec(`UPDATE auto_apply_queue SET review_decision = 'approved', reviewed_at = now() WHERE id = $1`)
+	save("No")
+	// The form is being read again: there is no preview at all.
+	exec(`UPDATE auto_apply_queue SET resolved_preview = NULL, review_decision = NULL, reviewed_at = NULL WHERE id = $1`)
+	save("Yes")
+
+	var shared int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM screening_answer_bank WHERE user_id = $1 AND topic NOT LIKE 'posting:%'`, userID).Scan(&shared); err != nil {
+		t.Fatal(err)
+	}
+	if shared != 0 {
+		t.Errorf("shared answers = %d, want the consent kept to its application", shared)
+	}
 }

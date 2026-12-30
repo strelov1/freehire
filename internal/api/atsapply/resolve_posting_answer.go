@@ -58,6 +58,12 @@ func YesNoForOnePosting(question, answer string) bool {
 	return bareYesNo(answer) && yesNoIsAboutOnePosting(question)
 }
 
+// ValueIsShared reports a value given to a question whose yes or no alone is one posting's: it is
+// every form's, and is read only from the shared answer.
+func ValueIsShared(question, answer string) bool {
+	return !bareYesNo(answer) && yesNoIsAboutOnePosting(question)
+}
+
 // withoutAnotherPostingsYesNo drops a shared yes or no from the keys of such a question: it was
 // given about some other posting. A profile fact stays, whatever it says.
 func withoutAnotherPostingsYesNo(f MergedField, answers map[string]string, keys []string) []string {

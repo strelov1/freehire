@@ -148,8 +148,14 @@ func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, 
 				if err := h.requireAgentsMayApply(ctx, userID); err != nil {
 					return nil, err
 				}
-				if err := h.writeApplicationAnswer(ctx, userID, info.QueueID, jobID, question, answer, true); err != nil {
+				// Only a value is every other form's too. Anything else stays with this application,
+				// a consent box above all, whose mark is out of sight with its preview.
+				share := atsapply.ValueIsShared(question, answer)
+				if err := h.writeApplicationAnswer(ctx, userID, info.QueueID, jobID, question, answer, share); err != nil {
 					return nil, toolError(err)
+				}
+				if !share {
+					saved["applies_to"] = "this application only"
 				}
 				return saved, nil
 			}
