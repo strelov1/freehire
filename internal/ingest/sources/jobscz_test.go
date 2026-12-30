@@ -5,6 +5,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -231,6 +232,9 @@ func TestJobsCzRedirectKeepsRequestsOnTheMeasuredHost(t *testing.T) {
 	}{
 		{"https://t-mobile.jobs.cz/pd/" + jobsczBareID + "/", errJobsCzPartner},
 		{"https://t-mobile.jobs.cz/pd/" + jobsczOwnID + "/", http.ErrUseLastResponse},
+		{"https://www.jobs.cz/fp/firma-a-s-1318325/" + jobsczBareID + "/?searchId=", nil},
+		{"https://www.jobs.cz/fp/firma-a-s-1318325/" + jobsczOwnID + "/", http.ErrUseLastResponse},
+		{"https://www.jobs.cz/prace/", http.ErrUseLastResponse},
 		{"https://beta.jobs.cz/rpd/" + jobsczBareID + "/", http.ErrUseLastResponse},
 		{"https://other.example/pd/" + jobsczBareID + "/", http.ErrUseLastResponse},
 	} {
@@ -241,6 +245,34 @@ func TestJobsCzRedirectKeepsRequestsOnTheMeasuredHost(t *testing.T) {
 		if err := jobsCzClient().httpClient.CheckRedirect(redirect, []*http.Request{posting}); !errors.Is(err, tc.want) {
 			t.Errorf("redirect to %s returned %v, want %v", tc.target, err, tc.want)
 		}
+	}
+}
+
+// jobsczTransport answers a request by its URL.
+type jobsczTransport func(*http.Request) *http.Response
+
+func (f jobsczTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
+
+func TestJobsCzReadsAPostingOnItsEmployersProfile(t *testing.T) {
+	profile := "/fp/firma-a-s-1318325/" + jobsczOwnID + "/"
+	client := jobsCzClient()
+	client.httpClient.Transport = jobsczTransport(func(r *http.Request) *http.Response {
+		if got := r.Header.Get("Cookie"); got != jobsczHeaders["Cookie"] {
+			t.Errorf("request for %s carried cookie %q", r.URL, got)
+		}
+		resp := &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {profile + "?searchId="}}, Body: http.NoBody, Request: r}
+		if r.URL.Path == profile {
+			resp.StatusCode, resp.Header = http.StatusOK, http.Header{}
+			resp.Body = io.NopCloser(strings.NewReader(jobsczFixture(t, "detail_own.html")))
+		}
+		return resp
+	})
+	job, ok, err := jobscz{http: client}.detail(context.Background(), jobsczItem{ID: jobsczOwnID})
+	if err != nil || !ok {
+		t.Fatalf("detail = %v, %v; want the posting", ok, err)
+	}
+	if job.URL != jobsczPostingURL(jobsczOwnID) || job.Company != "Wereldo.com, s.r.o." || job.Description == "" {
+		t.Errorf("job = %+v", job)
 	}
 }
 
