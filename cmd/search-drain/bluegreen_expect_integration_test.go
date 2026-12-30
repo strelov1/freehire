@@ -13,8 +13,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/strelov1/freehire/internal/platform/json"
-
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/rollout"
 	"github.com/strelov1/freehire/internal/search/search"
@@ -99,32 +97,46 @@ func (b *blueGreen) expectUnsupportedRefused(a *engineProc) {
 // standby to repeat it.
 func (b *blueGreen) expectExpiryFollowed(a, bee *engineProc) {
 	b.t.Helper()
-	const fresh = `{"filter":"reality.class = \"fresh\" AND NOT is_closed = true","limit":0}`
-	freshOn := func(e *engineProc) int64 {
+	count := func(e *engineProc, class string) int64 {
 		var reply struct{ EstimatedTotalHits int64 }
-		b.ok(search.SearchDBRequest(b.ctx, e.url(), e.key, http.MethodPost, "/indexes/jobs/search", json.RawMessage(fresh), &reply))
+		body := map[string]any{"filter": search.Eq("reality.class", class) + " AND " + openFilter, "limit": 0}
+		b.ok(search.SearchDBRequest(b.ctx, e.url(), e.key, http.MethodPost, "/indexes/jobs/search", body, &reply))
 		return reply.EstimatedTotalHits
 	}
-	if freshOn(bee) == 0 {
-		b.t.Fatal("the standby has no fresh posting to expire")
+	due := count(a, "fresh")
+	if standby := count(bee, "fresh"); due == 0 || standby != due {
+		b.t.Fatalf("before expiry: %d fresh on the writer, %d on the standby", due, standby)
 	}
+	wantA, wantB := count(a, "stale")+due, count(bee, "stale")+due
+	reads := b.startTraffic()
+	defer reads.stop()
 	at := time.Now().Add(30 * 24 * time.Hour)
+	started := time.Now()
 	b.t.Setenv("FREEHIRE_SEARCHDB_RELEASE", "a")
 	expired, err := search.NewClient(b.gatewayURL, b.gatewayKey).ExpireFresh(b.ctx, at)
 	b.t.Setenv("FREEHIRE_SEARCHDB_RELEASE", "")
 	b.ok(err)
-	if expired == 0 || freshOn(a) != 0 {
-		b.t.Fatalf("the writer expired %d and keeps %d", expired, freshOn(a))
+	b.t.Logf("writer expired %d postings in %s", expired, time.Since(started).Round(time.Millisecond))
+	if fresh, stale := count(a, "fresh"), count(a, "stale"); expired != due || fresh != 0 || stale != wantA {
+		b.t.Fatalf("writer expired %d of %d, %d fresh and %d stale, want 0 and %d", expired, due, fresh, stale, wantA)
 	}
 	b.ok(db.New(b.pool).SetMarkerPassCursor(b.ctx, db.SetMarkerPassCursorParams{
 		Pass: search.FreshExpiryPass, AfterCompany: at.UTC().Format(time.RFC3339Nano),
 	}))
 	b.eventually(30*time.Second, "the standby repeats the expiry", func() string {
-		if n := freshOn(bee); n != 0 {
+		if n := count(bee, "fresh"); n != 0 {
 			return fmt.Sprintf("%d fresh", n)
+		}
+		if n := count(bee, "stale"); n != wantB {
+			return fmt.Sprintf("%d stale, want %d", n, wantB)
 		}
 		return ""
 	})
+	reads.stop()
+	reads.report()
+	if len(reads.latency) == 0 {
+		b.t.Fatal("no reads completed during expiry")
+	}
 }
 
 // expectStaleAckRefused completes a claim as a writer whose role is gone.

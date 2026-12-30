@@ -251,16 +251,22 @@ func serve(ctx context.Context, pool, writes *pgxpool.Pool, manifest rollout.Man
 		_ = httpListener.Close()
 		return err
 	}
-	return g.serve(ctx, httpListener, nativeListener)
+	return g.serve(ctx, httpListener, nativeListener, writeTimeout)
 }
 
-func (g *gateway) serve(ctx context.Context, httpListener, nativeListener net.Listener) (err error) {
+func (g *gateway) serve(ctx context.Context, httpListener, nativeListener net.Listener, grace time.Duration) (err error) {
 	ctx, stop := context.WithCancel(ctx)
-	server := &http.Server{Handler: g, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
+	// Keep watching for rollback while admitted writes drain. Client disconnects
+	// must not release the write lock, but the end of the grace period must.
+	draining, finish := context.WithCancel(context.WithoutCancel(ctx))
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		g.handleHTTP(draining, w, r)
+	})
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 	running := make(chan struct{})
 	go func() {
 		defer close(running)
-		g.run(ctx)
+		g.run(draining)
 	}()
 	failed := make(chan error, 2)
 	go func() { failed <- server.Serve(httpListener) }()
@@ -272,13 +278,13 @@ func (g *gateway) serve(ctx context.Context, httpListener, nativeListener net.Li
 	}
 	stop()
 	_ = nativeListener.Close()
-	// In-flight writes finish so their engine outcome is recorded; a swap may
-	// outlast this and is then reported as unknown to its builder.
-	shutdown, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	shutdown, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
 	if serr := server.Shutdown(shutdown); err == nil {
 		err = serr
 	}
+	// Shutdown does not cancel active handlers when its deadline expires.
+	finish()
 	<-running
 	return err
 }

@@ -28,6 +28,9 @@ type operation struct {
 	ids   []int64 // jobs whose change the standby must apply
 	// swapped is the live collection a successful swap or publication replaces.
 	swapped string
+	// Both the writer and its follower run the same catalogue-wide edit.
+	editFilter string
+	expiry     bool
 }
 
 var (
@@ -90,6 +93,14 @@ func classify(method, path, query string, body []byte) (operation, error) {
 		op.kind = "purge"
 	case method == "POST" && rest == "documents/edit":
 		op.kind = "edit"
+		if index == "jobs" {
+			var edit map[string]any
+			if err := decodeJSON(body, &edit); err != nil {
+				return operation{}, fmt.Errorf("edit: %w", err)
+			}
+			op.editFilter, _ = edit["filter"].(string)
+			op.expiry = expiryEdit.MatchString(op.editFilter) && edit["context"] == nil
+		}
 	case method == "PUT" && (index == "jobs" || index == "jobs_rebuild") && rest == "drain-position":
 		op.kind = "position"
 	default:
@@ -122,17 +133,11 @@ func affected(op *operation, contentType string, body []byte) error {
 			op.ids = append(op.ids, id)
 		}
 	case "edit":
-		var edit map[string]any
-		if err := decodeJSON(body, &edit); err != nil {
-			return fmt.Errorf("edit: %w", err)
-		}
-		filter, _ := edit["filter"].(string)
-		// The expiry changes no visibility and keeps no cursor, so it reaches the
-		// next writer with its first run there.
-		if expiryEdit.MatchString(filter) && edit["context"] == nil {
+		// The follower repeats the expiry at the writer's cutoff without job IDs.
+		if op.expiry {
 			return nil
 		}
-		match := markerEdit.FindStringSubmatch(filter)
+		match := markerEdit.FindStringSubmatch(op.editFilter)
 		if match == nil {
 			return errors.New("an edit without explicit job IDs cannot be replayed on the standby")
 		}

@@ -213,8 +213,7 @@ SearchDB's filters and facet counts with facetd's on random queries.
 `search-rollout` upgrades the SearchDB service without taking reads offline.
 The serving release A keeps writing while B is built on separate storage,
 takes a growing share of reads and then the writes. Either step can go back.
-It has been rehearsed on disposable data, not at full size or in production:
-[rehearse](#rehearsing) with your releases first.
+[Rehearse](#rehearsing) with your releases before switching traffic.
 
 ### What it needs
 
@@ -392,11 +391,9 @@ combined with a rollout.
 
 ### Rehearsing
 
-The rehearsal runs the recovery tests, the race cases and A → B → A with every
-process separate, against a disposable PostgreSQL under HTTP and native reads.
-`FREEHIRE_NATIVE_BIN` is the engine under test, built in
-`integrations/freehire/native` of SearchDB; the optional previous one, without
-the protocol, must be refused:
+Test recovery, races and A → B → A under HTTP and native reads with a disposable
+PostgreSQL (Docker or `TESTDB_ADMIN_URL` with `psql` on `PATH`). Build SearchDB in
+`integrations/freehire/native`. The optional older engine must lack the protocol.
 
 ```sh
 FREEHIRE_NATIVE_BIN=/path/to/freehire-search \
@@ -405,11 +402,10 @@ SEARCHDB_BLUEGREEN_JOBS=20000 \
   sh scripts/searchdb-rehearsal.sh
 ```
 
-PostgreSQL comes from the test harness (Docker, or `TESTDB_ADMIN_URL` with
-`psql` on `PATH`). The synthetic documents are smaller than real ones: before
-production also rehearse on a real export with production traffic.
+For 10M synthetic jobs set `SEARCHDB_BLUEGREEN_JOBS=10000000` and
+`SEARCHDB_REHEARSAL_TIMEOUT=48h` (default 30m). Both engines expire all fresh
+jobs under reads. The gateway allows 2h per expiry. Also test a real export
+with production traffic before rollout.
 
-After a passing run, `SEARCHDB_COVERPROFILE=/absolute/new.out` also writes the
-coverage of the three binaries to that new file; killed processes record none.
-It needs that engine and PostgreSQL. CI has no engine binary or rehearsal job,
-so a local profile is not a CI pass.
+Set `SEARCHDB_COVERPROFILE=/absolute/new.out` to save coverage of the three Go
+binaries on success. Killed processes record none. CI skips this rehearsal.

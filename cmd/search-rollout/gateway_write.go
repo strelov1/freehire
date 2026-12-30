@@ -18,20 +18,22 @@ import (
 
 // Writes go to one release, fenced and recorded.
 
+func (op operation) timeout() time.Duration {
+	if op.kind == "swap" || op.kind == "publish" || op.expiry {
+		return catalogueTimeout
+	}
+	return writeTimeout
+}
+
 // write forwards one mutation to the writer, or to a standby for its builder and
 // follower, holding off ownership changes until the engine answers.
-func (g *gateway) write(w http.ResponseWriter, r *http.Request, target, path string, raw, plain []byte) {
+func (g *gateway) write(ctx context.Context, w http.ResponseWriter, r *http.Request, target, path string, raw, plain []byte) {
 	if path == "/fence" {
 		writeError(w, http.StatusForbidden, "invalid_request", "only the coordinator fences engines")
 		return
 	}
 	op, opErr := classify(r.Method, path, r.URL.RawQuery, plain)
-	timeout := writeTimeout
-	if op.kind == "swap" || op.kind == "publish" {
-		timeout = swapTimeout
-	}
-	// A dropped client must not release the lock while the engine still works.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), timeout)
+	ctx, cancel := context.WithTimeout(ctx, op.timeout())
 	defer cancel()
 	unavailable := func(err error) {
 		log.Printf("search-rollout: write: %v", err)

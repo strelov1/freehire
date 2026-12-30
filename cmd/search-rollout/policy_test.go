@@ -47,6 +47,13 @@ func TestWritesReadTheirJobs(t *testing.T) {
 		if err != nil || op.kind != c.kind || !slices.Equal(op.ids, c.ids) {
 			t.Errorf("%s %s %s: got %+v, %v", c.method, c.path, c.body, op, err)
 		}
+		want := 10 * time.Minute
+		if c.kind == "swap" || c.kind == "publish" {
+			want = 2 * time.Hour
+		}
+		if got := op.timeout(); got != want {
+			t.Errorf("%s timeout = %s, want %s", c.kind, got, want)
+		}
 	}
 }
 
@@ -70,9 +77,16 @@ func TestTheClientExpiryNeedsNoReplay(t *testing.T) {
 	if _, err := search.NewClient(engine.URL, "key").ExpireFresh(t.Context(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	op, err := write(t, "POST", "/indexes/jobs/documents/edit", "", "application/json", string(edit))
-	if err != nil || op.kind != "edit" || len(op.ids) != 0 {
+	op, err := classify("POST", "/indexes/jobs/documents/edit", "", edit)
+	if err != nil || op.kind != "edit" {
 		t.Fatalf("expiry %s: %+v, %v", edit, op, err)
+	}
+	// Both routes choose their deadline before the writer alone calls affected.
+	if got := op.timeout(); got != 2*time.Hour {
+		t.Errorf("freshness expiry timeout = %s, want 2h", got)
+	}
+	if err := affected(&op, "application/json", edit); err != nil || len(op.ids) != 0 {
+		t.Fatalf("expiry marks: %v, %v", op.ids, err)
 	}
 	if err := allowWriter(upgrade(rollout.Canary), producer{}, op); err != nil {
 		t.Errorf("expiry refused during an upgrade: %v", err)
@@ -84,6 +98,8 @@ func TestUnreadableWritesAreRefused(t *testing.T) {
 	for _, c := range []struct{ method, path, body string }{
 		{"POST", "/indexes/jobs/documents/edit", `{"filter":"company = \"x\""}`},
 		{"POST", "/indexes/jobs/documents/edit", `{"filter":"created_ts <= 5 AND NOT is_closed = true"}`},
+		{"POST", "/indexes/jobs/documents/edit", `{"filter":"reality.class = \"fresh\" AND created_ts <= 5 AND NOT is_closed = true AND NOT is_duplicate = true","context":{}}`},
+		{"POST", "/indexes/jobs/documents/edit", `{"filter":`},
 		{"POST", "/indexes/jobs_rebuild/drain-audit", `{}`},
 		{"POST", "/indexes/jobs/documents", `[{"title":"no id"}]`},
 		{"POST", "/indexes/jobs/documents/delete-batch", `["x"]`},
@@ -92,7 +108,7 @@ func TestUnreadableWritesAreRefused(t *testing.T) {
 		{"PATCH", "/indexes/jobs", `{}`},
 		{"POST", "/dumps", `{}`},
 	} {
-		if op, err := write(t, c.method, c.path, "", "application/json", c.body); err == nil {
+		if op, err := write(t, c.method, c.path, "", "application/json", c.body); err == nil || op.expiry {
 			t.Errorf("%s %s %s passed as %+v", c.method, c.path, c.body, op)
 		}
 	}

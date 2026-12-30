@@ -233,7 +233,7 @@ func (r *writeCIRig) send(method, path, body string, header ...string) *httptest
 		req.Header.Set(header[i-1], header[i])
 	}
 	w := httptest.NewRecorder()
-	r.g.ServeHTTP(w, req)
+	r.g.handleHTTP(r.ctx, w, req)
 	return w
 }
 

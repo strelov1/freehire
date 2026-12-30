@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,10 +104,85 @@ func TestGatewayListenerFailureStopsWorkers(t *testing.T) {
 				}
 				return l
 			}
-			err := x.serve(ctx, listen("http"), listen("native"))
+			err := x.serve(ctx, listen("http"), listen("native"), writeTimeout)
 			if !errors.Is(err, net.ErrClosed) || ctx.Err() != nil {
 				t.Fatalf("listener failure: got %v, parent %v", err, ctx.Err())
 			}
 		})
+	}
+}
+
+// A client can leave while the engine is still editing the catalogue. Only
+// the gateway's shutdown deadline may abandon that call and its shared lock.
+func TestGatewayDrainsExpiryUntilShutdownDeadline(t *testing.T) {
+	r := writeCINew(t)
+	r.route(rollout.Canary, true)
+	started, stopped, abandon := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	defer close(abandon)
+	r.a.on(func(_ http.ResponseWriter, req *http.Request) bool {
+		if req.URL.Path != writeCIDocuments+"/edit" {
+			return false
+		}
+		close(started)
+		select {
+		case <-req.Context().Done():
+			close(stopped)
+		case <-abandon:
+		}
+		return true
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), writeCIWait)
+	defer cancel()
+	var cfg net.ListenConfig
+	web, err := cfg.Listen(ctx, "tcp", "127.0.0.1:0")
+	r.must(err)
+	t.Cleanup(func() { _ = web.Close() })
+	native, err := cfg.Listen(ctx, "tcp", "127.0.0.1:0")
+	r.must(err)
+	t.Cleanup(func() { _ = native.Close() })
+	server, shutdown := context.WithCancel(ctx)
+	defer shutdown()
+	done := make(chan error, 1)
+	go func() { done <- r.g.serve(server, web, native, 200*time.Millisecond) }()
+
+	client, disconnect := context.WithCancel(ctx)
+	defer disconnect()
+	const body = `{"filter":"reality.class = \"fresh\" AND created_ts <= 1 AND NOT is_closed = true AND NOT is_duplicate = true"}`
+	req, err := http.NewRequestWithContext(client, http.MethodPost, "http://"+web.Addr().String()+writeCIDocuments+"/edit", strings.NewReader(body))
+	r.must(err)
+	req.Header.Set("Authorization", "Bearer "+writeCIKey)
+	req.Header.Set("Content-Type", "application/json")
+	sent := make(chan error, 1)
+	go func() {
+		resp, err := http.DefaultClient.Do(req) //nolint:gosec // this test's loopback listener
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		sent <- err
+	}()
+	select {
+	case <-started:
+	case err := <-sent:
+		t.Fatalf("expiry did not reach the engine: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	disconnect()
+	if err := <-sent; !errors.Is(err, context.Canceled) {
+		t.Fatalf("disconnect: %v", err)
+	}
+	shutdown()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("gateway did not wait for the pending expiry: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+		t.Fatal("expiry kept running after the grace period")
 	}
 }
