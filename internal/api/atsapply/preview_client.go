@@ -51,7 +51,7 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 	// Mirrors Client.resolve's hasApprovedCV derivation. ClaimAutoApplyPreviewBatch's WHERE
 	// (tailored_cv_id IS NOT NULL) guarantees it is never the zero value here.
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
-	facts := Facts{JobCountries: claimed.JobCountries}
+	facts := Facts{JobCountries: claimed.JobCountries, JobID: claimed.JobID}
 
 	// Same registry as the submission path: the preview must scan the DOM the submission
 	// will, or the candidate approves answers the fill never sees.

@@ -34,3 +34,29 @@ func TestRecallable_RefusesWorkAuthorizationOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestForPosting(t *testing.T) {
+	const question = "Are you authorized to work in the offer location?"
+	seven, ok := ForPosting(7, question)
+	if !ok {
+		t.Fatal("ForPosting refused a readable question")
+	}
+	if eight, _ := ForPosting(8, question); eight == seven {
+		t.Errorf("two postings share %q", seven)
+	}
+	if plain, _ := Of(question); plain == seven {
+		t.Errorf("a posting's key %q is also the everywhere topic", seven)
+	}
+	// Spelling noise is folded as it is for a topic.
+	if same, _ := ForPosting(7, "  are you AUTHORIZED to work in the offer location "); same != seven {
+		t.Errorf("same question keyed %q and %q", same, seven)
+	}
+	for _, refused := range []struct {
+		job      int64
+		question string
+	}{{0, question}, {7, "???"}} {
+		if key, ok := ForPosting(refused.job, refused.question); ok {
+			t.Errorf("ForPosting(%d, %q) = %q, want refused", refused.job, refused.question, key)
+		}
+	}
+}

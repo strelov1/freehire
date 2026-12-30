@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/dict/answertopic"
 )
 
 // fakeRepo is an in-memory Repository. Keyed the way the table is — by (user, topic) — so
@@ -222,5 +224,36 @@ func TestSave_RefusesAProvenanceOutsideTheVocabulary(t *testing.T) {
 		if err := s.Save(ctx, 1, "What is your desired salary?", "5000 USD per year", by); err != nil {
 			t.Errorf("Save(by=%q) = %v, want the vocabulary's own members accepted", by, err)
 		}
+	}
+}
+
+// A right-to-work answer depends on the posting's country, so it is kept for one posting and
+// never met by the same question elsewhere.
+func TestSaveForPosting_KeepsOneAnswerPerPosting(t *testing.T) {
+	s := NewStore(newFakeRepo())
+	ctx := context.Background()
+	const question = "Are you authorized to work in the offer location?"
+
+	if err := s.SaveForPosting(ctx, 1, 7, question, "Yes", AuthorCandidate); err != nil {
+		t.Fatalf("SaveForPosting: %v", err)
+	}
+	if err := s.SaveForPosting(ctx, 1, 8, question, "No", AuthorCandidate); err != nil {
+		t.Fatalf("SaveForPosting: %v", err)
+	}
+
+	got, err := s.Sendable(ctx, 1)
+	if err != nil {
+		t.Fatalf("Sendable: %v", err)
+	}
+	seven, _ := answertopic.ForPosting(7, question)
+	eight, _ := answertopic.ForPosting(8, question)
+	if len(got) != 2 || got[seven] != "Yes" || got[eight] != "No" {
+		t.Fatalf("sendable = %v, want one answer under each posting", got)
+	}
+	if err := s.SaveForPosting(ctx, 1, 0, question, "Yes", AuthorCandidate); !errors.Is(err, ErrUnkeyable) {
+		t.Errorf("SaveForPosting(no posting) = %v, want ErrUnkeyable", err)
+	}
+	if err := s.SaveForPosting(ctx, 1, 7, question, "  ", AuthorCandidate); !errors.Is(err, ErrEmptyAnswer) {
+		t.Errorf("SaveForPosting(blank) = %v, want ErrEmptyAnswer", err)
 	}
 }

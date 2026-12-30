@@ -19,6 +19,8 @@ type Facts struct {
 	// JobCountries are the posting's ISO 3166-1 alpha-2 codes (jobs.countries). Empty means
 	// unknown: a work-authorization question that names no country itself then parks.
 	JobCountries []string
+	// JobID is jobs.id, which keys what the candidate answered for this posting alone.
+	JobID int64
 }
 
 // demographicTerms names a demographic disclosure: the EEO categories an employer may ask

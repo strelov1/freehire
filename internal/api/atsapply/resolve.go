@@ -88,7 +88,7 @@ var answerKeyFor = map[string]string{
 // Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
 // every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
 // new resolver fully answers goes out without asking.
-const PreviewResolverVersion = 3
+const PreviewResolverVersion = 4
 
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
@@ -113,7 +113,7 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 			plan.Fields = append(plan.Fields, resolved)
 		case f.Required:
 			plan.Unmapped = append(plan.Unmapped, autoapply.UnmappedField{
-				ID: f.ID, Label: f.Label, Required: true, Reason: reason,
+				ID: f.ID, Label: f.Label, Required: true, Reason: reason, Options: optionsToPick(f),
 			})
 		}
 		// An optional, unresolved field is neither filled nor reported.
@@ -294,6 +294,13 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 			return ResolvedField{}, "no approved tailored CV for this attempt", false
 		}
 		return ResolvedField{}, "file uploads other than the résumé are not resolved by this package", false
+	}
+
+	if resolved, stated, ok := postingAnswer(f, answers, facts); stated {
+		if !ok {
+			return ResolvedField{}, "the candidate's answer for this posting is not one of the form's choices", false
+		}
+		return resolved, "", true
 	}
 
 	// Before the keyed sources: a consent's value is whichever option agrees, which

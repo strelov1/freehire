@@ -6,6 +6,8 @@ import "context"
 type PreviewField struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
+	// Options are UnmappedField's, kept so a correction is picked from the same choices.
+	Options []string `json:"options,omitempty"`
 }
 
 // PreviewPending is a required question a preview has no answer for yet.
@@ -16,6 +18,8 @@ type PreviewField struct {
 type PreviewPending struct {
 	Label                 string `json:"label"`
 	WillDraftAtSubmission bool   `json:"will_draft_at_submission"`
+	// Options are UnmappedField's.
+	Options []string `json:"options,omitempty"`
 }
 
 // ResolvedPreview is the candidate-facing snapshot of what an unattended submission would

@@ -81,6 +81,7 @@ func newAutoApplyMCPFixture(t *testing.T) (*pgxpool.Pool, *assistantHandlers, *d
 	_, h, _ := newAutoApplyTailorAppFull(pool, iss, &turnModel{}, plan.DefaultConfig(), "")
 	queries := db.New(pool)
 	h.answerBank = answerbank.NewStore(answerbank.NewQueriesRepository(queries))
+	h.pool = pool
 	h.screeningAnswers = screeninganswers.New(screeninganswers.NewQueriesRepository(queries, pool))
 
 	userID, _ := autoApplyTailorUser(t, pool, iss, "mcp-auto-apply@example.test")

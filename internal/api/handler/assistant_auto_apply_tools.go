@@ -329,6 +329,10 @@ func autoApplyReviewURL(origin, slug string) string {
 	return origin + "/my/tracking/" + slug + "?tab=auto_apply"
 }
 
+// pickFromOptions is how a question that lists options is put to the person and saved.
+const pickFromOptions = "For a question that lists options, show them word for word, ask which one is true, " +
+	"and save that option's exact text with answer_bank_save and job_slug; never turn their \"yes\" into an option yourself. "
+
 // autoApplyNextStep tells an agent what it can do about an attempt in this status. byAgent is
 // a caller outside the person's own browser: it can never approve, so a review is handed to
 // the person.
@@ -339,15 +343,18 @@ func autoApplyNextStep(status string, mayHaveReachedEmployer, byAgent bool) stri
 	case autoapply.StatusPendingReview:
 		if byAgent {
 			return "Only the person can send it. If pending_answers lists questions they can answer, save them with answer_bank_save and call auto_apply_retry to refresh. " +
+				pickFromOptions +
 				"Then give them review_url: freehire shows the tailored CV, the answers and the employer there, and they approve or decline it themselves. Do not approve it for them."
 		}
-		return "Review the answers below. If pending_answers lists questions the person can answer, save them with answer_bank_save and call auto_apply_retry to refresh; then call auto_apply_review."
+		return "Review the answers below. If pending_answers lists questions the person can answer, save them with answer_bank_save and call auto_apply_retry to refresh; then call auto_apply_review. " +
+			pickFromOptions
 	case autoapply.StatusApproved:
 		return "Wait: it is queued for submission."
 	case autoapply.StatusBlocked:
 		step := "Ask the person every open question at once, as one numbered list, so they can answer \"1 …, 3 …\" in one reply. " +
 			"Save each answer in the language of the application form — translate faithfully if they answered in another — " +
-			"with answer_bank_save (or screening_answers_set for work authorization, visa, salary, notice period, relocation, age), then call auto_apply_retry."
+			"with answer_bank_save (or screening_answers_set for salary, notice period, relocation, age), then call auto_apply_retry. " +
+			pickFromOptions
 		if byAgent {
 			step += " It then goes back to the person's review before anything is sent."
 		}

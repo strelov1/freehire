@@ -308,7 +308,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 // on a draft Submit would discard.
 func (c *Client) resolve(ctx context.Context, claimed autoapply.Claimed, merged []MergedField, answers map[string]string) (Plan, error) {
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
-	facts := Facts{JobCountries: claimed.JobCountries}
+	facts := Facts{JobCountries: claimed.JobCountries, JobID: claimed.JobID}
 	// A nil c.atoms disables ResolveWithDrafting entirely, including cover-letter reuse even when
 	// c.letters IS configured: atoms and letters are not independent switches. Not reachable
 	// today (cmd/auto-apply/main.go wires both), so a plain deterministic Resolve.

@@ -213,7 +213,8 @@ Put every open question to the candidate in ONE message, as a numbered list, in 
 
 When they answer:
 - Match each answer to its question by its number. If an answer could belong to more than one question, or you cannot tell which, ask — never guess.
-- Save each answer with ` + "`answer_bank_save`" + `, using the question exactly as the form words it. For work authorization, visa sponsorship, desired salary, notice period, relocation and being 18 or older, use ` + "`screening_answers_set`" + ` instead.
+- Save each answer with ` + "`answer_bank_save`" + `, using the question exactly as the form words it. For desired salary, notice period, relocation and being 18 or older, use ` + "`screening_answers_set`" + ` instead.
+- A question about the right to work or visa sponsorship is answered for this application only. When it lists ` + "`options`" + `, show them word for word, ask which one is true, and save that option's exact text with ` + "`answer_bank_save`" + `. The options can say the opposite of what "yes" suggests, so never pick one for them, and do not turn their pick into a general fact.
 - Save the answer in the language of the application form. When the candidate wrote it in another language, translate it faithfully — meaning and facts unchanged, nothing added.
 - Once every open question has an answer, call ` + "`auto_apply_retry`" + ` and tell them the application is moving again.
 
