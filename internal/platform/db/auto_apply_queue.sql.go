@@ -539,11 +539,11 @@ func (q *Queries) ListAutoApplyEventsAfter(ctx context.Context, arg ListAutoAppl
 }
 
 const listRecentAutoApplySubmissions = `-- name: ListRecentAutoApplySubmissions :many
-SELECT DISTINCT ON (e.job_id) e.job_id, j.public_slug, j.title, j.company, e.created_at
+SELECT DISTINCT ON (e.job_id) e.job_id, e.kind, j.public_slug, j.title, j.company, e.created_at
 FROM auto_apply_events e
 JOIN jobs j ON j.id = e.job_id
 WHERE e.user_id = $1
-  AND e.kind = 'submitted'
+  AND e.kind IN ('submitted', 'already_applied')
   AND e.created_at > now() - interval '30 days'
   AND NOT EXISTS (SELECT 1 FROM auto_apply_queue q WHERE q.user_id = e.user_id AND q.job_id = e.job_id)
 ORDER BY e.job_id, e.created_at DESC
@@ -551,15 +551,16 @@ ORDER BY e.job_id, e.created_at DESC
 
 type ListRecentAutoApplySubmissionsRow struct {
 	JobID      int64              `json:"job_id"`
+	Kind       string             `json:"kind"`
 	PublicSlug string             `json:"public_slug"`
 	Title      string             `json:"title"`
 	Company    string             `json:"company"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
-// The caller's attempts that submitted within the last 30 days. A submission deletes its
-// queue row, so without this the list an agent reads would lose every success the moment it
-// happened.
+// The caller's attempts that ended with the employer holding an application, within the last 30
+// days: sent by us (`submitted`) or found there already (`already_applied`). Both delete the
+// queue row, so without this the list would lose them the moment they happened.
 func (q *Queries) ListRecentAutoApplySubmissions(ctx context.Context, userID int64) ([]ListRecentAutoApplySubmissionsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentAutoApplySubmissions, userID)
 	if err != nil {
@@ -571,6 +572,7 @@ func (q *Queries) ListRecentAutoApplySubmissions(ctx context.Context, userID int
 		var i ListRecentAutoApplySubmissionsRow
 		if err := rows.Scan(
 			&i.JobID,
+			&i.Kind,
 			&i.PublicSlug,
 			&i.Title,
 			&i.Company,

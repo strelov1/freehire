@@ -70,7 +70,9 @@ markers and the default-off flag are specified in
   preferring storage unconditionally would risk a REAL submission reading a possibly-stale,
   display-captured row instead of a fresh fetch for providers that already work fine. A
   live fetcher, when one is registered, is always tried first; `c.forms` is reached only
-  when no live fetcher exists or its fetch fails. That stored form is also what the cloud
+  when no live fetcher exists or its fetch fails. It does not cover a removed posting:
+  when the fetch says gone and the posting's page answers 404 or 410, or there is no
+  fetcher and the page does, the attempt is withdrawn. That stored form is also what the cloud
   agent's Recruitee `Plan` is resolved from (see
   [browseruse-backend.md](browseruse-backend.md)). See
   `openspec/changes/archive/2026-11-25-atsapply-recruitee-stored-schema`.

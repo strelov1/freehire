@@ -331,14 +331,14 @@ ORDER BY q.id DESC
 LIMIT sqlc.narg(max_entries)::bigint;
 
 -- name: ListRecentAutoApplySubmissions :many
--- The caller's attempts that submitted within the last 30 days. A submission deletes its
--- queue row, so without this the list an agent reads would lose every success the moment it
--- happened.
-SELECT DISTINCT ON (e.job_id) e.job_id, j.public_slug, j.title, j.company, e.created_at
+-- The caller's attempts that ended with the employer holding an application, within the last 30
+-- days: sent by us (`submitted`) or found there already (`already_applied`). Both delete the
+-- queue row, so without this the list would lose them the moment they happened.
+SELECT DISTINCT ON (e.job_id) e.job_id, e.kind, j.public_slug, j.title, j.company, e.created_at
 FROM auto_apply_events e
 JOIN jobs j ON j.id = e.job_id
 WHERE e.user_id = sqlc.arg(user_id)
-  AND e.kind = 'submitted'
+  AND e.kind IN ('submitted', 'already_applied')
   AND e.created_at > now() - interval '30 days'
   AND NOT EXISTS (SELECT 1 FROM auto_apply_queue q WHERE q.user_id = e.user_id AND q.job_id = e.job_id)
 ORDER BY e.job_id, e.created_at DESC;

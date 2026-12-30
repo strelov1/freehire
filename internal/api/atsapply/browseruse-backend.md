@@ -77,10 +77,13 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   WHICH file to use or what a field's value is — it only attaches the one file this backend
   already resolved and already rendered.
 - **Confirmation is a strict marker, never inferred from narrative text.** `buildTask`
-  requires the agent's report to end in exactly one of `CONFIRMED: <text>` / `UNCONFIRMED`
-  / `PARKED: <label> | <why>`; `parseOutcome` treats anything else — including a marker not on
+  requires the agent's report to end in exactly one of `CONFIRMED: <text>` /
+  `ALREADY_APPLIED: <message>` / `UNCONFIRMED` / `PARKED: <label> | <why>`; `parseOutcome` treats anything else — including a marker not on
   the report's own last line — as unconfirmed, the same "ambiguous means not confirmed" rule
-  chromedp's own `fillAndSubmit` already follows for `StatusUnconfirmed`.
+  chromedp's own `fillAndSubmit` already follows for `StatusUnconfirmed`. `ALREADY_APPLIED`
+  (the site says an application for this job is already there) becomes
+  `StatusAlreadyApplied` only from that marker: a form question about earlier applications
+  uses the same words.
 - **A value is changed in FORMAT only, never in meaning, and only inside `buildTask`**, so
   `Resolve`'s output — the preview the candidate approves — keeps the stated value. The rules
   (E.164 phone from the profile's own location, a bare figure for a number input, a

@@ -15,9 +15,9 @@ no live browser needed):
    answers a gone token with a redirect to `/embed/job_board?for=<board>&error=true`
    (`postingClosedURL`, matched on the platform's own hosts only), or — when that redirect
    lands after the location read — with the error page itself, recognised by its embedded
-   data naming that same URL (`postingClosedPage`). A schema fetch answering 404 with no
-   stored form (`applyform.ErrPostingGone`) is the same fact, seen before any browser
-   opens. Nothing was submitted and nothing the candidate does can reopen the job, so a
+   data naming that same URL (`postingClosedPage`). The schema fetch and the posting's own
+   page tell the same fact before any browser opens (below). Nothing was submitted and nothing
+   the candidate does can reopen the job, so a
    park would ask for data nobody can supply: the runner calls `Store.Withdraw`
    (`WithdrawAutoApplyEntry`), which deletes the row and records `cancelled` with the
    reason — the event `CancelAutoApplyEntriesForClosedJobs` already writes when our own
@@ -26,10 +26,15 @@ no live browser needed):
    reason, and the withdrawal is fenced on the claim that produced the verdict, so a worker
    whose lease was taken over cannot retire the attempt now in flight (see
    `WithdrawAutoApplyEntry`).
-   The same fact from the schema fetch: a stored form is used when one exists, else
-   `applyform.ErrPostingGone` means the platform confirmed the posting is gone. For Ashby
-   that is 200 + a null posting with **no GraphQL `errors`**; a null WITH execution errors
-   is an upstream failure and a transient error, never a closure. The live error page is an empty React shell whose message renders client-side, so
+   The same fact from the schema fetch: `applyform.ErrPostingGone` means the platform
+   confirmed the posting is gone. For Ashby that is 200 + a null posting with **no GraphQL
+   `errors`**; a null WITH execution errors is an upstream failure and a transient error,
+   never a closure. A stored form still stands in while the posting's own page answers
+   (`checkPostingPage`, where a bot challenge is not a "gone"): a form API that moved would
+   answer "gone" for every posting. Recruitee has no fetch to ask, so its page alone decides,
+   on every submission. Where a removed posting redirects instead of answering 404
+   (Workable), the stored form stands and the agent is sent.
+   The live error page is an empty React shell whose message renders client-side, so
    there is no sentence to match — and a bare "no longer available" is ordinary copy on
    careers pages, where a false positive would withdraw a live application. Text is
    deliberately not a footprint. The footprint is evidence only on Greenhouse's own hosts

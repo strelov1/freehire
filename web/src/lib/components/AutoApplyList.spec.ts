@@ -59,6 +59,26 @@ describe('Activity auto-apply list', () => {
     expect(screen.getByText('Open the application to see what stopped it and what to do next.')).toBeTruthy();
   });
 
+  it('does not call an attempt the employer already held submitted', async () => {
+    listAutoApply.mockResolvedValue({
+      attempts: [
+        {
+          job_slug: 'analyst-ghi',
+          title: 'Analyst',
+          company: 'Example',
+          status: 'already_applied',
+          last_activity_at: '2026-11-12T12:00:00Z',
+        },
+      ],
+    });
+    render(AutoApplyList);
+    expect(await screen.findByText('Already applied')).toBeTruthy();
+    expect(
+      screen.getByText("The employer's site says your application is already there. We won't send it again."),
+    ).toBeTruthy();
+    expect(screen.queryByText('Submitted')).toBeNull();
+  });
+
   it('lets the candidate retry a failed read', async () => {
     listAutoApply.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ attempts: [] });
     render(AutoApplyList);
