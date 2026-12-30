@@ -101,8 +101,9 @@ func emailCodeTask(code string) string {
 	fmt.Fprintf(&b, "The page already open in this browser is an application form asking for the security code that was emailed to the applicant. Type exactly this code into that security code field: %s\n", code)
 	b.WriteString("Do not change any other field, do not reload or navigate away, and do not fill in the form again. Then click the form's submit control once.\n")
 	b.WriteString("If the current page does not show a security code field (for example the page is blank or the form is empty), do nothing at all and stop.\n\n")
-	b.WriteString("End your final answer with exactly one of these three lines, verbatim, as the LAST line of your response and nothing after it:\n")
+	b.WriteString("End your final answer with exactly one of these four lines, verbatim, as the LAST line of your response and nothing after it:\n")
 	b.WriteString(string(outcomeConfirmed) + ": <the exact confirmation text or message you saw after submitting>\n")
+	b.WriteString(string(outcomeAlreadyApplied) + ": <the exact message the site showed saying an application from this applicant is already there>\n")
 	b.WriteString(string(outcomeUnconfirmed) + "\n")
 	b.WriteString(string(outcomeParked) + ": <why you could not submit>\n")
 	return b.String()
@@ -165,6 +166,9 @@ func (e *BrowserUseExecutor) submitEmailCode(ctx context.Context, claimed autoap
 	switch outcome, detail := parseOutcome(res.Result); outcome {
 	case outcomeConfirmed:
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, nil
+	case outcomeAlreadyApplied:
+		log.Printf("atsapply: queue %d: browser-use run %s says the application is already there", claimed.QueueID, runID)
+		return autoapply.SidecarResult{Status: autoapply.StatusAlreadyApplied}, nil
 	case outcomeParked:
 		// The report is stored as the attempt's reason; the code must not be.
 		return resultForParkedReport(strings.ReplaceAll(detail, code, "[security code]")), nil

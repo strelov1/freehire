@@ -237,7 +237,10 @@ func (h *assistantHandlers) autoApplyReviewTool() assistant.Tool {
 // it. Not among autoapply's seven, which all describe a live attempt.
 const (
 	autoApplyStatusSubmitted = "submitted"
-	autoApplyStatusCancelled = "cancelled"
+	// The employer's form answered that the application is already there. Whether this attempt
+	// put it there is not knowable.
+	autoApplyStatusAlreadyApplied = "already_applied"
+	autoApplyStatusCancelled      = "cancelled"
 )
 
 // autoApplyAttemptView is one attempt as an agent reads it.
@@ -271,7 +274,7 @@ type autoApplyEventView struct {
 }
 
 // autoApplyView assembles the caller's attempt on the job behind slug: the live attempt if
-// there is one, otherwise the history of a submitted one. origin, when set, is the site the
+// there is one, otherwise the history of one that has ended. origin, when set, is the site the
 // person reviews it on.
 func (h *assistantHandlers) autoApplyView(ctx context.Context, userID int64, slug, origin string) (any, error) {
 	job, err := jobBySlugOrCode(ctx, h.queries, slug)
@@ -310,7 +313,7 @@ func (h *assistantHandlers) autoApplyView(ctx context.Context, userID int64, slu
 			view.Answers = info.ResolvedPreview.Fields
 		}
 		view.MayHaveReachedEmployer = info.MayHaveReachedEmployer
-	case len(view.History) > 0 && slices.Contains([]string{autoApplyStatusSubmitted, autoApplyStatusCancelled}, view.History[len(view.History)-1].Event):
+	case len(view.History) > 0 && slices.Contains([]string{autoApplyStatusSubmitted, autoApplyStatusAlreadyApplied, autoApplyStatusCancelled}, view.History[len(view.History)-1].Event):
 		view.Status = view.History[len(view.History)-1].Event
 	default:
 		return nil, fiber.NewError(fiber.StatusNotFound, autoApplyNoAttemptMessage)
@@ -370,6 +373,8 @@ func autoApplyNextStep(status string, mayHaveReachedEmployer, byAgent bool) stri
 		return "Stopped by a decline. To apply after all, call auto_apply_cancel, then auto_apply_start."
 	case autoApplyStatusSubmitted:
 		return "Done: the application was submitted to the employer."
+	case autoApplyStatusAlreadyApplied:
+		return "Done: the employer's site says this person's application for the job is already there, so it will not be sent again. Do not apply again."
 	case autoApplyStatusCancelled:
 		return "Cancelled. Call auto_apply_start to apply again."
 	default:
@@ -382,7 +387,7 @@ func (h *assistantHandlers) autoApplyListTool() assistant.Tool {
 		Name:  "auto_apply_list",
 		Title: "List automatic applications",
 		Description: "List the person's automatic applications: every live one with its status and when " +
-			"anything last happened to it, and the ones submitted in the last 30 days. Use auto_apply_get " +
+			"anything last happened to it, and the ones submitted or found already applied in the last 30 days. Use auto_apply_get " +
 			"for one attempt's questions and history.",
 		Effect: assistant.EffectReads,
 		Schema: assistant.ClosedEmptySchema,
@@ -445,7 +450,8 @@ func projectAutoApplyList(live []db.ListAutoApplyEntriesRow, submitted []db.List
 		items = append(items, autoApplyListItem{JobSlug: r.PublicSlug, Title: r.Title, Company: r.Company, Status: string(status), LastActivityAt: last.UTC()})
 	}
 	for _, r := range submitted {
-		items = append(items, autoApplyListItem{JobSlug: r.PublicSlug, Title: r.Title, Company: r.Company, Status: autoApplyStatusSubmitted, LastActivityAt: r.CreatedAt.Time.UTC()})
+		// The kind of the ending event is the status of an ended attempt.
+		items = append(items, autoApplyListItem{JobSlug: r.PublicSlug, Title: r.Title, Company: r.Company, Status: r.Kind, LastActivityAt: r.CreatedAt.Time.UTC()})
 	}
 	slices.SortStableFunc(items, func(a, b autoApplyListItem) int { return b.LastActivityAt.Compare(a.LastActivityAt) })
 	return &autoApplyListResult{Attempts: items}

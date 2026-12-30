@@ -43,6 +43,7 @@ export const messages = defineMessages(
         failed: 'Submission failed',
         tailor_failed: 'CV preparation failed',
         submitted: 'Submitted',
+        already_applied: 'Already applied',
       },
       details: {
         tailoring: 'Your CV and application answers are being prepared.',
@@ -53,6 +54,7 @@ export const messages = defineMessages(
         failed: 'Open the application to check the outcome and available next steps.',
         tailor_failed: 'CV preparation stopped. Open the application to try again.',
         submitted: 'The application was submitted to the employer.',
+        already_applied: "The employer's site says your application is already there. We won't send it again.",
       },
     },
     saved: {
@@ -118,6 +120,7 @@ export const messages = defineMessages(
           failed: 'Ошибка отправки',
           tailor_failed: 'Ошибка подготовки резюме',
           submitted: 'Отправлена',
+          already_applied: 'Отклик уже есть',
         },
         details: {
           tailoring: 'Готовим резюме и ответы на вопросы работодателя.',
@@ -128,6 +131,7 @@ export const messages = defineMessages(
           failed: 'Откройте заявку, чтобы проверить результат и доступные действия.',
           tailor_failed: 'Подготовка резюме остановилась. Откройте заявку, чтобы повторить.',
           submitted: 'Заявка отправлена работодателю.',
+          already_applied: 'Сайт работодателя отвечает, что ваш отклик уже есть. Повторно отправлять не будем.',
         },
       },
       saved: {

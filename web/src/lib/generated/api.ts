@@ -7577,10 +7577,10 @@ export interface components {
             last_activity_at: string;
         };
         /**
-         * @description A live attempt status, or a confirmed submission whose queue entry was retired.
+         * @description A live attempt status, or how an attempt whose queue entry was retired ended.
          * @enum {string}
          */
-        AutoApplyListStatus: "tailoring" | "pending_review" | "approved" | "blocked" | "declined" | "failed" | "tailor_failed" | "submitted";
+        AutoApplyListStatus: "tailoring" | "pending_review" | "approved" | "blocked" | "declined" | "failed" | "tailor_failed" | "submitted" | "already_applied";
         /** @description One resolved question and answer in an auto-apply answer preview. */
         AutoApplyPreviewField: {
             label: string;
