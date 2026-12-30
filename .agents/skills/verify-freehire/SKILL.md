@@ -121,6 +121,13 @@ Rules that came from failed runs:
 - **A place read from a CV**: no model reads one here, so store what the reading leaves, on an
   account that has a profile: `UPDATE users SET resume_countries = '{de}', resume_cities =
   '{Berlin}', resume_uploaded_at = now(), resume_structured_uploaded_at = now() WHERE email = '…'`.
+- **Dark theme**: `page.addInitScript(() => localStorage.setItem('hire.theme', 'dark'))` before the first
+  `goto`. The browser's `colorScheme` changes nothing: the site keeps its own choice.
+- **An email draft** (`mailto:`) leaves no request to wait for. Read its address from the browser:
+  `const cdp = await page.context().newCDPSession(page)`, `await cdp.send('Page.enable')`, then the `url` of each
+  `cdp.on('Page.frameRequestedNavigation', …)`. Answer `https://mail.google.com/**` with `context.route`.
+- **`/sitemap.xml` answers 500 here**: the stack builds no `companies` search index. Check `/sitemap-pages.xml`
+  instead, it works.
 - Some lists open a posting in a new tab: wait for `context.waitForEvent('page')` only when the link has `target="_blank"` (the feed does not).
 - API checks go through the web origin (`page.request.get('/api/v1/...')`) or straight to
   `$VERIFY_API_URL` with curl.
