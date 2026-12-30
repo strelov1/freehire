@@ -341,6 +341,14 @@ func TestResolve_AFigureForThisPostingIsHeldToTheSharedChecks(t *testing.T) {
 			t.Errorf("%q: plan = %+v, want %d filled", figure, plan, want)
 		}
 	}
+	// A field only its id names as pay is checked as one too.
+	byID := MergedField{ID: "desired_salary", Label: "Expected annual pay for this role", Kind: "number", Required: true}
+	for figure, want := range map[string]int{"5000 USD/month": 0, "60000 USD/year": 1} {
+		answers := map[string]string{postingAnswerKey(t, 7, byID.Label): figure}
+		if plan := Resolve([]MergedField{byID}, answers, false, Facts{JobID: 7}); len(plan.Fields) != want {
+			t.Errorf("%q: plan = %+v, want %d filled", figure, plan, want)
+		}
+	}
 	notice := MergedField{ID: "notice_period", Label: "What is your notice period?", Kind: "text", Required: true}
 	answers := map[string]string{"notice_period": "60 days", postingAnswerKey(t, 7, notice.Label): "30 days"}
 	plan := Resolve([]MergedField{notice}, answers, false, Facts{JobID: 7})

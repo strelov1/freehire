@@ -115,7 +115,8 @@ func postingAnswer(f MergedField, answers map[string]string, facts Facts) (resol
 // than the question does, and states the units the form requires.
 func passesSalaryChecks(f MergedField, answers map[string]string, key, value string) bool {
 	_, units := salaryUnitsStated(f, value)
-	return units && len(withoutOtherPayPeriods(f, answers, []string{key})) == 1
+	// The field's own keys say whether it asks for pay, as they do on the shared path.
+	return units && slices.Contains(withoutOtherPayPeriods(f, answers, append(answerKeysFor(f), key)), key)
 }
 
 // tickMarks are what a checkbox submits when the form gives it nothing to say.
