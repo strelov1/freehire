@@ -109,7 +109,7 @@ func Register(app *fiber.App, cfg Config) {
 	// assembler below.
 	answerBank := answerbank.NewStore(answerbank.NewQueriesRepository(queries))
 	// The bank's own routes over the same store, so autofill and the review screen never see two copies.
-	answerBankH := &answerBankHandlers{bank: answerBank}
+	answerBankH := &answerBankHandlers{bank: answerBank, pool: cfg.Pool, queries: queries}
 	// The onboarding survey: segmentation answers plus the wizard-done marker. Distinct from
 	// profileSvc (search filter) and screeningAnswersSvc (what an employer sees): these
 	// describe the candidate to us alone.

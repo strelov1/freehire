@@ -8,7 +8,9 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/ai/assistant"
+	"github.com/strelov1/freehire/internal/api/atsapply"
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/candidate/answerbank"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
@@ -28,8 +30,7 @@ func (h *assistantHandlers) answerBankListTool() assistant.Tool {
 		Description: "List the person's saved answers to employers' open-ended screening questions " +
 			"(\"Why do you want to work here?\", \"Desired start date?\"). Automatic applications reuse " +
 			"them on every form that asks the same question, except an answer whose topic starts with " +
-			"\"posting:\": a right-to-work or sponsorship answer belongs to the one application it was " +
-			"saved for.",
+			"\"posting:\": it was given for one application and is used only there.",
 		Effect: assistant.EffectReads,
 		Schema: assistant.ClosedEmptySchema,
 		Run: func(ctx context.Context, userID int64, raw json.RawMessage) (any, error) {
@@ -56,10 +57,12 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 		Description: "Save the person's answer to one screening question an employer's form asks, so " +
 			"automatic applications can send it — use the question's wording from auto_apply_get. The " +
 			"answer is sent to employers in the person's name: pass on what THEY said, never an answer " +
-			"you composed or guessed. Replaces an earlier answer to the same question. A question about " +
-			"the right to work or visa sponsorship depends on the job's country, so it is answered for " +
-			"one application: pass job_slug, and where the question lists options, ask which one is " +
-			"true and pass that option's exact text.",
+			"you composed or guessed. Replaces an earlier answer to the same question. Where the " +
+			"application lists options for the question, only one option's exact text is taken. " +
+			"Questions about the right to work or visa sponsorship, relocation or on-site work, " +
+			"demographics or nationality, English level and where they heard about the job, and any " +
+			"question with options about their salary or where they are, are answered for one application " +
+			"at a time: pass job_slug.",
 		Effect: assistant.EffectOverwrites,
 		Schema: map[string]any{
 			"type": "object",
@@ -67,7 +70,7 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 				"question": map[string]any{"type": "string", "description": "The question as the form words it."},
 				"answer":   map[string]any{"type": "string", "description": "The person's answer, in their words."},
 				"job_slug": map[string]any{"type": "string", "description": "The application being answered. " +
-					"Needed for a right-to-work or sponsorship question."},
+					"Needed for a question answered for one application at a time."},
 			},
 			"required":             []string{"question", "answer"},
 			"additionalProperties": false,
@@ -80,46 +83,106 @@ func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
 			if err := assistant.DecodeArgs(raw, &in); err != nil {
 				return nil, err
 			}
-			// Recalled nowhere, so a plain save would report a reuse that never happens.
-			if !answertopic.Recallable(in.Question) {
+			// Kept for the one application that asks: a plain save would report a reuse that never happens.
+			if atsapply.AnsweredPerPosting(in.Question, false) {
 				return h.saveApplicationAnswer(ctx, userID, in.JobSlug, in.Question, in.Answer)
 			}
-			if err := bankSaveError(h.answerBank.Save(ctx, userID, in.Question, in.Answer, answerbank.AuthorCandidate)); err != nil {
-				return nil, toolError(err)
-			}
-			return map[string]any{"saved": true}, nil
+			return h.saveBankedAnswer(ctx, userID, in.JobSlug, in.Question, in.Answer)
 		},
 	}
 }
 
-// rightToWorkNeedsJob answers a right-to-work save that names no application.
-const rightToWorkNeedsJob = "a right-to-work or sponsorship answer depends on the job's country, so it is never " +
-	"reused on other forms: pass job_slug to answer it for one application, or use screening_answers_set to " +
-	"record where the person may work and whether they need sponsorship"
+// questionNotListed tells an agent that what it just saved answers nothing this application lists.
+const questionNotListed = "saved, but this application lists no question worded like that: to answer one it " +
+	"asks, save again with the exact wording from auto_apply_get"
 
-// saveApplicationAnswer saves a right-to-work answer for the one application that asks it. It is
-// refused unless the attempt asks that question and, where the form offers choices, the answer is
-// one of them: anything else would be asked again with nothing to show for it. An agent's save also
-// holds the attempt for the person's own approval.
+// choicesNeedJob tells an agent that what it just saved may not reach a form offering choices.
+const choicesNeedJob = "saved, but a form that lists options for this question takes the answer only for " +
+	"one application: to answer one, save again with job_slug"
+
+// saveBankedAnswer saves an answer that serves every form asking the question. Given for one
+// application (slug), it is first held to the choices that application's form takes, which may show
+// that the answer holds for that posting only (atsapply.AnsweredPerPosting).
+func (h *assistantHandlers) saveBankedAnswer(ctx context.Context, userID int64, slug, question, answer string) (any, error) {
+	saved := map[string]any{"saved": true}
+	if slug != "" {
+		jobID, info, err := h.attemptOnJob(ctx, userID, slug)
+		if err != nil {
+			return nil, err
+		}
+		if info != nil {
+			_, options, asked := askedQuestion(info, jobID, question)
+			shown := info.ResolvedPreview != nil || len(info.Unmapped) > 0
+			// Only the form says whether it offers choices. While none of its questions are there to
+			// look in, take it that it may: saveApplicationAnswer then says to try again, rather than
+			// filing the answer where it may never be read.
+			if atsapply.AnsweredPerPosting(question, len(options) > 0 || !shown) {
+				return h.saveApplicationAnswer(ctx, userID, slug, question, answer)
+			}
+			if err := onlyOffered(options, answer); err != nil {
+				return nil, err
+			}
+			if !asked && shown {
+				saved["note"] = questionNotListed
+			}
+		}
+	}
+	if slug == "" && atsapply.AnsweredPerPosting(question, true) {
+		saved["note"] = choicesNeedJob
+	}
+	if err := bankSaveError(h.answerBank.Save(ctx, userID, question, answer, answerbank.AuthorCandidate)); err != nil {
+		return nil, toolError(err)
+	}
+	return saved, nil
+}
+
+// attemptOnJob reads the job behind slug and the caller's live attempt on it, nil when there is none.
+func (h *assistantHandlers) attemptOnJob(ctx context.Context, userID int64, slug string) (int64, *autoapply.AutoApplyReviewInfo, error) {
+	job, err := jobBySlugOrCode(ctx, h.queries, slug)
+	if err != nil {
+		return 0, nil, slugToolError(slug, err)
+	}
+	info, err := autoApplyReviewInfoForJob(ctx, h.queries, userID, job.ID)
+	return job.ID, info, err
+}
+
+// onlyOffered refuses an answer to a question with choices that is none of them: the form takes
+// nothing else.
+func onlyOffered(options []string, answer string) error {
+	picks := func(option string) bool { return strings.EqualFold(option, strings.TrimSpace(answer)) }
+	if len(options) == 0 || slices.ContainsFunc(options, picks) {
+		return nil
+	}
+	return fiber.NewError(fiber.StatusBadRequest,
+		"the form takes only its own options: ask the person which one is true and pass its exact text: \""+
+			strings.Join(options, `" or "`)+`"`)
+}
+
+// postingAnswerNeedsJob answers a save that names no application for a question answered per posting.
+const postingAnswerNeedsJob = "this question is answered for one application at a time, since what is true " +
+	"depends on the job, and is never reused on other forms: pass job_slug. To record where the person may work, " +
+	"whether they need sponsorship or whether they are willing to relocate for every application, use " +
+	"screening_answers_set"
+
+// saveApplicationAnswer saves an answer for the one application that asks it
+// (atsapply.AnsweredPerPosting). It is refused unless the attempt asks that question and, where the
+// form offers choices, the answer is one of them: anything else would be asked again with nothing to
+// show for it. An agent's save also holds the attempt for the person's own approval.
 func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID int64, slug, question, answer string) (any, error) {
 	if slug == "" {
-		return nil, fiber.NewError(fiber.StatusBadRequest, rightToWorkNeedsJob)
+		return nil, fiber.NewError(fiber.StatusBadRequest, postingAnswerNeedsJob)
 	}
 	if err := h.requireAgentsMayApply(ctx, userID); err != nil {
 		return nil, err
 	}
-	job, err := jobBySlugOrCode(ctx, h.queries, slug)
-	if err != nil {
-		return nil, slugToolError(slug, err)
-	}
-	info, err := autoApplyReviewInfoForJob(ctx, h.queries, userID, job.ID)
+	jobID, info, err := h.attemptOnJob(ctx, userID, slug)
 	if err != nil {
 		return nil, err
 	}
 	if info == nil {
 		return nil, fiber.NewError(fiber.StatusNotFound, autoApplyNoAttemptMessage)
 	}
-	label, options, ok := askedQuestion(info, job.ID, question)
+	label, options, ok := askedQuestion(info, jobID, question)
 	if !ok {
 		// There is no preview to look in while the form is read again, after a retry or a save.
 		if info.Status == autoapply.StatusTailoring {
@@ -129,34 +192,40 @@ func (h *assistantHandlers) saveApplicationAnswer(ctx context.Context, userID in
 		return nil, fiber.NewError(fiber.StatusConflict,
 			"this application is not asking that right now: use the question's wording from auto_apply_get")
 	}
-	picks := func(option string) bool { return strings.EqualFold(option, strings.TrimSpace(answer)) }
-	if len(options) > 0 && !slices.ContainsFunc(options, picks) {
-		return nil, fiber.NewError(fiber.StatusBadRequest,
-			"the form takes only its own options: ask the person which one is true and pass its exact text: \""+
-				strings.Join(options, `" or "`)+`"`)
+	if err := onlyOffered(options, answer); err != nil {
+		return nil, err
 	}
 	// One write, so no worker pass sees the hold without the answer or the answer without the hold.
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
 		queries := h.queries.WithTx(tx)
 		if !agentsMayApplyWaived(ctx) {
-			held, err := queries.HoldAutoApplyForPerson(ctx, db.HoldAutoApplyForPersonParams{
-				ID: info.QueueID, UserID: userID, LeaseSeconds: int64(config.LoadAutoApply().LeaseSeconds),
-			})
-			if err != nil {
+			if err := holdForPerson(ctx, queries, userID, info.QueueID); err != nil {
 				return err
-			}
-			if held == 0 {
-				return fiber.NewError(fiber.StatusConflict,
-					"this application is being sent or was decided on, so its answers can no longer change")
 			}
 		}
 		bank := answerbank.NewStore(answerbank.NewQueriesRepository(queries))
-		return bankSaveError(bank.SaveForPosting(ctx, userID, job.ID, label, answer, answerbank.AuthorCandidate))
+		return bankSaveError(bank.SaveForPosting(ctx, userID, jobID, label, answer, answerbank.AuthorCandidate))
 	})
 	if err != nil {
 		return nil, toolError(err)
 	}
 	return map[string]any{"saved": true, "applies_to": "this application only"}, nil
+}
+
+// holdForPerson makes an attempt wait for the person's own approval, in the transaction that changes
+// what it would send. It refuses while the submit pass holds the attempt.
+func holdForPerson(ctx context.Context, queries *db.Queries, userID, queueID int64) error {
+	held, err := queries.HoldAutoApplyForPerson(ctx, db.HoldAutoApplyForPersonParams{
+		ID: queueID, UserID: userID, LeaseSeconds: int64(config.LoadAutoApply().LeaseSeconds),
+	})
+	if err != nil {
+		return err
+	}
+	if held == 0 {
+		return fiber.NewError(fiber.StatusConflict,
+			"this application is being sent or was decided on, so its answers can no longer change")
+	}
+	return nil
 }
 
 // askedQuestion finds the attempt's question worded like question, open or already answered in
@@ -192,10 +261,12 @@ func askedQuestion(info *autoapply.AutoApplyReviewInfo, jobID int64, question st
 
 func (h *assistantHandlers) answerBankDeleteTool() assistant.Tool {
 	return assistant.Tool{
-		Name:        "answer_bank_delete",
-		Title:       "Delete a screening answer",
-		Description: "Delete one of the person's saved screening answers by the id answer_bank_list shows.",
-		Effect:      assistant.EffectOverwrites,
+		Name:  "answer_bank_delete",
+		Title: "Delete a screening answer",
+		Description: "Delete one of the person's saved screening answers by the id answer_bank_list shows. " +
+			"Deleting an answer given for one application sends that application back to the person for " +
+			"approval, and is refused while it is being sent.",
+		Effect: assistant.EffectOverwrites,
 		Schema: map[string]any{
 			"type":                 "object",
 			"properties":           map[string]any{"id": map[string]any{"type": "integer"}},
@@ -209,15 +280,60 @@ func (h *assistantHandlers) answerBankDeleteTool() assistant.Tool {
 			if err := assistant.DecodeArgs(raw, &in); err != nil {
 				return nil, err
 			}
-			if err := h.answerBank.Delete(ctx, userID, in.ID); err != nil {
+			if err := deleteBankedAnswer(ctx, h.pool, h.queries, userID, in.ID); err != nil {
 				if errors.Is(err, answerbank.ErrNotFound) {
 					return nil, fiber.NewError(fiber.StatusNotFound, "no such answer")
 				}
-				return nil, err
+				return nil, toolError(err)
 			}
 			return map[string]any{"deleted": true}, nil
 		},
 	}
+}
+
+// deleteBankedAnswer removes one saved answer, for the MCP tool and the HTTP route. Without the
+// answer an application was given, the stored facts may answer otherwise than the person approved,
+// so a delete from anywhere but their own chat also holds that application for them, in one
+// transaction.
+func deleteBankedAnswer(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, userID, id int64) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		queries := q.WithTx(tx)
+		bank := answerbank.NewStore(answerbank.NewQueriesRepository(queries))
+		if !agentsMayApplyWaived(ctx) {
+			if err := holdApplicationGiven(ctx, queries, bank, userID, id); err != nil {
+				return err
+			}
+		}
+		return bank.Delete(ctx, userID, id)
+	})
+}
+
+// holdApplicationGiven holds for the person the live attempt that saved answer id was given to, if
+// any. A declined attempt, and one the employer may already hold, send nothing more.
+func holdApplicationGiven(ctx context.Context, queries *db.Queries, bank *answerbank.Store, userID, id int64) error {
+	answers, err := bank.List(ctx, userID)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(answers, func(a answerbank.Answer) bool { return a.ID == id })
+	if at < 0 {
+		return nil
+	}
+	jobID, ok := answertopic.PostingOf(answers[at].Topic)
+	if !ok {
+		return nil
+	}
+	row, err := queries.GetAutoApplyQueueEntryForJob(ctx, db.GetAutoApplyQueueEntryForJobParams{UserID: userID, JobID: jobID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if row.ReviewDecision.String == autoApplyReviewDeclined || row.SubmitUncertainAt.Valid {
+		return nil
+	}
+	return holdForPerson(ctx, queries, userID, row.ID)
 }
 
 func (h *assistantHandlers) screeningAnswersGetTool() assistant.Tool {

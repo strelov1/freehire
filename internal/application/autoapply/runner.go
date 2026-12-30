@@ -55,8 +55,8 @@ type UnmappedField struct {
 	Label    string `json:"label"`
 	Required bool   `json:"required"`
 	Reason   string `json:"reason"`
-	// Options are the form's own choices, listed for a question only the candidate's pick for
-	// this posting can answer (internal/api/atsapply's postingAnswer).
+	// Options are the form's own choices, listed for every question that takes one of them
+	// (internal/api/atsapply's optionsToPick).
 	Options []string `json:"options,omitempty"`
 }
 

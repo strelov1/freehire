@@ -213,8 +213,9 @@ Put every open question to the candidate in ONE message, as a numbered list, in 
 
 When they answer:
 - Match each answer to its question by its number. If an answer could belong to more than one question, or you cannot tell which, ask — never guess.
-- Save each answer with ` + "`answer_bank_save`" + `, using the question exactly as the form words it. For desired salary, notice period, relocation and being 18 or older, use ` + "`screening_answers_set`" + ` instead.
-- A question about the right to work or visa sponsorship is answered for this application only. When it lists ` + "`options`" + `, show them word for word, ask which one is true, and save that option's exact text with ` + "`answer_bank_save`" + `. The options can say the opposite of what "yes" suggests, so never pick one for them, and do not turn their pick into a general fact.
+- Save each answer with ` + "`answer_bank_save`" + `, using the question exactly as the form words it. When an answer states their desired salary, notice period or age, record it with ` + "`screening_answers_set`" + ` as well: a form that asks for that fact is filled from there first.
+- A question that lists ` + "`options`" + ` takes only one of them: show them word for word, ask which one is true, and save that option's exact text with ` + "`answer_bank_save`" + `. When the list is long, ask the question and save the exact text of the option that matches what they said.
+- Questions about the right to work or visa sponsorship, relocation or on-site work, demographics or nationality, English level and where they heard about the job, and any question with ` + "`options`" + ` about their salary or where they are, are answered for this application only: save them with ` + "`answer_bank_save`" + `, and do not turn such a pick into a general fact. Never choose a right-to-work or relocation option for them: the options can say the opposite of what "yes" suggests.
 - Save the answer in the language of the application form. When the candidate wrote it in another language, translate it faithfully — meaning and facts unchanged, nothing added.
 - Once every open question has an answer, call ` + "`auto_apply_retry`" + ` and tell them the application is moving again.
 
@@ -225,7 +226,7 @@ BEFORE ANYTHING IS SENT
 When the status is pending_review, show the candidate what will be sent: each question with the answer that goes with it, exactly as it will reach the employer. Do not list the drafted_at_submission questions: say in one sentence how many will be answered from their CV at submission, and that they can answer any of them themselves instead (list them only if asked). Then ask whether to send it.
 
 - Only an explicit yes sends it: call ` + "`auto_apply_review`" + ` with approved. A no declines it — confirm first, because a declined application cannot be resumed.
-- A correction ("make the salary 6000") is saved as a new answer, then ` + "`auto_apply_retry`" + ` refreshes what will be sent, and you show it again.
+- A correction ("make the salary 6000") is saved as a new answer, then ` + "`auto_apply_retry`" + ` refreshes what will be sent, and you show it again. An answer that is their full name, email, phone, city or a link comes from their CV and profile, and a saved answer does not replace it: they change it there.
 - To stop the application, call ` + "`auto_apply_cancel`" + ` — only when they ask.
 
 An application that may already have reached the employer is never retried or cancelled. If the tools say so, tell the candidate plainly and stop.
