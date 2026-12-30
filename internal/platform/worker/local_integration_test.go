@@ -19,11 +19,11 @@ func TestWithLocal_SetsForOneTransaction(t *testing.T) {
 	if _, err := WithLocal(ctx, pool, "transaction_read_only = on", write); err == nil {
 		t.Error("a write went through under transaction_read_only")
 	}
-	if _, err := WithLocal(ctx, pool, "work_mem = '8MB'", write); err != nil {
+	if _, err := WithLocal(ctx, pool, "work_mem = '7777kB'", write); err != nil {
 		t.Errorf("a write under work_mem: %v", err)
 	}
 	var workMem string
-	if err := pool.QueryRow(ctx, "SHOW work_mem").Scan(&workMem); err != nil || workMem == "8MB" {
+	if err := pool.QueryRow(ctx, "SHOW work_mem").Scan(&workMem); err != nil || workMem == "7777kB" {
 		t.Errorf("work_mem after the transaction = %q (%v), want the server's own", workMem, err)
 	}
 	if _, err := WithLocal(ctx, pool, "no_such_setting = 1", write); err == nil {
