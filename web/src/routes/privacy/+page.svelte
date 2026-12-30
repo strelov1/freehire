@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import Seo from '#lib/components/Seo.svelte';
 
@@ -13,7 +14,7 @@
 
   // Static effective date — freehire has no Date.now-driven content, and a hard
   // date is what a privacy policy needs. Bump this whenever the policy changes.
-  const lastUpdated = 'December 17, 2026';
+  const lastUpdated = 'December 30, 2026';
 </script>
 
 <Seo
@@ -34,7 +35,7 @@
       freehire (<a href="https://freehire.me" class="font-medium text-foreground underline-offset-4 hover:underline"
         >freehire.me</a
       >) is a free, open-source IT job aggregator. This policy explains what data we collect, why, and who we share it
-      with. We collect only what the product needs to work, and we never sell your data.
+      with. We collect only what the product needs to work, and we never sell the data you give us.
     </p>
 
     <p class="text-sm leading-relaxed text-muted-foreground">
@@ -67,7 +68,7 @@
         </li>
         <li>
           <span class="font-medium text-foreground">Technical data.</span> Standard request logs (IP address, user agent,
-          timestamps) and, where you allow it, product-analytics cookies (see “Cookies”). We do not sell your data or build
+          timestamps) and, where you allow it, product-analytics cookies (see “Cookies”). We do not sell this data or build
           advertising profiles.
         </li>
       </ul>
@@ -77,8 +78,9 @@
       <h2 class="text-xl font-semibold tracking-tight">How we use it</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
         We use your data to run the service: authenticate you, remember your saved and tracked jobs, match jobs to your
-        CV, deliver any digests you subscribe to, and keep the platform secure and working. We do not sell your personal
-        data or use it for third-party advertising.
+        CV, deliver any digests you subscribe to, and keep the platform secure and working. We do not sell the personal
+        data you give us or use it for third-party advertising. Work contacts of people who recruit come from another
+        company, and we do pass those on for a fee: see “Recruiter contacts”.
       </p>
     </section>
 
@@ -134,17 +136,28 @@
         in helping candidates reach the person hiring, and we ask members to write personally, not to mass-mail.
       </p>
       <p class="text-sm leading-relaxed text-muted-foreground">
+        We also sell a
+        <a href={resolve('/recruiters/leads')} class="font-medium text-foreground underline-offset-4 hover:underline"
+          >weekly list to recruiting agencies</a
+        >: US companies that are hiring and, where we find one, the name, title and work email of a person who recruits
+        there, from the same provider. We do this in our legitimate interest, and the agencies', in reaching companies
+        that may need help with hiring. Every agency first accepts our rules: it may contact that person only about
+        their work, must say where the address came from, and must stop when asked. The agency is responsible for how it
+        uses the contact.
+      </p>
+      <p class="text-sm leading-relaxed text-muted-foreground">
         We keep the contacts found for a job for 30 days so that other members looking at the same job see the same
         answer. Separately, we record every time an address is shown and to which member, for 12 months, so we can
-        answer a request about it.
+        answer a request about it. We keep a copy of each list we send, with the name of the agency that received it,
+        for as long as the agency may still use it, so we can pass a removal request on.
       </p>
       <p class="text-sm leading-relaxed text-muted-foreground">
         If you are one of these people, write to
         <a href="mailto:{contactEmail}" class="font-medium text-foreground underline-offset-4 hover:underline"
           >{contactEmail}</a
         >
-        to ask where your address came from or to have it removed. A removed address is never shown again, including from
-        contacts already found.
+        to ask where your address came from or to have it removed. A removed address is never shown or sent again, including
+        from contacts already found, and we tell every agency that received it to stop using it.
       </p>
     </section>
 
