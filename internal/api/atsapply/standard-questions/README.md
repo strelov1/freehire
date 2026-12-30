@@ -9,6 +9,21 @@ file per category; every rule below has a table test on the real label shapes.
 Preview and submit go through the same `Resolve` with the same `Facts` (`PreviewAnswers`,
 `preview_client.go`), so what the candidate approves is what the submit pass resolves.
 
+## What the candidate answers is kept for one posting
+
+Every category below, every right-to-work wording, and a choice about salary or city ("does your
+expectation fit our range", "are you based in London": `asksToFit`) is answered per posting
+(`AnsweredPerPosting`): for a required one the general bank is not enough, so a plain save would
+reach no form. The answer is saved under the posting (`answerbank.SaveForPosting`,
+`answertopic.ForPosting`), is taken only as one of the offered choices verbatim (any text where the
+field offers none), goes before the facts (`postingAnswer`), and is recalled for no other job.
+
+A question that offers choices is put to the candidate with them (`optionsToPick`), standard or
+not, and `answer_bank_save` refuses anything else for the application that asks it. A stored answer
+that is none of the choices (a LinkedIn URL for "Do you have a profile?") does not answer it: the
+next source is asked (`firstTaken`). A salary or city that is none of the choices stops there: an
+answer the bank got from another posting must not say yes to this one's range or office.
+
 ## Demographic disclosures
 
 Gender, race/ethnicity, veteran, disability, sexual orientation, transgender, national
@@ -74,12 +89,9 @@ that same yes/no by the same rule, or stays blank. The model is never shown thes
 list (`answertopic.IsWorkAuthorization`). A wording missing there ("legally allowed to work",
 "working rights" were, until 2026-12-26) is one the model answers: add it.
 
-**What the facts do not settle, the candidate answers for that one application.** A posting
-in one country asking a candidate who may work only in another and needs no sponsorship is such a
-case: neither statement about sponsorship holds. The answer is saved under the posting (`answerbank.SaveForPosting`,
-`answertopic.ForPosting`), is taken only as one of the offered options verbatim, goes before the
-facts (`postingAnswer`), and is recalled for no other job. The preview lists such a question's
-`options`, so it can be put to the person in the form's own words.
+**What the facts do not settle, the candidate answers for that one application** (above). A
+posting in one country asking a candidate who may work only in another and needs no sponsorship is
+such a case: neither statement about sponsorship holds.
 
 Citizenship and immigration standing ("Are you a US citizen?", "US person", a green card, OPT,
 "your immigration status") are not on that list: no stated fact answers them, so the candidate

@@ -60,3 +60,17 @@ func TestForPosting(t *testing.T) {
 		}
 	}
 }
+
+func TestPostingOf(t *testing.T) {
+	key, _ := ForPosting(42, "Are you willing to relocate?")
+	if job, ok := PostingOf(key); !ok || job != 42 {
+		t.Errorf("PostingOf(%q) = %d, %v; want 42", key, job, ok)
+	}
+	// A general topic is never read as a posting's key, even one that mentions a posting.
+	general, _ := Of("Posting: 42, why us?")
+	for _, topic := range []string{general, "relocation", "", "posting:", "posting:x:why us", "posting:0:why us"} {
+		if job, ok := PostingOf(topic); ok {
+			t.Errorf("PostingOf(%q) = %d, want refused", topic, job)
+		}
+	}
+}

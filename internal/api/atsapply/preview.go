@@ -52,7 +52,7 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 // answerWording is what a person reads for a resolved value: the option's own label, where the
 // platform takes a code for it.
 func answerWording(f MergedField, value string) string {
-	for _, opt := range f.Options {
+	for _, opt := range choices(f) {
 		if opt.Value == value {
 			return strings.TrimSpace(opt.Label)
 		}

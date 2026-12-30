@@ -139,3 +139,137 @@ func TestPreviewAnswers_ShowsOptionWordingNotPlatformValues(t *testing.T) {
 		t.Fatalf("fields = %+v, want the option's wording", answered.Fields)
 	}
 }
+
+// resolveStandard parks every one of these before the bank is read, so a plain save reached no
+// form: what the candidate says to one is kept for the posting and read there.
+func TestResolve_AStandardQuestionTakesTheAnswerForThisPosting(t *testing.T) {
+	choice := func(label string, options ...string) MergedField {
+		f := MergedField{ID: "question_1", Label: label, Kind: "select", Required: true}
+		for _, o := range options {
+			f.Options = append(f.Options, applyform.Option{Label: o, Value: "v:" + o})
+		}
+		return f
+	}
+	for _, c := range []struct {
+		field  MergedField
+		answer string
+	}{
+		{choice("Are you willing to relocate for this role?", "Yes", "No"), "Yes"},
+		{choice("Can you work from our office three days a week?", "Yes", "No"), "No"},
+		{choice("What is your gender?", "Female", "Male"), "Female"},
+		{choice("What is your nationality?", "Peruvian", "Other"), "Other"},
+		{choice("What is your level of English?", "Basic", "Fluent"), "Fluent"},
+		{choice("How did you hear about us?", "A friend", "An event"), "An event"},
+	} {
+		t.Run(c.field.Label, func(t *testing.T) {
+			if !AnsweredPerPosting(c.field.Label, len(c.field.Options) > 0) {
+				t.Fatal("not answered per posting")
+			}
+			facts := Facts{JobID: 7}
+			general, ok := answertopic.Of(c.field.Label)
+			if !ok {
+				t.Fatal("no topic")
+			}
+			if plan := Resolve([]MergedField{c.field}, map[string]string{bankAnswerKeyPrefix + general: c.answer}, false, facts); len(plan.Fields) != 0 {
+				t.Errorf("plan = %+v, want the general bank still closed to this question", plan.Fields)
+			}
+			answers := map[string]string{postingAnswerKey(t, 7, c.field.Label): c.answer}
+			plan := Resolve([]MergedField{c.field}, answers, false, facts)
+			if len(plan.Fields) != 1 || plan.Fields[0].Value != "v:"+c.answer {
+				t.Errorf("plan = %+v, want v:%s", plan, c.answer)
+			}
+		})
+	}
+}
+
+// The stored preference answers it until the candidate says otherwise for this posting.
+func TestResolve_ThePostingAnswerBeatsTheRelocationPreference(t *testing.T) {
+	const question = "Are you willing to relocate for this role?"
+	answers := map[string]string{"willing_to_relocate": "yes", postingAnswerKey(t, 7, question): "No"}
+
+	plan := Resolve([]MergedField{yesNoField(question)}, answers, false, Facts{JobID: 7})
+
+	if len(plan.Fields) != 1 || plan.Fields[0].Value != "0" {
+		t.Fatalf("plan = %+v, want the No they gave", plan)
+	}
+}
+
+func TestAnsweredPerPosting_LeavesTheOtherQuestionsToTheBank(t *testing.T) {
+	for _, c := range []struct {
+		question string
+		choices  bool
+		want     bool
+	}{
+		{"Why do you want to work here?", false, false},
+		{"What are your salary expectations?", false, false},
+		{"Are you based in London?", false, false},
+		{"How many years of Go do you have?", false, false},
+		{"Have you used our product?", true, false},
+		{"Do you have a preferred first name?", true, false},
+		{"Do you have a LinkedIn profile?", true, false},
+		// The profile holds a pay figure and a city: offered as a choice, these ask whether theirs
+		// fits this posting.
+		{"What is your desired salary?", true, true},
+		{"Do your salary expectations fit our range?", true, true},
+		{"Are you based in London?", true, true},
+		{"Do you live within commuting distance of the job location?", true, true},
+		{offerCountryQuestion, false, true},
+	} {
+		if got := AnsweredPerPosting(c.question, c.choices); got != c.want {
+			t.Errorf("AnsweredPerPosting(%q, %v) = %v, want %v", c.question, c.choices, got, c.want)
+		}
+	}
+}
+
+// A "Yes" the bank got from another posting's salary range or whereabouts question says nothing
+// about this one's: only what the candidate says for this posting does.
+func TestResolve_AnotherPostingsYesDoesNotAnswerThisOne(t *testing.T) {
+	for _, c := range []struct{ question, factKey, fact string }{
+		{"Do your salary expectations fit our range of 30,000 to 35,000 USD?", "desired_salary", "120000 USD/year"},
+		{"Are you based in the country where this role is located?", "location", "London, UK"},
+	} {
+		t.Run(c.question, func(t *testing.T) {
+			topic, ok := answertopic.Of(c.question)
+			if !ok {
+				t.Fatal("no topic")
+			}
+			field, facts := yesNoField(c.question), Facts{JobID: 7}
+			answers := map[string]string{c.factKey: c.fact, bankAnswerKeyPrefix + topic: "Yes"}
+
+			if plan := Resolve([]MergedField{field}, answers, false, facts); len(plan.Fields) != 0 {
+				t.Fatalf("plan = %+v, want the question left open", plan.Fields)
+			}
+			answers[postingAnswerKey(t, 7, c.question)] = "No"
+			if plan := Resolve([]MergedField{field}, answers, false, facts); len(plan.Fields) != 1 || plan.Fields[0].Value != "0" {
+				t.Fatalf("plan = %+v, want the No they gave for this posting", plan)
+			}
+		})
+	}
+}
+
+// Teamtailor's lone checkbox, and a DOM-only one, list their own value as the choice: ticking it is
+// the yes the candidate gives.
+func TestResolve_ALoneCheckboxIsAYes(t *testing.T) {
+	const question = "Do you confirm your details are accurate?"
+	topic, ok := answertopic.Of(question)
+	if !ok {
+		t.Fatal("no topic")
+	}
+	for _, mark := range []string{"1", "on"} {
+		field := MergedField{ID: "q", Label: question, Kind: "checkbox_group", Required: true,
+			Options: []applyform.Option{{Label: mark, Value: mark}}}
+
+		open := Resolve([]MergedField{field}, nil, false)
+		if len(open.Unmapped) != 1 || !slices.Equal(open.Unmapped[0].Options, []string{"Yes"}) {
+			t.Fatalf("%q: plan = %+v, want the question left open with a yes", mark, open)
+		}
+		plan := Resolve([]MergedField{field}, map[string]string{bankAnswerKeyPrefix + topic: "Yes"}, false)
+		if len(plan.Fields) != 1 || plan.Fields[0].Value != mark {
+			t.Fatalf("%q: plan = %+v, want the box ticked", mark, plan)
+		}
+		shown := PreviewAnswers([]MergedField{field}, map[string]string{bankAnswerKeyPrefix + topic: "Yes"}, false)
+		if len(shown.Fields) != 1 || shown.Fields[0].Value != "Yes" {
+			t.Errorf("%q: preview = %+v, want the tick shown as a yes", mark, shown.Fields)
+		}
+	}
+}

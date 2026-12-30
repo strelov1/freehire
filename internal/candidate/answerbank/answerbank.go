@@ -91,8 +91,8 @@ func (s *Store) Save(ctx context.Context, userID int64, question, answer string,
 	return s.save(ctx, userID, topic, question, answer, by)
 }
 
-// SaveForPosting records an answer that holds for one posting's form only (answertopic.ForPosting):
-// a right-to-work or sponsorship answer depends on that job's country.
+// SaveForPosting records an answer that holds for one posting's form only (answertopic.ForPosting),
+// for the questions one answer cannot serve on every form (atsapply.AnsweredPerPosting).
 func (s *Store) SaveForPosting(ctx context.Context, userID, jobID int64, question, answer string, by Provenance) error {
 	topic, _ := answertopic.ForPosting(jobID, question)
 	return s.save(ctx, userID, topic, question, answer, by)

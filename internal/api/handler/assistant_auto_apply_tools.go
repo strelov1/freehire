@@ -333,8 +333,10 @@ func autoApplyReviewURL(origin, slug string) string {
 }
 
 // pickFromOptions is how a question that lists options is put to the person and saved.
-const pickFromOptions = "For a question that lists options, show them word for word, ask which one is true, " +
-	"and save that option's exact text with answer_bank_save and job_slug; never turn their \"yes\" into an option yourself. "
+const pickFromOptions = "For a question that lists options, show them word for word and ask which one is true; " +
+	"when the list is long, ask the question and pass the exact text of the matching option. Save that text with " +
+	"answer_bank_save and job_slug. For a right-to-work or relocation question never choose for them, and never " +
+	"turn their \"yes\" into an option yourself. "
 
 // autoApplyNextStep tells an agent what it can do about an attempt in this status. byAgent is
 // a caller outside the person's own browser: it can never approve, so a review is handed to
@@ -356,7 +358,8 @@ func autoApplyNextStep(status string, mayHaveReachedEmployer, byAgent bool) stri
 	case autoapply.StatusBlocked:
 		step := "Ask the person every open question at once, as one numbered list, so they can answer \"1 …, 3 …\" in one reply. " +
 			"Save each answer in the language of the application form — translate faithfully if they answered in another — " +
-			"with answer_bank_save (or screening_answers_set for salary, notice period, relocation, age), then call auto_apply_retry. " +
+			"with answer_bank_save and job_slug, record a desired salary, notice period or age they state with screening_answers_set " +
+			"as well, then call auto_apply_retry. " +
 			pickFromOptions
 		if byAgent {
 			step += " It then goes back to the person's review before anything is sent."
