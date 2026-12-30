@@ -74,6 +74,13 @@ that same yes/no by the same rule, or stays blank. The model is never shown thes
 list (`answertopic.IsWorkAuthorization`). A wording missing there ("legally allowed to work",
 "working rights" were, until 2026-12-26) is one the model answers: add it.
 
+**What the facts do not settle, the candidate answers for that one application.** A posting
+in one country asking a candidate who may work only in another and needs no sponsorship is such a
+case: neither statement about sponsorship holds. The answer is saved under the posting (`answerbank.SaveForPosting`,
+`answertopic.ForPosting`), is taken only as one of the offered options verbatim, goes before the
+facts (`postingAnswer`), and is recalled for no other job. The preview lists such a question's
+`options`, so it can be put to the person in the form's own words.
+
 Citizenship and immigration standing ("Are you a US citizen?", "US person", a green card, OPT,
 "your immigration status") are not on that list: no stated fact answers them, so the candidate
 does, and the bank may recall that answer. The model is kept away by `sensitiveTerms`.

@@ -240,6 +240,21 @@ WITH target AS (
 )
 SELECT id, tailored_cv_id FROM updated;
 
+-- name: HoldAutoApplyForPerson :exec
+-- A connected agent saved an answer this attempt will send, and the preview pass picks such an
+-- answer up by itself: only the person may let it go now, as after an agent's retry
+-- (RetryAutoApplyEntry), with nothing re-armed. An approval given before the answer does not
+-- cover it, and neither does the preview on screen: preview_version -1 marks it stale, so the
+-- preview pass reads the form again and it cannot be approved until then (ApproveAutoApplyReview).
+UPDATE auto_apply_queue
+SET person_review_required = true,
+    review_decision        = NULL,
+    reviewed_at            = NULL,
+    review_cycle           = review_cycle + CASE WHEN review_decision IS NOT NULL THEN 1 ELSE 0 END,
+    preview_version        = -1
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+  AND review_decision IS DISTINCT FROM 'declined' AND submit_uncertain_at IS NULL;
+
 -- name: CancelAutoApplyEntry :one
 -- Withdraws one of the caller's attempts by deleting it, unless the submit pass may be
 -- pressing submit right now: an approved, live row claimed within the worker's lease. That

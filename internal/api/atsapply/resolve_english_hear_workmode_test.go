@@ -294,7 +294,7 @@ func TestResolveWithDrafting_NeverDraftsWorkModeOrBritishSpelledAuthorization(t 
 }
 
 // A decline-picked option and a profile-derived yes/no are shown to the candidate before
-// approval exactly as they will be submitted.
+// approval as they will be submitted, in the option's own words.
 func TestPreviewAnswers_ShowsWhatTheSubmitPassResolves(t *testing.T) {
 	fields := []MergedField{
 		{ID: "q1", Label: "Are you a protected veteran?", Kind: "select", Required: true,
@@ -311,7 +311,7 @@ func TestPreviewAnswers_ShowsWhatTheSubmitPassResolves(t *testing.T) {
 	for _, f := range preview.Fields {
 		got[f.Label] = f.Value
 	}
-	if got["Are you a protected veteran?"] != "b" || got["How did you hear about us?"] != "Job board" || got["Are you currently authorized to work in the U.S.?"] != "1" {
+	if got["Are you a protected veteran?"] != "Decline to self-identify" || got["How did you hear about us?"] != "Job board" || got["Are you currently authorized to work in the U.S.?"] != "Yes" {
 		t.Fatalf("preview fields = %+v, want the submit pass's deterministic answers shown", preview.Fields)
 	}
 	if len(preview.Pending) != 1 || preview.Pending[0].Label != "Are you a person of transgender experience?" {

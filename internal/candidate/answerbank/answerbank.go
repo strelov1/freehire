@@ -87,6 +87,19 @@ func NewStore(repo Repository) *Store { return &Store{repo: repo} }
 // by comes from the entry point that received the request, never from a request body (as
 // experience.Author and cvedit.Actor).
 func (s *Store) Save(ctx context.Context, userID int64, question, answer string, by Provenance) error {
+	topic, _ := answertopic.Of(question)
+	return s.save(ctx, userID, topic, question, answer, by)
+}
+
+// SaveForPosting records an answer that holds for one posting's form only (answertopic.ForPosting):
+// a right-to-work or sponsorship answer depends on that job's country.
+func (s *Store) SaveForPosting(ctx context.Context, userID, jobID int64, question, answer string, by Provenance) error {
+	topic, _ := answertopic.ForPosting(jobID, question)
+	return s.save(ctx, userID, topic, question, answer, by)
+}
+
+// save is Save once the question is keyed; an empty topic is a question that could not be.
+func (s *Store) save(ctx context.Context, userID int64, topic, question, answer string, by Provenance) error {
 	if !by.known() {
 		return ErrUnknownProvenance
 	}
@@ -97,8 +110,7 @@ func (s *Store) Save(ctx context.Context, userID int64, question, answer string,
 	if utf8.RuneCountInString(trimmed) > MaxAnswerLen {
 		return ErrTooLong
 	}
-	topic, ok := answertopic.Of(question)
-	if !ok {
+	if topic == "" {
 		return ErrUnkeyable
 	}
 	return s.repo.Upsert(ctx, userID, Answer{

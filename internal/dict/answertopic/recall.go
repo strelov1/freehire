@@ -2,6 +2,7 @@ package answertopic
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -34,6 +35,17 @@ func IsWorkAuthorization(question string) bool {
 	return slices.ContainsFunc(workAuthorizationTerms, func(term string) bool {
 		return strings.Contains(lower, term)
 	})
+}
+
+// ForPosting keys an answer that holds for one posting only, which is how a question that may
+// not be recalled everywhere is still answered: the candidate says it for this job. The ":" never
+// survives fold, so the key cannot collide with a topic from Of.
+func ForPosting(jobID int64, question string) (string, bool) {
+	folded := fold(question)
+	if jobID == 0 || folded == "" {
+		return "", false
+	}
+	return "posting:" + strconv.FormatInt(jobID, 10) + ":" + folded, true
 }
 
 // Recallable reports whether a banked answer may be recalled for this question. A question

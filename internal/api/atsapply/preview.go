@@ -1,6 +1,10 @@
 package atsapply
 
-import "github.com/strelov1/freehire/internal/application/autoapply"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/application/autoapply"
+)
 
 // PreviewAnswers runs the same deterministic resolution a real submission starts from
 // (Resolve, not ResolveWithDrafting; see autoapply.ResolvedPreview) and shapes it for
@@ -25,7 +29,7 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 			continue
 		}
 		preview.Fields = append(preview.Fields, autoapply.PreviewField{
-			Label: questionText(f), Value: resolved.Value,
+			Label: questionText(f), Value: answerWording(f, resolved.Value), Options: optionsToPick(f),
 		})
 	}
 
@@ -39,7 +43,19 @@ func PreviewAnswers(fields []MergedField, answers map[string]string, hasApproved
 		preview.Pending = append(preview.Pending, autoapply.PreviewPending{
 			Label:                 questionText(f),
 			WillDraftAtSubmission: draftable(f) || banked,
+			Options:               u.Options,
 		})
 	}
 	return preview
+}
+
+// answerWording is what a person reads for a resolved value: the option's own label, where the
+// platform takes a code for it.
+func answerWording(f MergedField, value string) string {
+	for _, opt := range f.Options {
+		if opt.Value == value {
+			return strings.TrimSpace(opt.Label)
+		}
+	}
+	return value
 }
