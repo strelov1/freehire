@@ -326,12 +326,25 @@ func TestYesNoForOnePosting_ReadsTheAnswerAsItIsStored(t *testing.T) {
 	}
 }
 
-// Only a yes or no is this posting's own on a value question: a figure is shared, and passes the
-// checks a shared one does, such as the pay period.
-func TestResolve_AFigureIsNotReadAsThisPostingsOwn(t *testing.T) {
-	f := MergedField{ID: "q", Label: "What is your expected monthly salary?", Kind: "text", Required: true}
-	answers := map[string]string{postingAnswerKey(t, 7, f.Label): "120000 USD/year"}
-	if plan := Resolve([]MergedField{f}, answers, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+// A figure given for this posting is read before the profile's, and held to the checks a shared one
+// passes, such as the pay period.
+func TestResolve_AFigureForThisPostingIsHeldToTheSharedChecks(t *testing.T) {
+	salary := MergedField{ID: "q", Label: "What is your expected monthly salary?", Kind: "text", Required: true}
+	yearly := map[string]string{postingAnswerKey(t, 7, salary.Label): "120000 USD/year"}
+	if plan := Resolve([]MergedField{salary}, yearly, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
 		t.Errorf("plan = %+v, want the yearly figure left unused for a monthly question", plan)
+	}
+	manatal := MergedField{ID: "expected_salary", Label: "Expected salary", Kind: "number", Required: true}
+	for figure, want := range map[string]int{"120000": 0, "120000 USD/year": 1} {
+		answers := map[string]string{postingAnswerKey(t, 7, manatal.Label): figure}
+		if plan := Resolve([]MergedField{manatal}, answers, false, Facts{JobID: 7}); len(plan.Fields) != want {
+			t.Errorf("%q: plan = %+v, want %d filled", figure, plan, want)
+		}
+	}
+	notice := MergedField{ID: "notice_period", Label: "What is your notice period?", Kind: "text", Required: true}
+	answers := map[string]string{"notice_period": "60 days", postingAnswerKey(t, 7, notice.Label): "30 days"}
+	plan := Resolve([]MergedField{notice}, answers, false, Facts{JobID: 7})
+	if len(plan.Fields) != 1 || plan.Fields[0].Value != "30 days" {
+		t.Errorf("plan = %+v, want this posting's 30 days over the profile's 60", plan)
 	}
 }

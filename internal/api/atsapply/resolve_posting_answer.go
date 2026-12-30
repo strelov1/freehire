@@ -58,8 +58,8 @@ func YesNoForOnePosting(question, answer string) bool {
 	return bareYesNo(answer) && yesNoIsAboutOnePosting(question)
 }
 
-// ValueIsShared reports a value given to a question whose yes or no alone is one posting's: it is
-// every form's, and is read only from the shared answer.
+// ValueIsShared reports a value given to a question whose yes or no alone is one posting's: unlike
+// the yes or no, it is every other form's too.
 func ValueIsShared(question, answer string) bool {
 	return !bareYesNo(answer) && yesNoIsAboutOnePosting(question)
 }
@@ -77,11 +77,11 @@ func withoutAnotherPostingsYesNo(f MergedField, answers map[string]string, keys 
 
 // postingAnswer is what the candidate said to this question for this very posting
 // (answerbank.SaveForPosting), asked only of the questions answered per posting, a consent box the
-// page draws among them, and for a bare yes or no of yesNoIsAboutOnePosting's: a value given to one
-// of those is shared, and is checked as a shared one is. It goes before the stored facts, being
-// about this form, and takes an offered choice only verbatim. stated reports that they answered at
-// all: a pick the form no longer offers, or a consent box they refused, leaves the question open,
-// rather than letting the facts or the standing consent say something else in their name.
+// page draws among them, and those of yesNoIsAboutOnePosting, where a value given here is held to
+// the salary checks a shared one passes. It goes before the stored facts, being about this form, and
+// takes an offered choice only verbatim. stated reports that they answered at all: a pick the form
+// no longer offers, or a consent box they refused, leaves the question open, rather than letting the
+// facts or the standing consent say something else in their name.
 func postingAnswer(f MergedField, answers map[string]string, facts Facts) (resolved ResolvedField, stated, ok bool) {
 	question := questionText(f)
 	consent := isPageConsentBox(f)
@@ -93,8 +93,9 @@ func postingAnswer(f MergedField, answers map[string]string, facts Facts) (resol
 	if !keyed {
 		return ResolvedField{}, false, false
 	}
-	text, stated := firstStated(answers, []string{bankAnswerKeyPrefix + topic})
-	if !stated || !perPosting && !bareYesNo(text) {
+	key := bankAnswerKeyPrefix + topic
+	text, stated := firstStated(answers, []string{key})
+	if !stated || !perPosting && !bareYesNo(text) && !passesSalaryChecks(f, answers, key, text) {
 		return ResolvedField{}, false, false
 	}
 	// A box with no options of its own is ticked or left: anything but a yes leaves it, and the
@@ -108,6 +109,13 @@ func postingAnswer(f MergedField, answers map[string]string, facts Facts) (resol
 		return ResolvedField{}, true, false
 	}
 	return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, true, true
+}
+
+// passesSalaryChecks reports whether the value under key may answer f: it names no other pay period
+// than the question does, and states the units the form requires.
+func passesSalaryChecks(f MergedField, answers map[string]string, key, value string) bool {
+	_, units := salaryUnitsStated(f, value)
+	return units && len(withoutOtherPayPeriods(f, answers, []string{key})) == 1
 }
 
 // tickMarks are what a checkbox submits when the form gives it nothing to say.

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/api/atsapply"
+	"github.com/strelov1/freehire/internal/api/candidateprofile"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -117,7 +118,8 @@ func TestAnswerBankSave_AnAgentsCorrectionHoldsAnApprovedApplication(t *testing.
 	if err := queries.SetAgentsMayApply(ctx, db.SetAgentsMayApplyParams{ID: userID, AgentsMayApply: true}); err != nil {
 		t.Fatal(err)
 	}
-	notice := atsapply.MergedField{ID: "notice", Kind: "text", Required: true, Label: "What is your notice period?"}
+	// This id is the profile's notice period, which would otherwise answer it.
+	notice := atsapply.MergedField{ID: "notice_period", Kind: "text", Required: true, Label: "What is your notice period?"}
 	preview := atsapply.PreviewAnswers([]atsapply.MergedField{notice}, map[string]string{}, true, atsapply.Facts{JobID: jobID})
 	entryID := pendingReviewEntry(t, pool, queries, userID, jobID, previewJSON(t, preview))
 	save := func(answer string) {
@@ -142,6 +144,17 @@ func TestAnswerBankSave_AnAgentsCorrectionHoldsAnApprovedApplication(t *testing.
 	}
 	if shared != "30 days" {
 		t.Errorf("shared notice period = %q, want the value every other form reads", shared)
+	}
+	// The profile states another notice period, which the answer given for this application beats.
+	sendable, err := h.answerBank.Sendable(ctx, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := candidateprofile.Profile{BankAnswers: sendable, NoticePeriod: "60 days"}
+	got := atsapply.PreviewAnswers([]atsapply.MergedField{notice}, profile.FieldsWithBankedAnswers(), false,
+		atsapply.Facts{JobID: jobID})
+	if len(got.Fields) != 1 || got.Fields[0].Value != "30 days" {
+		t.Errorf("preview after the correction = %+v, want 30 days over the profile's 60", got)
 	}
 }
 
