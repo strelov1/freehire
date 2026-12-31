@@ -9,14 +9,12 @@
 // seniority band, which is an /insights concept rather than a vocabulary value.
 
 import type { InsightRole, InsightSalaryBand, InsightSkill } from './api';
-import { CATEGORY_LABELS, SENIORITY_LABELS, categoryLabel, titleCase } from './labels';
+import { SENIORITY_VALUES } from './generated/contracts';
+import { CATEGORY_LABELS, SENIORITY_LABELS, categoryLabel, roleTitle, titleCase } from './labels';
 
 /** A category is published only when its open-job demand clears this floor, so no
  *  thin page ships. Tunable; deliberately conservative. */
 export const MIN_CATEGORY_OPEN = 25;
-
-/** Seniority tokens in rank order. '' is the category-wide band. */
-const SENIORITY_ORDER = ['intern', 'junior', 'middle', 'senior', 'lead', 'staff', 'principal', 'c_level'] as const;
 
 /** The seniority label for an /insights table row. Every real token resolves through
  *  the shared vocabulary; the empty string is this capability's own category-wide
@@ -69,7 +67,7 @@ export function isCovered(roles: InsightRole[], category: string): boolean {
  *  only thing that should ask, so a caller cannot check the level and forget the rest of
  *  the gate. An unrecognised level in a URL is a wrong address, not a bad request. */
 function isSeniority(seniority: string): boolean {
-  return (SENIORITY_ORDER as readonly string[]).includes(seniority);
+  return (SENIORITY_VALUES as readonly string[]).includes(seniority);
 }
 
 /** Whether a (category, seniority) pair is even an ADDRESS: both halves named by the
@@ -114,7 +112,7 @@ export function rankedQualifyingRoles(roles: InsightRole[]): InsightRole[] {
  *  of open technical postings name a seniority at all, so wording this as "the market
  *  for senior backend" would claim a population the data does not cover. */
 export function roleSkillsIntro(role: InsightRole): string {
-  const name = `${seniorityLabel(role.seniority)} ${categoryLabel(role.category)}`;
+  const name = roleTitle(role.seniority, role.category);
   const sample = role.sample_size ?? 0;
   const skills = role.skills ?? [];
   if (sample === 0 || skills.length === 0) {
@@ -127,9 +125,10 @@ export function roleSkillsIntro(role: InsightRole): string {
   return `Across ${sample.toLocaleString('en-US')} open ${name} postings that list skills, the ones mentioned most often are ${top}.`;
 }
 
+/** A level's place on the career ladder; the category-wide band comes after all of them. */
 function seniorityRank(s: string): number {
-  const i = (SENIORITY_ORDER as readonly string[]).indexOf(s);
-  return i === -1 ? SENIORITY_ORDER.length + 1 : i;
+  const i = (SENIORITY_VALUES as readonly string[]).indexOf(s);
+  return i === -1 ? SENIORITY_VALUES.length : i;
 }
 
 /** Sort salary bands into seniority order (category-wide '' band last). */
