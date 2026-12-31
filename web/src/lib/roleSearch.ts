@@ -1,8 +1,8 @@
-// The profile Roles picker's matching. The picker lists the specializations postings are
-// filed under, and people type the title they hold, so it asks two things: the label and
-// alias matching every facet picker shares, and the title dictionary that files postings
-// (GET /dictionary/title), which reads "Senior Product Manager" as Product even though no
-// label or alias spells that.
+// The matching of the specialization pickers: the profile's Roles and the job filter's pane.
+// They list the specializations postings are filed under, and people type the title they hold,
+// so the match is by the labels and aliases every facet picker shares and, on the profile, by
+// the title dictionary that files postings (GET /dictionary/title), which also reads a title
+// no label or alias spells.
 import type { FacetOption } from './facets';
 import { matchTier } from './facetOptions';
 import type { components } from './generated/api';
@@ -14,9 +14,10 @@ export type TitleReading = components['schemas']['TitleReading'];
 const TYPO_MIN_WORD = 5;
 
 /** The specializations to offer for `query`, best first. The one the title dictionary files
- *  the typed title under leads, then the label and alias matches by tier. A typo-only match
- *  is offered only when nothing better was found, and only when its short words are spelled:
- *  beside a real match it is noise ("Product Lead" one typo from production lead). */
+ *  the typed title under leads, then the ones the query names, by tier. A match inside a word
+ *  or a typo away is offered only when nothing is named, and a typo only when its short words
+ *  are spelled: beside a real match both are noise ("it" is inside "security", "teacher" is a
+ *  few edits from words of eighteen other specializations). */
 export function rankRoleMatches(
   options: readonly FacetOption[],
   query: string,

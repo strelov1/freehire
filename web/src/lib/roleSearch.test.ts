@@ -8,9 +8,18 @@ const rank = (query: string, reading?: { category?: string; seniority?: string }
 
 describe('rankRoleMatches', () => {
   it('leads with the specialization the title dictionary reads', () => {
-    expect(rank('Senior Product Manager')).toEqual([]);
-    expect(rank('Senior Product Manager', { category: 'product', seniority: 'senior' })).toEqual(['product']);
+    expect(rank('Chief Happiness Officer')).toEqual([]);
+    expect(rank('Chief Happiness Officer', { category: 'hr' })).toEqual(['hr']);
     expect(rank('Senior SOC Analyst', { category: 'security', seniority: 'senior' })[0]).toBe('security');
+  });
+
+  it('finds the specialization a title spells without the dictionary', () => {
+    expect(rank('Senior Product Manager')).toEqual(['product']);
+  });
+
+  it('drops a match inside a word beside a real one', () => {
+    expect(rank('hr')[0]).toBe('hr');
+    expect(rank('hr')).not.toContain('manufacturing');
   });
 
   it('drops a typo-only match beside a real one', () => {

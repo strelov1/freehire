@@ -324,6 +324,8 @@ func (s AutoApplyListStatus) Validate() error {
 		return nil
 	case "submitted":
 		return nil
+	case "already_applied":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

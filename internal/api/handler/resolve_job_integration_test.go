@@ -67,6 +67,45 @@ const nimbusPage = `<html><head><script type="application/ld+json">
  "hiringOrganization":{"@type":"Organization","name":"Nimbus"}}
 </script></head><body>Apply now</body></html>`
 
+// euStorefrontURL is one vacancy on a company's own careers site over Lever's EU board. The
+// address names no residency; only the board the page embeds does.
+const euStorefrontURL = "https://careers.hexagonal.test/jobs/4b1d2c3e-5f60-4a7b-8c9d-0e1f2a3b4c5d"
+
+const euStorefrontPage = `<html><head><script type="application/ld+json">
+{"@context":"https://schema.org","@type":"JobPosting",
+ "title":"Embedded Engineer","description":"Firmware work.",
+ "datePosted":"2026-07-22","jobLocationType":"TELECOMMUTE",
+ "hiringOrganization":{"@type":"Organization","name":"Hexagonal"}}
+</script></head><body>Apply now</body></html>`
+
+// euStorefront resolves that one page to the board it embeds.
+type euStorefront struct{}
+
+func (euStorefront) Resolve(_ context.Context, raw string) (string, string, string, bool) {
+	if raw != euStorefrontURL {
+		return "", "", "", false
+	}
+	return "lever", "hexagonal", "https://jobs.eu.lever.co/hexagonal", true
+}
+
+// fakeLeverEU is Lever as it answers for an EU board: the US host does not know it.
+type fakeLeverEU struct{}
+
+func (fakeLeverEU) Provider() string { return "lever" }
+
+func (fakeLeverEU) Fetch(_ context.Context, e sources.CompanyEntry) ([]sources.Job, error) {
+	if e.Region != "eu" {
+		return nil, fmt.Errorf("lever: fetch board %s: status 404", e.Board)
+	}
+	const id = "4b1d2c3e-5f60-4a7b-8c9d-0e1f2a3b4c5d"
+	return []sources.Job{{
+		ExternalID: id,
+		URL:        "https://jobs.eu.lever.co/" + e.Board + "/" + id,
+		Title:      "Embedded Engineer",
+		Company:    e.Company,
+	}}, nil
+}
+
 const aboutPage = `<html><head><title>About us</title></head><body>No vacancy here.</body></html>`
 
 // fingerprintOf builds the role fingerprint the import derives, so a seeded canon lands in the
@@ -175,16 +214,17 @@ func TestResolveJobEndpoint(t *testing.T) {
 		"/jobs/principal-java-architect":     secondMinderaPage,
 		"/jobs/7862086":                      storefrontPage,
 		"/jobs/nimbus-principal-architect":   nimbusPage,
+		"/jobs/4b1d2c3e":                     euStorefrontPage,
 		"/about-us":                          aboutPage,
 	}
-	contributionSvc := contribution.New(contribution.NewQueriesRepository(queries), nil)
+	contributionSvc := contribution.New(contribution.NewQueriesRepository(queries), euStorefront{})
 	h := &contributionHandlers{
 		contribution: contributionSvc,
 		intake: &intakeService{
 			queries:      queries,
 			contribution: contributionSvc,
 			imports: linkimport.New(pool, queries, nil, pages,
-				map[string]sources.Source{"recruitee": fakeRecruitee{}, "greenhouse": fakeGreenhouse{}}, nil),
+				map[string]sources.Source{"recruitee": fakeRecruitee{}, "greenhouse": fakeGreenhouse{}, "lever": fakeLeverEU{}}, nil),
 		},
 	}
 
@@ -434,6 +474,37 @@ func TestResolveJobEndpoint(t *testing.T) {
 		}
 		if source != "recruitee" || externalID != "globex:222" {
 			t.Errorf("identity = (%q, %q), want (recruitee, globex:222)", source, externalID)
+		}
+	})
+
+	t.Run("a careers page over an EU board is read from the EU host", func(t *testing.T) {
+		resp, out := resolve(t, euStorefrontURL, true)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("status = %d, want 201", resp.StatusCode)
+		}
+		if out.Data == nil || out.Data.Status != "imported" || out.Data.PublicSlug == nil {
+			t.Fatalf("body = %+v, want status imported with a slug", out.Data)
+		}
+		var source, externalID, company string
+		if err := pool.QueryRow(ctx,
+			`SELECT source, external_id, company FROM jobs WHERE public_slug = $1`, *out.Data.PublicSlug).
+			Scan(&source, &externalID, &company); err != nil {
+			t.Fatalf("read imported posting: %v", err)
+		}
+		if source != "lever" || externalID != "hexagonal:4b1d2c3e-5f60-4a7b-8c9d-0e1f2a3b4c5d" {
+			t.Errorf("identity = (%q, %q), want the lever board's", source, externalID)
+		}
+		if company != "Hexagonal" {
+			t.Errorf("company = %q, want the employer the page names", company)
+		}
+		var region string
+		if err := pool.QueryRow(ctx,
+			`SELECT region FROM boards WHERE provider = 'lever' AND board = 'hexagonal'`).Scan(&region); err != nil {
+			t.Fatalf("the board was not queued: %v", err)
+		}
+		if region != "eu" {
+			t.Errorf("queued board region = %q, want eu", region)
 		}
 	})
 

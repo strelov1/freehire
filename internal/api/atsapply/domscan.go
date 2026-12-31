@@ -35,15 +35,22 @@ type DOMField struct {
 	// "checkbox_group". Unlike internal/applyform's FieldType this is DOM-widget shaped,
 	// not platform-shaped — it describes what was found, not what the platform calls it.
 	Kind string
-	// Required is read from the HTML `required` attribute. It is often ABSENT on a field the
-	// API schema marks required (Greenhouse's `country`); Reconcile.go closes that gap. This is
-	// a faithful report of the DOM alone.
+	// Required is the HTML `required` attribute or aria-required="true", the only mark
+	// Greenhouse's app puts on the controls it draws itself (`country`, the education block);
+	// Reconcile.go adds what only the API says. This is a faithful report of the DOM alone.
 	Required bool
 	// Multi is true for a checkbox group, where more than one option may be chosen.
 	Multi bool
 	// Options are the choices found for a checkbox/radio group, DOM value only — the
 	// employer-facing label lives in the API schema and is filled in by Reconcile.go.
 	Options []string
+	// Label is the text the page itself puts on the control, for a control no schema declares.
+	// Read only where controls are addressed by id: Lever's capture is of the same page.
+	Label string
+	// Section is the part of the platform's own form the control sits in.
+	Section formSection
+	// boxID is the id of a checkbox group's first box, whose <label> reads a lone box.
+	boxID string
 }
 
 // ScanForm parses a rendered application page's form into its field inventory, per the
@@ -67,8 +74,8 @@ func scanControls(form *html.Node, by addressing) []DOMField {
 	var order []string // name/id order, so the returned slice matches document order
 	groups := map[string]*DOMField{}
 
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	var walk func(*html.Node, formSection)
+	walk = func(n *html.Node, section formSection) {
 		if n.Type == html.ElementNode {
 			// A subtree hidden from assistive technology holds nothing a candidate is asked.
 			// Greenhouse pairs each custom widget with a `required` proxy input marked this way;
@@ -81,6 +88,8 @@ func scanControls(form *html.Node, by addressing) []DOMField {
 			if kit.Attr(n, "aria-hidden") == "true" {
 				return
 			}
+			section = sectionOf(n, section)
+			found := len(order)
 			switch n.Data {
 			case "input":
 				scanInput(n, by, &order, groups)
@@ -89,16 +98,31 @@ func scanControls(form *html.Node, by addressing) []DOMField {
 			case "select":
 				scanSimple(n, "select", by, &order, groups)
 			}
+			if len(order) > found {
+				groups[order[found]].Section = section
+			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+			walk(c, section)
 		}
 	}
-	walk(form)
+	walk(form, sectionNone)
 
+	var labels map[string]string
+	if by == byID {
+		labels = labelTexts(form)
+	}
 	out := make([]DOMField, 0, len(order))
 	for _, key := range order {
-		out = append(out, *groups[key])
+		f := *groups[key]
+		switch {
+		case f.Kind != "checkbox_group":
+			f.Label = pageLabel(labels[f.ID], f.Section)
+		case len(f.Options) == 1:
+			// Several boxes have no one label: each box's text is an answer, not the question.
+			f.Label = pageLabel(labels[f.boxID], f.Section)
+		}
+		out = append(out, f)
 	}
 	return out
 }
@@ -124,12 +148,12 @@ func scanInput(n *html.Node, by addressing, order *[]string, groups map[string]*
 		}
 		g, ok := groups[key]
 		if !ok {
-			g = &DOMField{Name: name, Kind: "checkbox_group", Multi: typ == "checkbox"}
+			g = &DOMField{Name: name, Kind: "checkbox_group", Multi: typ == "checkbox", boxID: id}
 			groups[key] = g
 			*order = append(*order, key)
 		}
 		g.Options = append(g.Options, kit.Attr(n, "value"))
-		if applyform.HasAttr(n, "required") {
+		if isRequired(n) {
 			g.Required = true
 		}
 		return
@@ -146,8 +170,13 @@ func scanInput(n *html.Node, by addressing, order *[]string, groups map[string]*
 	if _, ok := groups[key]; ok {
 		return // a real duplicate of an already-keyed field — stay idempotent
 	}
-	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: applyform.HasAttr(n, "required")}
+	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: isRequired(n)}
 	*order = append(*order, key)
+}
+
+// isRequired reports whether the page refuses a submission without this control.
+func isRequired(n *html.Node) bool {
+	return applyform.HasAttr(n, "required") || kit.Attr(n, "aria-required") == "true"
 }
 
 func scanSimple(n *html.Node, kind string, by addressing, order *[]string, groups map[string]*DOMField) {
@@ -157,7 +186,7 @@ func scanSimple(n *html.Node, kind string, by addressing, order *[]string, group
 	if !addressable {
 		return
 	}
-	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: applyform.HasAttr(n, "required")}
+	groups[key] = &DOMField{ID: key, Name: name, Kind: kind, Required: isRequired(n)}
 	*order = append(*order, key)
 }
 

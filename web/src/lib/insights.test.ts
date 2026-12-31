@@ -82,8 +82,8 @@ describe('sortBandsBySeniority', () => {
       p75: 3,
       quantiles: [],
     });
-    const sorted = sortBandsBySeniority([band('senior'), band(''), band('junior')]).map((b) => b.seniority);
-    expect(sorted).toEqual(['junior', 'senior', '']);
+    const sorted = sortBandsBySeniority([band('c_level'), band('vp'), band(''), band('head'), band('junior')]);
+    expect(sorted.map((b) => b.seniority)).toEqual(['junior', 'head', 'vp', 'c_level', '']);
   });
 });
 
@@ -148,6 +148,8 @@ describe('seniorityLabel', () => {
 
   it('resolves a real seniority token through the shared vocabulary', () => {
     expect(seniorityLabel('c_level')).toBe('C-level');
+    expect(seniorityLabel('vp')).toBe('VP');
+    expect(seniorityLabel('head')).toBe('Head');
     expect(seniorityLabel('senior')).toBe('Senior');
   });
 });

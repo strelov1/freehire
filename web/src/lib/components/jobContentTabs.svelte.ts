@@ -39,7 +39,11 @@ export class JobContentTabs {
   // something to put in it: an empty "no details yet" tab was a click to nowhere. A failed
   // read leaves the tab out too; the company row's link still reaches the company page.
   company = $state.raw<Company | null>(null);
-  readonly companyWithDetails = $derived(this.company && hasCompanyDetails(this.company) ? this.company : null);
+  // The slug is asked too: on a client-side move to a posting that names no company, the last
+  // job's company is still here when the panel re-renders, and its link has no slug to go to.
+  readonly companyWithDetails = $derived(
+    this.companySlug && this.company && hasCompanyDetails(this.company) ? this.company : null,
+  );
   readonly tabs: { id: ContentTab; label: string }[] = $derived.by(() => [
     { id: 'description', label: 'Description' },
     ...(this.companyWithDetails ? [{ id: 'company' as const, label: 'Company' }] : []),

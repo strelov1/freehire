@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '#lib/types.js';
 import { FACET_ALIASES } from '#lib/generated/contracts.js';
@@ -95,6 +96,12 @@ describe('profile specialization discovery', () => {
 describe('profile roles from a typed job title', () => {
   const label = (value: string) => CATEGORY_OPTIONS.find((o) => o.value === value)?.label ?? value;
   const type = (query: string) => fireEvent.input(rolesBox(), { target: { value: query } });
+  // Until the dictionary's reading is on screen: an option the title itself spells shows sooner.
+  const read = async (query: string) => {
+    await vi.waitFor(() => expect(apiMock.readTitle).toHaveBeenCalledWith(query, expect.any(AbortSignal)));
+    await apiMock.readTitle.mock.results.at(-1)?.value;
+    await tick();
+  };
 
   it.each([
     ['Senior Product Manager', 'product'],
@@ -104,8 +111,8 @@ describe('profile roles from a typed job title', () => {
   ])('offers the specialization the title dictionary files %s under', async (query, value) => {
     render(RoleCard, { profile });
     await type(query);
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: label(value) })).toBeTruthy());
-    expect(apiMock.readTitle).toHaveBeenCalledWith(query, expect.any(AbortSignal));
+    await read(query);
+    expect(screen.getByRole('button', { name: label(value) })).toBeTruthy();
   });
 
   it('does not offer an unrelated specialization one typo away from a common title', async () => {
@@ -146,7 +153,8 @@ describe('profile roles from a typed job title', () => {
   it('offers no level the profile already states', async () => {
     render(RoleCard, { profile: { ...profile, seniorities: ['senior'] } });
     await type('Senior Product Manager');
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: label('product') })).toBeTruthy());
+    await read('Senior Product Manager');
+    expect(screen.getByRole('button', { name: label('product') })).toBeTruthy();
     expect(screen.queryByText(messages.en.titleLevel)).toBeNull();
   });
 });

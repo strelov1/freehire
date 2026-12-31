@@ -7,11 +7,25 @@ Deterministic seniority/category tagging from job title, feeding enrichment face
 - Parses the **job title** at ingest into canonical `jobs.seniority`/`jobs.category` columns.
 - Values from `vocab.SeniorityValues`/`vocab.CategoryValues` — EN+RU aliases, whole-word matched. Russian forms are full surface forms (not stems): the matcher requires word boundaries. **Never guesses**.
 - Same alias→canonical dictionary design as `internal/dict/location` and `internal/dict/skilltag`.
-- The main table resolves in declaration order, not title order. When it resolves nothing, the fallbacks run in this order (see `classify.go`): German, Dutch, Danish, Spanish, Portuguese, French, Polish, BCS, Slovenian, Turkish. A `categoryNone` veto at any step ends the chain. Seniority reads `japaneseSeniorityTable`, `chineseSeniorityTable` and then `indianSeniorityTable` first, then the same chain. A fallback never changes a title an earlier table resolved.
+- The main table resolves in declaration order, not title order. When it resolves nothing, the fallbacks run in this order (see `classify.go`): German, Dutch, Danish, Spanish, Portuguese, French, Polish, BCS, Slovenian, Turkish. A `categoryNone` veto at any step ends the chain. Seniority reads `japaneseSeniorityTable`, `chineseSeniorityTable` and then `indianSeniorityTable` first, then the same chain. A fallback never changes a title an earlier table resolved. Each language has its section in [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md).
 
 ## Grade-blind phrases
 
-Some titles contain a grade word without stating a grade: "Member of Technical Staff", "Lead Generation", "Middle East", "Mid-training", "Assistant/Associate Vice President" (an AVP is below VP, not `c_level`). `gradeBlindPhrases` replaces each with a space **before** the seniority match. Ordering cannot fix this (`staff` outranks `senior`, so "Senior Member of Technical Staff" read `staff`); "Senior Staff Engineer" is still `staff`. The list holds only phrases that shadow a `seniorityTable` alias; the category match reads the untouched title.
+Some titles contain a grade word without stating a grade: "Member of Technical Staff", "Lead Generation", "Middle East", "Mid-training". `gradeBlindPhrases` replaces each with a space **before** the seniority match. Ordering cannot fix this (`staff` outranks `senior`, so "Senior Member of Technical Staff" read `staff`); "Senior Staff Engineer" is still `staff`. The list holds only phrases that shadow a `seniorityTable` alias; the category match reads the untouched title.
+
+## Executive levels
+
+`c_level`, `vp`, `director` and `head` are four levels, and their rows open `seniorityTable`. The word is often somebody else's, so `executive.go` prepares the title first:
+
+- **Spelling**: "Chief Risk & Compliance Officer", "Vice-President", "Practice Head", "Head - Payroll" and "Head HR" become the few spellings the table lists.
+- **Aides**: an assistant, a secretary or a driver hides every executive word after it. A chief of staff and "to the CEO" hide only the C-suite ("VP & Chief of Staff" is a VP), and so does an analyst, an associate, a specialist or a consultant beside the abbreviation ("Analyst, Group COO"). The aide's own grade stays, and so does a second title of one's own ("CTO & Principal Consultant", "Chief of Staff & COO").
+- **Another meaning** (`executiveBlind`): the AVP, art and funeral directors, the field CTO, the CTO's office, whoever runs one shop or building site, the Russian руководитель of a project or a choir.
+
+A chief who is no officer is `lead` ("Chief Engineer"). Associate, Deputy, Senior and Executive Directors are `director`; Managing Director and President are `c_level`; General Manager states no level. The European tables list only their board: `directorWord` reads the plain director after all of them. Chinese, Japanese, Korean and Turkish tables have no executive rows.
+
+`mentionsExecutive` spares the other titles these patterns, so the word of a new row must contain one of `executiveStems` (`TestExecutiveAliases`). In a description an executive title usually names the boss, so only the one a posting hires counts ("looking for a Head of"), and the title rules read it (`executiveHire`).
+
+Measured 2026-12-26 on 85,146 open titles: 959 that stated no level are `director`; of 707 `c_level`, 235 became `vp`, 221 `head`, 57 `lead` and 21 `director`, 94 stayed, and 72 lost a level that was not theirs.
 
 ## UK early-careers vocabulary
 
@@ -112,47 +126,11 @@ A prefixed form swallows the function after it, so the "product X" pairs are pin
 
 German names the role in the LAST morpheme (Kranken\|pfleger, Stapler\|fahrer). `german.go` holds `germanCategoryTable` and `germanSeniorityTable`: an alias `-pfleger` matches any word ending in it, one without the dash is a whole-word phrase.
 
-Heads resolve per WORD: a word takes the first head it ends in, so a longer veto (`-begleiter` → `categoryNone`) claims "Alltagsbegleiter" before `-leiter` reads a lead, without blanking the rest of the title. Feminine endings (`-in`, `-innen`) are folded once per word; `(m/w/d)` notices are cut first. Trainee words outrank `-leiter`/`-leitung` ("Praktikant Bauleitung" is intern). Short or ambiguous words are absent: `maler` is whole-word only ("normaler"); `MFA`/`OTA`/`PTA` mean other things in English.
+Heads resolve per WORD: a word takes the first head it ends in, so a longer veto (`-begleiter` → `categoryNone`) claims "Alltagsbegleiter" before `-leiter` reads a lead, without blanking the rest of the title. Feminine endings (`-in`, `-innen`) are folded once per word; `(m/w/d)` notices are cut first. Trainee words outrank `-leiter`/`-leitung` ("Praktikant Bauleitung" is intern). The word alone is the English "Head of" ("Leitung Finanzen"), a compound the lead of a team, a site or a shift. Short or ambiguous words are absent: `maler` is whole-word only ("normaler"); `MFA`/`OTA`/`PTA` mean other things in English.
 
 Measured 2026-10-25 over 123,605 postings (coveto, rexx, xing, dvinci, concludis, onlyfy, kenjo): category 15.4% → 75.3%, seniority 2.0% → 24.6%; a 100-title hand-checked hold-out found one debatable category and one debatable grade.
 
 Invisible format characters (U+00AD soft hyphens above all) are cut by `normalize.CleanTitle` inside `jobderive.Derive`, for the dictionaries only — the stored title and public slug keep the source text.
-
-## Dutch compound heads
-
-`dutch.go` (`dutchCategoryTable`, `dutchSeniorityTable`) uses the German syntax and matcher (`matchHeads`). Trade-less heads (`medewerker`, `adviseur`, `coördinator`, `specialist`) are absent; only the trade-naming compound resolves ("magazijnmedewerker", "HR adviseur"). `medior` is `middle`; plain `directeur` states no grade; `algemeen directeur`, `directeur-bestuurder`, `financieel/technisch directeur` are `c_level`. The fallback also sees English, French and German, so `stage` is whole-word only ("Urlaubstage", "Justage") with its English uses vetoed, and `-kok` vetoes "Bangkok".
-
-Measured 2026-10-25 over 42,176 Dutch postings (eures, recruitee, whatjobs-nl): category 54.9% → 72.8%, seniority 22.0% → 27.4%; 542k control titles hand-checked: the new readings are almost all Dutch/Flemish/French and correct.
-
-## Indian grade forms
-
-`india.go`'s `indianSeniorityTable` is read after the main table, so a stated grade wins ("Senior Software Engineer II" is senior). The SDE ladder (and SDET, "Software Development Engineer") reads SDE-1 junior, SDE-2 middle, SDE-3 senior; other ladders read only Roman I and II ("Software Engineer III" varies by employer; "Java Developer 2-5 Years" is a range). "Associate" grades only the role it precedes ("Associate Software Engineer"). SMTS/LMTS/PMTS are graded, bare MTS is not. Fresher junior, Apprentice intern, Team Leader lead.
-
-In the MAIN table: trainee HIRES ("Graduate Engineer Trainee", "Management Trainee", "Graduate Trainee", "Trainee Engineer") are junior, ahead of bare "trainee" (intern). No grade is ever read from a years figure. Measured 2026-10-25 over 63,305 Indian postings: seniority 31.6% → 34.1%; no wrong reading in the top 400 newly resolved.
-
-## Spanish heads and fields
-
-Moved to [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md#spanish-heads-and-fields).
-
-## Portuguese heads and fields
-
-Moved to [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md#portuguese-heads-and-fields).
-
-## French heads and fields
-
-Moved to [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md#french-heads-and-fields).
-
-## Polish stems
-
-Moved to [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md#polish-stems).
-
-## Croatian and Serbian heads and fields
-
-Moved to [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md#croatian-and-serbian-heads-and-fields).
-
-## Slovenian grades and fields
-
-Moved to [AGENT-REFERENCE-LANGUAGES.md](AGENT-REFERENCE-LANGUAGES.md#slovenian-grades-and-fields).
 
 ## Serving: dict-only
 

@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/cache"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/search"
@@ -34,7 +35,20 @@ const facetCacheTTL = 5 * time.Minute
 // it is the interactive live-modal path and its per-facet fan-out keys poorly.
 // It is a function so the ChatGPT app's job_market_stats shares the website's cache slots.
 func cachedFacetCounts(ctx context.Context, f facetCounter, c cache.Cache, p search.FacetParams) (search.FacetResult, error) {
+	// A SearchDB rollout can answer from another release: key the answer by the
+	// generation.
+	generation, known := search.RolloutGeneration(ctx)
+	if !known {
+		// Nor is a count shared then: one begun before a job was hidden would
+		// answer requests made after it.
+		countCtx, cancel := context.WithTimeout(ctx, facetCountTimeout)
+		defer cancel()
+		return countFacets(countCtx, f, p)
+	}
 	key := facetCacheKey(p)
+	if generation != "" {
+		key += ":" + generation
+	}
 	if res, ok := cachedFacets(ctx, c, key); ok {
 		return res, nil
 	}
@@ -84,7 +98,7 @@ func cachedFacets(ctx context.Context, c cache.Cache, key string) (search.FacetR
 // read the shared result.
 var facetFlight singleflight.Group
 
-// facetCountTimeout bounds a shared count, which no single caller's deadline does.
+// facetCountTimeout bounds both shared and direct counts when the engine stalls.
 const facetCountTimeout = 30 * time.Second
 
 // companyAttr is the index attribute behind the company_slug facet.
@@ -127,13 +141,17 @@ func countFacets(ctx context.Context, f facetCounter, p search.FacetParams) (sea
 // own cache entry. AND across groups and OR within one are order-independent, so
 // sorting is safe and never touches the filter sent to Meili.
 func facetCacheKey(p search.FacetParams) string {
+	prefix := "jobfacets:v1:"
+	if search.SearchDBEnabled() {
+		prefix = "jobfacets:searchdb:v1:"
+	}
 	p.Filter = canonicalFilter(p.Filter)
 	raw, err := json.Marshal(p)
 	if err != nil {
-		return "jobfacets:v1:unkeyable"
+		return prefix + "unkeyable"
 	}
 	sum := sha256.Sum256(raw)
-	return "jobfacets:v1:" + hex.EncodeToString(sum[:])
+	return prefix + hex.EncodeToString(sum[:])
 }
 
 // canonicalFilter sorts a [][]string filter within and across groups so order alone
@@ -341,6 +359,31 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		return nil, err
 	}
 
+	filter := search.FilterFromValues(vals)
+	own := facetsParams
+	var dropped []search.UnknownParam
+	var skipCache bool
+	decorate := func(f any) any { return f }
+	if search.SearchDBEnabled() {
+		var match *skillMatchFilter
+		fields, ignored := search.QFieldsFromValues(vals)
+		dropped = ignored
+		own = slices.Concat(own, []string{"q_fields", qPrefixParam, minSkillMatchParam})
+		if vals.Has(minSkillMatchParam) {
+			own = append(own, "sort")
+			userID, _ := auth.UserIDFromContext(ctx)
+			var ignoredMatch bool
+			match, ignoredMatch = h.skillMatchFilterFor(ctx, userID, vals)
+			if ignoredMatch {
+				dropped = append(dropped, search.UnknownParam{Param: minSkillMatchParam})
+			}
+		}
+		prefix := wantsParam(vals, qPrefixParam)
+		skipCache = match != nil || prefix || len(fields) > 0
+		decorate = func(f any) any { return withSearchDBFacetOptions(f, fields, prefix, match) }
+		filter = decorate(filter)
+	}
+
 	var res search.FacetResult
 	if wantsParam(vals, "disjunctive") {
 		// Each facet is counted under the full filter minus its own selection. `facets=`
@@ -349,13 +392,22 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		if len(only) > 0 {
 			return nil, fiber.NewError(fiber.StatusBadRequest, "facets= cannot be combined with disjunctive")
 		}
-		res, err = h.facets.DisjunctiveFacetCounts(ctx, q, facetReqs(vals), search.FilterFromValues(vals))
+		reqs := facetReqs(vals)
+		for i := range reqs {
+			reqs[i].Filter = decorate(reqs[i].Filter)
+		}
+		countCtx, cancel := context.WithTimeout(ctx, facetCountTimeout)
+		res, err = h.facets.DisjunctiveFacetCounts(countCtx, q, reqs, filter)
+		cancel()
 	} else {
-		res, err = cachedFacetCounts(ctx, h.facets, h.cache, search.FacetParams{
-			Query:  q,
-			Filter: search.FilterFromValues(vals),
-			Facets: facetAttributes(only...),
-		})
+		p := search.FacetParams{Query: q, Filter: filter, Facets: facetAttributes(only...)}
+		if skipCache {
+			countCtx, cancel := context.WithTimeout(ctx, facetCountTimeout)
+			res, err = countFacets(countCtx, h.facets, p)
+			cancel()
+		} else {
+			res, err = cachedFacetCounts(ctx, h.facets, h.cache, p)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -368,7 +420,7 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		return nil, err
 	}
 	out := &apigen.JobFacetsOK{Data: data}
-	ignored, values := search.UnknownParams(vals, facetsParams), search.IgnoredValues(vals)
+	ignored, values := mergedJobSearchIgnored(vals, own, dropped), search.IgnoredValues(vals)
 	if len(ignored) > 0 || len(values) > 0 {
 		out.Meta = apigen.NewOptIgnoredMeta(apigen.IgnoredMeta{
 			IgnoredParams: contractIgnoredParams(ignored), IgnoredValues: contractIgnoredValues(values),

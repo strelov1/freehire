@@ -1,6 +1,7 @@
 package skillvec
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
@@ -53,5 +54,19 @@ func TestPosition(t *testing.T) {
 func TestRegistrySize(t *testing.T) {
 	if RegistrySize() >= Dimensions {
 		t.Errorf("RegistrySize() = %d leaves no ballast slot in %d dimensions", RegistrySize(), Dimensions)
+	}
+}
+
+func TestSkillsNamesWhatAProfileHolds(t *testing.T) {
+	first, last := registry[0], registry[len(registry)-1]
+	if got := Skills(ProfileVector([]string{last, first, "definitely-not-a-skill", last})); !slices.Equal(got, []string{first, last}) {
+		t.Errorf("Skills() = %q, want the two known skills once, in registry order", got)
+	}
+	// The ballast is no skill, and an empty profile has none.
+	if got := Skills(JobVector([]string{last})); !slices.Equal(got, []string{last}) {
+		t.Errorf("Skills() of a job vector = %q", got)
+	}
+	if got := Skills(nil); got != nil {
+		t.Errorf("Skills(nil) = %q", got)
 	}
 }

@@ -55,7 +55,13 @@ oj AS MATERIALIZED (
     -- duplicate_of IS NULL counts one canonical job per role cluster, so the company
     -- job_count matches the collapsed /jobs and company lists (reposts share facets, so
     -- the DISTINCT region/country aggregates are unaffected — only the count changes).
-    SELECT j.company_slug, j.regions, j.countries, j.enrichment, j.work_mode, j.source
+    -- The enrichment fields are taken here, by the parallel workers of the scan: an aggregate
+    -- that reads the JSON itself fetches its large values one by one in a single process
+    -- (9 of the run's 18 minutes, 2026-12-30).
+    SELECT j.company_slug, j.regions, j.countries, j.work_mode, j.source,
+           j.enrichment->'domains'       AS domains,
+           j.enrichment->>'company_type' AS company_type,
+           j.enrichment->>'company_size' AS company_size
     FROM jobs j
     LEFT JOIN unseen_window uw ON uw.source = j.source
     LEFT JOIN job_activity a ON a.job_id = j.id
@@ -94,15 +100,14 @@ cty AS (
 dom AS (
     SELECT company_slug, array_agg(DISTINCT d ORDER BY d) AS arr
     FROM oj CROSS JOIN LATERAL jsonb_array_elements_text(
-        CASE WHEN jsonb_typeof(oj.enrichment->'domains') = 'array'
-             THEN oj.enrichment->'domains' ELSE '[]'::jsonb END) AS d
+        CASE WHEN jsonb_typeof(oj.domains) = 'array'
+             THEN oj.domains ELSE '[]'::jsonb END) AS d
     GROUP BY company_slug
 ),
 ctype AS (
-    SELECT company_slug,
-           array_agg(DISTINCT (enrichment->>'company_type') ORDER BY (enrichment->>'company_type')) AS arr
+    SELECT company_slug, array_agg(DISTINCT company_type ORDER BY company_type) AS arr
     FROM oj
-    WHERE COALESCE(enrichment->>'company_type', '') <> ''
+    WHERE company_type <> ''
     GROUP BY company_slug
 ),
 -- csize is the ONE size bucket the company's open postings name most often. A company
@@ -113,10 +118,10 @@ ctype AS (
 -- imply; a value outside the vocabulary sorts last, and the value itself breaks any
 -- remaining tie so a re-run picks the same bucket.
 csize_votes AS (
-    SELECT company_slug, enrichment->>'company_size' AS size, count(*) AS n
+    SELECT company_slug, company_size AS size, count(*) AS n
     FROM oj
-    WHERE COALESCE(enrichment->>'company_size', '') <> ''
-    GROUP BY company_slug, enrichment->>'company_size'
+    WHERE company_size <> ''
+    GROUP BY company_slug, company_size
 ),
 csize AS (
     SELECT DISTINCT ON (company_slug) company_slug, ARRAY[size] AS arr

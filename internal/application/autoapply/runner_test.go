@@ -32,6 +32,9 @@ type fakeStore struct {
 	withdrawn    []int64
 	withdrawnWhy []string
 	withdrawErr  error
+
+	alreadyApplied []int64
+	alreadyErr     error
 }
 
 func (f *fakeStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
@@ -50,6 +53,17 @@ func (f *fakeStore) Submit(ctx context.Context, c Claimed) error {
 		return f.submitErr
 	}
 	f.submitted = append(f.submitted, c.QueueID)
+	return nil
+}
+
+func (f *fakeStore) AlreadyApplied(ctx context.Context, c Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if f.alreadyErr != nil {
+		return f.alreadyErr
+	}
+	f.alreadyApplied = append(f.alreadyApplied, c.QueueID)
 	return nil
 }
 
@@ -333,6 +347,7 @@ func TestRunEndsAnAttemptThatAStopSignalInterrupted(t *testing.T) {
 		{"unconfirmed", StatusUnconfirmed, nil, RunStats{DeadLettered: 1}, nil, []int64{8}},
 		{"applied", StatusApplied, nil, RunStats{Applied: 1}, []int64{8}, nil},
 		{"applied, record lost", StatusApplied, errors.New("db unavailable"), RunStats{DeadLettered: 1}, nil, []int64{8}},
+		{"already applied", StatusAlreadyApplied, nil, RunStats{AlreadyApplied: 1}, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, stop := context.WithCancel(context.Background())
@@ -439,6 +454,9 @@ func TestRunDegradedOnDeadLetterOrTotalFailure(t *testing.T) {
 		// so would page someone for a run that did its job.
 		{"withdrew one, another failed", RunStats{Withdrawn: 1, Failed: 1}, false},
 		{"only withdrew", RunStats{Withdrawn: 2}, false},
+		// The employer already holds the application: nothing of ours failed.
+		{"one already applied, another failed", RunStats{AlreadyApplied: 1, Failed: 1}, false},
+		{"only already applied", RunStats{AlreadyApplied: 2}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -486,5 +504,44 @@ func TestRunReportsAFailedWithdrawalWrite(t *testing.T) {
 	}
 	if !stats.Degraded() {
 		t.Errorf("stats = %+v, want Degraded when the withdrawal write failed", stats)
+	}
+}
+
+// The employer's form answered that the application is already there. The attempt ends: parking
+// it offers a retry that sends again, and counting it as our submission claims something the
+// answer does not say.
+func TestRunRecordsAnAlreadyAppliedAttemptWithoutSendingAgain(t *testing.T) {
+	store := &fakeStore{waves: [][]Claimed{{{QueueID: 41, UserID: 10, JobID: 100}}}}
+	sidecar := &fakeSidecar{result: SidecarResult{Status: StatusAlreadyApplied}}
+
+	stats, err := Run(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(store.alreadyApplied, []int64{41}) {
+		t.Errorf("Store.AlreadyApplied calls = %v, want [41]", store.alreadyApplied)
+	}
+	if len(store.submitted) != 0 || len(store.parked) != 0 || len(store.failed) != 0 || len(store.uncertain) != 0 {
+		t.Errorf("submitted=%v parked=%v failed=%v uncertain=%v, want none of them", store.submitted, store.parked, store.failed, store.uncertain)
+	}
+	if want := (RunStats{AlreadyApplied: 1}); stats != want {
+		t.Errorf("stats = %+v, want %+v", stats, want)
+	}
+}
+
+// Left claimable, the row would be filled in and sent again.
+func TestRunDeadLettersAnAlreadyAppliedAttemptThatCannotBeRecorded(t *testing.T) {
+	store := &fakeStore{waves: [][]Claimed{{{QueueID: 42, UserID: 10, JobID: 100}}}, alreadyErr: errors.New("db unavailable")}
+	sidecar := &fakeSidecar{result: SidecarResult{Status: StatusAlreadyApplied}}
+
+	stats, err := Run(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (RunStats{DeadLettered: 1}); stats != want {
+		t.Errorf("stats = %+v, want %+v", stats, want)
+	}
+	if !slices.Equal(store.uncertain, []int64{42}) || store.failAttempts[42] != 0 {
+		t.Errorf("uncertain=%v Fail calls=%d, want DeadLetterUncertain once and no ordinary Fail", store.uncertain, store.failAttempts[42])
 	}
 }

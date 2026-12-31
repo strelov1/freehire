@@ -8,7 +8,7 @@ import {
 } from './facets';
 import { CATEGORY_GROUPS, RAIL, type RailGroup } from './filterSections';
 import { EXPERIENCE_PRESETS, FRESHNESS_PRESETS } from './filterControls';
-import { fuzzyMatch } from './fuzzy';
+import { fuzzyMatch, namedBy } from './fuzzy';
 import { SOURCE_LABELS } from './sourceLabels';
 import { SKILL_LABELS } from './generated/contracts';
 
@@ -246,6 +246,7 @@ export function matchFilterSearch(
   const q = query.trim().toLowerCase();
   if (q.length < FILTER_SEARCH_MIN_QUERY) return [];
   const allowTypo = q.length > 2 || /\s/.test(q);
+  const isNamed = namedBy(q);
   const scored: { hit: FilterSearchHit; rank: number; index: number }[] = [];
   const groupOnly = new Map<string, number>();
   const groupFuzzy = new Map<string, boolean>();
@@ -256,6 +257,7 @@ export function matchFilterSearch(
     let rank: number | null = null;
     if (label.includes(q)) rank = 0;
     else if (hit.aliases?.some((alias) => alias.toLowerCase().includes(q))) rank = 1;
+    else if (isNamed(hit.label) || hit.aliases?.some(isNamed)) rank = 1;
     else if (allowTypo && fuzzyMatch(hit.label, q)) rank = 2;
     else if (allowTypo && hit.aliases?.some((alias) => fuzzyMatch(alias, q))) rank = 2;
     else if (label !== hit.group.toLowerCase()) {

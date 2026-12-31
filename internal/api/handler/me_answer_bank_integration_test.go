@@ -22,7 +22,7 @@ import (
 // newAnswerBankApp wires only the answer bank's own three routes over a real Postgres pool.
 func newAnswerBankApp(pool *pgxpool.Pool, iss *auth.Issuer) (*fiber.App, *answerBankHandlers) {
 	queries := db.New(pool)
-	h := &answerBankHandlers{bank: answerbank.NewStore(answerbank.NewQueriesRepository(queries))}
+	h := &answerBankHandlers{bank: answerbank.NewStore(answerbank.NewQueriesRepository(queries)), pool: pool, queries: queries}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	api := app.Group("/api/v1")
 	mw := middleware{

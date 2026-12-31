@@ -10,7 +10,7 @@ import (
 
 // hit is one (provider, board) the resolve step wants written to a seed: detected on a
 // company's careers page, or, with expectID set, guessed offline.
-type hit struct{ provider, slug, company, expectID string }
+type hit struct{ provider, region, slug, company, expectID string }
 
 // guessedCandidates proposes seed entries for a company the careers walk could not resolve,
 // pairing every candidate slug with every provider the posting id's shape allows. It performs

@@ -448,8 +448,6 @@ var germanSeniorityTable = []aliasEntry{
 	{"-begleitung", categoryNone}, // a Kindergartenbegleitung accompanies, it does not lead
 	{"geschäftsführer", "c_level"},
 	{"geschäftsführerin", "c_level"},
-	{"-chefarzt", "c_level"},
-	{"-chefärztin", "c_level"},
 	{"vorstand", "c_level"},
 	// The trainee grades outrank the lead heads: a "Praktikant Bauleitung" is an
 	// intern in site management, not its lead.
@@ -467,6 +465,14 @@ var germanSeniorityTable = []aliasEntry{
 	{"duales studium", "intern"},
 	{"dualer student", "intern"},
 	{"duale studentin", "intern"},
+	// The Chefarzt heads a clinic's department. "Leiter Logistik" and "Leitung Finanzen" are
+	// the English "Head of": the bare word stands before the function. A compound names the
+	// lead of a team, a site or a shift.
+	{"-chefarzt", "head"},
+	{"-chefärztin", "head"},
+	{"leiter", "head"},
+	{"leiterin", "head"},
+	{"leitung", "head"},
 	{"leitender", "lead"},
 	{"leitende", "lead"},
 	{"-leiter", "lead"},
@@ -503,11 +509,22 @@ var genderMarker = regexp.MustCompile(`\(\s*[mwdfxv](?:\s*[/|,·]\s*[mwdfxv])+\s
 // lead grade. It is cut before the German grade match.
 var assistantOfLead = regexp.MustCompile(`\bassisten(?:z|t|tin|t:in|t\*in|t/in)?\s+(?:(?:der|des|dem|zur|im)\s+)?\p{L}*(?:leitung|leiters?|leiterin)\b`)
 
+// hyphenatedLead is a compound written with a hyphen: the "Schicht-Leiter" is the Schichtleiter. After an abbreviation of two letters ("IT-Leiter", "HR-Leitung") the word stands alone and names the head of that function.
+var hyphenatedLead = regexp.MustCompile(`(\p{L}{3})-(leiter|leitung)`)
+
+// spacedLead is the same compound written apart: "Team Leiter", "Leitung Team Backoffice". The lead of a team, a shift or a project is no head.
+var spacedLead = regexp.MustCompile(`\b(team|schicht|projekt|filial) (leiter(?:in)?|leitung)\b`)
+
+var leadOfTeam = regexp.MustCompile(`\bleitung (team|schicht)\b`)
+
 // foldGermanSeniority prepares a lowercased title for the German grade match: the
-// gender notice is cut, then every phrase that carries a grade word without stating
-// a grade.
+// gender notice is cut, a hyphenated lead is joined, then every phrase that carries
+// a grade word without stating a grade is cut.
 func foldGermanSeniority(lower string) string {
 	lower = strings.Join(strings.Fields(genderMarker.ReplaceAllString(lower, " ")), " ")
+	lower = hyphenatedLead.ReplaceAllString(lower, "$1$2")
+	lower = spacedLead.ReplaceAllString(lower, "$1$2")
+	lower = leadOfTeam.ReplaceAllString(lower, "${1}leitung")
 	for _, phrase := range germanFillerPhrases {
 		lower = strings.ReplaceAll(lower, phrase, " ")
 	}

@@ -8,9 +8,14 @@ type MergedField struct {
 	// ID is the DOM id (or, absent that, name) — the selector Fill uses and, for
 	// Greenhouse/Ashby, the same token the platform expects back on submit.
 	ID string
-	// Label is the API's question text; empty for a DOM-only field (Greenhouse's `country`),
-	// which is still filled.
+	// Label is the API's question text, else the page's own for a DOM-only field
+	// (Greenhouse's `country`); empty when neither names it.
 	Label string
+	// Section is the part of the platform's own form the control sits in (DOMField.Section).
+	Section formSection
+	// PageOnly marks a field no schema declares. Nothing drafts for it: it had no text until
+	// the scan read the page's, so no rule about what a model may answer was written with it.
+	PageOnly bool
 	// Kind is DOMField.Kind; always DOM-sourced, since the API describes options, not widgets.
 	Kind string
 	// Required is the union of the DOM `required` attribute and the API flag; the DOM alone
@@ -67,12 +72,19 @@ func Reconcile(dom []DOMField, api applyform.Form) []MergedField {
 			apiKey = alias
 		}
 
-		m := MergedField{ID: key, Kind: d.Kind, Required: d.Required, Multi: d.Multi}
-		if apiField, matched := byAPIID[apiKey]; matched {
+		apiField, matched := byAPIID[apiKey]
+		m := MergedField{ID: key, Kind: d.Kind, Required: d.Required, Multi: d.Multi, Section: d.Section, PageOnly: !matched}
+		switch {
+		case matched:
 			m.Label = apiField.Label
 			m.Required = m.Required || apiField.Required
 			m.Options = apiField.Options
-		} else if len(d.Options) > 0 {
+		case len(d.Options) == 1 && d.Label != "":
+			// A lone box is a yes/no tick: its HTML value ("1") is not an answer anyone types,
+			// so it takes plain words, as an API boolean does.
+			m.Label, m.Multi = d.Label, false
+		default:
+			m.Label = d.Label
 			for _, v := range d.Options {
 				m.Options = append(m.Options, applyform.Option{Label: v, Value: v})
 			}

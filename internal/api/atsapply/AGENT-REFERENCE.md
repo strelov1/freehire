@@ -23,9 +23,25 @@ markers and the default-off flag are specified in
 - **The DOM decides what exists; required is the union of DOM and API.** A field the API
   declares but the DOM never renders is dropped (filling it would write into a control that
   isn't on the page); a field the DOM renders but the API never declares is kept regardless.
-  Required is NOT DOM-only, though: a live Greenhouse posting rendered `country` as required
-  with no HTML `required` attribute at all — the API's own required flag is what catches
-  that. See `reconcile.go`'s `TestReconcile_RequiredIsTheUnionOfDOMAndAPI`.
+  The DOM's mark is `required` or `aria-required="true"`, the only one Greenhouse puts on the
+  controls it draws itself, and the API's flag is added on top
+  (`TestReconcile_RequiredIsTheUnionOfDOMAndAPI`).
+- **Greenhouse asks things no schema declares, and only the page says what.** The phone's
+  country picker, the education and employment blocks and the consent boxes take their text
+  from the page's `<label>` (`domlabels.go`), and the scan waits for the form's controls to
+  stop arriving (`browser_settle.go`). The history blocks' labels drop "date", which would
+  otherwise be keyed as when the candidate can start. A field only the page names is never
+  drafted (`MergedField.PageOnly`). The phone's picker is asked as "Phone country code" and
+  follows the dialling code the number is sent under, so the two name one country: the
+  candidate's banked answer for it decides both, and one the number's own code rules out
+  parks (`standard_country.go`). A `gdpr_*` or agreement box is read by
+  no standard rule and no fact, whose words its legal text trips over: the standing consent or
+  the candidate's yes for that application fills it, else it is asked. A shared answer never
+  does, since another employer may word its box the same. Its question is marked
+  `this_application_only`, and an upload's `needs_file`, which the save tool refuses.
+- **Recruitee's agreement boxes are only on the offer page**, not in the stored form, so both
+  preview and submission read them there before resolving (`page_fields.go`,
+  `applyform.PageFields`). Best effort: an unreadable page leaves the stored form as it is.
 - **Never guesses an answer.** A select/checkbox's answer must match one of the platform's
   own offered option labels, or the field parks. An optional field with no known answer is
   left alone entirely (neither filled nor reported) — nothing here drafts text for it.
@@ -70,7 +86,9 @@ markers and the default-off flag are specified in
   preferring storage unconditionally would risk a REAL submission reading a possibly-stale,
   display-captured row instead of a fresh fetch for providers that already work fine. A
   live fetcher, when one is registered, is always tried first; `c.forms` is reached only
-  when no live fetcher exists or its fetch fails. That stored form is also what the cloud
+  when no live fetcher exists or its fetch fails. It does not cover a removed posting:
+  when the fetch says gone and the posting's page answers 404 or 410, or there is no
+  fetcher and the page does, the attempt is withdrawn. That stored form is also what the cloud
   agent's Recruitee `Plan` is resolved from (see
   [browseruse-backend.md](browseruse-backend.md)). See
   `openspec/changes/archive/2026-11-25-atsapply-recruitee-stored-schema`.
@@ -201,7 +219,10 @@ markers and the default-off flag are specified in
   one parked. With `screening_answers.privacy_consent` granted, `resolveOne` answers such a
   field before the keyed sources — by OPTION, not by text, since a stored "yes" matches no
   "I acknowledge" option. The exclusions are what share those pages: future-openings talent
-  pools, SMS/marketing opt-ins, background checks and demographic disclosures. A field whose
+  pools, other vacancies, SMS/marketing opt-ins, background checks, surveys and demographic
+  disclosures, plus, on a box only the page draws, any mention of terms or of "other" things
+  (a captured form's combined "terms and conditions & privacy policy" box is still ticked). A
+  field whose
   agreeing option cannot be told apart (none, or two) parks rather than having one picked.
 
 ## How it works

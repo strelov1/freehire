@@ -8,6 +8,8 @@ import (
 	"iter"
 	"math/rand"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -25,7 +27,19 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/facetidx"
 	"github.com/strelov1/freehire/internal/search/search"
+	"github.com/strelov1/freehire/internal/search/searchdbtest"
 )
+
+// startEngine runs what facetidx is compared with: Meilisearch, whose answers it copies, or
+// SearchDB, which has to give the same ones, when FREEHIRE_NATIVE_BIN is the path of its service.
+func startEngine(t *testing.T) *search.Client {
+	t.Helper()
+	if os.Getenv("FREEHIRE_NATIVE_BIN") != "" {
+		endpoint, _ := searchdbtest.Start(t, filepath.Join(t.TempDir(), "state"), "--pack-storage")
+		return search.NewClient(endpoint, searchdbtest.Key)
+	}
+	return startMeili(t)
+}
 
 func startMeili(t *testing.T) *search.Client {
 	t.Helper()
@@ -322,7 +336,7 @@ func foldSource(dist map[string]int64) {
 func diff(want search.FacetResult, got facetidx.Answer, facets []string) []string {
 	var out []string
 	if want.Total != got.Total {
-		out = append(out, fmt.Sprintf("total: meili %d facetidx %d", want.Total, got.Total))
+		out = append(out, fmt.Sprintf("total: engine %d facetidx %d", want.Total, got.Total))
 	}
 	gotDist := map[string]map[string]int64{}
 	for a, d := range got.Distribution {
@@ -341,17 +355,17 @@ func diff(want search.FacetResult, got facetidx.Answer, facets []string) []strin
 		if len(w) >= facetidx.MaxValuesPerFacet {
 			cut = slices.Min(slices.Collect(mapValues(w)))
 			if len(g) != len(w) {
-				out = append(out, fmt.Sprintf("%s: meili kept %d values facetidx %d", a, len(w), len(g)))
+				out = append(out, fmt.Sprintf("%s: engine kept %d values facetidx %d", a, len(w), len(g)))
 			}
 		}
 		for v, n := range w {
 			if n != cut && g[v] != n {
-				out = append(out, fmt.Sprintf("%s[%q]: meili %d facetidx %d", a, v, n, g[v]))
+				out = append(out, fmt.Sprintf("%s[%q]: engine %d facetidx %d", a, v, n, g[v]))
 			}
 		}
 		for v, n := range g {
 			if wn, ok := w[v]; (!ok && n != cut) || (ok && wn != n) {
-				out = append(out, fmt.Sprintf("%s[%q]: meili %d facetidx %d", a, v, wn, n))
+				out = append(out, fmt.Sprintf("%s[%q]: engine %d facetidx %d", a, v, wn, n))
 			}
 		}
 	}
@@ -359,7 +373,7 @@ func diff(want search.FacetResult, got facetidx.Answer, facets []string) []strin
 		w, wok := want.Stats[a]
 		g, gok := got.Stats[a]
 		if wok != gok || (wok && (w.Min != g.Min || w.Max != g.Max)) {
-			out = append(out, fmt.Sprintf("stats %s: meili %v/%v facetidx %v/%v", a, w, wok, g, gok))
+			out = append(out, fmt.Sprintf("stats %s: engine %v/%v facetidx %v/%v", a, w, wok, g, gok))
 		}
 	}
 	return out
@@ -402,7 +416,7 @@ func without(m map[string]int64, k string) map[string]int64 {
 func load(t *testing.T, docs []search.JobDocument) (*search.Client, *facetidx.Index) {
 	t.Helper()
 	ctx := context.Background()
-	c := startMeili(t)
+	c := startEngine(t)
 	if err := c.EnsureIndex(ctx); err != nil {
 		t.Fatalf("EnsureIndex: %v", err)
 	}
@@ -425,7 +439,7 @@ func load(t *testing.T, docs []search.JobDocument) (*search.Client, *facetidx.In
 
 }
 
-func TestParityWithMeilisearch(t *testing.T) {
+func TestParity(t *testing.T) {
 	ctx := context.Background()
 	r := rand.New(rand.NewSource(20261108))
 	docs := genDocs(t, r, 4000, true)
@@ -451,7 +465,7 @@ func TestParityWithMeilisearch(t *testing.T) {
 		filter := search.FilterFromValues(q)
 		want, err := c.FacetCounts(ctx, search.FacetParams{Filter: filter, Facets: facets})
 		if err != nil {
-			t.Fatalf("meili %v: %v", q, err)
+			t.Fatalf("engine %v: %v", q, err)
 		}
 		got, err := ix.Facets(filter, facets)
 		if err != nil {
@@ -475,7 +489,7 @@ func TestParityWithMeilisearch(t *testing.T) {
 			gd, gerr := ix.Distinct(filter, "company_slug")
 			if werr != nil || gerr != nil || wd != gd {
 				failed++
-				t.Errorf("distinct %v: meili %d (%v) facetidx %d (%v)", q, wd, werr, gd, gerr)
+				t.Errorf("distinct %v: engine %d (%v) facetidx %d (%v)", q, wd, werr, gd, gerr)
 			}
 		}
 	}
@@ -508,7 +522,7 @@ func TestParityAbsentAttribute(t *testing.T) {
 			t.Fatal(err)
 		}
 		if d := diff(want, got, []string{"work_mode"}); len(d) > 0 {
-			t.Errorf("%v (filter %v, meili total %d): %v", q, filter, want.Total, d)
+			t.Errorf("%v (filter %v, engine total %d): %v", q, filter, want.Total, d)
 		}
 	}
 }

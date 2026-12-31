@@ -57,6 +57,9 @@ func All(c HTTPClient) map[string]Source {
 			NewKeka(c),
 			NewHireHive(c),
 			NewBeehire(c),
+			// Curately: board = subdomain of curately.ai, listed by its sitemap. Kept out of
+			// atsboard on purpose, so a submitted link adds no board (providers/curately.md).
+			NewCurately(c),
 			NewInploi(c),
 			NewSeamlessHiring(c),
 			NewGupy(c),
