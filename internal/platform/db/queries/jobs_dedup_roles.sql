@@ -345,3 +345,13 @@ requeued AS (
     ON CONFLICT (job_id) DO NOTHING
 )
 SELECT count(*)::bigint FROM updated;
+
+-- name: ListRoleTexts :many
+-- What role_fingerprint is hashed from besides the company page (jobdedup.RefreshFingerprints).
+SELECT id, title, description FROM jobs WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: SetRoleFingerprints :exec
+-- The two arrays run in parallel. updated_at stays: the statement that moved the rows has set it.
+UPDATE jobs SET role_fingerprint = v.fingerprint
+FROM (SELECT unnest(sqlc.arg(ids)::bigint[]) AS id, unnest(sqlc.arg(fingerprints)::text[]) AS fingerprint) v
+WHERE jobs.id = v.id;

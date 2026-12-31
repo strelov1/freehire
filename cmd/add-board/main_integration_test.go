@@ -15,6 +15,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/job/jobhash"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
@@ -160,6 +161,34 @@ count(*) FILTER (WHERE company = 'Texas Instruments') FROM jobs`).Scan(&moved, &
 	}
 	if aliases != 0 {
 		t.Fatalf("texas-instruments aliased %d time(s); a corrected real employer must keep its own slug", aliases)
+	}
+}
+
+// One posting on two boards of an employer shows once. The exact duplicate pass compares
+// role_fingerprint, and the company page is hashed into that, so a rename computes it again.
+func TestRenameBoardJoinsTheSamePostingFromTheOtherBoard(t *testing.T) {
+	ctx := t.Context()
+	pool := testdb.Pool(t)
+	for i, b := range []struct{ board, company, slug string }{
+		{"careers.acme.test", "careers.acme.test", "careers-acme-test"},
+		{"acme.phenompro.test", "Acme", "acme"},
+	} {
+		in := boardcatalog.InsertInput{Provider: "phenom", Board: b.board, Company: b.company}
+		if code := addBoard(ctx, pool, in, sources.Taxonomy()); code != 0 {
+			t.Fatalf("seed addBoard %s: exit = %d", b.board, code)
+		}
+		fingerprint := jobhash.RoleFingerprint(db.UpsertJobParams{CompanySlug: b.slug, Title: "Welder", Description: "Welds pipes"})
+		if _, err := pool.Exec(ctx, `INSERT INTO jobs (source, external_id, url, title, description, public_slug, company, company_slug, company_slug_folded, role_fingerprint)
+VALUES ('phenom', $1 || ':7', 'http://x.test', 'Welder', 'Welds pipes', 'job-' || $2::int, $3, $4, replace($4, '-', ''), $5)`,
+			b.board, i, b.company, b.slug, fingerprint); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code := renameBoard(ctx, pool, "phenom", "careers.acme.test", "", "Acme"); code != 0 {
+		t.Fatalf("renameBoard exit = %d, want 0", code)
+	}
+	if n, err := db.New(pool).RecomputeRoleDuplicatesForCompanies(ctx, []string{"acme"}); err != nil || n != 1 {
+		t.Errorf("the exact pass joined %d postings, %v; want 1, nil", n, err)
 	}
 }
 

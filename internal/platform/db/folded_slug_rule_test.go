@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+// refreshedByCaller names the statements that move stored postings to another company page and
+// return their ids, on which the caller runs jobdedup.RefreshFingerprints in the same transaction.
+var refreshedByCaller = map[string]bool{
+	"RenameSlugCompany":              true,
+	"RenamePlaceholderBoardJobs":     true,
+	"RekeyCompanySlugChunk":          true,
+	"RekeyAndRenameCompanySlugChunk": true,
+}
+
 // TestEveryCompanySlugWriteAlsoWritesTheFoldedColumn pins a rule that only a comment
 // would otherwise hold.
 //
@@ -32,6 +41,7 @@ func TestEveryCompanySlugWriteAlsoWritesTheFoldedColumn(t *testing.T) {
 	// Only jobs carries the folded column; a write to some other table's company_slug
 	// (company_votes, company_feedback, application_events …) is not in scope.
 	var checked int
+	seen := map[string]bool{}
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
 			continue
@@ -53,10 +63,17 @@ func TestEveryCompanySlugWriteAlsoWritesTheFoldedColumn(t *testing.T) {
 				continue
 			}
 			checked++
+			seen[stmt.name] = true
 			if !strings.Contains(body, "company_slug_folded") {
 				t.Errorf("%s: %s writes jobs.company_slug but not company_slug_folded — "+
 					"the folded column is maintained by the write paths, not by the engine "+
 					"(see migrations/0109). Add `company_slug_folded = replace(<the slug>, '-', '')`.",
+					path, stmt.name)
+			}
+			// The slug is hashed into role_fingerprint as well, which SQL cannot compute.
+			if !strings.Contains(body, "role_fingerprint") && !refreshedByCaller[stmt.name] {
+				t.Errorf("%s: %s writes jobs.company_slug but not role_fingerprint. Return the moved ids, run "+
+					"jobdedup.RefreshFingerprints on them in the same transaction and add the statement to refreshedByCaller.",
 					path, stmt.name)
 			}
 		}
@@ -69,6 +86,11 @@ func TestEveryCompanySlugWriteAlsoWritesTheFoldedColumn(t *testing.T) {
 			"(UpsertJob, UpsertManualJob, UpdateManualJob, InsertPrivateJob, RenameSlugCompany, "+
 			"RekeyCompanySlugChunk) — the detection below has probably drifted from how the "+
 			"queries are written", checked)
+	}
+	for name := range refreshedByCaller {
+		if !seen[name] {
+			t.Errorf("refreshedByCaller names %s, which the detection below does not see as a jobs.company_slug writer", name)
+		}
 	}
 }
 
@@ -87,6 +109,11 @@ func TestAssignsCompanySlugInSetClause(t *testing.T) {
 	}{
 		{"first in the set list", "update jobs\nset company_slug = $1\nwhere id = $2", true},
 		{"not first in the set list", "update jobs\nset title = $1,\n    company_slug = $2\nwhere id = $3", true},
+		{"in a CTE, after a subquery", "with moved as (\n    update jobs\n    set title = (select title from x), company_slug = $2\n    where id = $3\n)\nselect 1", true},
+		{"after a comparison with FROM", "update jobs set reopened = title is distinct from $1, company_slug = $2", true},
+		{"after quoted text", "update jobs\nset closed_reason = 'moved from (', company_slug = $1\nwhere id = $2", true},
+		{"read in a subquery is not a write", "update jobs\nset title = (select title from x where company_slug = $1)\nwhere id = $2", false},
+		{"read after the CTE is not a write", "with moved as (update jobs set title = $1) select 1 from x where company_slug = $2", false},
 		{"aligned with padding", "update jobs\nset title        = $1,\n    company_slug     = $2\nwhere id = $3", true},
 		{"only the folded column is assigned", "update jobs\nset company_slug_folded = $1\nwhere id = $2", false},
 		{"read in the where clause is not a write", "update jobs\nset title = $1\nwhere company_slug = $2", false},
@@ -164,61 +191,44 @@ func writesJobsCompanySlug(body string) bool {
 	}
 	// An INSERT names the column in its list; an UPDATE assigns to it. Reading it in a
 	// WHERE/ON/RETURNING clause is not a write, so those forms must not match.
-	return strings.Contains(lower, "company, company_slug,") ||
-		assignsCompanySlugInSetClause(lower) ||
-		strings.Contains(lower, "company_slug = @new_slug") ||
-		strings.Contains(lower, "company_slug = excluded.company_slug")
+	return strings.Contains(lower, "company, company_slug,") || assignsCompanySlugInSetClause(lower)
 }
 
-// assignsCompanySlugInSetClause reports whether an UPDATE assigns company_slug ANYWHERE in its
-// SET list, not only as the first column.
+// assignsCompanySlugInSetClause reports whether an UPDATE assigns company_slug ANYWHERE in a SET
+// list, wherever the list stands.
 //
-// This used to be a `strings.Contains(lower, "set company_slug =")`, which reads only the
-// column immediately after SET. UpdateManualJob assigns it fourth, so the rule scored zero
-// against a statement that does write the column — and because five other statements still
-// matched, the population guard below stayed satisfied and the whole thing looked healthy.
-// That left UpdateManualJob rewriting company_slug and leaving company_slug_folded stale,
-// which the aggregator-suppression pass and the ingest coverage gate both match on.
+// Reading only the column right after SET missed UpdateManualJob, which assigns it fourth, and
+// reading only a SET that starts a line missed the two renames that run in a CTE. Five other
+// statements still matched each time, so the population guard stayed satisfied and the whole thing
+// looked healthy.
 //
-// The SET clause is bounded rather than searched whole, because `WHERE company_slug = $1` is a
-// READ and matching it would demand the folded column from statements that write nothing.
+// The list ends at the next clause, because `WHERE company_slug = $1` is a READ, as is one in a
+// subquery: matching it would demand the folded column from statements that write nothing.
 func assignsCompanySlugInSetClause(lower string) bool {
-	start := strings.Index(lower, "\nset ")
-	if start < 0 {
-		return false
+	parts := strings.Split(lower, "'")
+	for i := 1; i < len(parts); i += 2 { // quoted text
+		parts[i] = ""
 	}
-	set := lower[start:]
-	for _, end := range []string{"\nwhere ", "\nfrom ", "\nreturning "} {
-		if i := strings.Index(set, end); i >= 0 {
-			set = set[:i]
-		}
-	}
-	// The suffix guard keeps company_slug_folded's own assignment from counting as one.
-	for _, i := range assignmentOffsets(set, "company_slug") {
-		if !strings.HasPrefix(set[i+len("company_slug"):], "_folded") {
-			return true
+	words := strings.Fields(strings.NewReplacer("(", " ( ", ")", " ) ", ",", " , ", "=", " = ").Replace(strings.Join(parts, "'")))
+	inSet, depth := false, 0
+	for i, word := range words {
+		switch word {
+		case "set":
+			inSet, depth = true, 0
+		case "(":
+			depth++
+		case ")":
+			depth--
+			inSet = inSet && depth >= 0
+		case "where", "from", "returning":
+			inSet = inSet && (depth > 0 || words[i-1] == "distinct")
+		case "company_slug":
+			if inSet && depth == 0 && i+1 < len(words) && words[i+1] == "=" {
+				return true
+			}
 		}
 	}
 	return false
-}
-
-// assignmentOffsets returns every offset in set where column is followed by an `=`, ignoring
-// whitespace — the shape of an assignment in a SET list.
-func assignmentOffsets(set, column string) []int {
-	var out []int
-	for i := 0; ; {
-		j := strings.Index(set[i:], column)
-		if j < 0 {
-			return out
-		}
-		at := i + j
-		rest := strings.TrimLeft(set[at+len(column):], " \t")
-		// A "_folded" match is reported too; the caller decides, so this stays a pure scan.
-		if strings.HasPrefix(rest, "=") || strings.HasPrefix(strings.TrimLeft(strings.TrimPrefix(rest, "_folded"), " \t"), "=") {
-			out = append(out, at)
-		}
-		i = at + len(column)
-	}
 }
 
 // stripSQLComments drops `-- …` line comments and `/* … */` block comments from a statement so

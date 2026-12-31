@@ -351,7 +351,7 @@ func (s *Service) move(ctx context.Context, alias, canon string) (int64, error) 
 	if normalize.CompanySlug(name) != canon {
 		name = ""
 	}
-	moved, err := companymerge.MoveJobs(ctx, companymerge.RekeyRenaming(s.q, name), alias, canon, companymerge.Chunk)
+	moved, err := companymerge.MoveJobs(ctx, companymerge.RekeyRenaming(s.pool, name), alias, canon, companymerge.Chunk)
 	if err != nil {
 		return moved, err
 	}
