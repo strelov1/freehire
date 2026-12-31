@@ -18,7 +18,7 @@ Some titles contain a grade word without stating a grade: "Member of Technical S
 `c_level`, `vp`, `director` and `head` are four levels, and their rows open `seniorityTable`. The word is often somebody else's, so `executive.go` prepares the title first:
 
 - **Spelling**: "Chief Risk & Compliance Officer", "Vice-President", "Practice Head", "Head - Payroll" and "Head HR" become the few spellings the table lists.
-- **Aides**: an assistant, a secretary or a driver hides every executive word after it. A chief of staff and "to the CEO" hide only the C-suite ("VP & Chief of Staff" is a VP), and so does an analyst, an associate, a specialist or a consultant beside the abbreviation ("Analyst, Group COO"). The aide's own grade stays.
+- **Aides**: an assistant, a secretary or a driver hides every executive word after it. A chief of staff and "to the CEO" hide only the C-suite ("VP & Chief of Staff" is a VP), and so does an analyst, an associate, a specialist or a consultant beside the abbreviation ("Analyst, Group COO"). The aide's own grade stays, and so does a second title of one's own ("CTO & Principal Consultant", "Chief of Staff & COO").
 - **Another meaning** (`executiveBlind`): the AVP, art and funeral directors, the field CTO, the CTO's office, whoever runs one shop or building site, the Russian руководитель of a project or a choir.
 
 A chief who is no officer is `lead` ("Chief Engineer"). Associate, Deputy, Senior and Executive Directors are `director`; Managing Director and President are `c_level`; General Manager states no level. The European tables list only their board: `directorWord` reads the plain director after all of them. Chinese, Japanese, Korean and Turkish tables have no executive rows.
@@ -115,10 +115,10 @@ A prefixed form swallows the function after it, so the "product X" pairs are pin
 
 ## Finance and financial services
 
-`finance` is every company's own books: accounting, tax, audit, treasury, payroll, planning. `financial_services` is the work of a bank, an insurer, or a payment, lending or investment firm. They were one category until 2026-12, and the rows of the older tables still file a bank's own jobs (the teller, the loan officer, the underwriter) as `finance`. They move once everyone who follows `finance` follows both.
+`finance` is every company's own books: accounting, tax, audit, treasury, payroll, planning. `financial_services` is the work of a bank, an insurer, or a payment, lending or investment firm. They were one category until 2026-12. A row of an older table that still files a bank's own job (the teller, the loan officer, the underwriter) as `finance` moves once everyone who follows `finance` follows both.
 
-- **The role decides, not the employer.** An accountant at a bank is `finance`; a bank's engineers, product managers and salespeople keep their craft.
-- **`financeTailTable` (`finance_tail.go`) is read last of all**, behind the per-language chain, so it files only titles nothing else placed. Its words are weak alone ("payments", "claims", "credit"): the phrases in which one means something else come first, and software built for the field ("Payments Engineer", "SAP Finance Lead") resolves nothing. `Categories` reads it per line under the same rule.
+- **The role decides, not the employer.** An accountant, a finance director or an auditor at a bank is `finance`, its lawyer `legal`; its engineers, product managers and salespeople keep their craft.
+- **`financeTailTable` (`finance_tail.go`) is read last of all**, behind the per-language chain, so it files only titles nothing else placed. A word that names the employer's field ("banca") goes here in every language. Its words are weak alone ("payments", "claims", "credit"): the phrases in which one means something else come first, and software built for the field ("Payments Engineer", "SAP Finance Lead") resolves nothing. `Categories` reads it per line under the same rule.
 - Left out because most of their titles are elsewhere: bare "bank" (a UK hospital's temporary staff), "asset management" (buildings, plants, licences), "fintech" (the employer), "compliance", "risk", "trading".
 - In 85,146 random open titles (2026-12-26) the tail files 711 as `financial_services` and 397 as `finance`; about 95% are right by hand. Measure a new word the same way.
 

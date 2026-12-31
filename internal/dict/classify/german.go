@@ -512,12 +512,19 @@ var assistantOfLead = regexp.MustCompile(`\bassisten(?:z|t|tin|t:in|t\*in|t/in)?
 // hyphenatedLead is a compound written with a hyphen: the "Schicht-Leiter" is the Schichtleiter. After an abbreviation of two letters ("IT-Leiter", "HR-Leitung") the word stands alone and names the head of that function.
 var hyphenatedLead = regexp.MustCompile(`(\p{L}{3})-(leiter|leitung)`)
 
+// spacedLead is the same compound written apart: "Team Leiter", "Leitung Team Backoffice". The lead of a team, a shift or a project is no head.
+var spacedLead = regexp.MustCompile(`\b(team|schicht|projekt|filial) (leiter(?:in)?|leitung)\b`)
+
+var leadOfTeam = regexp.MustCompile(`\bleitung (team|schicht)\b`)
+
 // foldGermanSeniority prepares a lowercased title for the German grade match: the
 // gender notice is cut, a hyphenated lead is joined, then every phrase that carries
 // a grade word without stating a grade is cut.
 func foldGermanSeniority(lower string) string {
 	lower = strings.Join(strings.Fields(genderMarker.ReplaceAllString(lower, " ")), " ")
 	lower = hyphenatedLead.ReplaceAllString(lower, "$1$2")
+	lower = spacedLead.ReplaceAllString(lower, "$1$2")
+	lower = leadOfTeam.ReplaceAllString(lower, "${1}leitung")
 	for _, phrase := range germanFillerPhrases {
 		lower = strings.ReplaceAll(lower, phrase, " ")
 	}

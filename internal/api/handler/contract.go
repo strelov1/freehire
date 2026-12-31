@@ -106,8 +106,8 @@ type contractHandlers struct {
 var _ apigen.Handler = contractHandlers{}
 
 // localsContractFault carries a handler's error out of the generated server, which
-// renders it itself, back to the Fiber route, which reports it with the route's
-// attributes exactly as RenderError does for a hand-written route.
+// renders it itself, back to the Fiber route, which sets Retry-After and reports a fault
+// with the route's attributes exactly as RenderError does for a hand-written route.
 const localsContractFault = "contract.fault"
 
 type contractFault struct{ err error }
@@ -164,6 +164,7 @@ func newContract(h contractHandlers) fiber.Handler {
 			return err
 		}
 		if fault.err != nil {
+			setRetryAfter(c, fault.err)
 			reportUnexpected(c, fault.err)
 		}
 		return nil
@@ -178,10 +179,8 @@ func (contractHandlers) NewError(ctx context.Context, err error) *apigen.Problem
 		return &apigen.ProblemStatusCode{StatusCode: ce.status,
 			Response: apigen.Problem{Error: ce.message, Code: apigen.NewOptString(ce.code)}}
 	}
-	status, msg, report := classify(err)
-	if report {
-		recordContractFault(ctx, err)
-	}
+	status, msg, _ := classify(err)
+	recordContractFault(ctx, err)
 	return &apigen.ProblemStatusCode{StatusCode: status, Response: apigen.Problem{Error: msg}}
 }
 

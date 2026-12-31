@@ -11,12 +11,18 @@ func TestExecutiveGrades(t *testing.T) {
 	for want, titles := range map[string][]string{
 		"c_level": {
 			"CEO", "Group CFO - IT Product Company", "Co-Founder / CPO (remote)", "CPO / Co-Founder", "Co-Founder & CPO",
-			"Founding CPO", "CTO / Principal Consultant", "Deputy Chief Technology Officer",
+			"Founding CPO", "CTO / Principal Consultant", "CTO & Principal Consultant", "CEO and Principal Consultant", "CTO | Lead Consultant", "Deputy Chief Technology Officer",
 			"Chief Risk & Compliance Officer", "Chief Diversity, Equity & Inclusion Officer", "Chief Nurse Executive",
 			"Managing Director, Head of Trade Finance", "Senior Managing Director, Reinsurance", "Market President",
-			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
+			"Chief of Staff / COO", "Chief of Staff & Chief Operating Officer",
+			"Chief Financial Officer reporting to the Chief Executive Officer", "Chief Operating Officer, reporting to the Chief Executive Officer",
+			"Chief People Officer and Assistant Chief Executive", "Chief of Staff and COO", "Chief Technology Officer (CTO) & Principal Consultant", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
 			"Director/a General", "Directora Financiera", "Генеральный директор", "Финансовый директор", "Directeur général",
 			"Dyrektor Zarządzający", "CFO - Projets de transformation H/F",
+			"Director-a General", "Director/as Financiero",
+			// The board's Croatian title is not hidden by an English director beside it.
+			"Izvršni direktor (m/ž) - Executive Director", "Financijski direktor / Finance Director (m/ž)",
+			"Director of Operations\nGeneralni direktor",
 		},
 		"vp": {
 			"VP, Operations", "Vice President - Engineering", "Senior Vice-President, Regulatory Affairs", "V.P. of Sales",
@@ -30,39 +36,46 @@ func TestExecutiveGrades(t *testing.T) {
 			"Directeur des ressources humaines", "Directrice Marketing", "Vertriebsdirektor (m/w/d)", "Diretora de Operações",
 			"Dyrektor Regionalny", "Direktor prodaje", "Regional Director - CEO's Office",
 			"Internal Audit Director", "Directeur technique H/F",
+			"Director-a Comercial", "Director, reporting directly to the CEO",
 		},
 		"head": {
 			"Head of Engineering", "Global Head of Digital Assets", "Practice Head", "Sales Head (B2B)", "Head - Internal Audit",
-			"Head, Supply Chain", "Head HR", "Practice Head Data & Analytics", "Head of IT (reports to the CFO)",
+			"Head, Supply Chain", "Head HR", "Руководитель проектного офиса", "Руководитель проектного управления", "Practice Head Data & Analytics", "Head of IT (reports to the CFO)",
 			"Head of Used Cars & CPO", "Руководитель отдела продаж", "Leiter Rechnungswesen (m/w/d)",
 			"Leitung Finanzen & Controlling", "IT-Leiter (m/w/d)", "Hoofd Inkoop",
 		},
 		"lead": {
-			"Chief Engineer", "Survey Crew Chief", "Chief Accountant", "Editor-in-Chief", "Tech Lead (Path to CTO)",
+			"Chief Engineer", "Survey Crew Chief", "Chief Accountant", "Chief Engineer reporting to the Chief Financial Officer", "Chief Accountant reporting to the Chief Financial Officer", "Editor-in-Chief", "Tech Lead (Path to CTO)",
 			"Strategy & Operations Lead - Office of the CEO", "Руководитель группы разработки", "Teamleiter Vertrieb (m/w/d)",
-			"Team-Leiterin Logistik", "Schicht-Leiter (m/w/d)",
+			"Team-Leiterin Logistik", "Schicht-Leiter (m/w/d)", "Team Leiter Logistik", "Schicht Leiter", "Projekt Leiter", "Leitung Team Backoffice",
 		},
 		"senior": {
 			"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO",
 			"Senior Associate, Regulatory Reporting (Form PF / CPO-PQR)",
+			"CFO | Senior Analyst", "CFO & Treasury Senior Analyst", "Senior Accountant (reporting into the CFO)", "Senior Accountant working for the CFO",
 		},
 		"principal": {"Principal Applied Scientist - CTO Office"},
+		"junior":    {"Junior Creative Director", "Junior Account Director"},
 		"intern": {
-			"Chief of Staff Intern", "Internship: Assistant to the Managing Director",
+			"Marketing Director Intern", "Trainee Director", "Chief of Staff Intern", "Internship: Assistant to the Managing Director",
 			"Intern - Chief Investment Officer - Front Office",
 		},
 		"": {
+			"COO | Analyst", "CFO & Treasury Analyst", "COO & Control Management Associate", "CIO & CISO Business Analyst",
+			"CFO | Finance Transformation Consultant", "Regional Head Chef", "Group Head Chef", "Area Head Coach", "Unit Head Nurse",
+			"Accountant - Group Head Office", "Head IT Technician", "Head Sales Assistant",
 			// Whoever works for an executive, and the rung below one.
 			"Executive Assistant to the CEO", "EA to VP/Director", "CEO Assistant", "Secretary to the Managing Director",
 			"Personal Assistant to Head HR", "Executive Assistant to the Practice Head", "Practice Head Assistant",
 			"Assistant Head - Payroll",
-			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
+			"Office Manager reporting directly to Director", "Accountant reporting direct to Finance Director",
+			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Chief of Staff to the Chief Executive Officer", "Chief of Staff to the Chief Technology Officer", "Driver to the Chairman and CEO",
 			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
 			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
 			"Assistante du Directeur Général", "Assistante du Directeur/Directrice", "Asystentka Dyrektora Finansowego",
 			// The office, the advice sold to it and its staff.
 			"Operations Analyst - CEO's Office", "CTO Advisory Manager", "Analyst, Trade Operations, Group COO",
-			"Consultant CFO Transformation", "Analyst / Associate - Office of the COO", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
+			"Consultant CFO Transformation", "Analyst / Associate - Office of the COO", "CFO Risk & Controls Analyst", "COO Risk and Controls Analyst", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
 			"Chief Data & Analytics Office - Associate", "Treasury and Chief Investment Office (TCIO) Controller, Analyst",
 			// Another meaning of the word.
 			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
@@ -71,6 +84,7 @@ func TestExecutiveGrades(t *testing.T) {
 			// Whoever runs one shop, site, project or choir.
 			"Store Director", "Directeur de magasin H/F", "Director de tienda", "Diretor de obra", "Директор магазина",
 			"Руководитель проектов", "Музыкальный руководитель", "General Manager",
+			"Direktorica poslovnice", "Direktor / Direktorica poslovnice",
 		},
 	} {
 		for _, title := range titles {

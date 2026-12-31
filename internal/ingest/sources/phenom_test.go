@@ -136,6 +136,37 @@ func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 	}
 }
 
+// Boards outside the US often leave cityState empty and state the place in location, and the
+// country is a field of its own. Some boards write a US state there, which names no country.
+func TestPhenomReadsThePlaceAndTheCountry(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, location string
+		countries              []string
+		remote                 bool
+	}{
+		{"place in location only", `"cityState":"","location":"Dubai, United Arab Emirates","country":"United Arab Emirates"`, "Dubai, United Arab Emirates", []string{"ae"}, false},
+		{"remote in location only", `"cityState":"","location":"Remote, United States","country":"United States"`, "Remote, United States", []string{"us"}, true},
+		{"cityState wins", `"cityState":"Augusta, Georgia","location":"Augusta, Georgia, 30901","country":"United States of America"`, "Augusta, Georgia", []string{"us"}, false},
+		{"state for a country", `"cityState":"Valdosta, GA","location":"Valdosta, GA, Georgia","country":"Georgia"`, "Valdosta, GA", nil, false},
+		{"no place", `"cityState":null,"location":null,"country":null`, "", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &phenomFake{
+				pages:   map[int]string{0: `{"refineSearch":{"totalHits":1,"data":{"jobs":[{"jobSeqNo":"S0","title":"Engineer",` + tc.fields + `}]}}}`},
+				details: map[string]string{"S0": phenomDetail("<p>body</p>")},
+			}
+			jobs, err := NewPhenom(fake).Fetch(context.Background(), phenomEntry)
+			if err != nil || len(jobs) != 1 {
+				t.Fatalf("Fetch = %d jobs, %v; want the one posting", len(jobs), err)
+			}
+			j := jobs[0]
+			if j.Location != tc.location || !slices.Equal(j.Countries, tc.countries) || j.Remote != tc.remote {
+				t.Errorf("Location, Countries, Remote = %q, %v, %v, want %q, %v, %v", j.Location, j.Countries, j.Remote, tc.location, tc.countries, tc.remote)
+			}
+		})
+	}
+}
+
 // The listing serves nothing once from+size reaches 10,000, so a board stating more is read one
 // state at a time (selected_fields): each slice is under the window and is walked to its own
 // end. A posting listed in several states comes back once.

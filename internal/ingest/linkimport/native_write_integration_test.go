@@ -81,3 +81,23 @@ func TestWriteNativeTransfersContentAndCrawlOwnershipAtomically(t *testing.T) {
 		t.Fatalf("native content reused a failed or stale enrichment lease: old=%d new=%d retryable=%v err=%v", oldEnrichmentID, freshEnrichmentID, retryable, err)
 	}
 }
+
+func TestWriteNativeFilesAMergedCompanyUnderThePageItMovedTo(t *testing.T) {
+	pool := startPostgres(t)
+	ctx, q := t.Context(), db.New(pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
+		VALUES ('gist', 'gist-uk', 'gist', 'spelling')`); err != nil {
+		t.Fatal(err)
+	}
+	const host = "gistworld.mua.hrdepartment.com"
+	res, err := New(pool, q, nil, nil, sources.All(nil), nil).WriteNative(ctx, nil, NativeDestination{
+		Entry: sources.CompanyEntry{Provider: "hrsmart", Board: host, Company: "Gist Limited"},
+		Job:   sources.Job{ExternalID: host + ":1", URL: "https://" + host + "/hrsmart/ats/Posting/view/1", Title: "Java Engineer", Company: "Gist Limited", Description: "A role."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CompanySlug != "gist-uk" {
+		t.Errorf("filed under %q, want gist-uk", res.CompanySlug)
+	}
+}

@@ -62,9 +62,14 @@ func (phenom) Provider() string { return "phenom" }
 
 // phenomPosting is one job from the refineSearch list (no full description here).
 type phenomPosting struct {
-	JobSeqNo   string `json:"jobSeqNo"`
-	Title      string `json:"title"`
+	JobSeqNo string `json:"jobSeqNo"`
+	Title    string `json:"title"`
+	// CityState is the short place ("Bonn, NRW"), empty on every posting of some boards.
+	// Location is the full one ("Dubai, United Arab Emirates"), often with a street or a
+	// postal code, so it stands in only for an empty CityState.
 	CityState  string `json:"cityState"`
+	Location   string `json:"location"`
+	Country    string `json:"country"`
 	Locale     string `json:"locale"`
 	PostedDate string `json:"postedDate"`
 }
@@ -340,14 +345,16 @@ func (s phenom) detail(ctx context.Context, e CompanyEntry, p phenomPosting) (Jo
 		return Job{}, false
 	}
 
+	place := firstNonEmpty(p.CityState, p.Location)
 	return Job{
 		ExternalID:  p.JobSeqNo,
 		URL:         phenomJobURL(e.Board, p.Locale, p.JobSeqNo),
 		Title:       firstNonEmpty(p.Title, job.Title),
 		Company:     e.Company,
-		Location:    p.CityState,
+		Location:    place,
+		Countries:   countriesFromCodes([]string{p.Country}),
 		Description: sanitizeHTML(job.Description),
-		Remote:      isRemote(p.CityState),
+		Remote:      isRemote(place),
 		PostedAt:    parseLayout(phenomDateLayout, p.PostedDate),
 	}, true
 }

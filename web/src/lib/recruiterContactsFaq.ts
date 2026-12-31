@@ -28,6 +28,7 @@ export const RECRUITER_CONTACTS_FAQ: FaqItem[] = [
   },
   {
     question: 'I recruit at a company and do not want to be listed.',
-    answer: 'Email us from your work address and we will remove it and keep it from being shown again.',
+    answer:
+      'Email us from your work address and we will remove it and keep it from being shown or sent to anyone again.',
   },
 ];

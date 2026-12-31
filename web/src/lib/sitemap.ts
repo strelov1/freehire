@@ -131,6 +131,7 @@ export const STATIC_PATHS = [
   '/for-companies',
   '/recruiters',
   '/recruiters/job-promotion',
+  '/recruiters/leads',
   '/features/extension',
   '/features/inbox',
   '/features/interview-scheduling',

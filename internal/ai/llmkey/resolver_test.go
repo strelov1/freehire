@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -98,6 +99,11 @@ type routedGateway struct {
 	deleted  []string
 	blocked  []string
 	mintFail bool
+
+	// mintGate, when set, holds every create until the test closes it: a gateway slow to
+	// answer. Closed, never sent on, so the test releases it without the mutex the held
+	// handler is sitting under.
+	mintGate chan struct{}
 }
 
 func (g *routedGateway) server(t *testing.T) *httptest.Server {
@@ -112,6 +118,9 @@ func (g *routedGateway) server(t *testing.T) *httptest.Server {
 		case r.Method == http.MethodGet && r.URL.Path == keys+"/"+templateKey:
 			_, _ = io.WriteString(w, templateBody)
 		case r.Method == http.MethodPost && r.URL.Path == keys:
+			if g.mintGate != nil {
+				<-g.mintGate
+			}
 			if g.mintFail {
 				w.WriteHeader(http.StatusInternalServerError)
 				_, _ = io.WriteString(w, `{"error":"boom"}`)
@@ -187,6 +196,115 @@ func TestForLosesTheRaceAndRevokesItsOwnKey(t *testing.T) {
 	}
 	if q.stored[7] != "sk-winner" {
 		t.Errorf("stored %q, want the winner's credential untouched", q.stored[7])
+	}
+}
+
+// waitFor polls cond, failing the test if it does not hold within a few seconds: the mint
+// under test finishes on its own schedule, in a goroutine the caller has already left.
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition did not hold in time")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// stored reads what the fake store holds for the account, under its lock: the mint under
+// test may be writing it from the goroutine it outlived the caller on.
+func stored(q *fakeQueries, id int64) string {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.stored[id]
+}
+
+// A gateway under load answers a create long after the client stopped waiting — and still
+// issues the key, whose value is in that one response and nowhere else. Abandoned, the key
+// sat at the gateway active and unreferenced with the account's name on it, and the
+// account's next mint was refused that name (measured on production, hundreds a day). The
+// mint must outlive the request: the call goes unattributed, the key is stored when the
+// answer comes, and the next call finds it — no second mint, nothing left behind.
+func TestForStoresAMintThatOutlastsTheCallersPatience(t *testing.T) {
+	q := newFakeQueries()
+	g := &routedGateway{mints: []string{"sk-slow"}, mintGate: make(chan struct{})}
+	r := testResolver(t, q, g)
+	r.patience = 20 * time.Millisecond
+
+	if got := r.For(context.Background(), 7); got != "" {
+		t.Errorf("For = %q, want \"\" — the caller must not wait past its patience", got)
+	}
+	if got := stored(q, 7); got != "" {
+		t.Errorf("stored %q while the gateway has not answered, want nothing", got)
+	}
+
+	close(g.mintGate)
+	waitFor(t, func() bool { return stored(q, 7) == "sk-slow" })
+
+	if got := r.For(context.Background(), 7); got != "sk-slow" {
+		t.Errorf("For = %q, want the late mint reused, not a second one", got)
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.minted != 1 {
+		t.Errorf("minted %d times, want once", g.minted)
+	}
+	if len(g.deleted) != 0 {
+		t.Errorf("deleted %v, want nothing — a stored key is a key in use", g.deleted)
+	}
+}
+
+// The caller going away (tab closed, deadline passed) is the same wait ending early. The
+// mint still finishes and is still stored.
+func TestForStoresAMintAfterTheCallerGoesAway(t *testing.T) {
+	q := newFakeQueries()
+	g := &routedGateway{mints: []string{"sk-slow"}, mintGate: make(chan struct{})}
+	r := testResolver(t, q, g)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	if got := r.For(ctx, 7); got != "" {
+		t.Errorf("For = %q, want \"\" once the caller's context ended", got)
+	}
+
+	close(g.mintGate)
+	waitFor(t, func() bool { return stored(q, 7) == "sk-slow" })
+}
+
+// A late mint can lose after all: the account's next call minted again meanwhile — the
+// gateway refuses the name, so that one lands suffixed — and claimed the row first. The
+// loser is then revoked exactly as in the synchronous race, which is only possible because
+// its response was received rather than abandoned.
+func TestForRevokesALateMintThatLostTheRace(t *testing.T) {
+	q := newFakeQueries()
+	g := &routedGateway{mints: []string{"sk-late"}, mintGate: make(chan struct{})}
+	r := testResolver(t, q, g)
+	r.patience = 20 * time.Millisecond
+
+	if got := r.For(context.Background(), 7); got != "" {
+		t.Errorf("For = %q, want \"\" — the caller must not wait past its patience", got)
+	}
+	// The concurrent winner's claim, landed while the first create is still in flight.
+	q.mu.Lock()
+	q.stored[7] = "sk-winner"
+	q.storedIDs[7] = keyID("sk-winner")
+	q.mu.Unlock()
+
+	close(g.mintGate)
+	waitFor(t, func() bool {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return len(g.deleted) == 1
+	})
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.deleted[0] != keyID("sk-late") {
+		t.Errorf("deleted %v, want exactly the late loser", g.deleted)
+	}
+	if got := stored(q, 7); got != "sk-winner" {
+		t.Errorf("stored %q, want the winner's credential untouched", got)
 	}
 }
 
@@ -413,4 +531,53 @@ func TestRevokeReportsAnUnreadableStore(t *testing.T) {
 	if len(g.blocked) != 0 {
 		t.Errorf("blocked %v, want nothing", g.blocked)
 	}
+}
+
+// A claim stuck on a row lock or an exhausted pool is the database being slow, and the
+// caller's wait covers it like a slow gateway.
+func TestForDoesNotWaitPastPatienceForAStuckClaim(t *testing.T) {
+	q := &stuckClaim{fakeQueries: newFakeQueries(), release: make(chan struct{})}
+	r := testResolver(t, q, &routedGateway{mints: []string{"sk-slow"}})
+	r.patience = 20 * time.Millisecond
+
+	answered := make(chan string, 1)
+	go func() { answered <- r.For(context.Background(), 7) }()
+	select {
+	case got := <-answered:
+		if got != "" {
+			t.Errorf("For = %q, want \"\" while the claim is stuck", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("For waited for the claim past its patience")
+	}
+
+	close(q.release)
+	waitFor(t, func() bool { return stored(q.fakeQueries, 7) == "sk-slow" })
+}
+
+// stuckClaim holds every claim until the test releases it.
+type stuckClaim struct {
+	*fakeQueries
+	release chan struct{}
+}
+
+func (s *stuckClaim) ClaimUserLLMKey(ctx context.Context, arg db.ClaimUserLLMKeyParams) (db.ClaimUserLLMKeyRow, error) {
+	<-s.release
+	return s.fakeQueries.ClaimUserLLMKey(ctx, arg)
+}
+
+// The claim runs in a goroutine nothing above recovers: a panic there must cost the caller
+// its attribution, not the process.
+func TestForSurvivesAPanicWhileStoring(t *testing.T) {
+	r := testResolver(t, panickingClaim{newFakeQueries()}, &routedGateway{mints: []string{"sk-any"}})
+
+	if got := r.For(context.Background(), 7); got != "" {
+		t.Errorf("For = %q, want \"\" when storing panicked", got)
+	}
+}
+
+type panickingClaim struct{ *fakeQueries }
+
+func (panickingClaim) ClaimUserLLMKey(context.Context, db.ClaimUserLLMKeyParams) (db.ClaimUserLLMKeyRow, error) {
+	panic("claim")
 }

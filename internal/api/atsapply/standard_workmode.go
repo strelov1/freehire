@@ -3,7 +3,30 @@ package atsapply
 import (
 	"slices"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
+
+// willingnessCue matches a question about whether they will work some way, as against what they
+// have done or know ("Have you worked on-site before?").
+var willingnessCue = regexp.MustCompile(`(?i)\b(?:(?:are|would) you (?:[\p{L}']+ ){0,3}?` +
+	`(?:able|willing|open|comfortable|happy|available|prepared|ok|okay|fine|interested)|` +
+	`(?:can|will|would|could) you|do you (?:[\p{L}']+ )?(?:agree|accept|acknowledge|commit|confirm)|` +
+	`is (?:this|that) (?:a good fit|ok|okay|fine|acceptable|something you)|does (?:this|that) work for you)\b`)
+
+// notWillingness marks a question about their past, skills or needs, or one where "Yes" says
+// the opposite ("Would you have any issue working on-site?"). No preference answers these.
+var notWillingness = regexp.MustCompile(`(?i)\b(?:issues?|problems?|concerns?|difficult(?:y|ies)|need(?:s|ed)?|` +
+	`accommodations?|instead|experienced?|proficien\w*|worked|using)\b`)
+
+// notAboutPlace are the uses of "office" and "hybrid" that say nothing about where the
+// candidate would work: a program, a job or department, their own room, a kind of cloud.
+var notAboutPlace = regexp.MustCompile(`(?i)\b(?:(?:microsoft|ms|libre|open)[ -]?office|office[ -]?365|` +
+	`office (?:suite|software|tools|applications?|products?|package|hours|manager|management|administration)|` +
+	`(?:back|front|home|post)[ -]office|hybrid[ -](?:cloud|infrastructure|architecture|mobile|apps?))\b`)
+
+// officeWord matches the word itself, not "officer" or "official".
+var officeWord = regexp.MustCompile(`(?i)\boffices?\b`)
 
 // residencyTerms mark a relocation question that also asks where the candidate lives now
 // ("Are you based in Munich or willing to relocate?"): a "No" would then claim they are not
@@ -53,10 +76,16 @@ func resolveWorkMode(f MergedField, answers map[string]string) (ResolvedField, b
 		return ResolvedField{}, false
 	}
 
+	// A preference answers only what they will do, and only where the words name a place of work:
+	// anything else parks, as a work-mode question nothing states an answer to.
+	if !willingnessCue.MatchString(f.Label) || notWillingness.MatchString(f.Label) {
+		return ResolvedField{}, false
+	}
+	place := notAboutPlace.ReplaceAllString(label, " ")
+	asksOnsite := containsAnyTerm(place, placeTerms) || officeWord.MatchString(place)
 	// A split week ("4 days from the office and 1 day per week from home") is a hybrid ask
 	// without the word.
-	asksHybrid := strings.Contains(label, "hybrid") || (containsAnyTerm(label, []string{"office", "on-site", "onsite"}) && strings.Contains(label, "home"))
-	asksOnsite := containsAnyTerm(label, onsiteTerms[:len(onsiteTerms)-1])
+	asksHybrid := strings.Contains(place, "hybrid") || (asksOnsite && strings.Contains(label, "home"))
 	if !asksHybrid && !asksOnsite {
 		return ResolvedField{}, false
 	}

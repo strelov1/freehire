@@ -30,6 +30,11 @@ func NewQueriesRepository(q *db.Queries, pool *pgxpool.Pool, targetVersion int32
 	return &QueriesRepository{q: q, pool: pool, targetVersion: targetVersion}
 }
 
+// ResolveCompany asks the merge registry (company_slug_aliases) about a posting's company.
+func (r *QueriesRepository) ResolveCompany(ctx context.Context, f *job.Fields) error {
+	return f.ResolveCompany(ctx, r.q)
+}
+
 // Create runs the manual-job upsert, the enrichment enqueue and the search enqueue in one
 // transaction, so a newly created job is queued for both atomically with its write (the
 // same transactional-outbox property as the ingest write path).

@@ -430,3 +430,33 @@ func TestWorkdayEmptyListingAnswers(t *testing.T) {
 		}
 	}
 }
+
+// Workday encodes the line breaks in a jobDescription twice: its CXS detail carries
+// "&amp;#xa;" where a paragraph break belongs, which is correct HTML for the literal text
+// "&#xa;". Stored as-is, that literal reaches readers and every API consumer (the body below
+// is the start of a real DaVita posting). The break is restored as a <br> before sanitizing — a
+// bare newline is only whitespace in HTML and would glue the lines back together — and nothing
+// else about the body changes: "&amp;" and "&amp;lt;" are single-level escapes a reader means.
+func TestWorkdayDetailRestoresDoubleEscapedLineBreaks(t *testing.T) {
+	fake := (&routedHTTP{}).
+		route("/Careers/jobs", `{"total": 1, "jobPostings": [
+			{"title": "Nurse", "externalPath": "/job/US/Nurse_R0490261-1", "locationsText": "Tampa, Florida"}
+		]}`).
+		route("Nurse_R0490261-1", `{"jobPostingInfo": {
+			"title": "Nurse",
+			"jobDescription": "<p><b>Posting Date</b></p>12/21/2026&amp;#xa;4204 N Macdill Ave&amp;#xa;R&amp;D and &amp;lt;b&amp;gt; isn&#39;t it",
+			"location": "Tampa, Florida",
+			"startDate": "2026-12-21"
+		}}`)
+
+	jobs, err := NewWorkday(fake).Fetch(context.Background(), CompanyEntry{
+		Company: "DaVita", Provider: "workday", Board: "davita.wd1.myworkdayjobs.com/Careers",
+	})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	want := "<p><b>Posting Date</b></p>12/21/2026<br>4204 N Macdill Ave<br>R&amp;D and &amp;lt;b&amp;gt; isn't it"
+	if got := jobs[0].Description; got != want {
+		t.Errorf("Description = %q, want %q", got, want)
+	}
+}

@@ -55,7 +55,9 @@ What `up` does, in order:
 4. **API**: `go build ./cmd/server`, started on the api port with `JWT_SECRET`,
    `FRONTEND_ORIGIN` and `MEILI_*` set. Ready = `/health` says `"database":"up"`.
 5. **Web**: `pnpm install` in `design-system/` and `web/`, then `vite dev` on `api port + 1`,
-   proxying `/api` to the API. Ready = `GET /jobs` answers 200 (the first SSR compiles).
+   proxying `/api` to the API. Ready = `GET /jobs` answers 200 (the first SSR compiles). A page's
+   server half calls the API directly (`API_INTERNAL_URL`), as in production, so a `load` that
+   does not pass the session cookie on is served the anonymous answer here too.
 
 Ports: the api port is `$VERIFY_API_PORT`, else mise's per-worktree `$PORT`, else 18080.
 State (pids, logs, the server binary) is in `/tmp/verify-freehire-<api port>`.
@@ -119,6 +121,13 @@ Rules that came from failed runs:
 - **A place read from a CV**: no model reads one here, so store what the reading leaves, on an
   account that has a profile: `UPDATE users SET resume_countries = '{de}', resume_cities =
   '{Berlin}', resume_uploaded_at = now(), resume_structured_uploaded_at = now() WHERE email = '…'`.
+- **Dark theme**: `page.addInitScript(() => localStorage.setItem('hire.theme', 'dark'))` before the first
+  `goto`. The browser's `colorScheme` changes nothing: the site keeps its own choice.
+- **An email draft** (`mailto:`) leaves no request to wait for. Read its address from the browser:
+  `const cdp = await page.context().newCDPSession(page)`, `await cdp.send('Page.enable')`, then the `url` of each
+  `cdp.on('Page.frameRequestedNavigation', …)`. Answer `https://mail.google.com/**` with `context.route`.
+- **`/sitemap.xml` answers 500 here**: the stack builds no `companies` search index. Check `/sitemap-pages.xml`
+  instead, it works.
 - Some lists open a posting in a new tab: wait for `context.waitForEvent('page')` only when the link has `target="_blank"` (the feed does not).
 - API checks go through the web origin (`page.request.get('/api/v1/...')`) or straight to
   `$VERIFY_API_URL` with curl.

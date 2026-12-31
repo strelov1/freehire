@@ -53,6 +53,21 @@ func TestRebuildPushSendsBoundedNDJSON(t *testing.T) {
 	}
 }
 
+// SearchDB has already failed the batch when it answers, so the scan can stop there.
+func TestRebuildPushReportsAFailedBatch(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"taskUid":3,"indexUid":"jobs_rebuild","status":"failed"}`)
+	}))
+	defer srv.Close()
+	client := NewClient(srv.URL, "test-key")
+	r := client.NewFacetRebuild()
+	r.rebuild = client.manager.Index(r.rebuildUID)
+	if err := r.Push(t.Context(), []JobDocument{{ID: 11}}); err == nil || !strings.Contains(err.Error(), "task 3 failed") {
+		t.Fatalf("pushed: %v", err)
+	}
+}
+
 func TestRebuildSizes(t *testing.T) {
 	for _, tt := range []struct {
 		name, body     string

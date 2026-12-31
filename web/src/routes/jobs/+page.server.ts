@@ -28,13 +28,13 @@ export const load: PageServerLoad = async ({ url, fetch, request, setHeaders }) 
   // Before the search, not after: a page past the window is the most expensive one
   // the URL could name, and refusing it afterwards would mean paying for it first.
   if (!pageWithinWindow(pageNumber)) error(404, 'Page not found');
-  // Personal filters read the caller's history or experience bank. The cache hook
+  // Personal filters and the match sort read the caller's history, experience bank or skills. The cache hook
   // keeps requests carrying a session private (see #lib/httpCache).
   const personal =
     params.get('former_employers') === 'true' ||
     params.get('watchlist') === 'true' ||
     params.get('hide_seen') === 'true' ||
-    (params.get('min_skill_match') !== null && params.get('sort') === 'match');
+    params.get('sort') === 'match';
   const cookie = personal ? request.headers.get('cookie') : null;
   const initial = await serverApi(fetch, cookie)
     .searchJobs(params, LIMIT, pageOffset(pageNumber))

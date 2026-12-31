@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fuzzyMatch, highlightParts } from './fuzzy';
+import { fuzzyMatch, highlightParts, namedBy } from './fuzzy';
 
 describe('fuzzyMatch', () => {
   it('matches an empty query (no filtering)', () => {
@@ -51,5 +51,25 @@ describe('fuzzyMatch', () => {
     // "lead" vs "read"/"dead" are 1 edit apart but 4-char words allow only exact-ish;
     // a real distinct role word must not match an unrelated short query.
     expect(fuzzyMatch('Product Manager', 'sales')).toBe(false);
+  });
+});
+
+describe('namedBy', () => {
+  it.each([
+    ['bank', 'Private banking', true],
+    ['it', 'IT Support', true],
+    ['it', 'Security', false],
+    ['front end', 'front-end', true],
+    ['Head of Payments', 'payments', true],
+    ['Head of Payments', 'payment', false],
+    ['Head of Payments.', 'payments', true],
+    ['Senior .NET Developer', '.net', true],
+    ['Net Zero Consultant', '.net', false],
+    ['главный бухгалтер', 'бухгалтер', true],
+    ['bakning', 'banking', false],
+    ['&', 'Learning & Development', false],
+    ['', 'banking', false],
+  ])('%s, %s: %s', (query, name, want) => {
+    expect(namedBy(query)(name)).toBe(want);
   });
 });

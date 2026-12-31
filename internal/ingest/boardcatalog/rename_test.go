@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -11,14 +12,16 @@ import (
 )
 
 type fakeJobRenamer struct {
-	canonical string // ResolveCompanySlugAliases answer, "" for none
+	canonical string   // ResolveCompanySlugAliases answer, "" for none
+	asked     []string // the slugs it was asked for
 	movedFrom []string
 	jobsErr   error
 	gotJobs   db.RenamePlaceholderBoardJobsParams
 	aliases   []db.InsertCompanySlugAliasParams
 }
 
-func (f *fakeJobRenamer) ResolveCompanySlugAliases(context.Context, []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+func (f *fakeJobRenamer) ResolveCompanySlugAliases(_ context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+	f.asked = slugs
 	if f.canonical == "" {
 		return nil, nil
 	}
@@ -60,11 +63,34 @@ func TestRenameBoardJobsMovesJobsAndAliasesOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// A board id that is the company's own name written together stays a spelling of it, so a source
+// that writes it still reaches the company. Any other board id only redirects its old page.
+func TestRenameBoardJobsAliasReason(t *testing.T) {
+	for _, tc := range []struct{ board, name, want string }{
+		{"pellawindows", "Pella Windows", "spelling"},
+		{"acmeinc", "Acme, Inc.", "spelling"},
+		{"pellawindows", "Marvin", "board_name"},
+	} {
+		f := &fakeJobRenamer{}
+		r := BoardRename{Provider: "greenhouse", Board: tc.board, OldName: tc.board, Name: tc.name, AliasOldSlug: true}
+		if _, _, err := RenameBoardJobs(context.Background(), f, r, boardWrote(1)); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.aliases) != 1 || f.aliases[0].Reason != tc.want {
+			t.Errorf("%s named %s: aliases = %+v, want one with reason %s", tc.board, tc.name, f.aliases, tc.want)
+		}
+	}
+}
+
 func TestRenameBoardJobsUsesTheCanonicalSlug(t *testing.T) {
 	f := &fakeJobRenamer{canonical: "pella-corporation"}
-	slug, _, err := RenameBoardJobs(context.Background(), f, BoardRename{Provider: "oracle", Board: "h/x", OldName: "Old", Name: "Pella"}, boardWrote(1))
+	slug, _, err := RenameBoardJobs(context.Background(), f, BoardRename{Provider: "oracle", Board: "h/x", OldName: "Old", Name: "Pella Private"}, boardWrote(1))
 	if err != nil || slug != "pella-corporation" || f.gotJobs.NewSlug != "pella-corporation" {
 		t.Fatalf("slug %q, jobs slug %q, err %v; want the alias registry's canonical slug", slug, f.gotJobs.NewSlug, err)
+	}
+	// The slug, not its fold: a retired slug answers for itself.
+	if !slices.Equal(f.asked, []string{"pella-private"}) {
+		t.Errorf("the registry was asked for %v, want pella-private", f.asked)
 	}
 }
 

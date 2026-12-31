@@ -19,6 +19,8 @@ type Facts struct {
 	// JobCountries are the posting's ISO 3166-1 alpha-2 codes (jobs.countries). Empty means
 	// unknown: a work-authorization question that names no country itself then parks.
 	JobCountries []string
+	// JobID is jobs.id, which keys what the candidate answered for this posting alone.
+	JobID int64
 }
 
 // demographicTerms names a demographic disclosure: the EEO categories an employer may ask
@@ -249,6 +251,13 @@ const workAuthUnanswered = "work authorization is answered only from the candida
 //     one stays blank);
 //   - neither: the label is none of them, or the field is optional. The ordinary sources apply.
 func resolveStandard(f MergedField, answers map[string]string, facts Facts) (resolved ResolvedField, park string, ok bool) {
+	// A consent box is the candidate's own act, and its legal text names offices and places
+	// without asking about any: no standard rule, fact or shared answer reads it. Only the
+	// standing consent (resolvePrivacyConsent) or their yes for this application does, both
+	// read before this.
+	if isPageConsentBox(f) {
+		return ResolvedField{}, "a consent box is answered by the standing consent or by the candidate", false
+	}
 	if !f.Required {
 		// The label rules read an optional question too, and give every one with "visa" and "sponsor"
 		// in it the same answer.
@@ -270,6 +279,9 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 		if resolved, ok := resolve(f, answers); ok {
 			return resolved, "", true
 		}
+	}
+	if resolved, park, ok := resolvePhoneCountry(f, answers); ok || park != "" {
+		return resolved, park, ok
 	}
 	if resolved, ok := resolveWorkAuth(f, answers, facts); ok {
 		return resolved, "", true
@@ -327,4 +339,7 @@ func isWorkModeLabel(label string) bool {
 	return containsAnyTerm(label, onsiteTerms)
 }
 
-var onsiteTerms = []string{"onsite", "on-site", "on site", "in person", "in-person", "office", "hybrid"}
+// placeTerms name work at the employer's premises.
+var placeTerms = []string{"onsite", "on-site", "on site", "in person", "in-person"}
+
+var onsiteTerms = append(slices.Clone(placeTerms), "office", "hybrid")

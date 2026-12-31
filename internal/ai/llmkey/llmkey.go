@@ -32,9 +32,17 @@ var ErrUnknownKey = fmt.Errorf("%w: key not recognised", ErrUpstream)
 // errNameTaken is the gateway refusing a create because a key already carries the name.
 var errNameTaken = fmt.Errorf("%w: key name already taken", ErrUpstream)
 
-// requestTimeout bounds one admin call. Short because minting sits in front of a user's
-// request: a slow gateway must give up and let the call go unattributed.
+// requestTimeout bounds one admin call, and how long a caller waits for a mint
+// (Resolver.mint). Short because minting sits in front of a user's request: a slow gateway
+// must give up and let the call go unattributed.
 const requestTimeout = 5 * time.Second
+
+// mintTimeout bounds the create itself, on a context detached from the caller's. Unlike a
+// read, a create the gateway finishes after the caller stopped waiting still issues a key,
+// and only that response ever carries its value: abandoned, nothing can store, block or
+// delete it. A minute costs nothing — the caller has already moved on — and outlasts a
+// gateway that is slow rather than down.
+const mintTimeout = time.Minute
 
 // keysPath is the governance collection for credentials. Written once: a typo in one verb
 // would 404, which Block and Delete read as "already done".
@@ -85,7 +93,9 @@ func New(cfg Config) *Client {
 		return nil
 	}
 	cfg.BaseURL = strings.TrimSuffix(cfg.BaseURL, "/")
-	return &Client{cfg: cfg, http: &http.Client{Timeout: requestTimeout}}
+	// No client-level Timeout: it would cap every call alike, and the create is allowed
+	// longer than the rest. do bounds each call on its context instead.
+	return &Client{cfg: cfg, http: &http.Client{}}
 }
 
 // providerConfig is one entry of a key's provider allowlist, copied verbatim from the
@@ -120,6 +130,10 @@ func (e envelope) key() virtualKey {
 // Mint issues a credential naming this account. It takes two calls: a key with no provider
 // policy is refused every provider, so the policy is read from the template key. That keeps
 // the provider list and weights in the gateway's configuration.
+//
+// The create is allowed mintTimeout, so the context should be one whose deadline the
+// caller chose with that in mind (Resolver.mint detaches it); the caller's own patience is
+// applied there, not here.
 func (c *Client) Mint(ctx context.Context, userID int64) (Credential, error) {
 	if c == nil {
 		return Credential{}, fmt.Errorf("%w: no admin API configured", ErrUpstream)
@@ -164,7 +178,7 @@ func (c *Client) create(ctx context.Context, name string, policy []providerConfi
 	}
 
 	var out envelope
-	if err := c.do(ctx, http.MethodPost, keysPath, body, &out); err != nil {
+	if err := c.do(ctx, mintTimeout, http.MethodPost, keysPath, body, &out); err != nil {
 		return Credential{}, err
 	}
 	minted := out.key()
@@ -181,7 +195,7 @@ func (c *Client) create(ctx context.Context, name string, policy []providerConfi
 // null would pin the key to no provider key.
 func (c *Client) policy(ctx context.Context) ([]providerConfig, error) {
 	var tpl envelope
-	if err := c.do(ctx, http.MethodGet, keysPath+"/"+url.PathEscape(c.cfg.TemplateKey), nil, &tpl); err != nil {
+	if err := c.do(ctx, requestTimeout, http.MethodGet, keysPath+"/"+url.PathEscape(c.cfg.TemplateKey), nil, &tpl); err != nil {
 		return nil, fmt.Errorf("read policy template: %w", err)
 	}
 	configs := tpl.key().ProviderConfigs
@@ -203,7 +217,7 @@ func (c *Client) Block(ctx context.Context, keyID string) error {
 	if c == nil || keyID == "" {
 		return nil
 	}
-	err := c.do(ctx, http.MethodPut, keysPath+"/"+url.PathEscape(keyID),
+	err := c.do(ctx, requestTimeout, http.MethodPut, keysPath+"/"+url.PathEscape(keyID),
 		map[string]any{"is_active": false}, nil)
 	if errors.Is(err, ErrUnknownKey) {
 		return nil
@@ -217,7 +231,7 @@ func (c *Client) Delete(ctx context.Context, keyID string) error {
 	if c == nil || keyID == "" {
 		return nil
 	}
-	err := c.do(ctx, http.MethodDelete, keysPath+"/"+url.PathEscape(keyID), nil, nil)
+	err := c.do(ctx, requestTimeout, http.MethodDelete, keysPath+"/"+url.PathEscape(keyID), nil, nil)
 	if errors.Is(err, ErrUnknownKey) {
 		return nil
 	}
@@ -258,7 +272,7 @@ func (c *Client) Activity(ctx context.Context, keyID string, from, to time.Time)
 		Requests int `json:"total_requests"`
 		Tokens   int `json:"total_tokens"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/api/logs/stats?"+window.Encode(), nil, &total); err != nil {
+	if err := c.do(ctx, requestTimeout, http.MethodGet, "/api/logs/stats?"+window.Encode(), nil, &total); err != nil {
 		return Activity{}, err
 	}
 
@@ -267,7 +281,7 @@ func (c *Client) Activity(ctx context.Context, keyID string, from, to time.Time)
 	var errs struct {
 		Requests int `json:"total_requests"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/api/logs/stats?"+window.Encode(), nil, &errs); err != nil {
+	if err := c.do(ctx, requestTimeout, http.MethodGet, "/api/logs/stats?"+window.Encode(), nil, &errs); err != nil {
 		return Activity{}, err
 	}
 
@@ -275,14 +289,19 @@ func (c *Client) Activity(ctx context.Context, keyID string, from, to time.Time)
 }
 
 // do carries out one administrative call and decodes its answer. It always authenticates
-// as the administrator, so it takes no credential.
+// as the administrator, so it takes no credential. timeout bounds the whole exchange, on
+// the request's context, so an abandoned call is abandoned at the gateway too — except the
+// create, which Mint lets run its own course.
 //
 // 404 means an unknown key, which Block and Delete treat as already done. Every other
 // non-2xx, including 401, is the gateway's problem: a 401 means OUR admin credentials are
 // wrong, and treating it as a stale user key would cause a re-minting storm.
 //
 // Error messages carry the path, never the query or credentials.
-func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+func (c *Client) do(ctx context.Context, timeout time.Duration, method, path string, body, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
 	// A nil blob is an empty reader, which GET and DELETE want.
 	var blob []byte
 	if body != nil {

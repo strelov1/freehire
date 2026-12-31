@@ -488,3 +488,43 @@ func TestNilClientIsSafe(t *testing.T) {
 		t.Error("Activity on an unconfigured gateway must fail rather than report a false zero")
 	}
 }
+
+// The create is the one admin call allowed to outlast the caller's patience, because the
+// key it issues can be recovered no other way (see Resolver.mint). Every other call keeps
+// the short timeout: a slow read, block or delete has nothing to salvage. A deadline lives
+// on the request's context, which a server never sees, so the transport is where it is read.
+func TestMintGivesTheCreateLongerThanTheOtherCalls(t *testing.T) {
+	remaining := make(chan time.Duration, 2)
+	transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		var left time.Duration
+		if deadline, ok := req.Context().Deadline(); ok {
+			left = time.Until(deadline)
+		}
+		remaining <- left
+		body := mintedBody
+		if req.Method == http.MethodGet {
+			body = templateBody
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
+			Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+	})
+	c := configured("http://gateway.invalid")
+	c.http = &http.Client{Transport: transport}
+
+	if _, err := c.Mint(context.Background(), 1); err != nil {
+		t.Fatalf("Mint: %v", err)
+	}
+	read, create := <-remaining, <-remaining
+	if read <= 0 || read > requestTimeout {
+		t.Errorf("policy read allowed %v, want a deadline within %v", read, requestTimeout)
+	}
+	if create <= requestTimeout || create > mintTimeout {
+		t.Errorf("create allowed %v, want more than %v and at most %v", create, requestTimeout, mintTimeout)
+	}
+}
+
+// roundTripFunc adapts a function to a transport, for a test that inspects the request the
+// client built without a server on the other side.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }

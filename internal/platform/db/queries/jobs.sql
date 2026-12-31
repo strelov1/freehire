@@ -99,6 +99,28 @@ WHERE id > sqlc.arg(after_id)
 ORDER BY id
 LIMIT sqlc.arg(batch_size);
 
+-- name: CountJobBlocks :one
+-- The size of the jobs heap in blocks: where a scan by block range ends.
+SELECT (pg_relation_size('jobs') / current_setting('block_size')::bigint)::bigint AS blocks;
+
+-- name: ListLiveJobTitlesInBlocks :many
+-- The rows of ListLiveJobsByIDAfter without their bodies, for a pass that only a title rule
+-- moved (cmd/backfill-derive with BACKFILL_DERIVE_TITLES_ONLY). By heap block range, because in
+-- id order every row costs a random read, the closed ones too: on prod 2026-12-27 (40.6M rows in
+-- 56 GB) 5,000 blocks took 80 ms, and 5,000 titles by id between 1.4 and 12.6 s.
+SELECT id, title, seniority, category
+FROM jobs
+WHERE ctid >= ('(' || sqlc.arg(from_block)::bigint || ',0)')::tid
+  AND ctid < ('(' || sqlc.arg(to_block)::bigint || ',0)')::tid
+  AND (closed_at IS NULL OR closed_at >= sqlc.arg(closed_since));
+
+-- name: ListJobsByIDs :many
+-- Whole rows for the ids that pass picked, in its keyset order.
+SELECT *
+FROM jobs_read
+WHERE id = ANY(sqlc.arg(ids)::bigint[])
+ORDER BY id;
+
 -- name: ListIndexableJobsByIDAfter :many
 -- The full rebuild's keyset scan (cmd/reindex), narrowed in SQL to the rows a search
 -- document can come from: open, canonical, public. That is the cheap half of

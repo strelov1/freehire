@@ -48,6 +48,24 @@ func TestResolveDetectsPeopleForceApplyUrl(t *testing.T) {
 	}
 }
 
+// A regional board's region is read back from the stored URL, and the careers page's own address
+// does not say it: the board's URL is the canonical one then.
+func TestResolveKeepsTheRegionOfAnEmbeddedBoard(t *testing.T) {
+	const page = "https://acme.com/careers?utm=x"
+	for _, tc := range []struct{ name, html, canonical string }{
+		{"lever EU", `<a href="https://jobs.eu.lever.co/Acme">Jobs</a>`, "https://jobs.eu.lever.co/Acme"},
+		{"mokahr r1", `<a href="https://hire-r1.mokahr.com/social-recruitment/acme/100">Jobs</a>`, "https://hire-r1.mokahr.com/social-recruitment/acme/100"},
+		{"lever US keeps the page", `<a href="https://jobs.lever.co/acme">Jobs</a>`, "https://acme.com/careers"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, canonical, ok := resolver(tc.html, nil).Resolve(context.Background(), page)
+			if !ok || canonical != tc.canonical {
+				t.Errorf("(canonical, ok) = (%q, %v), want (%q, true)", canonical, ok, tc.canonical)
+			}
+		})
+	}
+}
+
 // An IdealTraits posting link names the employer's slug but not the business id its board is,
 // so the link alone is unrecognised; the posting page links the employer's career site, which
 // carries the id. The page is a real one, recorded for the sources adapter's tests.

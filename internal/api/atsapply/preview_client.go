@@ -31,6 +31,7 @@ type StoredFormReader interface {
 // rendering) that Preview never touches.
 type PreviewClient struct {
 	fetchers      map[string]applyform.Fetcher
+	pages         applyform.Transport
 	forms         StoredFormReader
 	allocatorOpts []chromedp.ExecAllocatorOption
 }
@@ -40,6 +41,7 @@ type PreviewClient struct {
 func NewPreviewClient(transport applyform.Transport, forms StoredFormReader) *PreviewClient {
 	return &PreviewClient{
 		fetchers:      applyform.Fetchers(transport),
+		pages:         transport,
 		forms:         forms,
 		allocatorOpts: browser.LaunchOptions(),
 	}
@@ -51,7 +53,7 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 	// Mirrors Client.resolve's hasApprovedCV derivation. ClaimAutoApplyPreviewBatch's WHERE
 	// (tailored_cv_id IS NOT NULL) guarantees it is never the zero value here.
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
-	facts := Facts{JobCountries: claimed.JobCountries}
+	facts := Facts{JobCountries: claimed.JobCountries, JobID: claimed.JobID}
 
 	// Same registry as the submission path: the preview must scan the DOM the submission
 	// will, or the candidate approves answers the fill never sees.
@@ -79,7 +81,7 @@ func (p *PreviewClient) schemaFor(ctx context.Context, claimed autoapply.Claimed
 		if form, ok, err := p.forms.GetStoredForm(ctx, claimed.JobID); err != nil {
 			return applyform.Form{}, err
 		} else if ok {
-			return form, nil
+			return withPageFields(ctx, p.pages, claimed, form), nil
 		}
 	}
 	fetcher, ok := p.fetchers[claimed.Provider]

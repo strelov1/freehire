@@ -1,5 +1,37 @@
 # Knowledge update history
 
+## 2026-12-29
+
+- Documented the opt-in SearchDB [blue-green engine upgrade](catalogue.md) and
+  its handover. Evidence is the rollout code, migration 0360 and the integration
+  tests that run two real engines.
+
+## 2026-12-28
+
+- A SearchDB jobs rebuild no longer swaps: the drain replays the
+  [acknowledgement log](catalogue.md) into the new index and publishes it.
+  Evidence is the drain tests, one of them against the real service.
+
+- The SearchDB drain replays the [acknowledgement log](catalogue.md) into the
+  index and opens reads before queue work and the audit. A full rebuild saves
+  its starting position. Evidence is the recovery and reindex integration tests.
+
+- Documented the [facet backfill](catalogue.md) that publishes its corrections
+  through the search queue. Its integration tests read the queue after each run.
+
+- Documented daily [company and suggestion rebuilds](catalogue.md) on
+  both engines and recovery after a partial swap.
+
+- Added the opt-in [jobs mirror](catalogue.md) and its limits. The drain
+  tests exercise partial failure, deletion receipts and direct updates.
+
+- Documented the reversible [API read switch](catalogue.md) with evidence
+  from the backend round-trip and facet cache isolation tests.
+
+- Documented optional SearchDB reads and PostgreSQL replay in the
+  [catalogue flow](catalogue.md) and [architecture](architecture.md). The
+  native client, recovery test and migration 0359 describe the supported path.
+
 ## 2026-12-26
 
 - C-suite, VP, director and head are four levels, and a title that names somebody else's

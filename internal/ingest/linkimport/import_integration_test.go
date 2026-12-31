@@ -108,6 +108,27 @@ func TestImport_WritesTheParsedVacancy(t *testing.T) {
 	}
 }
 
+// The page names a company whose page was merged into another: the import must not open it again.
+func TestImport_FilesAMergedCompanyUnderThePageItMovedTo(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := t.Context()
+	if _, err := pool.Exec(ctx, `INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
+		VALUES ('mindera', 'mindera-software', 'mindera', 'spelling')`); err != nil {
+		t.Fatal(err)
+	}
+	res, ok, err := New(pool, db.New(pool), nil, pageClient{body: jobPostingPage}, nil, nil).Import(ctx, pageURL, Board{})
+	if err != nil || !ok {
+		t.Fatalf("import: ok=%v, %v", ok, err)
+	}
+	var companies string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(slug, ',') FROM companies`).Scan(&companies); err != nil {
+		t.Fatal(err)
+	}
+	if res.CompanySlug != "mindera-software" || companies != "mindera-software" {
+		t.Errorf("filed under %q, company rows %q, want mindera-software for both", res.CompanySlug, companies)
+	}
+}
+
 func TestImport_IsIdempotentForTheSameURL(t *testing.T) {
 	pool := startPostgres(t)
 	q := db.New(pool)

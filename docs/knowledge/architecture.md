@@ -3,9 +3,11 @@ type: Reference
 title: Application architecture
 description: Find the module that owns a Freehire change.
 generated:
-  by: codex
-  at: 2026-12-08T12:07:15+00:00
+  by: codex/gpt-6
+  at: 2026-12-28T19:00:35Z
 sources:
+  - resource: ../../internal/search/search/searchdb.go
+  - resource: ../agents/workers/search.md
   - resource: https://github.com/strelov1/freehire/blob/c0fc3518d5f25c66f39b069c943fe7a1fab840b9/AGENTS.md
   - resource: https://github.com/strelov1/freehire/blob/c0fc3518d5f25c66f39b069c943fe7a1fab840b9/internal/platform/AGENTS.md
   - resource: ../../internal/ai/assistant/AGENT-REFERENCE.md
@@ -20,8 +22,10 @@ sources:
   - resource: ../../web/src/lib/stagedFilters.svelte.ts
 ---
 
-Freehire aggregates IT jobs through a Go API and workers, with PostgreSQL,
-Meilisearch and a SvelteKit web client. Start with the repository's
+Freehire aggregates IT jobs through a Go API and workers, with PostgreSQL
+and a SvelteKit web client. Meilisearch is the default search engine.
+The [catalogue flow](catalogue.md) describes the optional SearchDB path.
+Start with the repository's
 [architecture map](../architecture.md); use the current [module rules](../../AGENTS.md)
 when that narrative and newer package instructions differ.
 

@@ -61,6 +61,10 @@ on the job page. Providers: greenhouse, ashby, workable, lever, dover, teamtailo
   claim in the run skips the provider (`skip_sources` in `ClaimApplyFormBatch`). The next
   run asks again — that is the backoff. Counted as a failure, Workable's throttling
   dead-lettered ~7k good captures on 2026-10-18 in three hourly runs.
+- **A Recruitee form's "Legal Agreements" are on the offer page only.** The offers API the
+  crawl reads states none of them, so the stored form lacks them. `PageFields`
+  (recruitee_agreements.go) reads them off the posting page when an application is prepared
+  (`internal/api/atsapply`); they are never stored.
 - **Lever needs the posting's own URL.** A posting lives on exactly one of two regional
   hosts and the wrong one answers 404 — the same code as a deleted posting — so the region
   cannot be discovered by trying and is read from the stored URL (fetch.go:142-159;

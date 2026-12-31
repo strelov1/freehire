@@ -12,3 +12,12 @@ func TestRegionRequiresTheExplicitLeverEUHost(t *testing.T) {
 		t.Fatal("inferred a data region from an unrelated host")
 	}
 }
+
+func TestSeedKeyKeepsARegionalBoardInItsOwnFile(t *testing.T) {
+	if got := SeedKey("lever", ""); got != "lever" {
+		t.Errorf("SeedKey(lever, default) = %q", got)
+	}
+	if got := SeedKey("lever", "eu"); got != "lever-eu" {
+		t.Errorf("SeedKey(lever, eu) = %q", got)
+	}
+}

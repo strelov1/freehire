@@ -30,7 +30,7 @@ UA = "freehire-harvest/1.0 (+https://freehire.me)"
 SLUG_PATTERNS = [
     (
         re.compile(
-            r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_app\?for=)?([A-Za-z0-9_-]+)"
+            r"(?:boards|job-boards)(?:\.eu|\.anz)?\.greenhouse\.io/(?:embed/job_app\?for=)?([A-Za-z0-9_-]+)"
         ),
         "greenhouse",
     ),
@@ -105,6 +105,14 @@ VALIDATORS = {
     "traffit": lambda s: (
         f"https://{s}.traffit.com/public/an/list/?limit=10&offset=0"
     ),  # {count, items}
+}
+
+
+# Data residencies served only by an API host of their own. A board silent on the default host
+# is asked here before it is called dead, and a hit goes to its own seed file, because
+# cmd/harvest-boards takes the region per run (-region), not per seed row.
+REGION_VALIDATORS = {
+    "lever": {"eu": lambda s: f"https://api.eu.lever.co/v0/postings/{s}?mode=json"},
 }
 
 
@@ -227,9 +235,19 @@ def merge_seed_items(
     return list(merged.values())
 
 
-def validate(provider: str, slug: str) -> int | None:
-    """Return active job count if the board is live and non-empty, else None."""
-    body = fetch(VALIDATORS[provider](slug), timeout=20)
+def probe(provider: str, slug: str) -> tuple[str, int] | None:
+    """(region, active job count) of a live, non-empty board, the default region first."""
+    regions = {"": VALIDATORS[provider], **REGION_VALIDATORS.get(provider, {})}
+    for region, url in regions.items():
+        count = validate(provider, url(slug))
+        if count:
+            return region, count
+    return None
+
+
+def validate(provider: str, url: str) -> int | None:
+    """Return active job count if the board at url is live and non-empty, else None."""
+    body = fetch(url, timeout=20)
     if not body:
         return None
     if provider == "personio":
@@ -316,41 +334,46 @@ def emit_survivors(cand: dict[tuple[str, str], str], write: bool) -> int:
 
     items = list(new.items())
     with ThreadPoolExecutor(max_workers=16) as ex:
-        counts = list(ex.map(lambda kv: validate(kv[0][0], kv[0][1]), items))
+        found = list(ex.map(lambda kv: probe(kv[0][0], kv[0][1]), items))
 
-    best: dict[tuple[str, str], tuple[str, str, int]] = {}
-    for ((prov, slug), name), n in zip(items, counts, strict=True):
-        if not n:
+    best: dict[tuple[str, str, str], tuple[str, str, int]] = {}
+    for ((prov, slug), name), live in zip(items, found, strict=True):
+        if not live:
             continue
-        key = (prov, slug.lower())
+        region, n = live
+        key = (prov, region, slug.lower())
         if key not in best or n > best[key][2]:
             best[key] = (name, slug, n)
-    survivors: dict[str, list[tuple[str, str, int]]] = defaultdict(list)
-    for (prov, _), row in best.items():
-        survivors[prov].append(row)
+    survivors: dict[tuple[str, str], list[tuple[str, str, int]]] = defaultdict(list)
+    for (prov, region, _), row in best.items():
+        survivors[(prov, region)].append(row)
 
     if write:
         SEED_DIR.mkdir(parents=True, exist_ok=True)
 
     total = 0
-    for prov in VALIDATORS:
-        rows = sorted(survivors[prov], key=lambda r: -r[2])
+    files = [(p, r) for p in VALIDATORS for r in ("", *REGION_VALIDATORS.get(p, {}))]
+    for prov, region in files:
+        rows = sorted(survivors[(prov, region)], key=lambda r: -r[2])
         if not rows:
             continue
         total += len(rows)
-        print(f"\n# === {prov}: {len(rows)} new live boards ===")
+        seed = f"{prov}-{region}" if region else prov
+        print(f"\n# === {seed}: {len(rows)} new live boards ===")
         for name, slug, n in rows:
             print(f"- company: {yaml_name(name)}  # {n} jobs")
             print(f"  board: {slug}")
         if write:
-            f = SEED_DIR / f"{prov}.json"
+            f = SEED_DIR / f"{seed}.json"
             existing = json.loads(f.read_text()) if f.exists() else []
             merged = merge_seed_items(existing, seed_items(rows))
             f.write_text(json.dumps(merged, indent=2) + "\n")
+            # Go's flag package stops at the first positional argument, so flags come first.
+            flags = f"-region {region} -apply" if region else "-apply"
             print(
                 f"  -> {f.relative_to(REPO)} now holds {len(merged)} entries "
                 f"({len(rows)} from this run) — apply with `go run ./cmd/harvest-boards "
-                f"{prov} {f.relative_to(REPO)} --apply`",
+                f"{flags} {prov} {f.relative_to(REPO)}`",
                 file=sys.stderr,
             )
 

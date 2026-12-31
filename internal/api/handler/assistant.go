@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
@@ -88,6 +89,8 @@ type assistantHandlers struct {
 	// answerBank backs the signed-in MCP server's answer-bank tools: the store /me/answer-bank
 	// serves, so an answer an agent saves is the one the worker sends.
 	answerBank *answerbank.Store
+	// pool serves the writes that must land together (saveApplicationAnswer).
+	pool *pgxpool.Pool
 	// mail backs the inbox tools, offered only by the general chat preset. They reach inbox.Service,
 	// the use cases /me/inbox and /me/emails render, so a rule holds for both readers.
 	mail *inboxHandlers

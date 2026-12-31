@@ -44,7 +44,11 @@ func foldExecutiveLine(lower string) string {
 	}
 	lower = foldFrenchCFO(lower)
 	lower = russianTeamLead.Replace(lower)
-	lower = chiefOfficer.ReplaceAllString(lower, "chief executive")
+	// The office is the one the last "chief" opens: "Chief Engineer reporting to the Chief Financial Officer" keeps its first.
+	lower = chiefOfficer.ReplaceAllStringFunc(lower, func(m string) string {
+		return m[:strings.LastIndex(m, "chief")] + "chief executive"
+	})
+	lower = chiefOfStaffToo.ReplaceAllString(lower, "$1 / $2")
 	lower = standaloneHead.ReplaceAllString(lower, "head of$1")
 	lower = headOfFunction.ReplaceAllString(lower, "${2}head of ${1}${3}")
 	return cutServed(lower)
@@ -58,8 +62,8 @@ var cSuiteWord = regexp.MustCompile(`\b` + cSuite + `\b`)
 // viceSpelling is every way a vice president is written out.
 var viceSpelling = regexp.MustCompile(`\bvice[\s-]+pr[eé]sident(?:e|s)?\b|\bv\.\s?p\b\.?`)
 
-// directorGender is the Spanish "Director/a", "Director(a)": the feminine would part it from the word that makes it the board ("Director/a General").
-var directorGender = regexp.MustCompile(`\bdirector(?:/a\b|\(a\))`)
+// directorGender is the Spanish "Director/a", "Director-a", "Director/as", "Director(a)": the feminine would part it from the word that makes it the board ("Director/a General").
+var directorGender = regexp.MustCompile(`\bdirector(?:[/-]as?\b|\(a\))`)
 
 // executiveBlind are the phrases whose executive word states no executive grade.
 var executiveBlind = []*regexp.Regexp{
@@ -68,14 +72,16 @@ var executiveBlind = []*regexp.Regexp{
 	// A craft, a licensed trade or a statutory office.
 	regexp.MustCompile(`\b(?:company|corporate) secretary\b|\bart director\b|\bdirecteur artistique\b|\bdirector of photography\b|\bfuneral director\b|(?:^|[^\p{L}])арт[\s-]?директор\p{L}*`),
 	// Whoever runs one shop, one restaurant or one building site, which other languages call its director: the Store Manager's job, and a manager states no grade.
-	regexp.MustCompile(`\bstore director\b`),
+	regexp.MustCompile(`\bstore director\b|\bdirektor\S*\s+(?:/\s*direktorica\s+)?(?:poslovnic|poslovalnic|prodavaonic|prodavnic)\p{L}*`),
 	regexp.MustCompile(`\bdirect(?:eur|rice)\S*\s+(?:/\s*directrice\s+)?(?:adjoint\S*\s+)?d[eu]\s+(?:magasin|supermarch|restaurant|restauration)\p{L}*`),
 	regexp.MustCompile(`\bdirector\S*\s+de\s+(?:tienda|restaurante|sucursal)\b|\bdiret?c?tor\S*\s+(?:adjunt\S*\s+)?(?:de\s+)?obras?\b`),
 	regexp.MustCompile(`директор\p{L}*\s+(?:магазин|салон|ресторан|кафе|офиса продаж|м\.?\s?косметик)\p{L}*`),
 	// The Russian "руководитель" of a project is its manager, of a choir or a hobby group its teacher.
-	regexp.MustCompile(`(?:музыкальн|классн)\p{L}*\s+руководител\p{L}*|руководител\p{L}*\s+(?:проект|кружк|клубн|студи|физическ|полет)\p{L}*|руководител\p{L}*\s+(?:\p{L}+\s+)?коллектив\p{L}*`),
+	regexp.MustCompile(`(?:музыкальн|классн)\p{L}*\s+руководител\p{L}*|руководител\p{L}*\s+(?:проект(?:а|ов|у|ом|ами|ы)?(?:$|[^\p{L}])|(?:кружк|клубн|студи|физическ|полет)\p{L}*)|руководител\p{L}*\s+(?:\p{L}+\s+)?коллектив\p{L}*`),
 	// Not a person: the anatomy and three places.
 	regexp.MustCompile(`\bhead\s*(?:,|&|/|-|and)\s*neck\b|\b(?:hilton|indian|diamond) head\b`),
+	// The senior hand of a trade, with its unit in front ("Regional Head Chef"), and the head office.
+	regexp.MustCompile(`\bhead\s+(?:(?:it|sales|finance)\s+)?(?:chef|coach|nurse|office|technician|assistant|clerk)\b`),
 	// The field CTO is a vendor's senior pre-sales engineer.
 	regexp.MustCompile(`\bfield ` + cSuite + `\b`),
 	// The desk that works for the office, or the advice sold to it.
@@ -89,7 +95,7 @@ var executiveBlind = []*regexp.Regexp{
 }
 
 // chiefOfficer is an office of the C-suite spelled out: "Chief Financial Officer", "Chief Diversity, Equity & Inclusion Officer", "Chief Audit Executive".
-var chiefOfficer = regexp.MustCompile(`\bchief(?:\s+|-)(?:[\p{L}&][\p{L}&.,'’/]*(?:\s+|-)){1,6}(?:officers?|executive)\b`)
+var chiefOfficer = regexp.MustCompile(`\bchief(?:\s+|-)(?:[\p{L}&][\p{L}&.,'’/]*(?:\s+|-)){1,6}?(?:officers?|executive)\b`)
 
 // productChief is "CPO" as a title of its own ("CPO", "Co-Founder / CPO (remote)", "Co-Founder & CPO"). Beside other words it is certified pre-owned cars, co-packaged optics or a prosthetist's licence.
 var productChief = regexp.MustCompile(`^cpo\s*/|(?:^|/\s*|\bfounding\s+|\bfounder\s*(?:[&,–—-]|and\b)\s*)cpo\s*(?:$|[(|,–—-]|(?:&|and)\s+co-?\s?founder\b)`)
@@ -114,7 +120,7 @@ var aide = regexp.MustCompile(strings.Join([]string{
 	// "Assistant to the CEO", "Personal Assistant". The "Assistant Director" is a rank: servedUpToSeparator.
 	`\bassistants?\s*(?:$|[,|(–—:]|-\s|(?:to|for|of|supporting)\b)`,
 	`\b(?:executive|personal|administrative|management|private) assistants?\b`,
-	`\b[pe]\.?a\.? to\b|\bdriver (?:to|for)\b|\breport(?:s|ed|ing)? to\b|\bbras droit\b|\bauprès d`,
+	`\b[pe]\.?a\.? to\b|\bdriver (?:to|for)\b|\breport(?:s|ed|ing)?(?: direct(?:ly)?)? (?:in)?to\b|\bworking (?:for|with|alongside) the\b|\bbras droit\b|\bauprès d`,
 	// The assistant and the secretary of the other languages.
 	`(?:^|[^\p{L}])(?:secret[aá]r(?:y|ies|i[oa])|secr[ée]taire|sekret\p{L}*|assistent(?:in|e)?|assistenz|assistante|asistente|ayudante|auxiliar|adjunt[oa](?:/a)? (?:al?|del?|d[oa])|adjoint\S* (?:au|à|du|de)|asistan\p{L}*|asystent\p{L}*|помощник\p{L}*|помічник\p{L}*|\p{L}*-?ассистент\p{L}*|асистент\p{L}*|секретар\p{L}*)(?:$|[^\p{L}])`,
 	// A title that opens with the internship.
@@ -129,8 +135,14 @@ var servesChief = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b(?:\s*[^\s/].*)?
 
 var chiefOfStaff = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b`)
 
-// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set before theirs is its own: "CTO / Principal Consultant".
+// chiefOfStaffToo is a chief of staff who holds an office as well, "Chief of Staff & COO": written with the slash servesChief stops at.
+var chiefOfStaffToo = regexp.MustCompile(`\b(chief[\s-]of[\s-]staff) (?:&|and|\|) ((?:` + cSuite + `|chief executive)\b)`)
+
+// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set apart before theirs is its own (ownTitle): "CTO / Principal Consultant".
 var officeStaff = regexp.MustCompile(`\b(?:analyst|associate|specialist|consultant)\p{L}*`)
+
+// ownTitle is a title up to where the next one starts. A slash parts two. An "&", an "and" or a "|" does only between the office and a principal or a lead: the "CFO & Treasury Senior Analyst" and the "COO | Analyst" are one job.
+var ownTitle = regexp.MustCompile(`^(?:.* / |.*\b(?:` + cSuite + `|chief executive)\)? (?:&|and|\|) (?:principal|lead) $)`)
 
 // executivesOwn is what belongs to an executive: "Director's Office", "CEO Assistant".
 var executivesOwn = regexp.MustCompile(`\b(?:` + cSuite + `|chief executive|president|director|vp|head(?: of)?)(?:['’]s\b|\s+(?:executive |personal |office )*(?:assistants?|secretary|assisten\p{L}*|sekret\p{L}*)\b)`)
@@ -150,7 +162,7 @@ func cutServed(lower string) string {
 		return cutGrades(m, executiveGrades)
 	})
 	if at := officeStaff.FindStringIndex(lower); at != nil {
-		own := strings.LastIndex(lower[:at[0]], " / ") + 1
+		own := len(ownTitle.FindString(lower[:at[0]]))
 		lower = lower[:own] + cSuiteWord.ReplaceAllString(lower[own:], " ")
 	}
 	return executivesOwn.ReplaceAllString(lower, " ")

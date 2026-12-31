@@ -29,7 +29,17 @@ type fakeRepo struct {
 	bySlugJob job.Job
 	bySlugErr error
 
+	merged     map[string]string // retired company slug -> the slug it moved to
+	resolveErr error
+
 	ret job.Job
+}
+
+func (f *fakeRepo) ResolveCompany(_ context.Context, fields *job.Fields) error {
+	if to := f.merged[fields.CompanySlug]; to != "" {
+		fields.CompanySlug = to
+	}
+	return f.resolveErr
 }
 
 func (f *fakeRepo) Create(_ context.Context, fields job.Fields, actorID int64, _ moderation.EmployerOwner) (job.Job, job.Extras, error) {
@@ -449,12 +459,30 @@ func TestCreate_EmployerWriteKeepsTheAccountsCompanySlug(t *testing.T) {
 		t.Fatalf("moderator CompanySlug = %q, want it derived from the name", repo.created.CompanySlug)
 	}
 
+	// The registry is not asked about an account's own slug.
+	repo.merged = map[string]string{"acme": "elsewhere"}
 	in.Employer = moderation.EmployerOwner{UserID: 7, CompanySlug: "acme"}
 	if _, _, err := moderation.New(repo).Create(context.Background(), 7, in); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	if repo.created.CompanySlug != "acme" {
 		t.Errorf("employer CompanySlug = %q, want the account's own slug", repo.created.CompanySlug)
+	}
+}
+
+func TestCreate_FilesAMergedCompanyUnderThePageItMovedTo(t *testing.T) {
+	repo := &fakeRepo{merged: map[string]string{"freedom24": "freedom-24"}}
+	in := moderation.CreateInput{URL: "https://acme.test/jobs/1", Title: "Go Engineer", Company: "Freedom24"}
+	if _, _, err := moderation.New(repo).Create(context.Background(), 7, in); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if repo.created.CompanySlug != "freedom-24" {
+		t.Errorf("CompanySlug = %q, want freedom-24", repo.created.CompanySlug)
+	}
+
+	repo = &fakeRepo{resolveErr: errors.New("connection lost")}
+	if _, _, err := moderation.New(repo).Create(context.Background(), 7, in); err == nil || repo.createCalled {
+		t.Errorf("err = %v, written = %v: want no write when the registry cannot be read", err, repo.createCalled)
 	}
 }
 
@@ -471,6 +499,8 @@ func TestUpdate_KeepsTheCompanySlugUnlessTheCompanyChanges(t *testing.T) {
 		}),
 	}
 	svc := moderation.New(repo)
+	// The registry is asked about a new name only: the posting's own slug stays through other edits.
+	repo.merged = map[string]string{"acme": "elsewhere", "globex": "globex-group"}
 
 	title := "Senior Go Engineer"
 	if _, _, err := svc.Update(context.Background(), 9, "go-engineer-acme-abcd1234", moderation.UpdatePatch{Title: &title}); err != nil {
@@ -492,7 +522,7 @@ func TestUpdate_KeepsTheCompanySlugUnlessTheCompanyChanges(t *testing.T) {
 	if _, _, err := svc.Update(context.Background(), 9, "go-engineer-acme-abcd1234", moderation.UpdatePatch{Company: &renamed}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if repo.updated.CompanySlug != "globex" {
-		t.Errorf("CompanySlug = %q after a company change, want globex", repo.updated.CompanySlug)
+	if repo.updated.CompanySlug != "globex-group" {
+		t.Errorf("CompanySlug = %q after a company change, want globex-group", repo.updated.CompanySlug)
 	}
 }

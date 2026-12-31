@@ -240,6 +240,32 @@ WITH target AS (
 )
 SELECT id, tailored_cv_id FROM updated;
 
+-- name: HoldAutoApplyForPerson :execrows
+-- A connected agent saved an answer this attempt will send, and the preview pass picks such an
+-- answer up by itself: only the person may let it go now, as after an agent's retry
+-- (RetryAutoApplyEntry), with nothing re-armed. An approval given before the answer does not
+-- cover it, and neither does the preview on screen: preview_version -1 marks it stale, so the
+-- preview pass reads the form again and it cannot be approved until then (ApproveAutoApplyReview).
+-- Releasing the claim (claimed_at) keeps a preview being computed from the earlier answers out.
+--
+-- Run it in one transaction with the answer's write, so no pass reads between the two. Zero
+-- rows refuses the save: the submit pass holds the row (the window CancelAutoApplyEntry
+-- refuses too), or the attempt was declined or may already have reached the employer.
+UPDATE auto_apply_queue
+SET person_review_required = true,
+    review_decision        = NULL,
+    reviewed_at            = NULL,
+    review_cycle           = review_cycle + CASE WHEN review_decision IS NOT NULL THEN 1 ELSE 0 END,
+    preview_version        = -1,
+    claimed_at             = NULL
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+  AND review_decision IS DISTINCT FROM 'declined' AND submit_uncertain_at IS NULL
+  AND NOT (review_decision IS NOT DISTINCT FROM 'approved'
+           AND blocked_at IS NULL
+           AND failed_at IS NULL
+           AND claimed_at IS NOT NULL
+           AND claimed_at > now() - make_interval(secs => sqlc.arg(lease_seconds)::bigint));
+
 -- name: CancelAutoApplyEntry :one
 -- Withdraws one of the caller's attempts by deleting it, unless the submit pass may be
 -- pressing submit right now: an approved, live row claimed within the worker's lease. That
@@ -305,14 +331,14 @@ ORDER BY q.id DESC
 LIMIT sqlc.narg(max_entries)::bigint;
 
 -- name: ListRecentAutoApplySubmissions :many
--- The caller's attempts that submitted within the last 30 days. A submission deletes its
--- queue row, so without this the list an agent reads would lose every success the moment it
--- happened.
-SELECT DISTINCT ON (e.job_id) e.job_id, j.public_slug, j.title, j.company, e.created_at
+-- The caller's attempts that ended with the employer holding an application, within the last 30
+-- days: sent by us (`submitted`) or found there already (`already_applied`). Both delete the
+-- queue row, so without this the list would lose them the moment they happened.
+SELECT DISTINCT ON (e.job_id) e.job_id, e.kind, j.public_slug, j.title, j.company, e.created_at
 FROM auto_apply_events e
 JOIN jobs j ON j.id = e.job_id
 WHERE e.user_id = sqlc.arg(user_id)
-  AND e.kind = 'submitted'
+  AND e.kind IN ('submitted', 'already_applied')
   AND e.created_at > now() - interval '30 days'
   AND NOT EXISTS (SELECT 1 FROM auto_apply_queue q WHERE q.user_id = e.user_id AND q.job_id = e.job_id)
 ORDER BY e.job_id, e.created_at DESC;

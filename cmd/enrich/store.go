@@ -235,7 +235,7 @@ func (s *dbStore) Complete(ctx context.Context, entry enrich.Claimed, payload js
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := s.q.WithTx(tx)
-	if _, err := qtx.LockJobForEnrichmentCompletion(ctx, entry.JobID); err != nil {
+	if _, err := qtx.LockJobNoKey(ctx, entry.JobID); err != nil {
 		return fmt.Errorf("lock enrichment posting: %w", err)
 	}
 	owns, err := qtx.HasEnrichmentCompletionClaim(ctx, db.HasEnrichmentCompletionClaimParams{OutboxID: entry.OutboxID, JobID: entry.JobID, TargetVersion: int32(entry.TargetVersion)})

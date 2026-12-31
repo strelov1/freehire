@@ -113,6 +113,7 @@
   const popular = POPULAR_COLLECTIONS;
 
   const year = new Date().getFullYear();
+  const infracircleUrl = 'https://infracircle.dev/runs-on-metal/freehire';
 
   const compactLinks = [
     { label: 'Jobs', href: resolve('/jobs') },
@@ -225,11 +226,8 @@
         </ul>
       </nav>
 
-      <!-- The badge and the store buttons are one size, w-64 h-14 (256x56): the
-           badge is a 250x54 image, so object-contain scales it to the box instead
-           of an arbitrary h-[54px], which check:tokens refuses. They keep that size at
-           every width and never wrap: what does not fit scrolls sideways as a carousel,
-           bleeding to the screen edge. -->
+      <!-- Each badge and store button has a 256x56 slot at every screen width.
+           The strip scrolls sideways when the slots don't fit. -->
       <div class="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4">
         <!-- Greyed until hovered: in full colour the red badge was the loudest thing in the footer. -->
         <!-- eslint-disable svelte/no-navigation-without-resolve -- external Product Hunt page opened in a new tab; not an internal route -->
@@ -288,6 +286,24 @@
             <span class="text-xs text-muted-foreground">Ranked by Datacircle</span>
             <span class="text-sm font-semibold">#1 Full Job Posting API</span>
           </span>
+        </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- external infrastructure profile -->
+        <a
+          href={infracircleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="relative grid h-14 w-64 shrink-0 snap-start place-items-center transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          <span class="sr-only">Infracircle profile for</span>
+          <img
+            src="{infracircleUrl}.wide.svg"
+            alt="Freehire: 2 dedicated servers · Hetzner"
+            width="248"
+            height="48"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+          />
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 
         {#each stores as store (store.href)}
@@ -369,13 +385,19 @@
         >
           View source on GitHub
         </a>. Crawling runs on
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- external sponsor site opened in a new tab; not an internal route -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- external infrastructure links opened in a new tab -->
         <a
           href={BYTEFUL_URL}
           target="_blank"
           rel="noopener sponsored"
           class="font-medium text-foreground transition-colors hover:text-muted-foreground">Byteful</a
-        >'s infrastructure.<!-- eslint-enable svelte/no-navigation-without-resolve -->
+        >'s infrastructure. Hosted on
+        <a
+          href={infracircleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-medium text-foreground transition-colors hover:text-muted-foreground">Hetzner metal</a
+        >.<!-- eslint-enable svelte/no-navigation-without-resolve -->
       </p>
     </div>
   </div>

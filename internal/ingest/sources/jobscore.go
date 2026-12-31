@@ -15,6 +15,9 @@ import (
 //
 // JobScore asks integrations to poll a feed at most once per hour (it may disable access on more
 // frequent polling); the hourly ingest timer stays within that.
+//
+// A shortcode JobScore never served answers its feed with 404, and one it withdrew with 410:
+// ErrBoardGone.
 type jobscore struct {
 	http JSONGetter
 }
@@ -57,6 +60,9 @@ func (s jobscore) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 
 	var feed jobscoreFeed
 	if err := s.http.GetJSON(ctx, url, &feed); err != nil {
+		if isGone(err) {
+			return nil, fmt.Errorf("jobscore: board %s: %w: %w", e.Board, ErrBoardGone, err)
+		}
 		return nil, fmt.Errorf("jobscore: board %s: %w", e.Board, err)
 	}
 

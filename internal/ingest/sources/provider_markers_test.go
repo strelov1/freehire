@@ -157,6 +157,7 @@ crelate aggregator
 crossover boardless aggregator
 cryptocurrencyjobs boardless aggregator
 cryptojobslist boardless aggregator hydrating
+curately fullBoardListing emptyBoardListing hydrating
 cutshort boardless aggregator fullBoardListing
 cvbankas boardless aggregator hydrating
 cvonline boardValidator aggregator hydrating sweepGrace=48h0m0s
@@ -314,7 +315,7 @@ jobroom boardless aggregator fullCatalog
 jobsacuk boardless aggregator hydrating
 jobsch boardless aggregator hydrating coverageGated
 jobscore
-jobscz boardless aggregator hydrating
+jobscz boardless aggregator fullCatalog hydrating
 jobsge boardless aggregator fullCatalog hydrating
 jobspage fullBoardListing
 jobspresso boardless aggregator
@@ -332,7 +333,7 @@ justjoin boardless aggregator fullCatalog hydrating
 justremote boardless aggregator hydrating coverageGated
 kalibrr aggregator fullBoardListing
 kariyernet boardless aggregator hydrating
-karriereat boardless aggregator hydrating
+karriereat boardless aggregator fullCatalog hydrating
 kaspersky boardless hydrating
 kaspi boardless
 keka fullBoardListing
@@ -367,7 +368,7 @@ mtslink boardless
 mycareersfuture boardless aggregator
 mynavi aggregator hydrating coverageGated
 naukri aggregator sliceBoardListing hydrating coverageGated sweepGrace=336h0m0s
-naukrigulf boardless aggregator hydrating sweepGrace=72h0m0s
+naukrigulf boardless aggregator fullCatalog hydrating sweepGrace=72h0m0s
 neogov fullBoardListing
 netempregos boardless aggregator hydrating coverageGated sweepGrace=720h0m0s
 njoyn boardValidator fullBoardListing hydrating

@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -137,5 +138,39 @@ func TestSearchSortMatch_AnAttributeSortSendsNoVector(t *testing.T) {
 	}
 	if !slices.Equal(fake.got.Sort, []string{"posted_at:asc"}) {
 		t.Errorf("sort = %v, want posted_at:asc", fake.got.Sort)
+	}
+}
+
+func cacheControlOf(t *testing.T, app *fiber.App, target string) string {
+	t.Helper()
+	resp, err := app.Test(httptest.NewRequestWithContext(context.Background(), fiber.MethodGet, target, nil))
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	return resp.Header.Get(fiber.HeaderCacheControl)
+}
+
+func TestSearchSortMatch_CacheControl(t *testing.T) {
+	cases := []struct {
+		name    string
+		userID  int64
+		profile userprofile.Profile
+		want    string
+	}{
+		{"signed in with skills is ranked by their own vector", 7, userprofile.Profile{Skills: []string{"go", "docker"}}, "private, no-store"},
+		{"anonymous gets the shared default feed", 0, userprofile.Profile{Skills: []string{"go"}}, ""},
+		{"signed in without skills gets the shared default feed", 7, userprofile.Profile{}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			app := matchSortApp(&fakeSearcher{}, tc.userID, fakeProfiles{profile: tc.profile})
+			if got := cacheControlOf(t, app, "/api/v1/jobs/search?sort=match"); got != tc.want {
+				t.Errorf("Cache-Control = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

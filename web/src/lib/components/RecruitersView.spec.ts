@@ -21,4 +21,9 @@ describe('RecruitersView', () => {
       '/recruiters/job-promotion',
     );
   });
+
+  it('links recruiting agencies to the client leads page', () => {
+    render(RecruitersView);
+    expect(screen.getByRole('link', { name: 'See client leads' }).getAttribute('href')).toBe('/recruiters/leads');
+  });
 });

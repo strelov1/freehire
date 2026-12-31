@@ -45,6 +45,16 @@ export function placeOnBoard(rows: MyJob[]): { columns: BoardColumns; cardCol: R
   return { columns, cardCol };
 }
 
+/** Redraws a card already on the board in the column columnOf gives it now. */
+export function moveCard(columns: BoardColumns, cardCol: Record<string, BoardColumnId>, item: BoardItem) {
+  const from = cardCol[item.id];
+  const to = columnOf(item);
+  if (!from || !to || from === to) return;
+  columns[from] = columns[from].filter((i) => i.id !== item.id);
+  columns[to] = [item, ...columns[to]];
+  cardCol[item.id] = to;
+}
+
 export type BoardFilters = { q: string; attention: boolean; stage: string; sort: BoardSort };
 
 /**

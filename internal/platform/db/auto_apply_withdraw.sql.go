@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const retireAlreadyAppliedAutoApplyEntry = `-- name: RetireAlreadyAppliedAutoApplyEntry :exec
+WITH deleted AS (
+    DELETE FROM auto_apply_queue q
+    WHERE q.id = $1
+    RETURNING q.id, q.user_id, q.job_id
+)
+INSERT INTO auto_apply_events (user_id, job_id, queue_id, kind)
+SELECT user_id, job_id, id, 'already_applied' FROM deleted
+`
+
+// Retires one attempt the employer's form turned away as a duplicate. Its event is its own kind,
+// not `submitted`: the employer holds the application and this attempt cannot say it sent it.
+// Not fenced on the claim, unlike a withdrawal: whoever holds the row now must not send it either.
+func (q *Queries) RetireAlreadyAppliedAutoApplyEntry(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, retireAlreadyAppliedAutoApplyEntry, id)
+	return err
+}
+
 const withdrawAutoApplyEntry = `-- name: WithdrawAutoApplyEntry :one
 WITH deleted AS (
     DELETE FROM auto_apply_queue q
