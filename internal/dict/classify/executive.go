@@ -70,7 +70,7 @@ var executiveBlind = []*regexp.Regexp{
 	// An AVP leads a desk at a bank or an account at a services firm, a rung below the vice president.
 	regexp.MustCompile(`\b(?:assistant|associate|asst|assoc)\.?\s+vp\b`),
 	// A craft, a licensed trade or a statutory office.
-	regexp.MustCompile(`\b(?:company|corporate) secretary\b|\bart director\b|\bdirecteur artistique\b|\bdirector of photography\b|\bfuneral director\b|(?:^|[^\p{L}])арт[\s-]?директор\p{L}*`),
+	regexp.MustCompile(`\b(?:company|corporate) secretary\b|\bart[\s-]director\b|\bdirect(?:eur|rice) artistique\b|\bdirector of photography\b|\bfuneral director\b|(?:^|[^\p{L}])арт[\s-]?директор\p{L}*`),
 	// Whoever runs one shop, one restaurant or one building site, which other languages call its director: the Store Manager's job, and a manager states no grade.
 	regexp.MustCompile(`\bstore director\b|\bdirektor\S*\s+(?:/\s*direktorica\s+)?(?:poslovnic|poslovalnic|prodavaonic|prodavnic)\p{L}*`),
 	regexp.MustCompile(`\bdirect(?:eur|rice)\S*\s+(?:/\s*directrice\s+)?(?:adjoint\S*\s+)?d[eu]\s+(?:magasin|supermarch|restaurant|restauration)\p{L}*`),
