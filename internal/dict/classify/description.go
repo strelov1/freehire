@@ -2,7 +2,6 @@ package classify
 
 import (
 	"html"
-	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
@@ -53,7 +52,7 @@ var hiringExperience = regexp.MustCompile(`\bexperience(?: in)? (?:hiring|seekin
 func hiredExecutive(lower string) string {
 	lower = hiringExperience.ReplaceAllString(lower, "experience")
 	for _, hire := range executiveHire.FindAllStringSubmatch(lower, -1) {
-		if grade := matchSeniority(hire[1]); slices.Contains(executiveGrades, grade) {
+		if grade := matchSeniority(hire[1]); IsExecutive(grade) {
 			return grade
 		}
 	}

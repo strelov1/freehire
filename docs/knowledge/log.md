@@ -37,6 +37,8 @@
 - C-suite, VP, director and head are four levels, and a title that names somebody else's
   executive states none. Evidence is the title rules, their tests and a comparison of the old
   and the new reading on 85,146 open titles.
+- A crawled posting takes those four levels from its text, never from the level its platform
+  states. Evidence is `sources.StatedSeniority`, its tests and a count of open C-level postings by source.
 
 ## 2026-12-25
 
