@@ -44,7 +44,7 @@
 <!-- `relative` keeps the screen-reader-only labels inside the scroll box; without it they
      widen the whole page on a phone. -->
 <div class="relative w-full overflow-x-auto rounded-lg border border-border">
-  <table class={cn(slots.base(), 'table-fixed', wide && 'min-w-6xl')}>
+  <table class={cn(slots.base(), 'table-fixed', wide && 'min-w-5xl')}>
     <thead class={slots.thead()}>
       <tr class="border-b border-border">
         <th scope="col" class={cn(slots.th(), pinned, 'w-28 sm:w-44')}><span class="sr-only">Feature</span></th>

@@ -50,7 +50,7 @@ export const JOB_APIS: JobApi[] = [
       fresh: { text: 'Hourly', sources: ['api'] },
       display: { mark: 'paid', text: 'Yes, on every plan; no reselling the raw data', sources: ['terms'] },
       link: { mark: 'paid', text: 'Yes', sources: ['terms'] },
-      agents: notFound('api'),
+      agents: { mark: 'paid', text: 'Through Apify, billed there', sources: ['apify'] },
     },
     sources: {
       api: own(
@@ -63,18 +63,23 @@ export const JOB_APIS: JobApi[] = [
         'https://developer.fantastic.jobs/terms',
         'Section 9 allows showing postings and their original links on a public job board, and forbids reselling the raw data.',
       ),
+      apify: own(
+        'Fantastic.jobs MCP server on Apify',
+        'https://apify.com/fantastic-jobs/career-site-job-listing-api/api/mcp',
+        'An MCP endpoint for its career-site jobs actor, priced on Apify rather than on the plans above.',
+      ),
     },
   },
   {
     id: 'theirstack',
     name: 'TheirStack',
     cells: {
-      free: { mark: 'free', text: '350 jobs a month, no card', sources: ['pricing'] },
+      free: { mark: 'free', text: '350 jobs a month to test with, no card', sources: ['pricing', 'terms'] },
       price: { text: '$19 a month for 1,500 credits; one job costs one credit', sources: ['pricing'] },
       sources: { text: '388,000 websites: career pages, job boards and ATS platforms', sources: ['api'] },
       fresh: { text: 'Sources checked as often as every 10 minutes', sources: ['api'] },
-      display: { mark: 'free', text: 'Yes, job postings may be shown publicly', sources: ['terms'] },
-      link: { text: 'Yes, when the job comes from a career page', sources: ['api'] },
+      display: { mark: 'paid', text: 'Yes, on a paid plan; free-plan data is for testing only', sources: ['terms'] },
+      link: { text: "Yes; the employer's own page when the job comes from one", sources: ['api'] },
       agents: { mark: 'free', text: 'Yes', sources: ['pricing'] },
     },
     sources: {
@@ -91,7 +96,7 @@ export const JOB_APIS: JobApi[] = [
       terms: own(
         'TheirStack terms and conditions',
         'https://theirstack.com/en/docs/legal/terms-and-conditions',
-        'Allows showing job postings on open, indexable pages; forbids selling a competing data product.',
+        'Allows paying users to show job postings on open pages; data from the free plan may only be used to evaluate.',
       ),
     },
   },
@@ -99,27 +104,32 @@ export const JOB_APIS: JobApi[] = [
     id: 'techmap',
     name: 'Techmap',
     cells: {
-      free: { mark: 'free', text: '1,000 job postings a month', sources: ['pricing'] },
-      price: { text: 'From $1 per 1,000 job postings', sources: ['pricing'] },
+      free: { mark: 'free', text: '1,000 job postings a month; more is billed', sources: ['pricing', 'api'] },
+      price: { text: '$29 a month for 30,000 jobs, or $1 per 1,000 pay-per-use on AWS', sources: ['api'] },
       sources: {
         text: '350+ sources in 250 countries: career pages, job boards, aggregators and employment offices',
         sources: ['api'],
       },
       fresh: { text: 'Each source at least twice a day', sources: ['faq'] },
       display: { mark: 'free', text: 'Yes, on job portals; no reselling the raw postings', sources: ['faq'] },
-      link: { text: 'Can return only postings linked to the hiring company', sources: ['faq'] },
+      link: { text: 'Yes; can be limited to postings linked to the hiring company', sources: ['overview', 'faq'] },
       agents: { mark: 'free', text: 'Yes', sources: ['api'] },
     },
     sources: {
       pricing: own(
         'Techmap pricing page',
         'https://jobdatafeeds.com/pricing',
-        'Lists the free 1,000 postings a month and the price per 1,000.',
+        'Lists the free 1,000 postings a month.',
       ),
       api: own(
         'Techmap job posting API page',
         'https://jobdatafeeds.com/job-api',
-        'Describes the sources, the countries and the MCP server.',
+        'Describes the plans, overage billing, the sources, the countries and the MCP server.',
+      ),
+      overview: own(
+        'Techmap job API overview',
+        'https://jobdatafeeds.com/job-api-overview',
+        'Lists the fields of a posting, among them the link where it was found.',
       ),
       faq: own(
         'Techmap FAQ',
@@ -137,8 +147,8 @@ export const JOB_APIS: JobApi[] = [
       sources: { text: 'Job boards, company websites and ATS, merged into one record', sources: ['jobs'] },
       fresh: { text: 'Daily', sources: ['jobs'] },
       display: notFound('pricing', 'jobs'),
-      link: notFound('jobs'),
-      agents: notFound('pricing', 'jobs'),
+      link: { mark: 'paid', text: "Yes: the source page, and the employer's when known", sources: ['fields'] },
+      agents: { mark: 'paid', text: 'Yes', sources: ['mcp'] },
     },
     sources: {
       pricing: own(
@@ -151,6 +161,16 @@ export const JOB_APIS: JobApi[] = [
         'https://coresignal.com/alternative-data/job-postings-data/',
         'Describes the sources, deduplication and daily delivery.',
       ),
+      fields: own(
+        'Coresignal jobs data dictionary',
+        'https://docs.coresignal.com/jobs-data/data-dictionary',
+        'Lists the URL of the job post in its source and the external company URL.',
+      ),
+      mcp: own(
+        'Coresignal MCP documentation',
+        'https://docs.coresignal.com/integrations/coresignal-mcp',
+        'Describes the server that connects its company, employee and job data to AI tools.',
+      ),
     },
   },
   {
@@ -159,7 +179,7 @@ export const JOB_APIS: JobApi[] = [
     cells: {
       free: { mark: 'free', text: 'A free key, meant for evaluating the API', sources: ['terms'] },
       price: { mark: 'unknown', text: 'Plans are shown only in your account', sources: ['terms'] },
-      sources: { text: "Adzuna's own job listings, per country", sources: ['overview'] },
+      sources: { text: "Adzuna's database of job ads, per country", sources: ['overview'] },
       fresh: notFound('overview'),
       display: {
         mark: 'free',
@@ -195,7 +215,7 @@ export const REMOTE_FEEDS: Source[] = [
   own(
     'Remotive API readme',
     'https://github.com/remotive-com/remote-jobs-api',
-    'No key needed: remote jobs, delayed 24 hours, fetched at most about 4 times a day, with a link back and Remotive named.',
+    'No key needed: remote jobs, delayed 24 hours, fetched at most about 4 times a day, with a link back and Remotive named; not to be sent on to Google Jobs or LinkedIn, or put behind a sign-up.',
   ),
 ];
 
@@ -236,15 +256,19 @@ export function freehireApiCells(prices: ApiPrices, t: OurText): Record<ApiRow, 
     },
     fresh: { text: "On each source's own schedule; no fixed interval", href: '/status' },
     display: { mark: 'paid', text: 'Yes, on an API plan; no reselling the raw data', href: '/terms' },
-    link: { mark: 'paid', text: 'Yes, on paid plans; free calls get a freehire redirect', href: '/docs/api' },
+    link: {
+      mark: 'paid',
+      text: 'Yes, from the /data endpoints on paid plans; other reads get a freehire redirect',
+      href: '/docs/api',
+    },
     agents: { mark: 'free', text: 'Yes, plus a CLI', href: '/mcp' },
   };
 }
 
 /** Where another API is the better choice. Said on the page, above the table's fine print. */
 export const OTHERS_BETTER: { need: string; pick: string }[] = [
-  { need: 'New jobs within the hour', pick: 'Fantastic.jobs or TheirStack' },
-  { need: 'A free monthly allowance and terms that let you show the jobs', pick: 'TheirStack or Techmap' },
+  { need: 'New jobs within the hour', pick: 'Fantastic.jobs' },
+  { need: 'Jobs on your own free job site without paying', pick: 'Adzuna or Techmap' },
   { need: 'Which technologies a company uses, next to its jobs', pick: 'TheirStack' },
   { need: 'History back to 2020 as files', pick: 'Techmap or Coresignal' },
   { need: 'Employee and company data beside job postings', pick: 'Coresignal' },
@@ -257,11 +281,11 @@ export function jobApisFaq(prices: ApiPrices, t: OurText): FaqItem[] {
   return [
     {
       question: 'Is there a free job postings API for building a job board?',
-      answer: `For a prototype, yes: freehire answers without a key, TheirStack gives 350 jobs a month and Techmap 1,000. To publish a job board, read the licence: TheirStack's terms and Techmap's FAQ allow showing postings publicly, freehire needs ${plan}, and Jobicy and Remotive ask for credit and a link back.`,
+      answer: `For a prototype, yes: freehire answers without a key, TheirStack gives 350 jobs a month and Techmap 1,000. Publishing is another matter: Adzuna allows a free public job site with its branding and links, Techmap's FAQ allows job portals, TheirStack needs a paid plan, freehire needs ${plan}, and Jobicy and Remotive ask for credit and a link back.`,
     },
     {
       question: 'Which APIs return jobs from company career sites?',
-      answer: `freehire reads ${t.atsPlatforms} applicant-tracking systems besides other sources, Fantastic.jobs covers 106, and TheirStack and Techmap read career pages alongside job boards.`,
+      answer: `freehire reads ${t.atsPlatforms} applicant-tracking systems besides other sources, Fantastic.jobs covers 106, and TheirStack, Techmap and Coresignal read career pages alongside job boards.`,
     },
     {
       question: 'Where can I get a live feed of software jobs with salaries?',
