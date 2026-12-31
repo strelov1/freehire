@@ -33,13 +33,29 @@ func (q *Queries) DeleteOrphanAliasCompanies(ctx context.Context) (int64, error)
 const getCompanySlugAlias = `-- name: GetCompanySlugAlias :one
 SELECT canonical_slug
 FROM company_slug_aliases
+WHERE alias_slug = $1 AND reason <> 'board_name'
+`
+
+// The company a retired slug was merged into, for a caller that asks which company a slug is. A
+// board_name row is no merge: followed here, it would hand an employer's claim on "Veolia" the
+// page of the subsidiary whose board has that id.
+func (q *Queries) GetCompanySlugAlias(ctx context.Context, aliasSlug string) (string, error) {
+	row := q.db.QueryRow(ctx, getCompanySlugAlias, aliasSlug)
+	var canonical_slug string
+	err := row.Scan(&canonical_slug)
+	return canonical_slug, err
+}
+
+const getCompanySlugRedirect = `-- name: GetCompanySlugRedirect :one
+SELECT canonical_slug
+FROM company_slug_aliases
 WHERE alias_slug = $1
 `
 
 // Where a retired slug should 301 to. GET /companies/:slug consults this only AFTER missing
 // in `companies`, so a re-created company always wins over a stale alias.
-func (q *Queries) GetCompanySlugAlias(ctx context.Context, aliasSlug string) (string, error) {
-	row := q.db.QueryRow(ctx, getCompanySlugAlias, aliasSlug)
+func (q *Queries) GetCompanySlugRedirect(ctx context.Context, aliasSlug string) (string, error) {
+	row := q.db.QueryRow(ctx, getCompanySlugRedirect, aliasSlug)
 	var canonical_slug string
 	err := row.Scan(&canonical_slug)
 	return canonical_slug, err
@@ -48,7 +64,9 @@ func (q *Queries) GetCompanySlugAlias(ctx context.Context, aliasSlug string) (st
 const insertCompanySlugAlias = `-- name: InsertCompanySlugAlias :execrows
 INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (alias_slug) DO NOTHING
+ON CONFLICT (alias_slug) DO UPDATE
+    SET canonical_slug = EXCLUDED.canonical_slug, folded_key = EXCLUDED.folded_key, reason = EXCLUDED.reason
+    WHERE company_slug_aliases.reason = 'board_name' AND EXCLUDED.reason <> 'board_name'
 `
 
 type InsertCompanySlugAliasParams struct {
@@ -58,9 +76,10 @@ type InsertCompanySlugAliasParams struct {
 	Reason        string `json:"reason"`
 }
 
-// Record a merge. DO NOTHING on conflict because the canon is frozen at first merge: a later
+// Record a merge. A conflict changes nothing because the canon is frozen at first merge: a later
 // run that re-elects a different winner for the same folded group must not silently move a
-// URL that has already been 301-ing and indexed.
+// URL that has already been 301-ing and indexed. The exception is a board_name row, which decided
+// nothing about the name: a merge takes it over, or the next crawl would reopen the retired page.
 func (q *Queries) InsertCompanySlugAlias(ctx context.Context, arg InsertCompanySlugAliasParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertCompanySlugAlias,
 		arg.AliasSlug,
@@ -89,10 +108,14 @@ WHERE a.alias_slug <> a.canonical_slug
   AND EXISTS (SELECT 1 FROM companies c WHERE c.slug = a.canonical_slug)
   AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.company_slug = a.alias_slug)
   AND NOT EXISTS (SELECT 1 FROM company_slug_aliases x WHERE x.canonical_slug = a.alias_slug)
-  AND NOT EXISTS (SELECT 1 FROM company_slug_aliases x WHERE x.alias_slug = a.canonical_slug)
   AND NOT EXISTS (SELECT 1 FROM company_slug_aliases x
-                  WHERE x.folded_key = a.folded_key AND x.canonical_slug <> a.canonical_slug)
-ON CONFLICT (alias_slug) DO NOTHING
+                  WHERE x.alias_slug = a.canonical_slug AND x.reason <> 'board_name')
+  AND NOT EXISTS (SELECT 1 FROM company_slug_aliases x
+                  WHERE x.folded_key = a.folded_key AND x.canonical_slug <> a.canonical_slug
+                    AND x.reason <> 'board_name')
+ON CONFLICT (alias_slug) DO UPDATE
+    SET canonical_slug = EXCLUDED.canonical_slug, folded_key = EXCLUDED.folded_key, reason = EXCLUDED.reason
+    WHERE company_slug_aliases.reason = 'board_name'
 `
 
 type InsertDerivedCompanySlugAliasesParams struct {
@@ -108,11 +131,13 @@ type InsertDerivedCompanySlugAliasesParams struct {
 //
 // Arrays of equal length, one alias per index, the caller bounds a chunk. Every guard keeps
 // the registry's invariants rather than trusting the caller:
-//   - DO NOTHING on alias_slug: the canon freezes at first merge.
+//   - a recorded merge of alias_slug stays: the canon freezes at first merge. A board_name row
+//     decided no name and gives way, as in InsertCompanySlugAlias.
 //   - the old slug must not be anyone's canon (a frozen canon never moves),
 //   - the new slug must not itself be retired (no chains: the 301 reads one hop),
 //   - the folded key must not already point at a DIFFERENT canon (one canon per key —
-//     ResolveCompanySlugAliases orders a violation away, it does not prevent it).
+//     ResolveCompanySlugAliases orders a violation away, it does not prevent it). A board_name
+//     row counts for neither of these two rules.
 //   - the same two rules hold WITHIN the batch, which the registry checks cannot see.
 //   - the canon must have a companies row, or the 301 lands on a 404 (a canon carried only by
 //     private rows gets none from InsertMissingCompaniesForSlugs).
@@ -284,6 +309,7 @@ func (q *Queries) ListCompaniesForMergeBySlugs(ctx context.Context, slugs []stri
 const listCompanySlugAliases = `-- name: ListCompanySlugAliases :many
 SELECT DISTINCT folded_key, canonical_slug
 FROM company_slug_aliases
+WHERE reason <> 'board_name'
 ORDER BY folded_key, canonical_slug
 `
 
@@ -292,7 +318,8 @@ type ListCompanySlugAliasesRow struct {
 	CanonicalSlug string `json:"canonical_slug"`
 }
 
-// The whole registry, folded key to canonical slug. cmd/backfill-derive loads it once per run
+// The whole registry, folded key to canonical slug, without the board_name rows, which answer for
+// no name (ResolveCompanySlugAliases). cmd/backfill-derive loads it once per run
 // and resolves in memory: it re-derives every job in the table, and jobderive is pure, so
 // without this a backfill would silently move every merged posting back to the spelling its
 // source happened to use — undoing the merges and taking role_fingerprint, which is computed
@@ -434,7 +461,7 @@ SELECT a.folded_key, a.canonical_slug,
        COALESCE(CASE WHEN a.reason = 'moderator' THEN c.name END, '')::text AS display_name
 FROM company_slug_aliases a
 LEFT JOIN companies c ON c.slug = a.canonical_slug
-WHERE a.folded_key = ANY($1::text[])
+WHERE a.folded_key = ANY($1::text[]) AND a.reason <> 'board_name'
 ORDER BY a.folded_key, a.canonical_slug, a.reason <> 'moderator'
 `
 
@@ -452,6 +479,10 @@ type ResolveCompanySlugAliasesRow struct {
 // Keyed on folded_key rather than on alias_slug so a spelling that was never itself merged
 // still lands: "DollarTree" has no row, but it folds onto "dollartree", which does.
 //
+// A board_name row answers for no name, because a board id is not a company's name: the board
+// `veolia` of a Peruvian subsidiary took every posting of the French group, whose own page stood
+// empty. Such a row only redirects its old page (GetCompanySlugRedirect).
+//
 // Ordered so the answer is deterministic. One canonical slug per folded key is an invariant
 // the WRITER holds — planMerges elects exactly one winner per folded group and never
 // re-elects against a frozen canon — but the schema cannot express "at most one DISTINCT
@@ -461,9 +492,9 @@ type ResolveCompanySlugAliasesRow struct {
 //
 // display_name is the name a posting under this key should show: the canon's companies.name
 // for a MODERATOR alias (a person decided the source named the wrong employer, so its spelling
-// is wrong, not merely different), ” for every rule-made class (legal_form, spelling,
-// board_name), whose postings keep the source's spelling. ” also when the canon has no
-// companies row. The rule lives here so every registry reader sees one policy.
+// is wrong, not merely different), ” for a rule-made class (legal_form, spelling), whose
+// postings keep the source's spelling. ” also when the canon has no companies row. The rule
+// lives here so every registry reader sees one policy.
 // A moderator row sorts first within one canon, so a key that also holds a rule-made row for the
 // same canon still resolves to the canon's name on every run.
 func (q *Queries) ResolveCompanySlugAliases(ctx context.Context, foldedKeys []string) ([]ResolveCompanySlugAliasesRow, error) {

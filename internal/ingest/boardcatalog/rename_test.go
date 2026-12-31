@@ -60,6 +60,25 @@ func TestRenameBoardJobsMovesJobsAndAliasesOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// A board id that is the company's own name written together stays a spelling of it, so a source
+// that writes it still reaches the company. Any other board id only redirects its old page.
+func TestRenameBoardJobsAliasReason(t *testing.T) {
+	for _, tc := range []struct{ board, name, want string }{
+		{"pellawindows", "Pella Windows", "spelling"},
+		{"acmeinc", "Acme, Inc.", "spelling"},
+		{"pellawindows", "Marvin", "board_name"},
+	} {
+		f := &fakeJobRenamer{}
+		r := BoardRename{Provider: "greenhouse", Board: tc.board, OldName: tc.board, Name: tc.name, AliasOldSlug: true}
+		if _, _, err := RenameBoardJobs(context.Background(), f, r, boardWrote(1)); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.aliases) != 1 || f.aliases[0].Reason != tc.want {
+			t.Errorf("%s named %s: aliases = %+v, want one with reason %s", tc.board, tc.name, f.aliases, tc.want)
+		}
+	}
+}
+
 func TestRenameBoardJobsUsesTheCanonicalSlug(t *testing.T) {
 	f := &fakeJobRenamer{canonical: "pella-corporation"}
 	slug, _, err := RenameBoardJobs(context.Background(), f, BoardRename{Provider: "oracle", Board: "h/x", OldName: "Old", Name: "Pella"}, boardWrote(1))
