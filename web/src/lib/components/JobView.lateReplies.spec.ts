@@ -13,7 +13,16 @@ vi.mock('$app/env', () => ({ browser: true }));
 vi.mock('$app/state', () => ({
   page: { data: { locale: 'en' }, url: new URL('http://localhost/jobs/acme-job'), state: {} },
 }));
-vi.mock('$app/paths', () => ({ resolve: (p: string) => p, base: '', assets: '' }));
+// Refuses a missing parameter, as SvelteKit's own does: that error takes the whole page down.
+vi.mock('$app/paths', () => ({
+  resolve: (path: string, params: Record<string, string> = {}) => {
+    const missing = Object.keys(params).find((name) => !params[name]);
+    if (missing) throw new Error(`Missing parameter ${missing} in ${path}`);
+    return path;
+  },
+  base: '',
+  assets: '',
+}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true, currentUser: () => ({ id: 7 }) }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
@@ -26,6 +35,7 @@ const {
   listDismissedSlugs,
   autoApplyJob,
   getJob,
+  getCompany,
   myPlan,
   recordJobView,
 } = vi.hoisted(() => ({
@@ -36,6 +46,7 @@ const {
   listDismissedSlugs: vi.fn(),
   autoApplyJob: vi.fn(),
   getJob: vi.fn(),
+  getCompany: vi.fn(),
   myPlan: vi.fn(),
   recordJobView: vi.fn(),
 }));
@@ -55,7 +66,7 @@ vi.mock('#lib/api.js', () => ({
     listAppliedCompanySlugs: async () => [],
     listSavedSlugs: async () => [],
     getProfile: async () => null,
-    getCompany: async () => ({ company: null }),
+    getCompany,
     countThreads: async () => 0,
     listThreads: async () => ({ threads: [], nextCursor: undefined }),
     getMatchAnalysis: async () => null,
@@ -106,6 +117,7 @@ beforeEach(() => {
   listDismissedSlugs.mockReset().mockResolvedValue([]);
   autoApplyJob.mockReset();
   getJob.mockReset();
+  getCompany.mockReset().mockResolvedValue({ company: null });
   myPlan.mockReset().mockResolvedValue(null);
   recordJobView.mockReset().mockResolvedValue(null);
 });
@@ -149,6 +161,20 @@ describe('per-job replies that land late', () => {
     await view.rerender({ job: globex });
     return reply;
   }
+
+  // Back from a similar job: the company of the job left behind is still loaded.
+  it('opens a posting without a company after one with a described company', async () => {
+    getCompany.mockResolvedValue({
+      company: { slug: 'acme', name: 'Acme', company_info: { description: 'Acme builds anvils.' } },
+    });
+    const view = render(JobView, { job });
+    expect(await screen.findByRole('tab', { name: 'Company' })).not.toBeNull();
+
+    await view.rerender({ job: { ...globex, title: 'Fitter', company: '', company_slug: '' } });
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Fitter');
+    expect(screen.queryByRole('tab', { name: 'Company' })).toBeNull();
+  });
 
   it('keeps a save reply for the previous job off the next one', async () => {
     const reply = await saveThenMoveOn();
