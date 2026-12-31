@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { Check, Minus } from '@lucide/svelte';
 
   // The comparison a buyer is already making. The other two columns describe kinds of
@@ -98,4 +99,8 @@
       </tbody>
     </table>
   </div>
+  <p class="mt-4 text-sm text-muted-foreground">
+    Choosing between named providers?
+    <a href={resolve('/compare/job-apis')} class="underline">See job posting APIs compared</a>.
+  </p>
 </section>
