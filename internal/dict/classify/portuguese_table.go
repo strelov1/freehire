@@ -395,11 +395,11 @@ var portugueseCategoryTable = []aliasEntry{
 	{"contas a receber", "finance"},
 	{"cobranca", "finance"},
 	{"recuperador de credito", "finance"},
-	{"analista de credito", "finance"},
+	{"analista de credito", "financial_services"},
 	{"custos", "finance"},
 	{"auditoria", "finance"},
-	{"microcredito", "finance"},
-	{"investimentos", "finance"},
+	{"microcredito", "financial_services"},
+	{"investimentos", "financial_services"},
 	{"financeiro", "finance"},
 	{"financeira", "finance"},
 	{"financas", "finance"},
@@ -476,8 +476,8 @@ var portugueseCategoryTable = []aliasEntry{
 	{"manutencao", "skilled_trades"}, // the Spanish "mantenimiento"
 	{"obras", "skilled_trades"},
 	{"mecanica", "skilled_trades"},
-	{"seguros", "finance"},      // the insurer's desk; its salespeople were read above
-	{"operacoes", "operations"}, // the Spanish "operaciones"
+	{"seguros", "financial_services"}, // the insurer's desk; its salespeople were read above
+	{"operacoes", "operations"},       // the Spanish "operaciones"
 	// The IT field, after every IT desk above has had its say: "Estágio em TI".
 	{"de ti", "software_engineering"},
 	{"em ti", "software_engineering"},

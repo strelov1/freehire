@@ -306,7 +306,7 @@ var coreCategoryTable10 = []aliasEntry{
 	// and below by what they control.
 	{"tax manager", "finance"},
 	{"tax senior manager", "finance"},
-	{"relationship manager", "finance"},
+	{"relationship manager", "financial_services"},
 	{"document controller", "administration"},
 	{"quality controller", "manufacturing"},
 	{"process controller", "manufacturing"},

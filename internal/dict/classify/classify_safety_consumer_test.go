@@ -70,7 +70,7 @@ func TestParse_OccupationalSafety(t *testing.T) {
 		// The words this block must NOT claim. Each was measured before exclusion.
 		{"Software Engineer (she/her)", "software_engineering", "SHE is a pronoun in live titles; no bare alias"},
 		{"Risk Analyst", "", "`risk` matched 41,468 live postings, mostly finance"},
-		{"Credit Risk Manager", "finance", "finance risk is a different profession sharing a word"},
+		{"Credit Risk Manager", "financial_services", "finance risk is a different profession sharing a word"},
 		{"Patient Safety Attendant", "healthcare", "23; bare `safety` names other crafts"},
 		{"Public Safety Officer", "public_safety", "113; protective services, not HSE"},
 		{"Campus Safety Officer", "public_safety", "38; protective services, not HSE"},

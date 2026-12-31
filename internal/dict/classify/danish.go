@@ -327,7 +327,7 @@ var danishCategoryTable = []aliasEntry{
 	{"-økonomiassistent", "finance"},
 	{"-økonomikonsulent", "finance"},
 	{"-revisor", "finance"},
-	{"-kreditmedarbejder", "finance"},
+	{"-kreditmedarbejder", "financial_services"},
 
 	// Law.
 	{"-advokat", "legal"},
