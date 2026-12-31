@@ -68,12 +68,14 @@ func (f *fakeQueries) RemoveFromWatchlist(context.Context, db.RemoveFromWatchlis
 	return nil
 }
 
-func (f *fakeQueries) ResolveCompanySlugAliases(_ context.Context, keys []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+// ResolveCompanySlugAliases answers for a retired slug itself or for a slug's fold, as the
+// query does.
+func (f *fakeQueries) ResolveCompanySlugAliases(_ context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error) {
 	var out []db.ResolveCompanySlugAliasesRow
 	for _, a := range f.aliases {
-		for _, k := range keys {
-			if a.FoldedKey == k {
-				out = append(out, a)
+		for _, s := range slugs {
+			if a.Slug == s || a.Slug == foldedSlug(s) {
+				out = append(out, db.ResolveCompanySlugAliasesRow{Slug: s, CanonicalSlug: a.CanonicalSlug})
 			}
 		}
 	}
@@ -122,6 +124,8 @@ func catalogue() *fakeQueries {
 			{Slug: "acme", Name: "Acme", JobCount: 4},
 			{Slug: "closed-co", Name: "Closed Co", JobCount: 0},
 			{Slug: "dollar-tree", Name: "Dollar Tree", JobCount: 9},
+			{Slug: "e2m-solutions", Name: "E2M Solutions", JobCount: 2},
+			{Slug: "first-harbor", Name: "First Harbor", JobCount: 1},
 			{Slug: "vk", Name: "VK", JobCount: 3},
 			{Slug: "v-k", Name: "V K", JobCount: 2},
 			{Slug: "twin", Name: "Twin", JobCount: 5},
@@ -129,27 +133,32 @@ func catalogue() *fakeQueries {
 			{Slug: "same", Name: "Same", JobCount: 1},
 			{Slug: "sa-me", Name: "Sa Me", JobCount: 1},
 		},
-		aliases: []db.ResolveCompanySlugAliasesRow{{FoldedKey: "dollartree", CanonicalSlug: "dollar-tree"}},
+		aliases: []db.ResolveCompanySlugAliasesRow{
+			{Slug: "dollartree", CanonicalSlug: "dollar-tree"},
+			{Slug: "e2m-solutions-private", CanonicalSlug: "e2m-solutions"},
+		},
 	}
 }
 
 func TestImportResolvesNamesTheWayTheCatalogueDoes(t *testing.T) {
 	svc := New(catalogue())
 	got, err := svc.Import(context.Background(), 1, []string{
-		"Acme Inc.",  // a legal form folds away
-		"closed-co",  // a company with no open job still counts, typed as its slug
-		"DollarTree", // through the alias registry
-		"Twin",       // two namesakes, only one of them hiring
-		"VK",         // two namesakes both hiring: undecided
-		"Same",       // two namesakes neither of which a hiring one separates
-		"Nowhere",    // names nothing
-		"  acme  ",   // the same company again, once trimmed
+		"Acme Inc.",             // a legal form folds away
+		"closed-co",             // a company with no open job still counts, typed as its slug
+		"DollarTree",            // through the alias registry
+		"E2M Solutions Private", // through the slug a merge retired
+		"First Harbor Ltd",      // two words, and the registry says nothing
+		"Twin",                  // two namesakes, only one of them hiring
+		"VK",                    // two namesakes both hiring: undecided
+		"Same",                  // two namesakes neither of which a hiring one separates
+		"Nowhere",               // names nothing
+		"  acme  ",              // the same company again, once trimmed
 		"",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"acme", "closed-co", "dollar-tree", "twin"}
+	want := []string{"acme", "closed-co", "dollar-tree", "e2m-solutions", "first-harbor", "twin"}
 	f := svc.q.(*fakeQueries)
 	if !reflect.DeepEqual(f.addedBatch, want) {
 		t.Errorf("written slugs = %v, want %v", f.addedBatch, want)
@@ -158,8 +167,8 @@ func TestImportResolvesNamesTheWayTheCatalogueDoes(t *testing.T) {
 	if !reflect.DeepEqual(got.Unmatched, wantUnmatched) {
 		t.Errorf("unmatched = %v, want %v", got.Unmatched, wantUnmatched)
 	}
-	if got.Added != 3 || got.Already != 1 {
-		t.Errorf("added/already = %d/%d, want 3/1", got.Added, got.Already)
+	if got.Added != 5 || got.Already != 1 {
+		t.Errorf("added/already = %d/%d, want 5/1", got.Added, got.Already)
 	}
 }
 

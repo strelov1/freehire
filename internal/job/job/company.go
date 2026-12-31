@@ -10,7 +10,7 @@ import (
 
 // CompanyAliases reads the merge registry (company_slug_aliases). *db.Queries is one.
 type CompanyAliases interface {
-	ResolveCompanySlugAliases(ctx context.Context, foldedKeys []string) ([]db.ResolveCompanySlugAliasesRow, error)
+	ResolveCompanySlugAliases(ctx context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error)
 }
 
 // ResolveCompany files a posting that is about to be written under the employer its company was
@@ -24,7 +24,7 @@ func (f *Fields) ResolveCompany(ctx context.Context, aliases CompanyAliases) err
 	if f.CompanySlug == "" {
 		return nil
 	}
-	rows, err := aliases.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(f.CompanySlug)})
+	rows, err := aliases.ResolveCompanySlugAliases(ctx, []string{f.CompanySlug})
 	if err != nil {
 		return fmt.Errorf("resolve company %s: %w", f.CompanySlug, err)
 	}

@@ -25,7 +25,7 @@ func newFakeStore(jobs map[string]int) *fakeStore {
 
 func (f *fakeStore) InsertAlias(_ context.Context, a alias, canonical string) error {
 	if _, ok := f.aliases[a.Slug]; ok {
-		return nil // ON CONFLICT DO NOTHING: the canon is frozen at first merge
+		return nil // a recorded merge stays: the canon is frozen at first merge
 	}
 	f.aliases[a.Slug] = canonical
 	f.folded[a.Slug] = a.FoldedKey
@@ -59,11 +59,11 @@ func plan() []merge {
 }
 
 // TestApplyMerges_WritesEachAliasOwnFoldedKey is the guard for the curated case. Ingest
-// resolves company_slug_aliases by folded_key and never by alias_slug, so a curated group —
+// resolves every spelling but a hyphenated retired slug itself by folded_key, so a curated group —
 // whose members do not share a fold, by definition — must write each row's OWN key. Writing
 // the group's key instead leaves the retiring spelling folding to a key no row holds: the
-// merge reports success, the redirect works, and the very next crawl of that board mints the
-// duplicate again.
+// merge reports success, the redirect works, and the next crawl that writes the name another
+// way, or as one word, mints the duplicate again.
 func TestApplyMerges_WritesEachAliasOwnFoldedKey(t *testing.T) {
 	store := newFakeStore(map[string]int{"exadel-inc-website": 50, "exadelinc": 1})
 	curated := []merge{{

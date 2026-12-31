@@ -40,6 +40,31 @@ func TestSameCompany(t *testing.T) {
 	}
 }
 
+func TestMergedInto(t *testing.T) {
+	registry := map[string]string{
+		"dollartree":            "dollar-tree", // a folded key
+		"e2m-solutions-private": "e2m-solutions",
+		"pep-co":                "pep", // shares its fold with another company, "Pepco"
+		"foo-bar":               "foo-bar-group",
+		"foobar":                "foobar-holding",
+	}
+	for slug, want := range map[string]string{
+		"dollar-tree":           "dollar-tree",
+		"dollartree":            "dollar-tree",
+		"e2m-solutions-private": "e2m-solutions",
+		"e2msolutionsprivate":   "",
+		"pep-co":                "pep",
+		"pepco":                 "",
+		"foo-bar":               "foo-bar-group", // the slug itself before its fold
+		"fo-obar":               "foobar-holding",
+		"acme":                  "",
+	} {
+		if got, ok := MergedInto(registry, slug); got != want || ok != (want != "") {
+			t.Errorf("MergedInto(%q) = %q, %v; want %q", slug, got, ok, want)
+		}
+	}
+}
+
 func TestBoardNameSlug(t *testing.T) {
 	tests := []struct {
 		name string

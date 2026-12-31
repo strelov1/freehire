@@ -383,14 +383,12 @@ type planResult struct {
 	withHQCountry int
 }
 
-// mergedInto maps the folded spelling of each merged company to the slug it moved to. The first row
-// of a key wins, as in every other reader of the registry.
+// mergedInto maps every spelling of the merged companies to the slug it moved to, for
+// normalize.MergedInto.
 func mergedInto(aliases []db.ListCompanySlugAliasesRow) map[string]string {
 	merged := make(map[string]string, len(aliases))
 	for _, a := range aliases {
-		if _, seen := merged[a.FoldedKey]; !seen {
-			merged[a.FoldedKey] = a.CanonicalSlug
-		}
+		merged[a.Spelling] = a.CanonicalSlug
 	}
 	return merged
 }

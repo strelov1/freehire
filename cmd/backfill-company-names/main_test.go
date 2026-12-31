@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/dict/companyname"
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -105,11 +106,11 @@ type fakeRenamer struct {
 	boardErr error
 }
 
-func (f *fakeRenamer) ResolveCompanySlugAliases(_ context.Context, keys []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+func (f *fakeRenamer) ResolveCompanySlugAliases(_ context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error) {
 	var out []db.ResolveCompanySlugAliasesRow
-	for _, k := range keys {
-		if c, ok := f.canon[k]; ok {
-			out = append(out, db.ResolveCompanySlugAliasesRow{FoldedKey: k, CanonicalSlug: c})
+	for _, s := range slugs {
+		if c, ok := normalize.MergedInto(f.canon, s); ok {
+			out = append(out, db.ResolveCompanySlugAliasesRow{Slug: s, CanonicalSlug: c})
 		}
 	}
 	return out, nil
