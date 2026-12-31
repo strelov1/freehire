@@ -153,16 +153,18 @@ func matchSeniority(lower string) string {
 
 // entryDirector is the junior or intern grade of a text whose every "director" line carries one, or "". Parse also reads a whole CV, where the internship on one line and the directorship on another are two jobs.
 func entryDirector(lower string) string {
-	entry := ""
+	var lines []string
 	for line := range strings.SplitSeq(lower, "\n") {
 		if matchOrdered(line, seniorityTable) != "director" {
 			continue
 		}
-		if entry = matchOrdered(line, entrySeniorityTable()); entry == "" {
+		if matchOrdered(line, entrySeniorityTable()) == "" {
 			return ""
 		}
+		lines = append(lines, line)
 	}
-	return entry
+	// Read together, so the table's precedence decides between the lines and not their order.
+	return matchOrdered(strings.Join(lines, "\n"), entrySeniorityTable())
 }
 
 // entrySeniorityTable is the junior and intern rows of seniorityTable.

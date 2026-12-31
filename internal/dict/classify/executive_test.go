@@ -122,6 +122,18 @@ func TestEntryGradeElsewhereInACVKeepsTheDirector(t *testing.T) {
 	}
 }
 
+// Between two entry directorships the table's precedence decides, whichever the CV lists first.
+func TestEntryDirectorshipsReadTheSameInEitherOrder(t *testing.T) {
+	for _, cv := range []string{
+		"Junior Account Director, 2024\nTrainee Director, 2023",
+		"Trainee Director, 2023\nJunior Account Director, 2024",
+	} {
+		if got := Parse(cv).Seniority; got != "junior" {
+			t.Errorf("Parse(%q).Seniority = %q, want junior", cv, got)
+		}
+	}
+}
+
 // TestExecutiveAliases holds every executive row of the table to the two rules a new row would break silently: the gate lets it through, and an assistant to it does not take its grade.
 func TestExecutiveAliases(t *testing.T) {
 	for _, e := range seniorityTable {
