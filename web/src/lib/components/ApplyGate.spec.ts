@@ -21,6 +21,8 @@ async function open(props: { directApply?: boolean; company?: string } = {}) {
   const onclose = vi.fn();
   render(ApplyGate, { show: true, company: 'Acme', url, onclose, ...props });
   await screen.findByRole('button', { name: 'Sign up free' });
+  // The dialog ignores clicks while it settles.
+  await new Promise((resolve) => setTimeout(resolve, 450));
   return onclose;
 }
 
@@ -66,6 +68,17 @@ describe('ApplyGate', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue to employer' }));
     expect(track).toHaveBeenLastCalledWith('signin_gate_continue');
     expect(window.open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer');
+  });
+
+  it('ignores the second press of a double click on Apply', async () => {
+    const onclose = vi.fn();
+    render(ApplyGate, { show: true, company: 'Acme', url, onclose });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Sign up free' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Continue to employer' }));
+    expect(promptSignIn).not.toHaveBeenCalled();
+    expect(window.open).not.toHaveBeenCalled();
+    expect(onclose).not.toHaveBeenCalled();
+    expect(track).toHaveBeenCalledExactlyOnceWith('signin_gate_view');
   });
 
   it('offers no way around signing in for a vacancy published here', async () => {
