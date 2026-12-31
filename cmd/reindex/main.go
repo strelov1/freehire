@@ -284,7 +284,7 @@ func run() int {
 func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int, expire func(context.Context) error) int {
 	// Riding the marker-only schedule, which runs several times a day: without it a posting
 	// that only aged would reach search at a full rebuild, and those no longer run on a timer.
-	// First, because it is one query and the marker passes are what the unit's timeout cuts.
+	// First, because it is short and the marker passes are what the unit's timeout cuts.
 	failed := 0
 	if err := enqueueTimeCrossings(ctx, q, time.Now()); err != nil {
 		failed++
