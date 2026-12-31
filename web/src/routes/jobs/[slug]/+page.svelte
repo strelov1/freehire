@@ -118,11 +118,12 @@
      raw text with no card wrapper, so 16px reads tight against the edge; sm+ falls
      back to the shared px-4 rhythm. -->
 <div class="mx-auto w-full max-w-6xl px-5 py-6 sm:px-4">
-  <JobView job={data.job} applyForm={data.applyForm} hasSimilar={similar.length > 0} />
+  <JobView job={data.job} applyForm={data.applyForm} {similar} />
 
-  <!-- `#similar-jobs` is where a closed posting's notice points its reader. JobRelated opens
-       on the Similar tab whenever there are similar postings, which is the only case in
-       which JobView offers the link. Full page width: the rail above has ended by here. -->
+  <!-- `#similar-jobs` is where a closed posting's notice sends a reader who wants more than
+       it lists. JobRelated opens on the Similar tab whenever there are similar postings, which
+       is the only case in which the notice offers that link. Full page width: the rail above
+       has ended by here. -->
   <div id="similar-jobs">
     <JobRelated
       {similar}
