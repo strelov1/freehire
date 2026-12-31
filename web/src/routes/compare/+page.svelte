@@ -80,6 +80,10 @@
       each one suits best. Some of them do something better than freehire, and the pages say what.
     </p>
     <div class="mt-6"><CompareDisclosure subject="the other products" /></div>
+    <p class="mt-4 text-sm text-muted-foreground">
+      Looking for job data, not a job?
+      <a href={resolve('/compare/job-apis')} class="underline">Compare job posting APIs</a>.
+    </p>
   </section>
 
   <!-- The short version: a need, the tool that serves it best, and the page that argues it. -->

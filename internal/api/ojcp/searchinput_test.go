@@ -59,11 +59,14 @@ func TestSearchInputTranslatesTheStandardsSeniorityWords(t *testing.T) {
 		{"executive", "c_level"},
 		{"senior", "senior"},
 		{"lead", "lead"},
+		{"director", "director"},
 
 		{"intern", "intern"},
 		{"junior", "junior"},
 		{"staff", "staff"},
 		{"principal", "principal"},
+		{"head", "head"},
+		{"vp", "vp"},
 	} {
 		t.Run(tc.theirs, func(t *testing.T) {
 			input := SearchInput{Filters: &SearchFilters{ExperienceLevel: tc.theirs}}
@@ -86,7 +89,7 @@ func TestSearchInputReportsAFilterItCannotHonour(t *testing.T) {
 	// catalogue where it asked for jobs within 20 miles, and nothing in the answer admits it.
 	input := SearchInput{
 		Location: &SearchLocation{State: "Bavaria", RadiusMiles: 20},
-		Filters:  &SearchFilters{ExperienceLevel: "director"},
+		Filters:  &SearchFilters{ExperienceLevel: "board_member"},
 	}
 
 	values, unsupported := input.QueryValues()

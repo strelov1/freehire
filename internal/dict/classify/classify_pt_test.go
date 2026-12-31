@@ -126,7 +126,7 @@ func TestPortugueseHeadsAndFields(t *testing.T) {
 // TestPortugueseGrades pins the Brazilian grade spellings: the accented "Sênior" and
 // "Júnior" the main table cannot see, "pleno" below "sênior" in a range, the ladder
 // abbreviation "PL" and the Roman rungs after a Portuguese desk head, and the board
-// directors. "Supervisor" and a plain "diretor" state no grade, as in English.
+// directors. "Supervisor" states no grade, as in English.
 func TestPortugueseGrades(t *testing.T) {
 	cases := []struct{ title, seniority string }{
 		{"Analista Contábil Júnior", "junior"},
@@ -146,7 +146,7 @@ func TestPortugueseGrades(t *testing.T) {
 		{"Chefe de Cozinha", "lead"},
 		{"Diretor Geral", "c_level"},
 		{"Diretora Financeira", "c_level"},
-		{"Diretor Comercial", ""},
+		{"Diretor Comercial", "director"},
 		{"Supervisor de Vendas", ""},
 		{"Gerente de Projetos", ""},
 		// An assistant TO a coordinator or a director states no grade.

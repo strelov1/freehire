@@ -240,7 +240,7 @@
     }
   },
   {
-    "name": "all eight levels impose nothing",
+    "name": "every level chosen imposes nothing",
     "profile": {
       "specializations": [],
       "skills": [
@@ -248,6 +248,9 @@
       ],
       "seniorities": [
         "c_level",
+        "vp",
+        "director",
+        "head",
         "principal",
         "staff",
         "lead",

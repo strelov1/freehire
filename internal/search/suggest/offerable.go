@@ -27,8 +27,8 @@ var genericNouns = map[string]bool{
 var gradeWords = func() map[string]bool {
 	m := make(map[string]bool, len(vocab.SeniorityValues))
 	for _, v := range vocab.SeniorityValues {
-		// `c_level` is not a word written in titles; its surface forms ("chief", "vp")
-		// name something, so it is omitted.
+		// `c_level` is not a word written in titles, so its row matches nothing: "chief"
+		// names something ("chief of staff") and must stay offerable.
 		m[strings.ReplaceAll(v, "_", " ")] = true
 	}
 	return m

@@ -2,22 +2,19 @@ package classify
 
 import (
 	"html"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
-// descriptionSeniorityPhrases maps a seniority grade to intent-anchored phrases that signal it in a job description, checked highest grade first (mirroring seniorityOrder). Tuned for PRECISION in long prose: a bare "senior"/"lead"/"head of"/"staff" matches incidental text ("senior management", "lead the team", "our staff"), so every phrase anchors an unambiguous grade statement. Word boundaries keep "as a lead" off "as a leading provider". The detector emits nothing on a weak signal and never infers a grade from a years figure.
+// descriptionSeniorityPhrases maps a seniority grade to intent-anchored phrases that signal it in a job description, checked highest grade first (mirroring seniorityOrder). Tuned for PRECISION in long prose: a bare "senior"/"lead"/"head of"/"staff" matches incidental text ("senior management", "lead the team", "our staff"), so every phrase anchors an unambiguous grade statement. An executive title in prose is usually the boss, so executiveHire reads those. Word boundaries keep "as a lead" off "as a leading provider". The detector emits nothing on a weak signal and never infers a grade from a years figure.
 var descriptionSeniorityPhrases = []struct {
 	grade   string
 	phrases []string
 }{
-	{"c_level", []string{
-		"looking for a head of", "seeking a head of", "hiring a head of",
-		"as head of", "as a head of", "vp of", "vice president of",
-		"chief technology officer", "chief product officer", "chief executive officer",
-		"c-level position", "c-level role",
-	}},
+	{"c_level", []string{"c-level position", "c-level role"}},
 	{"principal", []string{
 		"principal engineer", "principal developer", "principal architect",
 		"principal scientist", "principal consultant", "principal position", "principal role",
@@ -44,6 +41,19 @@ var descriptionSeniorityPhrases = []struct {
 	{"intern", []string{
 		"internship", "intern position", "intern role", "trainee position", "trainee role",
 	}},
+}
+
+// executiveHire is the executive a posting says it hires: "looking for a Director of Sales to run ...". Any other executive in the prose is the boss ("reporting to the VP of Sales") or a requirement ("experience as a Vice President").
+var executiveHire = regexp.MustCompile(`\b(?:(?:looking for|seeking|hiring) an?|(?:as|be) our|join(?:ing)? (?:us|our team) as(?: an?| the)?) ((?:(?:associate|senior|sr\.?|executive|group|global|regional) )*(?:director|vice president|vp|head of|chief)\b[^.;!?<\n]*?)(?:$|[.;!?<\n]| (?:to|who|that|with|alongside|reporting|supporting|assisting|advising)\b)`)
+
+// hiredExecutive is the grade of the executive a lowercased description hires. The title's own rules read it: a director of photography, a director's assistant and a chief engineer are none.
+func hiredExecutive(lower string) string {
+	for _, hire := range executiveHire.FindAllStringSubmatch(lower, -1) {
+		if grade := matchSeniority(hire[1]); slices.Contains(executiveGrades, grade) {
+			return grade
+		}
+	}
+	return ""
 }
 
 // descriptionNonTechPhrases maps a confidently non-technical category to role-statement phrases, checked in order (first match wins). Tuned for PRECISION like the seniority phrases: a bare "sales"/"support" matches incidental text ("work with our sales team"), so every phrase is a full role noun. Anchors that could shadow a technical role are absent: no loose "hiring a sales" (it would fire on "sales engineer"), and the manager phrases name only back-office roles, never engineering/product/project/data manager. Each manager phrase resolves the function it names, as the title dictionary files it ("Office Manager" is `operations`, "HR Manager" `hr`); "general manager" names no function and is absent. Values are vocab.NonTechCategories members.
@@ -92,6 +102,9 @@ func NonTechFromDescription(desc string) string {
 // governs is passed over (notMentored).
 func SeniorityFromDescription(desc string) string {
 	lower := strings.ToLower(desc)
+	if grade := hiredExecutive(lower); grade != "" {
+		return grade
+	}
 	for _, g := range descriptionSeniorityPhrases {
 		boundary := wordmatch.UnicodeBoundary
 		if g.grade == "junior" || g.grade == "intern" {

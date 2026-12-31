@@ -19,7 +19,7 @@ import { addMonths, daysInMonth, monthOf, pad2, part } from './mentorshipCalenda
 /** A seniority code as a person reads it — reuses the platform's one seniority label
  *  map and its one title-cased fallback (the same pair `insights.ts`'s own
  *  `seniorityLabel` uses), falling back for a value the map has nothing special to say
- *  about (most of them: only `c_level` needs a label at all). An empty value (a mentor
+ *  about (most of them: only the acronyms need a label at all). An empty value (a mentor
  *  who left seniority unset) title-cases to '', which is the correct display: this
  *  capability has no "All levels" band the way `/insights` does. */
 export function seniorityLabel(value: string): string {
