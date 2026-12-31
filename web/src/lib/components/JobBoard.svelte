@@ -6,7 +6,7 @@
   import { fetchBoardRows } from './boardRows';
   import { clearStage } from './boardClearStage';
   import { nearestColumn, scrollToColumn } from './boardScroll';
-  import { BOARD_FILTERS, emptyColumns, listOrder, placeOnBoard, shownColumns } from './boardView';
+  import { BOARD_FILTERS, emptyColumns, listOrder, moveCard, placeOnBoard, shownColumns } from './boardView';
   import { refreshAppliedCompanies } from '#lib/appliedCompanies.svelte.js';
   import { api } from '#lib/api.js';
   import { Button, EmptyState, cn } from '#lib/ui/index.js';
@@ -274,14 +274,16 @@
     try {
       switch (to) {
         case 'unstaged':
-          // A closed vacancy has no place in the inbox (see columnOf): write nothing,
-          // and redraw the card where it was.
+          // A saved-only card of a closed vacancy has nothing to clear; the column it
+          // left reports after this one, so wait before putting it back.
+          if (item.stage || item.applied_at || !item.job?.closed_at) await clearStage(item);
+          else await tick();
+          // A closed vacancy has no place in the inbox (see columnOf).
           if (item.job?.closed_at) {
-            done();
-            await load(true);
+            moveCard(columns, cardCol, item);
+            announceMove(item, columnName('closed'));
             return;
           }
-          await clearStage(item);
           // A row with no saved mark has nothing to keep it on the board once its stage
           // is gone; reload rather than leave a card the next load would not show.
           if (!item.saved_at) {
@@ -350,10 +352,8 @@
         Reflect.deleteProperty(cardCol, item.id);
       }
       drawer.close();
-    } else if (prevCol && nextCol !== prevCol) {
-      columns[prevCol] = columns[prevCol].filter((i) => i.id !== item.id);
-      columns[nextCol] = [item, ...columns[nextCol]];
-      cardCol[item.id] = nextCol;
+    } else {
+      moveCard(columns, cardCol, item);
     }
     try {
       // Empty stage is not a vocabulary value — clearing progress keeps the saved
