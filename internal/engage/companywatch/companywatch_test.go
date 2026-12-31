@@ -72,7 +72,7 @@ func (f *fakeQueries) ResolveCompanySlugAliases(_ context.Context, keys []string
 	var out []db.ResolveCompanySlugAliasesRow
 	for _, a := range f.aliases {
 		for _, k := range keys {
-			if a.FoldedKey == k {
+			if a.Slug == k {
 				out = append(out, a)
 			}
 		}
@@ -129,7 +129,7 @@ func catalogue() *fakeQueries {
 			{Slug: "same", Name: "Same", JobCount: 1},
 			{Slug: "sa-me", Name: "Sa Me", JobCount: 1},
 		},
-		aliases: []db.ResolveCompanySlugAliasesRow{{FoldedKey: "dollartree", CanonicalSlug: "dollar-tree"}},
+		aliases: []db.ResolveCompanySlugAliasesRow{{Slug: "dollartree", CanonicalSlug: "dollar-tree"}},
 	}
 }
 

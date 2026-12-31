@@ -69,7 +69,7 @@ type queries interface {
 	AddToWatchlist(ctx context.Context, arg db.AddToWatchlistParams) (pgtype.Timestamptz, error)
 	AddManyToWatchlist(ctx context.Context, arg db.AddManyToWatchlistParams) (db.AddManyToWatchlistRow, error)
 	RemoveFromWatchlist(ctx context.Context, arg db.RemoveFromWatchlistParams) error
-	ResolveCompanySlugAliases(ctx context.Context, foldedKeys []string) ([]db.ResolveCompanySlugAliasesRow, error)
+	ResolveCompanySlugAliases(ctx context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error)
 	ListWatchableCompaniesByFoldedSlug(ctx context.Context, arg db.ListWatchableCompaniesByFoldedSlugParams) ([]db.ListWatchableCompaniesByFoldedSlugRow, error)
 }
 
@@ -236,8 +236,8 @@ func (s *Service) resolveAll(ctx context.Context, entries []string) (map[string]
 	canons := make(map[string][]string, len(aliasRows))
 	slugs := slices.Clone(entries)
 	for _, r := range aliasRows {
-		if !slices.Contains(canons[r.FoldedKey], r.CanonicalSlug) {
-			canons[r.FoldedKey] = append(canons[r.FoldedKey], r.CanonicalSlug)
+		if !slices.Contains(canons[r.Slug], r.CanonicalSlug) {
+			canons[r.Slug] = append(canons[r.Slug], r.CanonicalSlug)
 			slugs = append(slugs, r.CanonicalSlug)
 		}
 	}

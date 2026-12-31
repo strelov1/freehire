@@ -44,7 +44,7 @@ func backfillPass(ctx context.Context, store deriveStore, concurrency int64, win
 	})
 }
 
-// loadAliasRegistry reads company_slug_aliases into a folded-key lookup.
+// loadAliasRegistry reads company_slug_aliases into the map normalize.MergedInto looks names up in.
 //
 // A backfill that could not read it must FAIL rather than proceed: an empty registry looks like
 // a catalogue with no merges, and proceeding would rewrite every merged posting back to its
@@ -56,11 +56,9 @@ func loadAliasRegistry(ctx context.Context, store deriveStore) (map[string]strin
 	}
 	canon := make(map[string]string, len(rows))
 	for _, r := range rows {
-		if _, seen := canon[r.FoldedKey]; !seen {
-			canon[r.FoldedKey] = r.CanonicalSlug
-		}
+		canon[r.Spelling] = r.CanonicalSlug
 	}
-	log.Printf("backfill-derive: company alias registry loaded (%d folded keys)", len(canon))
+	log.Printf("backfill-derive: company alias registry loaded (%d spellings)", len(canon))
 	return canon, nil
 }
 

@@ -56,16 +56,12 @@ func (r Runner) lookupSlugAliases(ctx context.Context, slugs []string) (companyC
 	if r.Aliases == nil || len(slugs) == 0 {
 		return nil, nil
 	}
-	keys := make([]string, len(slugs))
-	for i, s := range slugs {
-		keys[i] = normalize.FoldSlug(s)
-	}
-	canonByKey, err := r.Aliases.CanonicalCompanies(ctx, keys)
-	if err != nil || len(canonByKey) == 0 {
+	canonBySlug, err := r.Aliases.CanonicalCompanies(ctx, slugs)
+	if err != nil || len(canonBySlug) == 0 {
 		return nil, err
 	}
 	return func(derived string) CanonicalCompany {
-		if canonical, ok := canonByKey[normalize.FoldSlug(derived)]; ok {
+		if canonical, ok := canonBySlug[derived]; ok {
 			return canonical
 		}
 		return CanonicalCompany{Slug: derived}

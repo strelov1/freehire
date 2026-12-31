@@ -71,14 +71,14 @@ func (s *dbStore) RecordCompanyDescription(ctx context.Context, slug, name, desc
 	return nil
 }
 
-// CanonicalCompanies implements pipeline.AliasLookup: for a batch of folded company slugs,
-// the canonical slug a merge elected for each employer that has one, and the display name a
-// moderator alias gives its postings.
+// CanonicalCompanies implements pipeline.AliasLookup: for a batch of company slugs, the canonical
+// slug a merge elected for each employer that has one, and the display name a moderator alias gives
+// its postings.
 //
 // Read rather than written here, like ExistingExternalIDs — the store already owns the pool,
 // and the pipeline asks for this once per board run, not once per posting.
-func (s *dbStore) CanonicalCompanies(ctx context.Context, foldedKeys []string) (map[string]pipeline.CanonicalCompany, error) {
-	rows, err := s.q.ResolveCompanySlugAliases(ctx, foldedKeys)
+func (s *dbStore) CanonicalCompanies(ctx context.Context, slugs []string) (map[string]pipeline.CanonicalCompany, error) {
+	rows, err := s.q.ResolveCompanySlugAliases(ctx, slugs)
 	if err != nil {
 		return nil, err
 	}
@@ -89,14 +89,14 @@ func (s *dbStore) CanonicalCompanies(ctx context.Context, foldedKeys []string) (
 		// wins deterministically and keeps a moderator's display name. A second, different slug
 		// means two waves elected different winners for one employer, which would otherwise show
 		// up only as a company that keeps changing url.
-		if prev, ok := out[r.FoldedKey]; ok {
+		if prev, ok := out[r.Slug]; ok {
 			if prev.Slug != r.CanonicalSlug {
-				log.Printf("ingest: company alias conflict: folded key %q maps to both %q and %q; using %q",
-					r.FoldedKey, prev.Slug, r.CanonicalSlug, prev.Slug)
+				log.Printf("ingest: company alias conflict: %q maps to both %q and %q; using %q",
+					r.Slug, prev.Slug, r.CanonicalSlug, prev.Slug)
 			}
 			continue
 		}
-		out[r.FoldedKey] = pipeline.CanonicalCompany{Slug: r.CanonicalSlug, Name: r.DisplayName}
+		out[r.Slug] = pipeline.CanonicalCompany{Slug: r.CanonicalSlug, Name: r.DisplayName}
 	}
 	return out, nil
 }

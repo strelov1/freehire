@@ -62,6 +62,22 @@ func TestExactSlugsRefusesAPlanTheRegistryContradicts(t *testing.T) {
 	}
 }
 
+// A renamed board's redirect settled no name, so it contradicts no plan.
+func TestExactSlugsIgnoresABoardIDsRedirect(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
+		 VALUES ('dollartree', 'dollar-tree-peru', 'dollartree', 'board_name'),
+		        ('dollar-tree', 'dollar-tree-peru', 'dollartree', 'board_name')`); err != nil {
+		t.Fatal(err)
+	}
+	plan := []merge{{Canonical: "dollar-tree", Aliases: []alias{{Slug: "dollartree", FoldedKey: "dollartree"}}}}
+	if err := checkExactPlan(ctx, db.New(pool), plan); err != nil {
+		t.Fatalf("checkExactPlan refused dollartree -> dollar-tree: %v", err)
+	}
+}
+
 // Two groups of one wave can chain: one retires the slug the other elects. The registry is
 // still empty at planning time, so only the plan itself shows it.
 func TestExactSlugsRefusesAChainInsideTheWave(t *testing.T) {
