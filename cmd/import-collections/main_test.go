@@ -84,10 +84,7 @@ func TestPlan_PreservesUnmanagedTag(t *testing.T) {
 // The list says "JPMorgan Chase"; that page was merged into jp-morgan-chase, which must keep the tag.
 func TestPlan_KeepsTheTagOfAMergedCompany(t *testing.T) {
 	rows := []db.ListCompanyCollectionsRow{{Slug: "jp-morgan-chase", Collections: []string{"fortune500"}}, {Slug: "acme"}}
-	merged := mergedInto([]db.ListCompanySlugAliasesRow{
-		{FoldedKey: "jpmorganchase", CanonicalSlug: "jp-morgan-chase"},
-		{FoldedKey: "jpmorganchase", CanonicalSlug: "zz-second"},
-	})
+	merged := mergedInto([]db.ListCompanySlugAliasesRow{{Spelling: "jpmorganchase", CanonicalSlug: "jp-morgan-chase"}})
 	got := planScoped(rows, merged, map[string][]collections.Record{"fortune500": slugRecords([]string{"JPMorgan Chase"})}, collections.All)
 	if len(got.writes) != 0 || got.stats["fortune500"].Matched != 1 {
 		t.Errorf("writes = %+v, matched = %d, want none and 1", got.writes, got.stats["fortune500"].Matched)

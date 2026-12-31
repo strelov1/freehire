@@ -33,7 +33,7 @@ type AliasResolver interface {
 // worker's alias registry. A rename that writes any other opens a second page the next crawl leaves.
 func CompanySlug(ctx context.Context, q AliasResolver, name string) (string, error) {
 	slug := normalize.CompanySlug(name)
-	aliases, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(slug)})
+	aliases, err := q.ResolveCompanySlugAliases(ctx, []string{slug})
 	if err != nil {
 		return "", fmt.Errorf("aliases: %w", err)
 	}
@@ -59,7 +59,8 @@ type JobRenamer interface {
 //
 // The slug is CompanySlug's, so the next crawl lands on the company this rename created. Under
 // AliasOldSlug the OLD slug is recorded as an alias so its already-announced /companies page
-// 301s instead of 404ing. The caller reconciles the companies rows (SyncCompaniesForSlugs for the new slug,
+// 301s instead of 404ing. It answers for no company name unless the board id is the new name
+// written together (ResolveCompanySlugAliases). The caller reconciles the companies rows (SyncCompaniesForSlugs for the new slug,
 // DeleteOrphanCompaniesForSlugs for the old ones).
 func RenameBoardJobs(ctx context.Context, q JobRenamer, r BoardRename, writeBoard func(context.Context) (int64, error)) (string, []string, error) {
 	slug, err := CompanySlug(ctx, q, r.Name)
@@ -87,11 +88,16 @@ func RenameBoardJobs(ctx context.Context, q JobRenamer, r BoardRename, writeBoar
 		return "", nil, fmt.Errorf("board: %s %s no longer carries %q", r.Provider, r.Board, r.OldName)
 	}
 	if oldSlug := normalize.CompanySlug(r.OldName); r.AliasOldSlug && oldSlug != "" && oldSlug != slug {
+		reason := "board_name"
+		// "acmeinc" and "acme" are both "Acme Inc" written together.
+		if id := normalize.FoldSlug(oldSlug); id == normalize.FoldSlug(slug) || id == normalize.FoldSlug(normalize.Slug(r.Name)) {
+			reason = "spelling"
+		}
 		if _, err := q.InsertCompanySlugAlias(ctx, db.InsertCompanySlugAliasParams{
 			AliasSlug:     oldSlug,
 			CanonicalSlug: slug,
 			FoldedKey:     normalize.FoldSlug(oldSlug),
-			Reason:        "board_name",
+			Reason:        reason,
 		}); err != nil {
 			return "", nil, fmt.Errorf("alias: %w", err)
 		}

@@ -182,25 +182,26 @@ func TestWatchlist_ImportResolvesNamesAgainstTheCatalogue(t *testing.T) {
 	svc := companywatch.New(db.New(pool))
 
 	user := testdb.User(t, pool, "imp@example.test")
-	for _, c := range [][2]string{{"acme", "Acme"}, {"dollar-tree", "Dollar Tree"}} {
+	for _, c := range [][2]string{{"acme", "Acme"}, {"dollar-tree", "Dollar Tree"}, {"e2m-solutions", "E2M Solutions"}} {
 		if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name, job_count) VALUES ($1, $2, 2)`, c[0], c[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
-		VALUES ('dollartree', 'dollar-tree', 'dollartree', 'spelling')`); err != nil {
+		VALUES ('dollartree', 'dollar-tree', 'dollartree', 'spelling'),
+		       ('e2m-solutions-private', 'e2m-solutions', 'e2msolutions', 'legal_form')`); err != nil {
 		t.Fatal(err)
 	}
 
-	res, err := svc.Import(ctx, user, []string{"Acme Inc.", "DollarTree", "Nowhere Ltd", "acme"})
+	res, err := svc.Import(ctx, user, []string{"Acme Inc.", "DollarTree", "E2M Solutions Private", "Nowhere Ltd", "acme"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Added != 2 || res.Already != 0 || !slices.Equal(res.Unmatched, []string{"Nowhere Ltd"}) {
-		t.Errorf("import = %+v, want 2 added and Nowhere Ltd unmatched", res)
+	if res.Added != 3 || res.Already != 0 || !slices.Equal(res.Unmatched, []string{"Nowhere Ltd"}) {
+		t.Errorf("import = %+v, want 3 added and Nowhere Ltd unmatched", res)
 	}
 	got, _ := svc.Slugs(ctx, user)
-	if !slices.Equal(got, []string{"acme", "dollar-tree"}) {
+	if !slices.Equal(got, []string{"acme", "dollar-tree", "e2m-solutions"}) {
 		t.Errorf("Slugs = %v", got)
 	}
 	again, err := svc.Import(ctx, user, []string{"Acme"})

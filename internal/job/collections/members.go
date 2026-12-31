@@ -141,11 +141,10 @@ type MatchStat struct {
 // ambiguity drop: a credential first discards rows whose name identifies more than one
 // organisation.
 //
-// merged maps the folded spelling of each company merged into another to the slug it moved to
-// (company_slug_aliases). A list that still names the retired spelling keeps a tag the staying page
-// already holds, also while the retired page has a row left, and gives no new one: a merge joins
-// short names of different firms, and of 45 tags this would have added on 2026-12-30 about ten were
-// wrong ("Nix" of Techstars on n-ix).
+// merged is the merge registry as normalize.MergedInto reads it. A list that still names a retired
+// spelling keeps a tag the staying page already holds, also while the retired page has a row left,
+// and gives no new one: a merge joins short names of different firms, and of 45 tags this would have
+// added on 2026-12-30 about ten were wrong ("Nix" of Techstars on n-ix).
 //
 // A record the source describes as a different organisation — another website, or a
 // headcount the company's postings outgrow — is refused before the gate (see
@@ -172,7 +171,8 @@ func (c Collection) Members(records []Record, companies map[string]Company, merg
 	mismatched := make(map[string]struct{}, len(records))
 	// find looks a page up by slug, preferring the one it was merged into when that holds the tag.
 	find := func(slug string) (string, Company, bool) {
-		if canon := companies[merged[normalize.FoldSlug(slug)]]; slices.Contains(canon.Collections, c.Slug) {
+		into, _ := normalize.MergedInto(merged, slug)
+		if canon := companies[into]; slices.Contains(canon.Collections, c.Slug) {
 			return canon.Slug, canon, true
 		}
 		company, known := companies[slug]
