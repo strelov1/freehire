@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/strelov1/freehire/internal/dict/vocab"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Every published filter, asserted one by one against the query parameter it must become.
@@ -157,5 +159,95 @@ func TestRequiringAllSkillsWithNoSkillsNamedNarrowsNothing(t *testing.T) {
 	// parameter that means nothing on its own is noise in every log line after it.
 	if _, present := (SearchInput{RequireAllSkills: true}).QueryValues()["skills_mode"]; present {
 		t.Error("skills_mode was written with no skills to apply it to")
+	}
+}
+
+func TestAStringListReadsAJSONArrayStringAsThatList(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want []string
+	}{
+		{"array", `["US","DE"]`, []string{"US", "DE"}},
+		{"one-item array string", `"[\"US\"]"`, []string{"US"}},
+		{"two-item array string", `"[\"US\",\"DE\"]"`, []string{"US", "DE"}},
+		{"array string with surrounding whitespace", `"  [\"US\", \"DE\"]\n"`, []string{"US", "DE"}},
+		{"empty array string", `"[]"`, []string{}},
+		{"bare value", `"US"`, []string{"US"}},
+		{"null", `null`, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got CompanySearchInput
+			if err := json.Unmarshal([]byte(`{"countries":`+tc.raw+`}`), &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual([]string(got.Countries), tc.want) && len(got.Countries)+len(tc.want) != 0 {
+				t.Errorf("countries = %#v, want %#v", got.Countries, tc.want)
+			}
+		})
+	}
+
+	var absent CompanySearchInput
+	if err := json.Unmarshal([]byte(`{}`), &absent); err != nil || len(absent.Countries) != 0 {
+		t.Errorf("absent field = %#v, %v, want empty", absent.Countries, err)
+	}
+}
+
+func TestAJSONArrayStringFiltersLikeTheArray(t *testing.T) {
+	for raw, want := range map[string]string{
+		`"[\"US\"]"`:        "US",
+		`"[\"US\",\"DE\"]"`: "US,DE",
+	} {
+		var in SearchInput
+		if err := json.Unmarshal([]byte(`{"countries":`+raw+`}`), &in); err != nil {
+			t.Fatal(err)
+		}
+		if got := in.QueryValues().Get("countries"); got != want {
+			t.Errorf("countries from %s = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestAMalformedJSONArrayStringIsRefused(t *testing.T) {
+	for _, raw := range []string{`"[\"US\""`, `"[1,2]"`, `"[\"US\",2]"`, `"[{\"a\":1}]"`} {
+		var in SearchInput
+		err := json.Unmarshal([]byte(`{"countries":`+raw+`}`), &in)
+		if err == nil {
+			t.Errorf("%s was accepted as %#v", raw, in.Countries)
+			continue
+		}
+		if !strings.Contains(err.Error(), "array of strings") {
+			t.Errorf("%s: error %q does not say an array of strings is expected", raw, err)
+		}
+	}
+}
+
+func TestSlugsGivenAsAJSONArrayStringReachTheOpenCheck(t *testing.T) {
+	var in CheckJobsOpenInput
+	if err := json.Unmarshal([]byte(`{"slugs":"[\"a-1\",\"b-2\"]"}`), &in); err != nil {
+		t.Fatal(err)
+	}
+	check, unchecked := openCheckSlugs(in.Slugs)
+	if !reflect.DeepEqual(check, []string{"a-1", "b-2"}) || len(unchecked) != 0 {
+		t.Errorf("check = %v, unchecked = %v, want the two real slugs", check, unchecked)
+	}
+}
+
+func TestAMalformedArrayStringReachesTheCallerAsAnActionableError(t *testing.T) {
+	res, err := connect(t, readerThatFinds(t)).CallTool(t.Context(),
+		&mcp.CallToolParams{Name: toolCheckJobsOpen, Arguments: map[string]any{"slugs": `["a-1"`}})
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	} else if res.IsError {
+		for _, c := range res.Content {
+			if text, ok := c.(*mcp.TextContent); ok {
+				msg += text.Text
+			}
+		}
+	}
+	if !strings.Contains(msg, "array of strings") {
+		t.Errorf("caller saw %q, want it to ask for an array of strings", msg)
 	}
 }

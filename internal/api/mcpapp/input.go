@@ -1,6 +1,7 @@
 package mcpapp
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -204,9 +205,10 @@ func setPositive(v url.Values, param string, value int) {
 	}
 }
 
-// stringList is a list filter that also accepts a single bare value: models routinely send a
-// one-item list as a string (work_mode: "remote"). stringListSchema publishes both shapes, so
-// the SDK's validation lets either through to UnmarshalJSON.
+// stringList is a list filter that also accepts a single bare value and a list encoded in a
+// string: models routinely send a one-item list as a string (work_mode: "remote") and fill the
+// published string shape with a JSON array ("[\"US\",\"DE\"]"). stringListSchema publishes the
+// array and string shapes, so the SDK's validation lets either through to UnmarshalJSON.
 type stringList []string
 
 func (l *stringList) UnmarshalJSON(data []byte) error {
@@ -216,6 +218,16 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 		var one string
 		if err := json.Unmarshal(data, &one); err != nil {
 			return err
+		}
+		// No bare filter value or slug starts with "[", so such a string is a list that was
+		// encoded inside the string. Reading it as one literal value would match nothing.
+		if encoded := strings.TrimSpace(one); strings.HasPrefix(encoded, "[") {
+			var list []string
+			if err := json.Unmarshal([]byte(encoded), &list); err != nil {
+				return errors.New("expected an array of strings, such as [\"US\",\"DE\"], or a single string value; resend the field as an array of strings")
+			}
+			*l = list
+			return nil
 		}
 		*l = stringList{one}
 		return nil
