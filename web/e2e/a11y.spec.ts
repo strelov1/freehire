@@ -195,7 +195,7 @@ test('card Apply opens its sign-in choice without opening the posting', async ({
   const card = page.getByTestId('job-card').first();
   await card.hover();
   await card.getByRole('button', { name: 'Choose how to apply to Senior Backend Engineer' }).click();
-  await expect(card.getByRole('button', { name: 'Continue without signing in' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Continue to employer' })).toBeVisible();
   await expect(page).toHaveURL('/jobs');
 });
 
