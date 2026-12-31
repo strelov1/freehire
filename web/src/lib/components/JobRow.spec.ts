@@ -152,6 +152,7 @@ describe('JobRow Apply shortcut', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Choose how to apply to Engineer' }));
 
+    expect(track).toHaveBeenCalledWith('signin_gate_view');
     expect(region?.isConnected).toBe(true);
     expect(region?.textContent?.trim()).toBe(
       'Choose how to apply to Engineer: sign in, sign up, or continue without signing in.',
