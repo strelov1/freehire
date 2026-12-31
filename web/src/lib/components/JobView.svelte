@@ -40,13 +40,9 @@
   // below hydrate client-side.
   // `applyForm` is the employer's own screening form when its ATS publishes one —
   // null for most postings, which is the ordinary case and simply means one fewer tab.
-  // `hasSimilar` says the route renders similar postings under this one (JobRelated, at
-  // `#similar-jobs`), which is where a closed posting points its reader instead of Apply.
-  let {
-    job,
-    applyForm = null,
-    hasSimilar = false,
-  }: { job: Job; applyForm?: Display | null; hasSimilar?: boolean } = $props();
+  // `similar` is what the route renders under this posting (JobRelated, at `#similar-jobs`);
+  // a closed posting's notice lists the first of them as the way on instead of Apply.
+  let { job, applyForm = null, similar = [] }: { job: Job; applyForm?: Display | null; similar?: Job[] } = $props();
 
   // A closed posting takes no applications: the closure notice moves up beside the title,
   // and every control that would start one — Apply, auto-apply, Tailor my CV, the phone's
@@ -370,7 +366,7 @@
   <header class="flex flex-col gap-3 lg:col-start-2 lg:row-start-2">
     <JobTitle title={job.title} lang={contentLang} {applied} {appliedToCompany} />
 
-    <JobClosedNotice {job} {hasSimilar} />
+    <JobClosedNotice {job} {similar} />
 
     <JobTalentNetworkNotice {job} />
 
