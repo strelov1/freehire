@@ -11,7 +11,7 @@ func TestExecutiveGrades(t *testing.T) {
 	for want, titles := range map[string][]string{
 		"c_level": {
 			"CEO", "Group CFO - IT Product Company", "Co-Founder / CPO (remote)", "CPO / Co-Founder", "Co-Founder & CPO",
-			"Founding CPO", "CTO / Principal Consultant", "Deputy Chief Technology Officer",
+			"Founding CPO", "CTO / Principal Consultant", "CTO & Principal Consultant", "CEO and Principal Consultant", "CTO | Lead Consultant", "Deputy Chief Technology Officer",
 			"Chief Risk & Compliance Officer", "Chief Diversity, Equity & Inclusion Officer", "Chief Nurse Executive",
 			"Managing Director, Head of Trade Finance", "Senior Managing Director, Reinsurance", "Market President",
 			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
@@ -43,7 +43,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Leitung Finanzen & Controlling", "IT-Leiter (m/w/d)", "Hoofd Inkoop",
 		},
 		"lead": {
-			"Chief Engineer", "Survey Crew Chief", "Chief Accountant", "Editor-in-Chief", "Tech Lead (Path to CTO)",
+			"Chief Engineer", "Survey Crew Chief", "Chief Accountant", "Chief Engineer reporting to the Chief Financial Officer", "Chief Accountant reporting to the Chief Financial Officer", "Editor-in-Chief", "Tech Lead (Path to CTO)",
 			"Strategy & Operations Lead - Office of the CEO", "Руководитель группы разработки", "Teamleiter Vertrieb (m/w/d)",
 			"Team-Leiterin Logistik", "Schicht-Leiter (m/w/d)",
 		},
@@ -62,7 +62,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Personal Assistant to Head HR", "Executive Assistant to the Practice Head", "Practice Head Assistant",
 			"Assistant Head - Payroll",
 			"Office Manager reporting directly to Director", "Accountant reporting direct to Finance Director",
-			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
+			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Chief of Staff to the Chief Executive Officer", "Chief of Staff to the Chief Technology Officer", "Driver to the Chairman and CEO",
 			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
 			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
 			"Assistante du Directeur Général", "Assistante du Directeur/Directrice", "Asystentka Dyrektora Finansowego",

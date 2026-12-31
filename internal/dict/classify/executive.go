@@ -44,7 +44,10 @@ func foldExecutiveLine(lower string) string {
 	}
 	lower = foldFrenchCFO(lower)
 	lower = russianTeamLead.Replace(lower)
-	lower = chiefOfficer.ReplaceAllString(lower, "chief executive")
+	// The office is the one the last "chief" opens: "Chief Engineer reporting to the Chief Financial Officer" keeps its first.
+	lower = chiefOfficer.ReplaceAllStringFunc(lower, func(m string) string {
+		return m[:strings.LastIndex(m, "chief")] + "chief executive"
+	})
 	lower = standaloneHead.ReplaceAllString(lower, "head of$1")
 	lower = headOfFunction.ReplaceAllString(lower, "${2}head of ${1}${3}")
 	return cutServed(lower)
@@ -126,8 +129,11 @@ var servesChief = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b(?:\s*[^\s/].*)?
 
 var chiefOfStaff = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b`)
 
-// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set before theirs is its own: "CTO / Principal Consultant".
+// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set apart before theirs is its own (titleJoints): "CTO / Principal Consultant".
 var officeStaff = regexp.MustCompile(`\b(?:analyst|associate|specialist|consultant)\p{L}*`)
+
+// titleJoints set one person's two titles apart.
+var titleJoints = []string{" / ", " & ", " and ", " | "}
 
 // executivesOwn is what belongs to an executive: "Director's Office", "CEO Assistant".
 var executivesOwn = regexp.MustCompile(`\b(?:` + cSuite + `|chief executive|president|director|vp|head(?: of)?)(?:['’]s\b|\s+(?:executive |personal |office )*(?:assistants?|secretary|assisten\p{L}*|sekret\p{L}*)\b)`)
@@ -147,7 +153,10 @@ func cutServed(lower string) string {
 		return cutGrades(m, executiveGrades)
 	})
 	if at := officeStaff.FindStringIndex(lower); at != nil {
-		own := strings.LastIndex(lower[:at[0]], " / ") + 1
+		own := 0
+		for _, joint := range titleJoints {
+			own = max(own, strings.LastIndex(lower[:at[0]], joint)+1)
+		}
 		lower = lower[:own] + cSuiteWord.ReplaceAllString(lower[own:], " ")
 	}
 	return executivesOwn.ReplaceAllString(lower, " ")
