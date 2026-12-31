@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -222,9 +223,14 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 		// No bare filter value or slug starts with "[", so such a string is a list that was
 		// encoded inside the string. Reading it as one literal value would match nothing.
 		if encoded := strings.TrimSpace(one); strings.HasPrefix(encoded, "[") {
-			var list []string
-			if err := json.Unmarshal([]byte(encoded), &list); err != nil {
+			// Pointers, because the codec reads a null item into a string as "" without an error.
+			var items []*string
+			if err := json.Unmarshal([]byte(encoded), &items); err != nil || slices.Contains(items, nil) {
 				return errors.New("expected an array of strings, such as [\"US\",\"DE\"], or a single string value; resend the field as an array of strings")
+			}
+			list := make(stringList, len(items))
+			for i, item := range items {
+				list[i] = *item
 			}
 			*l = list
 			return nil

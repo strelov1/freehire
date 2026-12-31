@@ -1,6 +1,7 @@
 package mcpapp
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -224,13 +225,19 @@ func TestAMalformedJSONArrayStringIsRefused(t *testing.T) {
 }
 
 func TestSlugsGivenAsAJSONArrayStringReachTheOpenCheck(t *testing.T) {
-	var in CheckJobsOpenInput
-	if err := json.Unmarshal([]byte(`{"slugs":"[\"a-1\",\"b-2\"]"}`), &in); err != nil {
-		t.Fatal(err)
+	var asked []string
+	r := readerThatFinds(t)
+	inner := r.checkJobsOpen
+	r.checkJobsOpen = func(ctx context.Context, s []string) ([]JobOpenState, error) {
+		asked = s
+		return inner(ctx, s)
 	}
-	check, unchecked := openCheckSlugs(in.Slugs)
-	if !reflect.DeepEqual(check, []string{"a-1", "b-2"}) || len(unchecked) != 0 {
-		t.Errorf("check = %v, unchecked = %v, want the two real slugs", check, unchecked)
+
+	var got JobsOpenResult
+	callJSON(t, connect(t, r), toolCheckJobsOpen, map[string]any{"slugs": `["a-1","b-2"]`}, &got)
+
+	if !reflect.DeepEqual(asked, []string{"a-1", "b-2"}) || len(got.Jobs) != 2 {
+		t.Errorf("reader asked about %v and answered %d, want the two real slugs", asked, len(got.Jobs))
 	}
 }
 
@@ -249,5 +256,14 @@ func TestAMalformedArrayStringReachesTheCallerAsAnActionableError(t *testing.T) 
 	}
 	if !strings.Contains(msg, "array of strings") {
 		t.Errorf("caller saw %q, want it to ask for an array of strings", msg)
+	}
+}
+
+func TestAJSONArrayStringWithANullItemIsRefused(t *testing.T) {
+	for _, raw := range []string{`"[null]"`, `"[\"US\",null]"`} {
+		var in SearchInput
+		if err := json.Unmarshal([]byte(`{"countries":`+raw+`}`), &in); err == nil {
+			t.Errorf("%s was accepted as %#v", raw, in.Countries)
+		}
 	}
 }
