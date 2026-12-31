@@ -181,7 +181,8 @@ func TestResolveCanonicalSlug_FollowsARealAlias(t *testing.T) {
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
-		 VALUES ('acme-corp', 'acme', 'acme', 'spelling')`); err != nil {
+		 VALUES ('acme-corp', 'acme', 'acme', 'spelling'),
+		        ('globex', 'globex-peru', 'globex', 'board_name')`); err != nil {
 		t.Fatalf("seed alias: %v", err)
 	}
 
@@ -193,12 +194,15 @@ func TestResolveCanonicalSlug_FollowsARealAlias(t *testing.T) {
 		t.Errorf("canonical = %q, want acme", canonical)
 	}
 
-	// A slug that names no alias resolves to itself.
-	same, err := repo.ResolveCanonicalSlug(ctx, "never-merged")
-	if err != nil {
-		t.Fatalf("ResolveCanonicalSlug: %v", err)
-	}
-	if same != "never-merged" {
-		t.Errorf("canonical = %q, want the candidate unchanged", same)
+	// A slug that names no alias resolves to itself, and so does one that is only the id of
+	// another company's board.
+	for _, candidate := range []string{"never-merged", "globex"} {
+		same, err := repo.ResolveCanonicalSlug(ctx, candidate)
+		if err != nil {
+			t.Fatalf("ResolveCanonicalSlug: %v", err)
+		}
+		if same != candidate {
+			t.Errorf("canonical = %q, want the candidate %q unchanged", same, candidate)
+		}
 	}
 }

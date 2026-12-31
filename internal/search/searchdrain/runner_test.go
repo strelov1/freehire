@@ -475,28 +475,39 @@ func TestRunnerSkipsWaveWhenTheRunIsCancelled(t *testing.T) {
 // cannot fail because of one row's content and per-row isolation buys nothing — while the
 // fallback re-pushes every document in the wave on its own, at roughly the cost of the
 // whole batch each. That is the shape of the 2026-08-05 incident.
+//
+// The same holds for a job that is pushed alone because its wave was refused.
 func TestRunnerLeavesTheWaveClaimedWhenCompleteFailsAfterASuccessfulPush(t *testing.T) {
-	store := newFakeStore()
-	ix := newFakeIndexer()
-	seed(store, 1, 2, 3)
-	for _, id := range []int64{1, 2, 3} {
-		store.completeErr[id] = errors.New("connection reset by peer")
-	}
+	for _, tc := range []struct {
+		name       string
+		batchFails bool
+		pushes     int
+	}{{"whole wave", false, 1}, {"one by one", true, 5}} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newFakeStore()
+			ix := newFakeIndexer()
+			ix.batchFails = tc.batchFails
+			seed(store, 1, 2, 3)
+			for _, id := range []int64{1, 2, 3} {
+				store.completeErr[id] = errors.New("connection reset by peer")
+			}
 
-	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if stats.Indexed != 0 || stats.Failed != 0 || stats.DeadLettered != 0 {
-		t.Fatalf("stats = %+v, want all zero — the wave is left claimed for its lease to expire", stats)
-	}
-	if len(ix.indexCalls) != 1 {
-		t.Errorf("IndexBatch calls = %d, want 1 — the wave was already pushed; re-pushing it one "+
-			"document at a time is hours of whole-index re-merges", len(ix.indexCalls))
-	}
-	if len(store.failCalls) != 0 {
-		t.Errorf("failCalls = %+v, want none — the pool being unwell says nothing about any entry",
-			store.failCalls)
+			stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if stats.Indexed != 0 || stats.Failed != 0 || stats.DeadLettered != 0 {
+				t.Fatalf("stats = %+v, want all zero — the wave is left claimed for its lease to expire", stats)
+			}
+			if len(ix.indexCalls) != tc.pushes {
+				t.Errorf("IndexBatch calls = %d, want %d — what was already pushed is not pushed again; doing it "+
+					"one document at a time is hours of whole-index re-merges", len(ix.indexCalls), tc.pushes)
+			}
+			if len(store.failCalls) != 0 {
+				t.Errorf("failCalls = %+v, want none — the pool being unwell says nothing about any entry",
+					store.failCalls)
+			}
+		})
 	}
 }
 
@@ -526,6 +537,27 @@ func TestRunnerSkipsWaveWhenTheIndexerCouldNotBuildIt(t *testing.T) {
 	if len(store.failCalls) != 0 {
 		t.Errorf("failCalls = %+v, want none — the wave was never built, so no entry is at fault",
 			store.failCalls)
+	}
+}
+
+// A wave left whole over a damaged row would come back and fail for good, and its other jobs would
+// never reach the index. The job that needs the row is not at fault either: it may be the row of a
+// duplicate, and nothing re-adds a dead letter once that row is repaired.
+func TestRunnerLeavesOnlyTheJobThatNeedsADamagedRow(t *testing.T) {
+	store := newFakeStore()
+	ix := newFakeIndexer()
+	ix.indexErr[2] = fmt.Errorf("%w: duplicate-closure geography for wave: %w", ErrSplitWave, &pgconn.PgError{Code: "XX001"})
+	seed(store, 1, 2, 3, 4)
+
+	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !slices.Equal(store.completed, []int64{1, 3, 4}) || stats.Indexed != 3 {
+		t.Errorf("completed %v, stats %+v, want all jobs but 2", store.completed, stats)
+	}
+	if len(store.failCalls) != 0 || stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("failCalls = %+v, stats %+v, want job 2 left claimed for its lease to expire", store.failCalls, stats)
 	}
 }
 

@@ -119,7 +119,7 @@ func TestRenamePlaceholderBoardJobs(t *testing.T) {
 }
 
 // TestCompanySlugAliasAcceptsBoardName pins migration 0195: the placeholder pass records the
-// retired slug under its own reason, and the 301 lookup finds it like any other alias.
+// retired slug under its own reason, and the redirect lookup finds it.
 func TestCompanySlugAliasAcceptsBoardName(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
@@ -131,9 +131,9 @@ func TestCompanySlugAliasAcceptsBoardName(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("InsertCompanySlugAlias(board_name): %v", err)
 	}
-	got, err := q.GetCompanySlugAlias(ctx, "fa-etjg-saasfaprod1-fa-ocs-oraclecloud-com-maggianos")
+	got, err := q.GetCompanySlugRedirect(ctx, "fa-etjg-saasfaprod1-fa-ocs-oraclecloud-com-maggianos")
 	if err != nil || got != "maggianos" {
-		t.Fatalf("GetCompanySlugAlias = %q, %v; want maggianos", got, err)
+		t.Fatalf("GetCompanySlugRedirect = %q, %v; want maggianos", got, err)
 	}
 	if _, err := q.InsertCompanySlugAlias(ctx, InsertCompanySlugAliasParams{
 		AliasSlug: "a", CanonicalSlug: "b", FoldedKey: "a", Reason: "guess",

@@ -3,6 +3,7 @@
 // public posting in batches and upserts their documents into a fresh rebuild index
 // before atomically swapping it in. Run it on a schedule (e.g. cron); it processes the
 // whole catalogue and exits. Indexing is idempotent (upsert by id), so re-runs are safe.
+// With FREEHIRE_SEARCHDB=1 nothing is swapped here: cmd/search-drain publishes the rebuild index.
 //
 // The index carries ONE `userProvided` embedder: the skill vectors behind the match sort are computed
 // here (internal/dict/skillvec), so a rebuild contacts no embedding service. Building the vector index makes
@@ -10,6 +11,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -18,15 +20,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/strelov1/freehire/internal/ingest/applyform"
-	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/worker"
 	"github.com/strelov1/freehire/internal/search/search"
 )
@@ -42,7 +39,7 @@ const progressInterval = 60 * time.Second
 // drainHoldTTL is how long the drain stays paused if this process dies without lifting it.
 const drainHoldTTL = 30 * time.Minute
 
-// The settings the two whole-catalogue lookups run under (see withLocal).
+// The settings the two whole-catalogue lookups run under (see worker.WithLocal).
 const (
 	// sortInMemory is the sort and hash budget for the closure geo lookup on the primary, as in the
 	// rollups: at the default it spills to disk for hours.
@@ -69,6 +66,13 @@ func run() int {
 		return 1
 	}
 	facetdURL := os.Getenv("FACETD_URL")
+	if search.SearchDBEnabled() {
+		facetdURL = ""
+		if !rcfg.DedupOnly && os.Getenv("FREEHIRE_SEARCHDB_ROLLBACK") == "1" {
+			log.Print("reindex: stop the rollback pilot before a full rebuild")
+			return 1
+		}
+	}
 	if *facetdOnly && facetdURL == "" {
 		log.Print("config: -facetd-only needs FACETD_URL")
 		return 1
@@ -80,6 +84,11 @@ func run() int {
 		return 1
 	}
 	defer cleanup()
+	standby, err := standbyBuild(cfg.MeiliURL, *facetdOnly || rcfg.DedupOnly)
+	if err != nil {
+		log.Printf("config: %v", err)
+		return 1
+	}
 
 	// Catalogue-wide index work (full rebuild, marker passes, suggestion build) takes this same lock one at a time:
 	// the schedule cannot keep them apart, and overlapping runs have taken the site down. Skip rather than wait:
@@ -126,22 +135,24 @@ func run() int {
 			ctx, cancel = context.WithTimeout(ctx, rcfg.DedupBudget)
 			defer cancel()
 		}
-		expire := func(context.Context) error { return nil } // no engine configured: nothing holds the class
-		if cfg.MeiliKey != "" {
-			client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
-			var facetd facetdWriter
-			if facetdURL != "" {
-				facetd = search.NewFacetdClient(facetdURL, nil)
-			}
-			expire = func(ctx context.Context) error { return expireFresh(ctx, client, facetd, time.Now()) }
+		expire, err := expiryWriter(ctx, cfg.MeiliURL, cfg.MeiliKey, facetdURL)
+		if err != nil {
+			// Marker passes still run when the search mirror is down.
+			expire = func(context.Context) error { return err }
 		}
-		return dedupOnlyExit(ctx, q, int(fuzzyWorkers), expire)
+		return dedupOnlyExit(ctx, q, int(fuzzyWorkers), recordExpiry(q, expire))
 	}
 
 	// Captured before anything else runs: a full facet reindex reads every job's CURRENT content, so any
 	// search_outbox row queued before this instant is already reflected in the scan. Purged after a successful
 	// facet-only swap (see the call site near the bottom).
 	startedAt := time.Now()
+
+	history, err := readLoadedHistory(ctx, pool)
+	if err != nil {
+		log.Printf("reindex: SearchDB history: %v", err)
+		return 1
+	}
 
 	// Bootstrap owns config + pool, so this required-config check lands just after the pool opens;
 	// cleanup closes it on this early return.
@@ -182,7 +193,7 @@ func run() int {
 	defer analytics.Close()
 	done := worker.Stage("reality lookup")
 	lookup, err := worker.RetryStandbyConflict(ctx, "RoleClusterCountsAll", func() (realityLookup, error) {
-		return withLocal(ctx, analytics, readInHeapOrder, buildRealityLookup)
+		return worker.WithLocal(ctx, analytics, readInHeapOrder, buildRealityLookup)
 	})
 	if err != nil {
 		log.Printf("reindex: build reality lookup: %v", err)
@@ -193,7 +204,7 @@ func run() int {
 	// The closure geo lookup stays on the primary: measured 2026-11-23 it ran 72 min on the standby,
 	// past the reader's 30-minute statement_timeout, with the volume's reads as the bottleneck.
 	done = worker.Stage("closure geo lookup")
-	geo, err := withLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
+	geo, err := worker.WithLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
 	if err != nil {
 		log.Printf("reindex: build closure geo lookup: %v", err)
 		return 1
@@ -204,7 +215,9 @@ func run() int {
 	// Only from here does the rebuild write to Meilisearch, so only from here does it compete with the drain,
 	// whose pushes re-merge the whole index; everything above reads Postgres.
 	releaseDrain := func() {}
-	if !*facetdOnly {
+	// A SearchDB rebuild leaves the drain running: the two write different indexes, and hours of pause
+	// would leave the live one with no updates.
+	if !*facetdOnly && !search.SearchDBEnabled() {
 		release, err := worker.HoldPause(ctx, cfg.RedisURL, worker.SearchDrainJob, drainHoldTTL)
 		if err != nil {
 			log.Printf("reindex: could not pause the drain, the load will compete with it: %v", err)
@@ -220,10 +233,16 @@ func run() int {
 	case facetdURL != "":
 		rb = &teeRebuild{primary: client.NewFacetRebuild(), secondary: newFacetdRebuild(facetdURL)}
 	default:
-		rb = client.NewFacetRebuild()
+		rb = rebuildJobs(client, cfg, history, standby)
 	}
 	log.Printf("reindex: target=facet scope=full mode=swap facetd=%t facetd_only=%t", facetdURL != "", *facetdOnly)
 	done = worker.Stage("index and swap")
+	if standby {
+		if standbyAsOf, err = writerAsOf(ctx, q); err != nil {
+			log.Printf("reindex: time-crossings cursor: %v", err)
+			return 1
+		}
+	}
 	indexed, skipped, err := reindexFull(ctx, reader, rb, lookup, geo, q, q, time.Now())
 	if err != nil {
 		log.Printf("reindex: %v", err)
@@ -247,13 +266,15 @@ func run() int {
 		}
 	}
 
-	// Best-effort: the reindex already succeeded, so a purge failure just leaves those rows for the next cycle.
-	if n, err := q.DeleteSearchOutboxCreatedBefore(ctx, pgconv.Instant(startedAt)); err != nil {
-		log.Printf("reindex: purge stale search_outbox entries: %v", err)
-	} else if n > 0 {
-		log.Printf("reindex: purged %d stale search_outbox entries queued before this run", n)
+	if standby {
+		if err := standbyRecorded(ctx, pool, cfg.MeiliURL); err != nil {
+			log.Printf("reindex: %v", err)
+			return 1
+		}
+		log.Print("reindex: the standby's jobs index is published")
+		return 0
 	}
-	return 0
+	return handOverToDrain(ctx, q, startedAt)
 }
 
 // dedupOnlyExit is the whole of the marker-only mode: what time alone changed, the three passes, and their
@@ -340,6 +361,7 @@ func budgetSpent(ctx context.Context, err error) bool {
 // fresh, empty index; Push streams batches into it WITHOUT waiting per batch (so Meilisearch auto-batches
 // them); Promote waits for the pushes, swaps it over the live one atomically and drops the old one. Search
 // serves the old index until the swap, and merges stay cheap because the new index grows from empty.
+// SearchDB's Promote leaves the swap to the drain (drainPublished).
 type rebuilder interface {
 	Prepare(ctx context.Context) error
 	Push(ctx context.Context, docs []search.JobDocument) error
@@ -405,7 +427,7 @@ func streamOpenDocs(ctx context.Context, reader worker.PageReader, lookup realit
 		skipped += len(corrupted)
 
 		if len(jobs) > 0 {
-			docs, _, err := splitJobs(jobs, lookup, geo, now) // closed jobs (deleteIDs) are dropped, not indexed
+			docs, _, err := splitJobs(jobs, lookup, geo, cmp.Or(standbyAsOf, now)) // closed jobs (deleteIDs) are dropped, not indexed
 			if err != nil {
 				return int(indexed.Load()), skipped, err
 			}
@@ -462,61 +484,6 @@ type realityLookup func(companySlug, fingerprint string) (repost, mass int)
 // A miss (the row represents nobody) yields a zero ClosureGeo — a no-op widening. A nil lookup skips
 // widening entirely (tests that do not exercise clustering).
 type closureGeoLookup func(ownerID int64) jobview.ClosureGeo
-
-// withLocal runs read in a transaction under one SET LOCAL setting.
-func withLocal[T any](ctx context.Context, pool *pgxpool.Pool, setting string, read func(context.Context, *db.Queries) (T, error)) (T, error) {
-	var result T
-	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SET LOCAL "+setting); err != nil {
-			return err
-		}
-		var err error
-		result, err = read(ctx, db.New(tx))
-		return err
-	})
-	return result, err
-}
-
-// buildRealityLookup precomputes the whole-catalogue role-cluster counts once, so classification is a map read.
-func buildRealityLookup(ctx context.Context, q *db.Queries) (realityLookup, error) {
-	rows, err := q.RoleClusterCountsAll(ctx)
-	if err != nil {
-		return nil, err
-	}
-	m := make(map[string][2]int, len(rows))
-	for _, r := range rows {
-		m[r.CompanySlug+"\x00"+r.RoleFingerprint.String] = [2]int{int(r.RepostCount), int(r.MassCount)}
-	}
-	return func(cs, fp string) (int, int) {
-		if v, ok := m[cs+"\x00"+fp]; ok {
-			return v[0], v[1]
-		}
-		return 1, 1
-	}, nil
-}
-
-// buildClosureGeoLookup precomputes the whole-catalogue duplicate-closure geography union once
-// (DuplicateClosureGeoAll returns only rows representing at least one other open row). A row representing
-// nobody is absent and resolves to a zero ClosureGeo, a no-op widening.
-func buildClosureGeoLookup(ctx context.Context, q *db.Queries) (closureGeoLookup, error) {
-	rows, err := q.DuplicateClosureGeoAll(ctx, sources.TaxonomyAggregatorProviders())
-	if err != nil {
-		return nil, err
-	}
-	m := make(map[int64]jobview.ClosureGeo, len(rows))
-	for _, r := range rows {
-		m[r.OwnerID] = jobview.ClosureGeo{Countries: r.Countries, Regions: r.Regions, Cities: r.Cities, Metros: r.Metros}
-	}
-	return func(ownerID int64) jobview.ClosureGeo { return m[ownerID] }, nil
-}
-
-// sourceTypeOf is each source's `source_type` document attribute, resolved once from the
-// adapter taxonomy (which needs no credential, so every host answers alike).
-var sourceTypeOf = sources.SourceTypes(sources.Taxonomy())
-
-// unseenWindows is how long each crawled source's postings may go unseen before they leave
-// the index (search.Withheld), resolved once from the same adapter taxonomy.
-var unseenWindows = search.UnseenWindows(sources.UnseenWindows(sources.Taxonomy(), search.UnseenWindow))
 
 // splitJobs partitions a batch from the reindex feed: open, non-private jobs search does not withhold become
 // index documents (each carrying its reality signal); closed, private, or withheld jobs become deletions.

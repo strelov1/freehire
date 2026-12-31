@@ -321,3 +321,38 @@ func TestBackfillRepairsEncodedHimalayasBody(t *testing.T) {
 		t.Errorf("body lost: %q", got)
 	}
 }
+
+// Workday encodes a line break in its CXS jobDescription twice, so rows stored before the
+// adapter restored it carry "&amp;#xa;" where a <br> belongs. The repair is keyed on source
+// like the Himalayas trailer: under another provider the same text is the employer's own, and
+// a literal "&#xa;" there is not ours to interpret.
+func TestBackfillRestoresWorkdayLineBreaks(t *testing.T) {
+	store := &fakeStore{jobs: []db.Job{
+		// The start of a real DaVita posting as Workday serves it.
+		{ID: 1, Source: "workday", Title: "Nurse", Description: `<p><b>Posting Date</b></p>12/21/2026&amp;#xa;4204 N Macdill Ave&amp;#xa;R&amp;D &amp;lt;b&amp;gt;`},
+		// A workday row an earlier run already repaired, and one that never carried the token.
+		{ID: 2, Source: "workday", Title: "A", Description: `<p>12/21/2026<br>4204 N Macdill Ave</p>`},
+		{ID: 3, Source: "workday", Title: "B", Description: `<p>R&amp;D</p>`},
+		// The same token under another provider is not rewritten.
+		{ID: 4, Source: "greenhouse", Title: "C", Description: `<p>a&amp;#xa;b</p>`},
+	}}
+
+	scanned, updated, err := backfillAll(context.Background(), store, "", 0)
+	if err != nil {
+		t.Fatalf("backfillAll: %v", err)
+	}
+	if scanned != 4 || updated != 1 {
+		t.Fatalf("scanned=%d updated=%d, want 4/1", scanned, updated)
+	}
+	if len(store.updates) != 1 || store.updates[0].ID != 1 {
+		t.Fatalf("updates = %+v, want exactly job 1", store.updates)
+	}
+	u := store.updates[0]
+	if want := `<p><b>Posting Date</b></p>12/21/2026<br>4204 N Macdill Ave<br>R&amp;D &amp;lt;b&amp;gt;`; u.Description != want {
+		t.Errorf("Description = %q, want %q", u.Description, want)
+	}
+	// The rewritten row re-indexes only if content_hash moves with it, to what a re-ingest computes.
+	if want := jobhash.OfRow(store.jobs[0], u.Description); !u.ContentHash.Valid || u.ContentHash.String != want {
+		t.Errorf("ContentHash = %+v, want %q", u.ContentHash, want)
+	}
+}

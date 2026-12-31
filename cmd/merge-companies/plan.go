@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
 // The two ways a slug duplicates another, recorded on every alias so a reversal can target one
@@ -31,8 +32,8 @@ type alias struct {
 	Slug   string
 	Reason string
 	// FoldedKey is CompanyKey of THIS alias's own name; ingest resolves future postings through
-	// it (ResolveCompanySlugAliases keys on folded_key, never alias_slug). It lives on the alias,
-	// not the group, because a curated group's members do not share a fold.
+	// it, all but those that write a hyphenated retired slug itself (ResolveCompanySlugAliases). It
+	// lives on the alias, not the group, because a curated group's members do not share a fold.
 	FoldedKey string
 	JobCount  int
 }
@@ -91,9 +92,10 @@ func planMerges(companies []company, frozen map[string]bool, minJobs int, curate
 			continue
 		}
 		key := normalize.CompanyKey(c.Name)
-		if key == "" {
+		if key == "" || sources.SharedLabel(c.Name) {
 			// A name that folds to nothing says nothing about who the employer is; grouping
-			// on it would merge every untransliterable name into one company.
+			// on it would merge every untransliterable name into one company. Nor does the
+			// label of a board nobody has named yet.
 			continue
 		}
 		// A curated member, the canon itself, and anything the rule grouped with the canon all

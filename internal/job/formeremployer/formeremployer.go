@@ -9,15 +9,15 @@
 //   - it names an employer at all: "Freelance", "Self-employed", "Confidential" and the
 //     freelance marketplaces a person sold work through are refused (nonEmployers);
 //   - the catalogue has settled it: the alias registry names ONE canonical slug for the
-//     name's folded key, or, with no registry entry, exactly ONE company carrying jobs folds
-//     to it. Two slugs sharing a fold (`vk` / `v-k`) is undecided, and picking either is the
+//     name's slug, or, with no registry entry, exactly ONE company carrying jobs shares its
+//     fold. Two slugs sharing a fold (`vk` / `v-k`) is undecided, and picking either is the
 //     guess this refuses (cmd/publish-logo-domains applies the same rule);
-//   - a SHORT name is corroborated by place: a key of at most weakKeyRunes letters ("CARE",
+//   - a SHORT name is corroborated by place: a fold of at most weakKeyRunes letters ("CARE",
 //     "NTI", "e&") is where namesakes concentrate, so the banked role's location must name a
 //     country the company is hiring in.
 //
-// The key is normalize.CompanyKey, the fold the alias registry is keyed by and ingest
-// applies to a posting's company, so there is no second resolver.
+// The key is normalize.CompanySlug, the slug ingest asks the alias registry about for a
+// posting's company, so there is no second resolver.
 package formeremployer
 
 import (
@@ -28,7 +28,7 @@ import (
 	"github.com/strelov1/freehire/internal/dict/normalize"
 )
 
-// weakKeyRunes is the longest folded key that needs a place to corroborate it: the wrong
+// weakKeyRunes is the longest fold that needs a place to corroborate it: the wrong
 // matches found by hand ("e&", "CARE", "Saga", "Over") all fold to five letters or fewer.
 // Short brands (IBM, EY, UBS) still resolve when the role states a country they hire in.
 const weakKeyRunes = 5
@@ -36,7 +36,7 @@ const weakKeyRunes = 5
 // nonEmployerNames are the bank entries that name no employer: self-employment,
 // placeholders for an undisclosed one, and freelance marketplaces a person sold work
 // THROUGH (a former Upwork freelancer is not a former Upwork employee). Written as a CV
-// prints them and folded at init, so the list cannot drift from the key.
+// prints them and folded at init, so the list cannot drift from the company key.
 var nonEmployerNames = []string{
 	"Freelance", "Freelancer", "Freelancing", "Self-Employed", "Self Employment",
 	"Independent", "Independent Contractor", "Independent Consultant", "Independent Projects",
@@ -74,14 +74,14 @@ type Company struct {
 	Countries []string
 }
 
-// Key is the folded key a banked company name is looked up by, or "" for a name that is
-// never looked up — empty after folding, or not an employer.
+// Key is the slug a banked company name is looked up by, or "" for a name that is never
+// looked up — nothing left of it, or not an employer.
 func Key(name string) string {
-	k := normalize.CompanyKey(name)
-	if nonEmployers[k] {
+	slug := normalize.CompanySlug(name)
+	if nonEmployers[normalize.FoldSlug(slug)] {
 		return ""
 	}
-	return k
+	return slug
 }
 
 // Keys is the distinct lookup keys of a person's employments, sorted.
@@ -99,9 +99,9 @@ func Keys(emps []Employment) []string {
 // Resolve returns the company slugs a person's employments name unambiguously, sorted and
 // distinct.
 //
-// canons maps a folded key to the canonical slugs the alias registry holds for it; more
-// than one is refused like any other contest. companies are the hiring companies that fold
-// to one of the keys or are one of the canons (db.ListHiringCompaniesByFoldedSlug); a
+// canons maps a key to the canonical slugs the alias registry holds for it; more than one
+// is refused like any other contest. companies are the hiring companies that share a fold
+// with one of the keys or are one of the canons (db.ListHiringCompaniesByFoldedSlug); a
 // company absent from it has no searchable job and resolves to nothing.
 func Resolve(emps []Employment, canons map[string][]string, companies []Company) []string {
 	bySlug := make(map[string]Company, len(companies))
@@ -122,7 +122,7 @@ func Resolve(emps []Employment, canons map[string][]string, companies []Company)
 		if !ok || slices.Contains(out, c.Slug) {
 			continue
 		}
-		if utf8.RuneCountInString(key) <= weakKeyRunes && !sharesCountry(e.Location, c.Countries) {
+		if utf8.RuneCountInString(normalize.FoldSlug(key)) <= weakKeyRunes && !sharesCountry(e.Location, c.Countries) {
 			continue
 		}
 		out = append(out, c.Slug)
@@ -142,7 +142,7 @@ func settled(key string, canons map[string][]string, bySlug map[string]Company, 
 		c, ok := bySlug[cs[0]]
 		return c, ok
 	}
-	if cs := byFold[key]; len(cs) == 1 {
+	if cs := byFold[normalize.FoldSlug(key)]; len(cs) == 1 {
 		return cs[0], true
 	}
 	return Company{}, false

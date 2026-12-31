@@ -48,11 +48,13 @@ func TestStoreSlugs(t *testing.T) {
 	seedCompany(t, pool, "fe-hooli", 4, nil)              // two slugs, one fold, no registry
 	seedCompany(t, pool, "feho-oli", 4, nil)
 	seedCompany(t, pool, "fe-stark", 9, nil)
+	seedCompany(t, pool, "fe-wayne", 6, nil) // its retired spelling is filed under the clean name's key
 	// Different aliases can share a folded key and still name the same settled company.
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
 		 VALUES ('feumbrella', 'fe-umbrella', 'feumbrella', 'spelling'),
-		        ('fe-umbrella-inc', 'fe-umbrella', 'feumbrella', 'spelling')`); err != nil {
+		        ('fe-umbrella-inc', 'fe-umbrella', 'feumbrella', 'spelling'),
+		        ('fe-wayne-private', 'fe-wayne', 'fewayne', 'legal_form')`); err != nil {
 		t.Fatalf("seed alias: %v", err)
 	}
 
@@ -62,6 +64,7 @@ func TestStoreSlugs(t *testing.T) {
 	seedEmployment(t, pool, me, "job", "FE Initech", "", false)
 	seedEmployment(t, pool, me, "job", "FEUmbrella", "", false)
 	seedEmployment(t, pool, me, "job", "FE Hooli", "", false)
+	seedEmployment(t, pool, me, "job", "FE Wayne Private", "", false)
 	seedEmployment(t, pool, me, "job", "FE Stark", "", true)      // current, not former
 	seedEmployment(t, pool, me, "project", "FE Stark", "", false) // a project is no employer
 	seedEmployment(t, pool, other, "job", "FE Stark", "", false)  // somebody else's history
@@ -70,7 +73,7 @@ func TestStoreSlugs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Slugs: %v", err)
 	}
-	if want := []string{"fe-globex", "fe-umbrella"}; !slices.Equal(got, want) {
+	if want := []string{"fe-globex", "fe-umbrella", "fe-wayne"}; !slices.Equal(got, want) {
 		t.Errorf("Slugs = %v, want %v", got, want)
 	}
 

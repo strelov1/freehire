@@ -48,10 +48,10 @@ type Draft struct {
 
 	ManualSalary *Salary
 
-	// CanonicalCompanySlug overrides the derived company slug with the one a merge elected
-	// (company_slug_aliases). Only the ingest pipeline fills it, because only it has the
-	// registry and jobderive must stay pure. It rides on the Draft, not a setter, so no
-	// caller can re-key a company; that decision belongs to the merge worker.
+	// CanonicalCompanySlug overrides the derived company slug: with the one a merge elected
+	// (company_slug_aliases), which the ingest pipeline resolves for a whole board, with an
+	// employer account's own, or with a board's key when its name is a shared label. jobderive
+	// stays pure. A writer of single postings asks the registry with Fields.ResolveCompany.
 	CanonicalCompanySlug string
 
 	// BodyFromCatalogue marks a Description the pipeline took from the stored row because the

@@ -1,6 +1,7 @@
 package linksource
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -106,7 +107,7 @@ func (b boardCoverage) Resolve(ctx context.Context, raw string) (sources.Job, bo
 	if source == "workllama" {
 		raw = canonical
 	}
-	return ResolveOnBoard(ctx, b.reg, b.catalog, source, board, raw)
+	return ResolveOnBoard(ctx, b.reg, b.catalog, source, board, "", raw)
 }
 
 // ResolveOnBoard fetches one tenant board through its ingest adapter and returns the posting
@@ -123,13 +124,16 @@ func (b boardCoverage) Resolve(ctx context.Context, raw string) (sources.Job, bo
 // ok=false means the board carries no such posting; an error means the board could not be
 // fetched (or its catalogue entry read), which the caller must not mistake for the posting
 // being absent.
-func ResolveOnBoard(ctx context.Context, reg map[string]sources.Source, catalog BoardCatalog, source, board, raw string) (sources.Job, bool, error) {
+//
+// region is the board's data residency when the caller learnt it elsewhere — a vanity link
+// does not carry it; empty reads it from raw.
+func ResolveOnBoard(ctx context.Context, reg map[string]sources.Source, catalog BoardCatalog, source, board, region, raw string) (sources.Job, bool, error) {
 	adapter, has := reg[source]
 	if !has || board == "" {
 		return sources.Job{}, false, nil
 	}
 
-	entry := sources.CompanyEntry{Provider: source, Board: board, Region: atsboard.Region(raw)}
+	entry := sources.CompanyEntry{Provider: source, Board: board, Region: cmp.Or(region, atsboard.Region(raw))}
 	postingID, moka := mokaHRPostingRef(raw)
 	if source == "mokahr" && moka && postingID == "" {
 		return sources.Job{}, false, nil

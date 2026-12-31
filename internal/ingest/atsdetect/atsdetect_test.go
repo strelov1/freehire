@@ -1,6 +1,10 @@
 package atsdetect
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
+)
 
 func TestDetect(t *testing.T) {
 	cases := []struct {
@@ -8,6 +12,7 @@ func TestDetect(t *testing.T) {
 		html     string
 		provider string
 		slug     string
+		region   string // what atsboard.Region reads from the board URL
 		ok       bool
 	}{
 		{
@@ -85,15 +90,93 @@ func TestDetect(t *testing.T) {
 			html: `<a href="https://evil-notjobs.lever.co/acme">Careers</a>`,
 			ok:   false,
 		},
+		{
+			name:     "ashby name written with percent escapes",
+			html:     `<a href="https://jobs.ashbyhq.com/The%20Browser%20Company">Jobs</a>`,
+			provider: "ashby", slug: "The Browser Company", ok: true,
+		},
+		{
+			name:     "ashby accented name, escaped",
+			html:     `<a href="https://jobs.ashbyhq.com/Caf%C3%A9/jobs">Jobs</a>`,
+			provider: "ashby", slug: "Café", ok: true,
+		},
+		{
+			name:     "ashby accented name, written as is",
+			html:     `<a href="https://jobs.ashbyhq.com/Café">Jobs</a>`,
+			provider: "ashby", slug: "Café", ok: true,
+		},
+		{
+			name:     "a space that only closes the link is not part of the name",
+			html:     `<a href="https://jobs.lever.co/acme%20">Jobs</a>`,
+			provider: "lever", slug: "acme", ok: true,
+		},
+		{
+			name:     "an escaped query is not part of the name",
+			html:     `<a href="https://jobs.lever.co/acme%3Futm_source=x">Jobs</a>`,
+			provider: "lever", slug: "acme", ok: true,
+		},
+		{
+			name: "an unrendered placeholder is not a board",
+			html: `<a href="https://jobs.lever.co/%7B%7Bslug%7D%7D">Jobs</a>`,
+			ok:   false,
+		},
+		{
+			name:     "text of another script right after the link is not part of the name",
+			html:     `詳しくはjobs.lever.co/acmeから応募`,
+			provider: "lever", slug: "acme", ok: true,
+		},
+		{
+			name:     "lever keeps the slug's capitals and dots",
+			html:     `<a href="https://jobs.lever.co/Smile.io">Jobs</a>`,
+			provider: "lever", slug: "Smile.io", ok: true,
+		},
+		{
+			name:     "lever reads a dot written as an escape",
+			html:     `<a href="https://jobs.lever.co/Smile%2Eio">Jobs</a>`,
+			provider: "lever", slug: "Smile.io", ok: true,
+		},
+		{
+			name:     "lever slug is not cut at a capital",
+			html:     `<a href="https://jobs.lever.co/acmeCorp/0f5ae1d1">Apply</a>`,
+			provider: "lever", slug: "acmeCorp", ok: true,
+		},
+		{
+			name:     "lever drops the dot that ends a sentence",
+			html:     `<p>Apply at jobs.lever.co/acme.</p>`,
+			provider: "lever", slug: "acme", ok: true,
+		},
+		{
+			name:     "lever EU link keeps its region",
+			html:     `<a href="https://jobs.eu.lever.co/Acme">Jobs</a>`,
+			provider: "lever", slug: "Acme", region: "eu", ok: true,
+		},
+		{
+			name:     "lever EU link without a scheme",
+			html:     `<p>jobs.eu.lever.co/acme</p>`,
+			provider: "lever", slug: "acme", region: "eu", ok: true,
+		},
+		{
+			name:     "ashby slug is not cut at a capital or a dot",
+			html:     `<a href="https://jobs.ashbyhq.com/sardineAI.io">Jobs</a>`,
+			provider: "ashby", slug: "sardineAI.io", ok: true,
+		},
+		{
+			name:     "greenhouse ANZ board",
+			html:     `<a href="https://job-boards.anz.greenhouse.io/sirionlabspteltd">Jobs</a>`,
+			provider: "greenhouse", slug: "sirionlabspteltd", ok: true,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p, s, ok := Detect(tc.html)
+			p, s, boardURL, ok := Detect(tc.html)
 			if ok != tc.ok {
 				t.Fatalf("ok = %v, want %v (got provider=%q slug=%q)", ok, tc.ok, p, s)
 			}
 			if ok && (p != tc.provider || s != tc.slug) {
 				t.Errorf("got (%q, %q), want (%q, %q)", p, s, tc.provider, tc.slug)
+			}
+			if got := atsboard.Region(boardURL); got != tc.region {
+				t.Errorf("Region(%q) = %q, want %q", boardURL, got, tc.region)
 			}
 		})
 	}

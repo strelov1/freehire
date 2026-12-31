@@ -252,11 +252,20 @@ type CompanyResult struct {
 // map as in Search: a cancelled context re-raises the sentinel and a Meili 400 (malformed client
 // filter) becomes ErrBadQuery.
 func (c *Client) SearchCompanies(ctx context.Context, p CompanySearchParams) (CompanyResult, error) {
-	resp, err := c.manager.Index(companyIndexUID).Search(ctx, p.Query, &meilisearch.SearchRequest{
+	req := &meilisearch.SearchRequest{
 		Filter: p.Filter,
 		Limit:  int64(p.Limit),
 		Offset: int64(p.Offset),
-	})
+	}
+	if c.native != nil {
+		req.Query = p.Query
+		hits, total, err := nativeHits[CompanyDocument](ctx, c.native, nativeCompanies, req)
+		if err != nil {
+			return CompanyResult{}, queryErr(ctx, "search: company query", err)
+		}
+		return CompanyResult{Hits: hits, Total: total}, nil
+	}
+	resp, err := c.manager.Index(companyIndexUID).Search(ctx, p.Query, req)
 	if err != nil {
 		return CompanyResult{}, queryErr(ctx, "search: company query", err)
 	}
@@ -267,65 +276,28 @@ func (c *Client) SearchCompanies(ctx context.Context, p CompanySearchParams) (Co
 	return CompanyResult{Hits: hits, Total: resp.EstimatedTotalHits}, nil
 }
 
-// CompanyRebuild is a fresh-index build session for a full companies reindex, mirroring the jobs
-// Rebuild's stream-then-swap but scoped to the companies index so it cannot disturb jobs search.
-// Push enqueues without waiting so Meilisearch auto-batches; Promote awaits the pushes, swaps the
-// rebuild index over the live one and drops the old.
-type CompanyRebuild struct {
-	c       *Client
-	rebuild meilisearch.IndexManager
-	tasks   []int64
+// CompanyRebuild shares the staging and promotion path with suggestions.
+// Companies use slug as their primary key.
+type CompanyRebuild struct{ *Rebuild }
+
+func (c *Client) NewCompanyRebuild() *CompanyRebuild {
+	return &CompanyRebuild{&Rebuild{
+		c: c, liveUID: companyIndexUID, rebuildUID: companyRebuildUID,
+		pk: companyPrimaryKey, settings: companySettings(),
+	}}
 }
 
-// NewCompanyRebuild starts a full rebuild of the companies index.
-func (c *Client) NewCompanyRebuild() *CompanyRebuild { return &CompanyRebuild{c: c} }
-
-// Prepare ensures the live companies index exists (Promote's swap needs both) and creates a fresh
-// rebuild index, discarding any leftover from an aborted run. The live index gets no settings: a
-// new filterable attribute applied to it before the swap would make filters on it match nothing
-// in the old documents instead of erroring into the Postgres fallback.
-func (r *CompanyRebuild) Prepare(ctx context.Context) error {
-	if err := r.c.createIndex(ctx, r.c.manager.Index(companyIndexUID), companyIndexUID, companyPrimaryKey); err != nil {
-		return err
+func (w *JobWriters) NewCompanyRebuild() *CompanyRebuild {
+	r := w.Primary.NewCompanyRebuild()
+	if w.Rollback != nil {
+		r.mirror = w.Rollback.NewCompanyRebuild().Rebuild
 	}
-	if err := r.c.dropIndex(ctx, companyRebuildUID); err != nil {
-		return err
-	}
-	r.rebuild = r.c.manager.Index(companyRebuildUID)
-	return r.c.ensure(ctx, r.rebuild, companyRebuildUID, companyPrimaryKey, companySettings())
+	return r
 }
 
-// Push enqueues a batch into the rebuild index without waiting; the task uid is awaited in
-// Promote so Meilisearch can auto-batch consecutive tasks.
 func (r *CompanyRebuild) Push(ctx context.Context, docs []CompanyDocument) error {
 	if len(docs) == 0 {
 		return nil
 	}
-	pk := companyPrimaryKey
-	task, err := r.rebuild.UpdateDocuments(ctx, docs, &meilisearch.DocumentOptions{PrimaryKey: &pk})
-	if err != nil {
-		return fmt.Errorf("search: company rebuild push: %w", err)
-	}
-	r.tasks = append(r.tasks, task.TaskUID)
-	return nil
-}
-
-// Promote waits for every enqueued batch, swaps the rebuild index over the live companies index
-// and drops the old one.
-func (r *CompanyRebuild) Promote(ctx context.Context) error {
-	for _, uid := range r.tasks {
-		if err := r.c.awaitTask(ctx, r.rebuild, uid); err != nil {
-			return err
-		}
-	}
-	if err := r.c.swapIndexes(ctx, companyIndexUID, companyRebuildUID); err != nil {
-		return err
-	}
-	return r.c.dropIndex(ctx, companyRebuildUID)
-}
-
-// Cleanup drops the rebuild index, tolerating its absence. reindexCompanies defers it so an
-// aborted run leaves no orphan. Idempotent.
-func (r *CompanyRebuild) Cleanup(ctx context.Context) error {
-	return r.c.dropIndex(ctx, companyRebuildUID)
+	return r.PushAny(ctx, docs)
 }

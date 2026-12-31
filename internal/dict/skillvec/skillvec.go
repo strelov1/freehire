@@ -38,6 +38,17 @@ func Position(skill string) (int, bool) {
 	return i, ok
 }
 
+// Skills names what a vector from ProfileVector holds, in registry order.
+func Skills(profile []float32) []string {
+	var skills []string
+	for i, weight := range profile[:min(len(profile), len(registry))] {
+		if weight != 0 {
+			skills = append(skills, registry[i])
+		}
+	}
+	return skills
+}
+
 // RegistrySize is how many positions are assigned. Dimensions minus this is the
 // headroom left for dictionary growth before a rebuild-forcing re-declaration.
 func RegistrySize() int { return len(registry) }

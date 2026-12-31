@@ -18,8 +18,8 @@ const Chunk = 500
 // over to the canon. It must run BEFORE the jobs move: a run killed in between then leaves a
 // redirect to a short count, not a slug with no jobs and no record of where they went.
 //
-// The alias insert is ON CONFLICT DO NOTHING (the canon freezes at first merge). foldedKey is
-// the ALIAS's own fold of its name, which is the key ingest will look the spelling up by.
+// A recorded merge of alias stays as it is (the canon freezes at first merge). foldedKey is the
+// ALIAS's own fold of its name, which is the key ingest will look its other spellings up by.
 func Retire(ctx context.Context, q *db.Queries, alias, canonical, foldedKey, reason string) error {
 	if _, err := q.InsertCompanySlugAlias(ctx, db.InsertCompanySlugAliasParams{
 		AliasSlug:     alias,

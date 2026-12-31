@@ -18,7 +18,8 @@ import (
 // context, and returns the cleanup that closes the pool. Two backfills drifted out of
 // that rule without anything failing, which is why the rule is a test and not a comment.
 var exemptFromBootstrap = map[string]string{
-	"server": "long-lived daemon, not a run-once worker: owns its own startup and shutdown",
+	"server":         "long-lived daemon, not a run-once worker: owns its own startup and shutdown",
+	"search-rollout": "long-lived gateway and operator CLI, not a fleet worker: it serves traffic, and a rollback must run while the fleet is paused",
 }
 
 // TestPoolOpeningCommandsUseSharedBootstrap derives its population from behaviour rather

@@ -137,6 +137,28 @@ describe('searchCategoryGroups', () => {
     expect(values('фронтенд')).toContain('frontend');
   });
 
+  it.each([
+    ['banking', ['financial_services']],
+    ['teacher', ['education']],
+    ['marketing', ['marketing']],
+  ])('offers only what "%s" names, not what is a typo away', (query, want) => {
+    expect(values(query)).toEqual(want);
+  });
+
+  it.each([
+    ['Head of Payments', 'financial_services'],
+    ['Wealth Management', 'financial_services'],
+    ['Risk management', 'financial_services'],
+    ['Senior Accountant', 'finance'],
+    ['Senior Backend Developer', 'backend'],
+  ])('finds the specialization of a whole job title: %s', (title, want) => {
+    expect(values(title)).toContain(want);
+  });
+
+  it('matches a typo when the search names nothing', () => {
+    expect(values('frontedn')).toContain('frontend');
+  });
+
   it('finds the whole Learning & Development group by name', () => {
     expect(values('Learning & Development')).toEqual([
       'learning_development',

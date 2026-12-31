@@ -122,6 +122,11 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	// unstop.com's CloudFront edge answers 403 to both crawl hosts' ranges, while the proxy is
 	// served. Its multi-megabyte pages need the longer timeout on this lane too.
 	"unstop": func(c HTTPClient) Source { return NewUnstop(pacedUnstopGetter(withLongTimeout(c))) },
+	// Trakstar Hire's AWS edge (an ALB in front of every tenant site) answers the crawl host's IP an
+	// empty 400 on every path, the tenant root included, while the proxy is served the per-board RSS
+	// feed. Not a connection failure and not a platform outage: other networks are served. One
+	// stateless GET per board, so the shared exit carries no session.
+	"trakstar": func(c HTTPClient) Source { return NewTrakstar(c) },
 }
 
 // rotatingProxyProviders are the providers whose PROXY lane uses the ROTATING gateway

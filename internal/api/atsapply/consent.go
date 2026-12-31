@@ -1,6 +1,10 @@
 package atsapply
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/answertopic"
+)
 
 // privacyConsentKey is the answers-map key the candidate's standing privacy consent arrives
 // under (internal/ingest/screeninganswers.Answers.AutofillFields, which projects only a
@@ -8,41 +12,49 @@ import "strings"
 const privacyConsentKey = "privacy_consent"
 
 // privacyConsentIDs are the platform ids that name the consent field outright. Workable's
-// `gdpr` boolean is required and carries no label for privacyTerms to read.
+// `gdpr` boolean is required and carries no label for answertopic.PrivacyTerms to read.
 var privacyConsentIDs = map[string]bool{"gdpr": true}
-
-// privacyTerms name an employer's privacy / personal-data terms, in the languages the
-// catalogue's forms are written in. Substring stems, like sensitiveTerms.
-//
-// French "confidentialité" keeps its accent on purpose: unaccented, it would also match the
-// English "confidentiality", which on these forms is a non-compete or NDA question — a
-// statement about the candidate's contracts, not a consent.
-var privacyTerms = []string{
-	"privacy", "gdpr", "rgpd", "dsgvo", "lgpd",
-	"personal data", "personal information", "data protection", "processing of my data",
-	"datenschutz", "personenbezogen",
-	"données personnelles", "confidentialité",
-	"persoonsgegevens",
-	"datos personales", "privacidad",
-	"dados pessoais", "privacidade",
-	"персональн",
-}
 
 // notPrivacyConsentTerms are what a privacy-worded field is ABOUT when it is not the
 // condition of applying. They share the page, and often the label, with the real consent:
-//   - keeping the candidate's data for, or contacting them about, FUTURE openings (Lever's
-//     "Yes, <company> can contact me about future job opportunities ... Privacy policy"), a
-//     talent pool the candidate joins only by choice;
+//   - keeping the candidate's data for, or contacting them about, FUTURE or other openings
+//     (Lever's "Yes, <company> can contact me about future job opportunities ... Privacy
+//     policy"), a talent pool the candidate joins only by choice;
 //   - SMS, text and marketing messages, which cite the privacy policy they are sent under;
 //   - a background or criminal-record check, which cites the screening company's own
 //     privacy address;
-//   - a demographic or diversity disclosure, which is the candidate's alone to give.
+//   - a demographic or diversity disclosure, which is the candidate's alone to give;
+//   - a survey, which the candidate takes or leaves.
 var notPrivacyConsentTerms = []string{
 	"futur", "zukünft", "toekomst", "talent pool", "talent community", "contact me",
+	"other vacanc", "other position", "other opportunit", "other role", "other opening", "other job",
 	"sms", "text message", "messag", "marketing", "newsletter", "promotion",
 	"background", "criminal",
 	"gender", "race", "ethnic", "veteran", "disab", "demographic", "sexual orientation",
 	"religi", "genetic", "diversi", "etni", "deficiên", "discapacidad", "behinderung",
+	"survey", "demograf", "demográf", "démograph",
+}
+
+// pageBoxExclusions name terms of use and anything beyond this application, on the boxes only
+// the page draws (isPageConsentBox): their wording is free, so any mention leaves the box to
+// the candidate. Not on captured forms, where the commonest consent of all is a platform's
+// combined "terms and conditions & privacy policy" box.
+var pageBoxExclusions = []string{
+	"terms", "conditions", "términos", "condiciones", "termos", "condições", "bedingungen",
+	"agb", "voorwaarden",
+	"other", "andere", "autres", "otras", "outras",
+}
+
+// isPageConsentBox reports a consent box only the application page draws: Greenhouse's gdpr_*
+// boxes and Recruitee's agreements. Their wording is the employer's own.
+func isPageConsentBox(f MergedField) bool {
+	return IsPageConsentBoxID(f.ID)
+}
+
+// IsPageConsentBoxID is the same test for a question recorded without its mark
+// (autoapply.AnswerLimits), by the field's id alone.
+func IsPageConsentBoxID(id string) bool {
+	return strings.HasPrefix(id, "gdpr_") || strings.HasPrefix(id, "candidate.agreements.")
 }
 
 // isPrivacyConsentField reports whether f asks the candidate to accept the employer's
@@ -58,10 +70,12 @@ func isPrivacyConsentField(f MergedField) bool {
 	if !f.Required || (f.Kind != "checkbox_group" && f.Kind != "select") {
 		return false
 	}
-	if containsAnyTerm(f.Label, notPrivacyConsentTerms) {
+	// The id too: Greenhouse's demographic consent says what it is there, in any language.
+	if containsAnyTerm(f.Label, notPrivacyConsentTerms) || strings.Contains(f.ID, "demographic") ||
+		(isPageConsentBox(f) && containsAnyTerm(f.Label, pageBoxExclusions)) {
 		return false
 	}
-	return privacyConsentIDs[strings.ToLower(f.ID)] || containsAnyTerm(f.Label, privacyTerms)
+	return privacyConsentIDs[strings.ToLower(f.ID)] || containsAnyTerm(f.Label, answertopic.PrivacyTerms)
 }
 
 // affirmativePrefixes open an option that agrees. Matched against the START of the option's

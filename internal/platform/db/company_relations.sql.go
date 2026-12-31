@@ -262,7 +262,8 @@ LEFT JOIN companies t ON t.slug = p.target_slug
 WHERE p.status = 'pending'
    OR (p.status = 'approved' AND p.kind = 'same' AND c.slug IS NOT NULL
        AND EXISTS (SELECT 1 FROM company_slug_aliases a
-                   WHERE a.alias_slug = p.company_slug AND a.canonical_slug = p.target_slug))
+                   WHERE a.alias_slug = p.company_slug AND a.canonical_slug = p.target_slug
+                     AND a.reason <> 'board_name'))
 ORDER BY p.created_at, p.id
 LIMIT 200
 `

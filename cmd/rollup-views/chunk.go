@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
 // applyChunkRows is how many rows one statement writes. A file's chunks share a transaction,
@@ -112,21 +113,7 @@ func applyParams(rows []viewRow) db.ApplyViewsParams {
 // fillViewCounts totals job_daily_views into job_view_counts when that is empty. It must come
 // before any apply: one applied row would make the table look filled.
 func fillViewCounts(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
-	return withLocal(ctx, pool, "work_mem = '1GB'", func(q *db.Queries) (int64, error) {
+	return worker.WithLocal(ctx, pool, "work_mem = '1GB'", func(ctx context.Context, q *db.Queries) (int64, error) {
 		return q.FillJobViewCounts(ctx)
 	})
-}
-
-// withLocal runs one query in a transaction under one SET LOCAL setting.
-func withLocal[T any](ctx context.Context, pool *pgxpool.Pool, setting string, query func(*db.Queries) (T, error)) (T, error) {
-	var result T
-	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SET LOCAL "+setting); err != nil {
-			return err
-		}
-		var err error
-		result, err = query(db.New(tx))
-		return err
-	})
-	return result, err
 }

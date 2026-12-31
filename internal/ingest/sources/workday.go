@@ -311,7 +311,7 @@ func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p w
 		Title:       title,
 		Company:     e.Company,
 		Location:    location,
-		Description: sanitizeHTML(info.JobDescription),
+		Description: sanitizeHTML(RestoreWorkdayLineBreaks(info.JobDescription)),
 		Remote:      remote,
 		WorkMode:    workMode,
 		Countries:   countryFromCode(info.JobRequisitionLocation.Country.Alpha2Code),
@@ -405,6 +405,20 @@ func (s workday) retrying(ctx context.Context, call func() error) error {
 func workdayRetryable(err error) bool {
 	var typeErr *json.UnmarshalTypeError
 	return isRefusedOrTransient(err) && !errors.As(err, &typeErr)
+}
+
+// WorkdayDoubleEscapedNewline is how Workday's CXS API writes a line break in jobDescription:
+// encoded twice, so it is correct HTML for the literal text "&#xa;" rather than a break. It is
+// the only token a Workday body double-escapes; "&amp;" and "&amp;lt;" are single-level escapes a
+// reader means and stay as they are.
+const WorkdayDoubleEscapedNewline = "&amp;#xa;"
+
+// RestoreWorkdayLineBreaks restores the line breaks Workday encoded twice, as the <br> each
+// stands for: a bare newline is only whitespace in HTML and would glue the lines back together.
+// A body without the token is returned unchanged, so cmd/backfill-descriptions can re-run over
+// rows it already fixed.
+func RestoreWorkdayLineBreaks(body string) string {
+	return strings.ReplaceAll(body, WorkdayDoubleEscapedNewline, "<br>")
 }
 
 // workdayEmploymentType maps Workday's timeType ("Full time" / "Part time"; Oracle's JobSchedule

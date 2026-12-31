@@ -389,7 +389,7 @@ func applyOne(ctx context.Context, conn *pgxpool.Conn, m Migration) error {
 		return applyNoTx(ctx, conn, m)
 	}
 
-	tx, err := conn.Begin(ctx)
+	tx, err := beginMigration(ctx, conn, m.Version)
 	if err != nil {
 		return fmt.Errorf("begin %s: %w", m.Version, err)
 	}

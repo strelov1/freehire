@@ -31,6 +31,7 @@ func TestBuildTask_IncludesEveryFieldsExactLabelAndValue(t *testing.T) {
 		string(outcomeConfirmed) + ":",
 		string(outcomeUnconfirmed),
 		string(outcomeParked) + ":",
+		string(outcomeAlreadyApplied) + ":",
 	} {
 		if !strings.Contains(task, want) {
 			t.Errorf("task missing %q\n---\n%s", want, task)
@@ -142,6 +143,14 @@ func TestParseOutcome_Confirmed(t *testing.T) {
 	outcome, detail := parseOutcome(report)
 	if outcome != outcomeConfirmed || detail != "Application received!" {
 		t.Errorf("outcome=%v detail=%q, want confirmed/\"Application received!\"", outcome, detail)
+	}
+}
+
+func TestParseOutcome_AlreadyApplied(t *testing.T) {
+	report := "The form refused a second application.\nALREADY_APPLIED: You already applied for this job."
+	outcome, detail := parseOutcome(report)
+	if outcome != outcomeAlreadyApplied || detail != "You already applied for this job." {
+		t.Errorf("outcome=%v detail=%q, want already applied with the page's message", outcome, detail)
 	}
 }
 

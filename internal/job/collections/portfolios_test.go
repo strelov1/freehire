@@ -143,7 +143,7 @@ func TestMembers_RefusesANameMatchRunningADifferentSite(t *testing.T) {
 		record("Stripe", "https://stripe.com"),
 		record("Acme", "https://acme.io"),
 	}
-	got, stat := c.Members(records, companies)
+	got, stat := c.Members(records, companies, nil)
 	if want := []string{"acme", "stripe"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("members = %v, want %v", got, want)
 	}
@@ -185,7 +185,7 @@ func TestMembers_RefusesANameMatchFarLargerThanTheMember(t *testing.T) {
 	pennant.Meta[MetaTeamSize] = "2"
 	stripe := record("Stripe", "http://stripe.com")
 	stripe.Meta[MetaTeamSize] = "7000"
-	got, stat := c.Members([]Record{pennant, stripe}, companies)
+	got, stat := c.Members([]Record{pennant, stripe}, companies, nil)
 	if want := []string{"stripe"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("members = %v, want %v", got, want)
 	}

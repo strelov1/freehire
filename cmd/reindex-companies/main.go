@@ -48,10 +48,14 @@ func run() int {
 	}
 	defer releaseLock()
 
-	client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
+	writers, err := search.NewJobWriters(ctx, cfg.MeiliURL, cfg.MeiliKey)
+	if err != nil {
+		log.Printf("reindex-companies: %v", err)
+		return 1
+	}
 	reader := &queriesReader{q: db.New(pool)}
 
-	indexed, err := reindexCompanies(ctx, reader, client.NewCompanyRebuild(), reindexBatchSize)
+	indexed, err := reindexCompanies(ctx, reader, writers.NewCompanyRebuild(), reindexBatchSize)
 	if err != nil {
 		log.Printf("reindex-companies: %v", err)
 		return 1
@@ -89,9 +93,6 @@ type companyRebuilder interface {
 // repeated; a short page ends the scan. Prepare/Promote bracket the stream so an emptied
 // catalogue still swaps in a clean, empty index.
 func reindexCompanies(ctx context.Context, r companyReader, b companyRebuilder, batchSize int32) (int, error) {
-	if err := b.Prepare(ctx); err != nil {
-		return 0, err
-	}
 
 	// Any return before Promote leaves a half-built index; drop it in a defer (as the jobs
 	// reindexFull does). Best-effort, on a cancellation-immune context so it still reaches
@@ -108,6 +109,9 @@ func reindexCompanies(ctx context.Context, r companyReader, b companyRebuilder, 
 		}
 	}()
 
+	if err := b.Prepare(ctx); err != nil {
+		return 0, err
+	}
 	var indexed int
 	afterSlug := ""
 	for {

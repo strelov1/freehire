@@ -101,10 +101,10 @@ A prefixed form swallows the function after it, so the "product X" pairs are pin
 
 ## Finance and financial services
 
-`finance` is every company's own books: accounting, tax, audit, treasury, payroll, planning. `financial_services` is the work of a bank, an insurer, or a payment, lending or investment firm. They were one category until 2026-12, and the rows of the older tables still file a bank's own jobs (the teller, the loan officer, the underwriter) as `finance`. They move once everyone who follows `finance` follows both.
+`finance` is every company's own books: accounting, tax, audit, treasury, payroll, planning. `financial_services` is the work of a bank, an insurer, or a payment, lending or investment firm. They were one category until 2026-12. A row of an older table that still files a bank's own job (the teller, the loan officer, the underwriter) as `finance` moves once everyone who follows `finance` follows both.
 
-- **The role decides, not the employer.** An accountant at a bank is `finance`; a bank's engineers, product managers and salespeople keep their craft.
-- **`financeTailTable` (`finance_tail.go`) is read last of all**, behind the per-language chain, so it files only titles nothing else placed. Its words are weak alone ("payments", "claims", "credit"): the phrases in which one means something else come first, and software built for the field ("Payments Engineer", "SAP Finance Lead") resolves nothing. `Categories` reads it per line under the same rule.
+- **The role decides, not the employer.** An accountant, a finance director or an auditor at a bank is `finance`, its lawyer `legal`; its engineers, product managers and salespeople keep their craft.
+- **`financeTailTable` (`finance_tail.go`) is read last of all**, behind the per-language chain, so it files only titles nothing else placed. A word that names the employer's field ("banca") goes here in every language. Its words are weak alone ("payments", "claims", "credit"): the phrases in which one means something else come first, and software built for the field ("Payments Engineer", "SAP Finance Lead") resolves nothing. `Categories` reads it per line under the same rule.
 - Left out because most of their titles are elsewhere: bare "bank" (a UK hospital's temporary staff), "asset management" (buildings, plants, licences), "fintech" (the employer), "compliance", "risk", "trading".
 - In 85,146 random open titles (2026-12-26) the tail files 711 as `financial_services` and 397 as `finance`; about 95% are right by hand. Measure a new word the same way.
 

@@ -18,7 +18,7 @@ func TestProjectAutoApplyListSubmissionBetweenReads(t *testing.T) {
 		{PublicSlug: "pending-job", Title: "Designer", CreatedAt: pgtype.Timestamptz{Time: started, Valid: true}},
 	}
 	submitted := []db.ListRecentAutoApplySubmissionsRow{
-		{PublicSlug: "completed-job", Title: "Engineer", CreatedAt: pgtype.Timestamptz{Time: finished, Valid: true}},
+		{PublicSlug: "completed-job", Title: "Engineer", Kind: "submitted", CreatedAt: pgtype.Timestamptz{Time: finished, Valid: true}},
 	}
 	got := projectAutoApplyList(live, submitted).Attempts
 	if len(got) != 2 {
@@ -29,5 +29,17 @@ func TestProjectAutoApplyListSubmissionBetweenReads(t *testing.T) {
 	}
 	if got[1].JobSlug != "pending-job" {
 		t.Errorf("remaining live attempt = %+v", got[1])
+	}
+}
+
+// An attempt the site turned away as a duplicate is listed under its own name: we cannot say that
+// we sent it, so "submitted" could be untrue.
+func TestProjectAutoApplyListNamesAnAlreadyAppliedAttempt(t *testing.T) {
+	ended := []db.ListRecentAutoApplySubmissionsRow{{PublicSlug: "duplicate-job", Kind: "already_applied"}}
+
+	got := projectAutoApplyList(nil, ended).Attempts
+
+	if len(got) != 1 || got[0].Status != autoApplyStatusAlreadyApplied {
+		t.Fatalf("attempts = %+v, want %s", got, autoApplyStatusAlreadyApplied)
 	}
 }

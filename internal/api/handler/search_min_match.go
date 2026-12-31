@@ -34,6 +34,17 @@ type skillMatchFilter struct {
 	held    []string
 }
 
+func minSkillMatchPercent(vals url.Values) int {
+	if vals.Get("sort") != sortMatch {
+		return 0
+	}
+	percent, err := strconv.Atoi(strings.TrimSpace(vals.Get(minSkillMatchParam)))
+	if err != nil || percent < 1 || percent > 100 {
+		return 0
+	}
+	return percent
+}
+
 // skillMatchFilterFor honours the param for a signed-in caller with recognised skills
 // under sort=match only. Everything else falls back to the unfiltered search and says so
 // rather than refusing a shared link: under another ordering the matches are scattered
@@ -42,8 +53,8 @@ func (h *searchHandlers) skillMatchFilterFor(ctx context.Context, userID int64, 
 	if !vals.Has(minSkillMatchParam) {
 		return nil, false
 	}
-	percent, err := strconv.Atoi(strings.TrimSpace(vals.Get(minSkillMatchParam)))
-	if err != nil || percent < 1 || percent > 100 {
+	percent := minSkillMatchPercent(vals)
+	if percent == 0 {
 		return nil, true
 	}
 	vector, held := h.matchProfileFor(ctx, userID, vals)
