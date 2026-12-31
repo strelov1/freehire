@@ -60,6 +60,8 @@ a harvest that never resolved the tenant's name. Measured 2026-10-23: ~2,200 com
   for the observed `Jobs at {Name}` shape, and Teamtailor reads `/jobs` `og:site_name`; both are
   grounded in the two #4033 examples only (Volvo Group and BookBeat), not a generic hostname rule.
   SuccessFactors hub boards are excluded because their root page names the hub, not the tenants.
+  CATS One's portal behind `/careers` titles itself `Careers | {Name}` (2026-12-31: 387 of 394
+  unnamed boards read; five portals answered 404, one title said "Recruitment", one name holds a pipe).
   Workday was tried and is absent on purpose; ADP is not in this registry either, because it
   states the employer nowhere but in the posting text — see below;
   the constructor's comment says why for each.
@@ -68,6 +70,11 @@ a harvest that never resolved the tenant's name. Measured 2026-10-23: ~2,200 com
   (`Job.CompanyKey`), so boards never merge into one company. `RenamePlaceholderBoardJobs` matches
   the placeholder OR the label, so a later real name still renames them. Migration 0286 relabelled the
   rows already stored.
+- **A name is the page.** Two employers of one name share a company page, and the pass does not
+  look who holds it. It runs daily, so a new resolver starts writing with its release: before the
+  merge, compare the new names with the pages they would join, and name a board by hand
+  (`cmd/add-board --rename`) where the page is another employer's. CATS One had about 20 such
+  boards among 214 names already on the site.
 - **`AcceptPlaceholder`** — no confidence match: the lookup is by the exact board id, so there
   is no slug to compare against and nothing an unrelated page could slip through (join's
   argument in `Accept`). It refuses only what is no improvement — empty, junk, the placeholder.

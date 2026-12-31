@@ -191,9 +191,11 @@ func renameBoard(ctx context.Context, pool *pgxpool.Pool, provider, board, regio
 		}
 		oldName = row.Company
 		slug, oldSlugs, err = boardcatalog.RenameBoardJobs(ctx, q,
-			// No alias for the old slug: a curator correction cannot prove the old name was a
-			// placeholder rather than a real employer, whose postings an alias would re-key.
-			boardcatalog.BoardRename{Provider: provider, Board: row.Board, OldName: row.Company, Name: company},
+			// The old page redirects only when the old name is the board's address. Any other name,
+			// a short board id ("nix") included, may be a real employer's, whose postings an alias
+			// would re-key.
+			boardcatalog.BoardRename{Provider: provider, Board: row.Board, OldName: row.Company, Name: company,
+				AliasOldSlug: strings.EqualFold(row.Company, row.Board) && strings.ContainsAny(row.Board, "./")},
 			func(ctx context.Context) (int64, error) {
 				return q.UpdateBoardCompany(ctx, db.UpdateBoardCompanyParams{Provider: provider, Board: board, Region: region, Company: company})
 			})
