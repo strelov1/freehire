@@ -142,6 +142,8 @@ type Company struct {
 	Website string
 	// OpenJobs is the company's open posting count (companies.job_count).
 	OpenJobs int
+	// Collections are the tags the company holds now.
+	Collections []string
 }
 
 // Admits reports whether this collection accepts a name-matched company/record

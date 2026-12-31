@@ -24,9 +24,28 @@ type BoardRename struct {
 	AliasOldSlug bool
 }
 
+// AliasResolver is the slice of db.Queries CompanySlug needs.
+type AliasResolver interface {
+	ResolveCompanySlugAliases(context.Context, []string) ([]db.ResolveCompanySlugAliasesRow, error)
+}
+
+// CompanySlug is the slug the pipeline writes for a name: normalize.CompanySlug, then the merge
+// worker's alias registry. A rename that writes any other opens a second page the next crawl leaves.
+func CompanySlug(ctx context.Context, q AliasResolver, name string) (string, error) {
+	slug := normalize.CompanySlug(name)
+	aliases, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(slug)})
+	if err != nil {
+		return "", fmt.Errorf("aliases: %w", err)
+	}
+	if len(aliases) > 0 {
+		slug = aliases[0].CanonicalSlug
+	}
+	return slug, nil
+}
+
 // JobRenamer is the slice of db.Queries RenameBoardJobs needs.
 type JobRenamer interface {
-	ResolveCompanySlugAliases(context.Context, []string) ([]db.ResolveCompanySlugAliasesRow, error)
+	AliasResolver
 	RenamePlaceholderBoardJobs(context.Context, db.RenamePlaceholderBoardJobsParams) ([]string, error)
 	InsertCompanySlugAlias(context.Context, db.InsertCompanySlugAliasParams) (int64, error)
 }
@@ -38,19 +57,14 @@ type JobRenamer interface {
 // name for good, while jobs renamed without the board are put back by the next crawl.
 // writeBoard returns the board rows it changed; 0 fails the call so the jobs half rolls back.
 //
-// The slug is the one the pipeline writes for the same name (CompanySlug, then the merge
-// worker's alias registry), so the next crawl lands on the company this rename created. Under
+// The slug is CompanySlug's, so the next crawl lands on the company this rename created. Under
 // AliasOldSlug the OLD slug is recorded as an alias so its already-announced /companies page
 // 301s instead of 404ing. The caller reconciles the companies rows (SyncCompaniesForSlugs for the new slug,
 // DeleteOrphanCompaniesForSlugs for the old ones).
 func RenameBoardJobs(ctx context.Context, q JobRenamer, r BoardRename, writeBoard func(context.Context) (int64, error)) (string, []string, error) {
-	slug := normalize.CompanySlug(r.Name)
-	aliases, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(slug)})
+	slug, err := CompanySlug(ctx, q, r.Name)
 	if err != nil {
-		return "", nil, fmt.Errorf("aliases: %w", err)
-	}
-	if len(aliases) > 0 {
-		slug = aliases[0].CanonicalSlug
+		return "", nil, err
 	}
 	oldSlugs, err := q.RenamePlaceholderBoardJobs(ctx, db.RenamePlaceholderBoardJobsParams{
 		Name:         r.Name,

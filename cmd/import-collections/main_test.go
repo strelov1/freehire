@@ -35,7 +35,7 @@ func TestPlan(t *testing.T) {
 		"unicorn": nil,
 	}
 
-	got := planScoped(rows, resolved, collections.All)
+	got := planScoped(rows, nil, resolved, collections.All)
 
 	writeBySlug := map[string][]string{}
 	for _, w := range got.writes {
@@ -70,7 +70,7 @@ func TestPlan_PreservesUnmanagedTag(t *testing.T) {
 		{Slug: "google", Collections: []string{"custom"}},
 	}
 	// google gains bigtech from the hand list; no yc/unicorn candidates.
-	got := planScoped(rows, map[string][]collections.Record{"bigtech": slugRecords(collections.BigTechSlugs)}, collections.All)
+	got := planScoped(rows, nil, map[string][]collections.Record{"bigtech": slugRecords(collections.BigTechSlugs)}, collections.All)
 	if len(got.writes) != 1 {
 		t.Fatalf("writes = %d, want 1", len(got.writes))
 	}
@@ -78,6 +78,19 @@ func TestPlan_PreservesUnmanagedTag(t *testing.T) {
 	sort.Strings(c)
 	if !reflect.DeepEqual(c, []string{"bigtech", "custom"}) {
 		t.Errorf("collections = %#v, want [bigtech custom]", c)
+	}
+}
+
+// The list says "JPMorgan Chase"; that page was merged into jp-morgan-chase, which must keep the tag.
+func TestPlan_KeepsTheTagOfAMergedCompany(t *testing.T) {
+	rows := []db.ListCompanyCollectionsRow{{Slug: "jp-morgan-chase", Collections: []string{"fortune500"}}, {Slug: "acme"}}
+	merged := mergedInto([]db.ListCompanySlugAliasesRow{
+		{FoldedKey: "jpmorganchase", CanonicalSlug: "jp-morgan-chase"},
+		{FoldedKey: "jpmorganchase", CanonicalSlug: "zz-second"},
+	})
+	got := planScoped(rows, merged, map[string][]collections.Record{"fortune500": slugRecords([]string{"JPMorgan Chase"})}, collections.All)
+	if len(got.writes) != 0 || got.stats["fortune500"].Matched != 1 {
+		t.Errorf("writes = %+v, matched = %d, want none and 1", got.writes, got.stats["fortune500"].Matched)
 	}
 }
 
@@ -109,7 +122,7 @@ func TestPlan_CredentialMatchesThroughTheLegalSuffix(t *testing.T) {
 			{Name: "ACME ROBOTICS LIMITED", Meta: map[string]string{"town": "London", "route": "Skilled Worker"}},
 		},
 	}
-	got := planScoped(credentialRows(), resolved, collections.All)
+	got := planScoped(credentialRows(), nil, resolved, collections.All)
 	if c := tagsFor(got, "acme-robotics"); !slices.Contains(c, "uk-skilled-worker-sponsor") {
 		t.Errorf("acme-robotics tags = %v, want the UK credential", c)
 	}
@@ -122,7 +135,7 @@ func TestPlan_CredentialAppliesTheSingleTokenHeadquartersRule(t *testing.T) {
 			{Name: "APPLE LTD", Meta: map[string]string{"town": "Liverpool", "route": "Skilled Worker"}},
 		},
 	}
-	got := planScoped(credentialRows(), resolved, collections.All)
+	got := planScoped(credentialRows(), nil, resolved, collections.All)
 	if c := tagsFor(got, "monzo"); !slices.Contains(c, "uk-skilled-worker-sponsor") {
 		t.Errorf("monzo tags = %v, want the UK credential", c)
 	}
@@ -137,7 +150,7 @@ func TestPlan_CredentialNeedsAWorkRoute(t *testing.T) {
 			{Name: "ACME ROBOTICS LTD", Meta: map[string]string{"town": "London", "route": "Temporary Worker - Seasonal Worker"}},
 		},
 	}
-	got := planScoped(credentialRows(), resolved, collections.All)
+	got := planScoped(credentialRows(), nil, resolved, collections.All)
 	if c := tagsFor(got, "acme-robotics"); slices.Contains(c, "uk-skilled-worker-sponsor") {
 		t.Errorf("a seasonal-worker licence earned the skilled-worker credential: %v", c)
 	}
@@ -152,7 +165,7 @@ func TestPlan_CredentialTakesTheWorkRouteAmongSeveral(t *testing.T) {
 			{Name: "ACME ROBOTICS LTD", Meta: map[string]string{"town": "London", "route": "Skilled Worker"}},
 		},
 	}
-	got := planScoped(credentialRows(), resolved, collections.All)
+	got := planScoped(credentialRows(), nil, resolved, collections.All)
 	if c := tagsFor(got, "acme-robotics"); !slices.Contains(c, "uk-skilled-worker-sponsor") {
 		t.Errorf("acme-robotics tags = %v, want the UK credential", c)
 	}
@@ -167,7 +180,7 @@ func TestPlan_CredentialDropsAnAmbiguousName(t *testing.T) {
 			{Name: "Acme Robotics Limited", Meta: map[string]string{"town": "Leeds", "route": "Skilled Worker"}},
 		},
 	}
-	got := planScoped(credentialRows(), resolved, collections.All)
+	got := planScoped(credentialRows(), nil, resolved, collections.All)
 	if c := tagsFor(got, "acme-robotics"); slices.Contains(c, "uk-skilled-worker-sponsor") {
 		t.Errorf("an ambiguous register name was granted: %v", c)
 	}
@@ -183,7 +196,7 @@ func TestPlan_EditorialMatchingUsesTheCatalogueSlugRule(t *testing.T) {
 	// acme-robotics-limited is a slug ingest cannot produce. Matching on it finds nothing and
 	// says nothing — the collection simply holds fewer companies than it names.
 	rows := []db.ListCompanyCollectionsRow{{Slug: "acme-robotics"}}
-	got := planScoped(rows, map[string][]collections.Record{"yc": slugRecords([]string{"Acme Robotics Limited"})}, collections.All)
+	got := planScoped(rows, nil, map[string][]collections.Record{"yc": slugRecords([]string{"Acme Robotics Limited"})}, collections.All)
 	if c := tagsFor(got, "acme-robotics"); !slices.Contains(c, "yc") {
 		t.Errorf("editorial match = %v, want it to include yc", c)
 	}
@@ -195,7 +208,7 @@ func TestPlan_CountsGatedOutCandidates(t *testing.T) {
 			{Name: "APPLE LTD", Meta: map[string]string{"town": "Liverpool", "route": "Skilled Worker"}},
 		},
 	}
-	got := planScoped(credentialRows(), resolved, collections.All)
+	got := planScoped(credentialRows(), nil, resolved, collections.All)
 	if s := got.stats["uk-skilled-worker-sponsor"]; s.Gated != 1 {
 		t.Errorf("gated = %d, want 1 (apple matched by name but failed the gate)", s.Gated)
 	}
@@ -204,7 +217,7 @@ func TestPlan_CountsGatedOutCandidates(t *testing.T) {
 func TestPlan_ReportsHQCountryCoverage(t *testing.T) {
 	// The dry run is read for this number: the single-token credential rule is only
 	// as good as hq_country's coverage.
-	got := planScoped(credentialRows(), nil, collections.All)
+	got := planScoped(credentialRows(), nil, nil, collections.All)
 	if got.withHQCountry != 2 {
 		t.Errorf("withHQCountry = %d, want 2 of 3 rows", got.withHQCountry)
 	}
@@ -226,7 +239,7 @@ func TestPlan_FlagsACollapseAsUnsafe(t *testing.T) {
 			{Name: "ACME ROBOTICS LTD", Meta: map[string]string{"town": "London", "route": "WORKER: SKILLED"}},
 		},
 	}
-	got := planScoped(rows, resolved, collections.All)
+	got := planScoped(rows, nil, resolved, collections.All)
 	if len(got.collapsed) == 0 {
 		t.Fatal("a tag losing every one of its holders was not flagged")
 	}
@@ -246,7 +259,7 @@ func TestPlan_DoesNotFlagAHealthyRun(t *testing.T) {
 			{Name: "ACME ROBOTICS LTD", Meta: map[string]string{"town": "London", "route": "Skilled Worker"}},
 		},
 	}
-	if got := planScoped(rows, resolved, collections.All); len(got.collapsed) != 0 {
+	if got := planScoped(rows, nil, resolved, collections.All); len(got.collapsed) != 0 {
 		t.Errorf("a healthy run was flagged as a collapse: %+v", got.collapsed)
 	}
 }
@@ -255,7 +268,7 @@ func TestPlan_DoesNotFlagATagNobodyHeld(t *testing.T) {
 	// First run of a new credential: nothing held it, so losing nothing is not a
 	// collapse. Without this the guard would block every new collection's first run.
 	rows := []db.ListCompanyCollectionsRow{{Slug: "monzo", Countries: []string{"US"}}}
-	got := planScoped(rows, map[string][]collections.Record{
+	got := planScoped(rows, nil, map[string][]collections.Record{
 		"uk-skilled-worker-sponsor": {{Name: "SOMEONE ELSE LTD", Meta: map[string]string{"route": "Skilled Worker"}}},
 	}, collections.All)
 	if len(got.collapsed) != 0 {
@@ -277,7 +290,7 @@ func TestPlan_FlagsAMajorityLossNotJustATotalOne(t *testing.T) {
 		{Name: "a", Meta: map[string]string{"town": "London", "route": "Skilled Worker"}},
 		{Name: "b", Meta: map[string]string{"town": "Leeds", "route": "Skilled Worker"}},
 	}}
-	if got := planScoped(rows, resolved, collections.All); len(got.collapsed) == 0 {
+	if got := planScoped(rows, nil, resolved, collections.All); len(got.collapsed) == 0 {
 		t.Error("losing 8 of 10 holders was not flagged")
 	}
 }
@@ -382,7 +395,7 @@ func TestPlanScoped_LeavesTagsOutsideTheScopeAlone(t *testing.T) {
 		{Slug: "stripe", Collections: []string{}},
 	}
 	sequoia, _ := collections.Lookup("sequoia")
-	got := planScoped(rows, map[string][]collections.Record{"sequoia": slugRecords([]string{"Stripe"})}, []collections.Collection{sequoia})
+	got := planScoped(rows, nil, map[string][]collections.Record{"sequoia": slugRecords([]string{"Stripe"})}, []collections.Collection{sequoia})
 
 	if len(got.writes) != 1 || got.writes[0].Slug != "stripe" || !reflect.DeepEqual(got.writes[0].Collections, []string{"sequoia"}) {
 		t.Errorf("writes = %#v, want only stripe → [sequoia]", got.writes)
@@ -432,7 +445,7 @@ func TestWithoutFailed_LeavesAFailedCollectionsTagsAlone(t *testing.T) {
 	}
 	narrowed := withoutFailed(scope, []resolveFailure{{slug: "nl", err: errors.New("down")}})
 	rows := []db.ListCompanyCollectionsRow{{Slug: "adyen", Collections: []string{"nl"}}}
-	p := planScoped(rows, map[string][]collections.Record{"uk": {{Name: "Monzo"}}}, narrowed)
+	p := planScoped(rows, nil, map[string][]collections.Record{"uk": {{Name: "Monzo"}}}, narrowed)
 	if len(p.writes) != 0 {
 		t.Errorf("writes = %+v, want none — adyen's nl tag must survive the outage", p.writes)
 	}

@@ -106,7 +106,15 @@ func run() int {
 		return 1
 	}
 
-	p := planScoped(rows, resolved, scope)
+	// A run that cannot read the registry must not go on: it would take the tags off merged
+	// companies.
+	aliases, err := q.ListCompanySlugAliases(ctx)
+	if err != nil {
+		log.Printf("import-collections: list merged companies: %v", err)
+		return 1
+	}
+
+	p := planScoped(rows, mergedInto(aliases), resolved, scope)
 
 	// A dry run stops here, before the first write, so gate thresholds can be checked against
 	// the real catalogue first (the single-token rule leans on a possibly sparse hq_country).
@@ -375,21 +383,34 @@ type planResult struct {
 	withHQCountry int
 }
 
+// mergedInto maps the folded spelling of each merged company to the slug it moved to. The first row
+// of a key wins, as in every other reader of the registry.
+func mergedInto(aliases []db.ListCompanySlugAliasesRow) map[string]string {
+	merged := make(map[string]string, len(aliases))
+	for _, a := range aliases {
+		if _, seen := merged[a.FoldedKey]; !seen {
+			merged[a.FoldedKey] = a.CanonicalSlug
+		}
+	}
+	return merged
+}
+
 // planScoped computes the membership change for every company: it matches the candidates of
 // each collection in scope against existing companies, then reconciles each company's tags of
 // those collections, emitting a write only where the set changes. Every other tag a company
-// holds is left as stored. Pure; all I/O lives in run. `resolved` maps a collection slug to
-// its candidate names/slugs.
-func planScoped(rows []db.ListCompanyCollectionsRow, resolved map[string][]collections.Record, scope []collections.Collection) planResult {
+// holds is left as stored. Pure; all I/O lives in run. `merged` is mergedInto's map, `resolved` maps a
+// collection slug to its candidate names/slugs.
+func planScoped(rows []db.ListCompanyCollectionsRow, merged map[string]string, resolved map[string][]collections.Record, scope []collections.Collection) planResult {
 	companies := make(map[string]collections.Company, len(rows))
 	withHQCountry := 0
 	for _, r := range rows {
 		companies[r.Slug] = collections.Company{
-			Slug:      r.Slug,
-			Countries: r.Countries,
-			HQCountry: r.HqCountry.String,
-			Website:   r.Website,
-			OpenJobs:  int(r.JobCount),
+			Slug:        r.Slug,
+			Countries:   r.Countries,
+			HQCountry:   r.HqCountry.String,
+			Website:     r.Website,
+			OpenJobs:    int(r.JobCount),
+			Collections: r.Collections,
 		}
 		if r.HqCountry.String != "" {
 			withHQCountry++
@@ -399,7 +420,7 @@ func planScoped(rows []db.ListCompanyCollectionsRow, resolved map[string][]colle
 	want := make(map[string][]string)
 	stats := make(map[string]collections.MatchStat, len(resolved))
 	for _, c := range scope {
-		matched, s := c.Members(resolved[c.Slug], companies)
+		matched, s := c.Members(resolved[c.Slug], companies, merged)
 		if c.HandList() { // ours to fix: keep the unmatched entries for diagnostics
 			s.UnmatchedNames = s.UnmatchedNames[:min(len(s.UnmatchedNames), collections.MaxLoggedUnmatched)]
 		} else {

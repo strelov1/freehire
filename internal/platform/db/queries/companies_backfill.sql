@@ -26,7 +26,8 @@ ORDER BY company_slug, created_at DESC;
 -- Apply a resolved display name to every job under a slug-like company and
 -- re-key its company_slug (computed by the caller via normalize.Slug); the caller then
 -- reconciles the touched slugs through SyncCompaniesForSlugs + DeleteOrphanCompaniesForSlugs.
--- The name guard keeps a re-run from overwriting a name that is no longer a slug.
+-- The name guard keeps a re-run from overwriting a name that is no longer a slug. A posting an
+-- employer wrote stays: it belongs to the page that employer's account holds.
 UPDATE jobs
 SET company = @name,
     company_slug = @new_slug,
@@ -37,7 +38,8 @@ SET company = @name,
     company_slug_folded = replace(@new_slug, '-', ''),
     updated_at = now()
 WHERE company_slug = @old_slug
-  AND company ~ '^[a-z0-9._-]+$';
+  AND company ~ '^[a-z0-9._-]+$'
+  AND source <> 'employer';
 
 -- name: RenamePlaceholderBoardJobs :many
 -- Apply a resolved display name to every stored job of ONE board whose company is still that

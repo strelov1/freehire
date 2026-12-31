@@ -70,7 +70,7 @@ func TestMembers_SplitsPresentAndAbsentDedupedSorted(t *testing.T) {
 	// "Stripe" and "stripe" both normalize to stripe (dup); "Airbnb" matches;
 	// "Unknown Co" does not.
 	c := Collection{Slug: "x", Kind: KindEditorial}
-	matched, stat := c.Members([]Record{{Name: "Stripe"}, {Name: "stripe"}, {Name: "Airbnb"}, {Name: "Unknown Co"}}, companies)
+	matched, stat := c.Members([]Record{{Name: "Stripe"}, {Name: "stripe"}, {Name: "Airbnb"}, {Name: "Unknown Co"}}, companies, nil)
 
 	if !reflect.DeepEqual(matched, []string{"airbnb", "stripe"}) {
 		t.Errorf("matched = %#v, want [airbnb stripe] (deduped, sorted)", matched)
@@ -94,7 +94,7 @@ func TestMembers_EditorialMatchingUsesTheCatalogueSlugRule(t *testing.T) {
 	// companies than it names.
 	companies := map[string]Company{"acme-robotics": {Slug: "acme-robotics"}}
 	c := Collection{Slug: "x", Kind: KindEditorial}
-	matched, _ := c.Members([]Record{{Name: "Acme Robotics Limited"}}, companies)
+	matched, _ := c.Members([]Record{{Name: "Acme Robotics Limited"}}, companies, nil)
 	if !reflect.DeepEqual(matched, []string{"acme-robotics"}) {
 		t.Errorf("editorial match = %#v, want [acme-robotics]", matched)
 	}
@@ -438,7 +438,7 @@ func TestRegistry_HasAINative(t *testing.T) {
 	}
 	// Members are the canonical slugs of our ingested companies (matched by
 	// normalize.Slug), so the forms that differ from the brand name must be present.
-	want := []string{"deepgram", "openrouter-ai", "trmlabs", "qdrant-tech"}
+	want := []string{"deepgram", "openrouter-ai", "trm-labs", "qdrant-tech"}
 	set := make(map[string]struct{}, len(c.Slugs))
 	for _, s := range c.Slugs {
 		set[s] = struct{}{}
@@ -524,11 +524,43 @@ func TestRegistry_ExcludeEntriesAreCatalogueSlugs(t *testing.T) {
 func TestMembers_HonoursExclude(t *testing.T) {
 	c := Collection{Slug: "lightspeed", Kind: KindBacker, Exclude: []string{"clark"}}
 	got, stat := c.Members([]Record{record("Clark", ""), record("Affirm", "")},
-		map[string]Company{"clark": {Slug: "clark"}, "affirm": {Slug: "affirm"}})
+		map[string]Company{"clark": {Slug: "clark"}, "affirm": {Slug: "affirm"}}, nil)
 	if want := []string{"affirm"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("members = %v, want %v", got, want)
 	}
 	if stat.Mismatch != 1 {
 		t.Errorf("Mismatch = %d, want 1", stat.Mismatch)
+	}
+}
+
+// A list keeps the spelling its author chose, and a merge may have retired the page of that spelling.
+func TestMembers_AMergedCompanyKeepsItsTag(t *testing.T) {
+	c := Collection{Slug: "register", Country: "DK"}
+	held := []string{"register"}
+	companies := map[string]Company{
+		"jp-morgan-chase": {Slug: "jp-morgan-chase", Collections: held},
+		"n-ix":            {Slug: "n-ix", Collections: []string{"other"}},
+		"trading212":      {Slug: "trading212"},
+		"trading-212":     {Slug: "trading-212", Collections: held},
+		"hibob":           {Slug: "hibob"},
+		"hi-bob":          {Slug: "hi-bob"},
+		"globex":          {Slug: "globex"},
+		"eleven-labs":     {Slug: "eleven-labs", Collections: held},
+	}
+	merged := map[string]string{
+		"jpmorganchase": "jp-morgan-chase",
+		"nix":           "n-ix",        // it never held the tag, and may be another firm
+		"trading212":    "trading-212", // the retired page still has a row: the tag stays where it is
+		"hibob":         "hi-bob",      // the same, but there is no tag to keep
+		"globexdenmark": "gone",        // no page there: the retry without the country still runs
+		"elevenlabs":    "eleven-labs", // reached by that retry
+	}
+	records := []Record{{Name: "JPMorgan Chase"}, {Name: "Nix"}, {Name: "Trading212"}, {Name: "HiBob"}, {Name: "Globex Denmark"}, {Name: "ElevenLabs Denmark ApS"}}
+	got, stat := c.Members(records, companies, merged)
+	if want := []string{"eleven-labs", "globex", "hibob", "jp-morgan-chase", "trading-212"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("members = %v, want %v", got, want)
+	}
+	if want := []string{"Nix"}; !reflect.DeepEqual(stat.UnmatchedNames, want) {
+		t.Errorf("unmatched = %v, want %v", stat.UnmatchedNames, want)
 	}
 }

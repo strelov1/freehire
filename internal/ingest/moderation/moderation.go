@@ -178,6 +178,8 @@ func CheckLocation(location string) error {
 // the derived job.Fields plus the acting moderator; the adapter builds the db params from
 // them. All three return the persisted aggregate and its read-only Extras.
 type Repository interface {
+	// ResolveCompany files a posting under the employer its company was merged into.
+	ResolveCompany(ctx context.Context, f *job.Fields) error
 	// Create upserts the posting; for an employer write (owner non-zero) an existing row is
 	// updated only when the author's company team created it, else ErrOwnedElsewhere.
 	Create(ctx context.Context, f job.Fields, actorID int64, owner EmployerOwner) (job.Job, job.Extras, error)
@@ -224,7 +226,7 @@ func (s *Service) Create(ctx context.Context, actorID int64, in CreateInput) (jo
 	// An employer write keeps the company identity its account holds: re-deriving it from the
 	// display name would put the posting under another company whenever the two differ
 	// (a claim by slug, a merged company). A moderator write derives it as ever.
-	f, err := derive(source, externalID, in.Title, in.Company, in.Employer.CompanySlug, in.Location, description, in.Remote, in.structured())
+	f, err := s.derive(ctx, source, externalID, in.Title, in.Company, in.Employer.CompanySlug, in.Location, description, in.Remote, in.structured())
 	if err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
@@ -277,7 +279,7 @@ func (s *Service) Update(ctx context.Context, actorID int64, slug string, p Upda
 	if company != curF.Company {
 		companySlug = ""
 	}
-	f, err := derive(curF.Source, curF.ExternalID, title, company, companySlug, location, description, remote, structuredFacets{})
+	f, err := s.derive(ctx, curF.Source, curF.ExternalID, title, company, companySlug, location, description, remote, structuredFacets{})
 	if err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
@@ -321,10 +323,11 @@ func (in CreateInput) structured() structuredFacets {
 // dictionary facets, shared with ingest and Telegram extraction. The structured facets
 // override derivation where present; WorkMode also carries the moderator's structured
 // remote flag when no explicit work mode was given (job.New cleans the location and
-// derives the rest). It errors only when the identity or title is blank, which the
-// caller's validation already precludes.
-func derive(source, externalID, title, company, companySlug, location, description string, remote bool, s structuredFacets) (job.Fields, error) {
-	workMode := s.WorkMode
+// derives the rest). A blank companySlug is derived from the company's name and resolved
+// through the merge registry; a given one is the posting's own and stays. A blank identity or
+// title is an error, which the caller's validation already precludes.
+func (s *Service) derive(ctx context.Context, source, externalID, title, company, companySlug, location, description string, remote bool, facets structuredFacets) (job.Fields, error) {
+	workMode := facets.WorkMode
 	if workMode == "" {
 		workMode = remoteWorkMode(remote)
 	}
@@ -337,19 +340,25 @@ func derive(source, externalID, title, company, companySlug, location, descripti
 			Location:       location,
 			Description:    description,
 			WorkMode:       workMode,
-			Regions:        s.Regions,
-			Cities:         s.Cities,
-			Skills:         s.Skills,
-			EmploymentType: s.EmploymentType,
-			Seniority:      s.Seniority,
+			Regions:        facets.Regions,
+			Cities:         facets.Cities,
+			Skills:         facets.Skills,
+			EmploymentType: facets.EmploymentType,
+			Seniority:      facets.Seniority,
 		},
-		ManualSalary:         s.Salary,
+		ManualSalary:         facets.Salary,
 		CanonicalCompanySlug: companySlug,
 	})
 	if err != nil {
 		return job.Fields{}, err
 	}
-	return j.Fields(), nil
+	f := j.Fields()
+	if companySlug == "" {
+		if err := s.repo.ResolveCompany(ctx, &f); err != nil {
+			return job.Fields{}, err
+		}
+	}
+	return f, nil
 }
 
 // validEnum returns v when it is a member of the allowed vocabulary, else "" — an
