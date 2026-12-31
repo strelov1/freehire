@@ -131,9 +131,9 @@
       <BoardPostingStatus job={item.job} id={statusId} />
       <span id={indicatorsId} class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         {#if item.stage}
-          <Badge variant="secondary" class={stageRepeatsColumn ? 'sr-only' : undefined}
-            >{humanizeStage(item.stage, locale())}</Badge
-          >
+          <Badge variant="secondary" class={stageRepeatsColumn ? 'sr-only' : undefined}>
+            {humanizeStage(item.stage, locale())}
+          </Badge>
         {/if}
         {#if needsAutoApplyReview}
           <span
@@ -172,8 +172,9 @@
           <span
             class="text-xs text-muted-foreground"
             title="A link in the CV you sent was opened. Company mail scanners follow links automatically, so this is a hint rather than proof someone read it."
-            >{cvOpened}</span
           >
+            {cvOpened}
+          </span>
         {/if}
         {#if item.email_count > 0}
           <span

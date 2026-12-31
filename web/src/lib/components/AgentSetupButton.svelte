@@ -40,9 +40,9 @@
     {copied ? 'Copied — paste it into your agent' : 'Onboard your agent to freehire'}
     {#if copied}<Check class="size-4" aria-hidden="true" />{:else}<Copy class="size-4" aria-hidden="true" />{/if}
   </button>
-  <span class="text-sm text-muted-foreground"
-    >Copies a setup prompt for Claude Code, Codex, Grok Build or Antigravity CLI.</span
-  >
+  <span class="text-sm text-muted-foreground">
+    Copies a setup prompt for Claude Code, Codex, Grok Build or Antigravity CLI.
+  </span>
 </div>
 {#if failed}
   <label class="mt-3 block text-sm text-muted-foreground">

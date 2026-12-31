@@ -7,7 +7,9 @@
   const s = $derived(t(messages, locale()));
 </script>
 
-<svelte:head><title>{s.navTitle} — freehire</title></svelte:head>
+<svelte:head>
+  <title>{s.navTitle} — freehire</title>
+</svelte:head>
 
 <!-- The account shell (my/+layout) owns the container, auth gate, and noindex. -->
 <SponsoredCampaigns />

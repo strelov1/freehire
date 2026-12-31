@@ -19,5 +19,7 @@
   onclick={() => {
     onSessionChange?.('support-1');
     onTurnComplete?.();
-  }}>stub: reply answered</button
+  }}
 >
+  stub: reply answered
+</button>

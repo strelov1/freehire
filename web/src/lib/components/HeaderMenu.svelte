@@ -252,7 +252,9 @@
          in here: an aria-label REPLACES an element's contents as its accessible name, so
          a span would have been silently unreadable. -->
     {#if isAuthenticated() && !open && !inAccount && setupOutstanding() > 0}
-      <span class="absolute right-1.5 top-1.5 size-2 rounded-full bg-brand ring-2 ring-background" aria-hidden="true"
+      <span
+        class="absolute right-1.5 top-1.5 size-2 rounded-full bg-brand ring-2 ring-background"
+        aria-hidden="true"
       ></span>
     {/if}
   </button>
@@ -262,9 +264,7 @@
       role="menu"
       aria-label="Menu"
       {@attach menuNav({ onclose: closeSelf })}
-      class="z-50 bg-background
-             max-sm:fixed max-sm:inset-0 max-sm:flex max-sm:flex-col
-             sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:max-h-[80vh] sm:w-64 sm:overflow-y-auto sm:rounded-md sm:border sm:border-border sm:py-1 sm:shadow-lg"
+      class="z-50 bg-background max-sm:fixed max-sm:inset-0 max-sm:flex max-sm:flex-col sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:max-h-[80vh] sm:w-64 sm:overflow-y-auto sm:rounded-md sm:border sm:border-border sm:py-1 sm:shadow-lg"
     >
       <!-- Mobile top bar: brand + close (drawer reads as a screen, not a dropdown). -->
       <div class="flex h-14 shrink-0 items-center justify-between border-b border-border px-4 sm:hidden">

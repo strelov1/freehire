@@ -8,6 +8,8 @@
   const s = $derived(t(messages, locale()));
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <WebhookSettingsView />

@@ -115,8 +115,10 @@
               ? 'bg-muted font-medium text-foreground'
               : 'text-muted-foreground'}"
             aria-pressed={shading === value}
-            onclick={() => (shading = value)}>{label}</button
+            onclick={() => (shading = value)}
           >
+            {label}
+          </button>
         {/each}
       </div>
     </div>
@@ -124,7 +126,9 @@
     <!-- relative: the cells' absolute sr-only spans must be clipped by this scroller, or they widen the page on mobile -->
     <div class="relative mt-4 overflow-x-auto rounded-lg border border-border">
       <table class="w-full border-collapse text-sm tabular-nums">
-        <caption class="sr-only"> Open roles per role and country, each with its change over 30 days </caption>
+        <caption class="sr-only">
+          Open roles per role and country, each with its change over 30 days
+        </caption>
         <thead>
           <tr class="border-b border-border text-left text-xs text-muted-foreground">
             <th scope="col" class="sticky left-0 z-10 bg-background px-3 py-2 font-medium">Role</th>
@@ -147,10 +151,9 @@
                 {#if jumped(country)}
                   <span
                     title="Postings grew {COVERAGE_JUMP_RATIO}× or more in 30 days, likely new coverage; change not shown"
-                    ><span aria-hidden="true">*</span><span class="sr-only">
-                      (coverage grew, change not shown)</span
-                    ></span
                   >
+                    <span aria-hidden="true">*</span><span class="sr-only">(coverage grew, change not shown)</span>
+                  </span>
                 {/if}
               </th>
             {/each}
@@ -191,9 +194,9 @@
                       <span class="block text-xs whitespace-nowrap {growth.tone}">{growth.text}</span>
                     </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
                   {:else}
-                    <span class="block px-2 py-1.5 text-muted-foreground"
-                      ><span aria-hidden="true">·</span><span class="sr-only">none</span></span
-                    >
+                    <span class="block px-2 py-1.5 text-muted-foreground">
+                      <span aria-hidden="true">·</span><span class="sr-only">none</span>
+                    </span>
                   {/if}
                 </td>
               {/each}
@@ -219,8 +222,8 @@
       {shading === 'open'
         ? 'Darker means a larger share of that country’s open roles.'
         : 'Green grew, red shrank over 30 days.'}
-      Change compares postings by when they were published, and shows "—" when there were fewer than {GROWTH_MIN_BASE} a month
-      ago. These are postings on freehire, not the whole job market.
+      Change compares postings by when they were published, and shows "—" when there were fewer than {GROWTH_MIN_BASE} a
+      month ago. These are postings on freehire, not the whole job market.
       {#if grid.coverageJumps.size > 0}
         * postings freehire carries for that country grew {COVERAGE_JUMP_RATIO}× or more in 30 days — a jump that size
         is usually new sources rather than hiring, and the two cannot be told apart, so its change is not shown.

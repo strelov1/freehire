@@ -49,8 +49,10 @@
   <a
     href={`${origin}/docs/api.md`}
     rel="external"
-    class="font-medium text-foreground underline-offset-4 hover:underline">freehire.me/docs/api.md</a
-  >.
+    class="font-medium text-foreground underline-offset-4 hover:underline"
+  >
+    freehire.me/docs/api.md
+  </a>.
 </p>
 
 <ScalarReference scalarHtml={data.scalarHtml} config={scalarConfigFromUrl} />

@@ -47,7 +47,7 @@
     <Button variant="ghost" size="sm" disabled={busy} onclick={() => (asking = false)}>{s.keep}</Button>
   </span>
 {:else}
-  <Button variant="ghost" size="sm" class="text-destructive" onclick={() => ((asking = true), (failed = ''))}
-    >{s.cancel}</Button
-  >
+  <Button variant="ghost" size="sm" class="text-destructive" onclick={() => ((asking = true), (failed = ''))}>
+    {s.cancel}
+  </Button>
 {/if}

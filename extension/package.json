@@ -42,7 +42,7 @@
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
-    "oxfmt": "0.83.0",
+    "oxfmt": "0.84.0",
     "oxlint": "^1.98.0",
     "svelte-check": "^4.8.1",
     "svelte-eslint-parser": "^1.13.0",

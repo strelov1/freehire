@@ -29,9 +29,7 @@
 
 <figure class="flex w-fit flex-col gap-4">
   <figcaption class="max-w-xs">
-    <span class="block text-4xl font-semibold tracking-tight tabular-nums">
-      {PREVALENCE.low}–{PREVALENCE.high}%
-    </span>
+    <span class="block text-4xl font-semibold tracking-tight tabular-nums">{PREVALENCE.low}–{PREVALENCE.high}%</span>
     <span class="mt-1 block text-sm leading-relaxed text-muted-foreground">
       of listings on the big boards are jobs nobody is working to fill.
     </span>

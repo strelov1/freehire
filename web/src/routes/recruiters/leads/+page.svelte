@@ -225,15 +225,14 @@
               class="mt-0.5 size-4 shrink-0 accent-current"
             />
             <span>
-              I accept the <a href="#contact-rules" class="font-medium underline underline-offset-4"
-                >rules for using the contacts</a
-              >
+              I accept the
+              <a href="#contact-rules" class="font-medium underline underline-offset-4">rules for using the contacts</a>
             </span>
           </label>
           <div class="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="primary" size="lg"
-              >Open email draft <Mail class="size-4" aria-hidden="true" /></Button
-            >
+            <Button type="submit" variant="primary" size="lg">
+              Open email draft <Mail class="size-4" aria-hidden="true" />
+            </Button>
             <Button type="submit" id="leads-gmail" size="lg">Open in Gmail</Button>
           </div>
         </form>
@@ -326,14 +325,18 @@
           href={resolve('/terms')}
           target="_blank"
           rel="noopener noreferrer"
-          class="font-medium text-foreground underline underline-offset-4">Terms of Service</a
-        >. If you were contacted and want your details removed, see our
+          class="font-medium text-foreground underline underline-offset-4"
+        >
+          Terms of Service
+        </a>. If you were contacted and want your details removed, see our
         <a
           href={resolve('/privacy')}
           target="_blank"
           rel="noopener noreferrer"
-          class="font-medium text-foreground underline underline-offset-4">Privacy Policy</a
-        >.
+          class="font-medium text-foreground underline underline-offset-4"
+        >
+          Privacy Policy
+        </a>.
       </p>
       <ol class="mt-5 flex list-decimal flex-col gap-3 pl-5 text-sm leading-relaxed text-muted-foreground">
         {#each rules as rule (rule)}

@@ -114,7 +114,7 @@
       {:else}
         <!-- No skill clears the must-have frequency threshold for this role, so the
              covered/total ratio is undefined — show a dash instead of a broken "0/0". -->
-        <span class="text-3xl font-semibold leading-none text-muted-foreground" title={s.mustHaveNone}> — </span>
+        <span class="text-3xl font-semibold leading-none text-muted-foreground" title={s.mustHaveNone}>—</span>
       {/if}
       <span class="text-xs font-medium text-muted-foreground">{s.mustHaveCovered}</span>
     </div>
@@ -195,9 +195,9 @@
                   <TrendingUp class="size-3.5" />
                   +{gap.new_vacancies.toLocaleString('en-US')}
                 </span>
-                <span class="text-xs text-muted-foreground"
-                  >{format(s.unlockPercent, { pct: String(gap.unlock_percent) })}</span
-                >
+                <span class="text-xs text-muted-foreground">
+                  {format(s.unlockPercent, { pct: String(gap.unlock_percent) })}
+                </span>
               </div>
               {@render addButton(gap.name)}
             </li>
@@ -229,9 +229,9 @@
                     {s.mustHaveBadge}
                   </span>
                 {/if}
-                <span class="text-xs text-muted-foreground"
-                  >{format(s.marketFrequency, { pct: String(skill.market_frequency) })}</span
-                >
+                <span class="text-xs text-muted-foreground">
+                  {format(s.marketFrequency, { pct: String(skill.market_frequency) })}
+                </span>
               </div>
               <span class="shrink-0 rounded px-2 py-0.5 text-xs font-semibold {statusStyle[skill.status]}">
                 {tokenLabel(s.status, skill.status)}

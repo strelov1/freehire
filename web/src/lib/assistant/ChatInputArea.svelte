@@ -104,8 +104,10 @@
           <button
             type="button"
             class="text-sm text-muted-foreground underline-offset-2 hover:underline"
-            onclick={() => (voiceCallOpen = false)}>{s.returnToText}</button
+            onclick={() => (voiceCallOpen = false)}
           >
+            {s.returnToText}
+          </button>
         {/await}
       </div>
     </div>

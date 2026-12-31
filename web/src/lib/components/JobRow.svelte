@@ -344,7 +344,21 @@
     <!-- ai_interview_reports belongs in this guard on its own: a card can carry the
        label while having no reality verdict, no freshness, no tags, no countries and no
        credentials, and the row would then be suppressed with the badge inside it. -->
-    {#if sponsoredUrl || reality || freshness.length > 0 || metaFacts.length > 0 || credentials.length > 0 || job.ai_interview_reports || directApply || appliedToCompany || equity || questions || salary || (hideCompany && (posted || views > 0 || isViewed || job.application_deadline)) || touchPosted}
+    {#if
+      sponsoredUrl ||
+      reality ||
+      freshness.length > 0 ||
+      metaFacts.length > 0 ||
+      credentials.length > 0 ||
+      job.ai_interview_reports ||
+      directApply ||
+      appliedToCompany ||
+      equity ||
+      questions ||
+      salary ||
+      (hideCompany && (posted || views > 0 || isViewed || job.application_deadline)) ||
+      touchPosted
+    }
       <div class="mt-2 flex flex-wrap items-center gap-1.5">
         <JobRowBadges {job} sponsored={!!sponsoredUrl} {directApply} {appliedToCompany} {ghost} {reality} {freshness} />
         <!-- The role's facets, then the pay and the cost of applying, as one line of quiet

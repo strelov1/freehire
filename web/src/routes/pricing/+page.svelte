@@ -279,8 +279,10 @@
         <button
           type="button"
           class={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'mt-auto')}
-          onclick={promptSignIn}>Sign up free</button
+          onclick={promptSignIn}
         >
+          Sign up free
+        </button>
       {/if}
     </section>
 
@@ -304,7 +306,7 @@
       {#if chosen}
         {#if isAuthenticated()}
           <div class="mt-auto flex flex-col gap-2">
-            <label class="text-sm text-muted-foreground" for="promo-code"> Have a promo code? </label>
+            <label class="text-sm text-muted-foreground" for="promo-code">Have a promo code?</label>
             <div class="flex gap-2">
               <!-- The placeholder is deliberately not shaped like a code. A public
                    repository showing an example that looks redeemable is showing a code,
@@ -346,8 +348,10 @@
           <button
             type="button"
             class={cn(buttonVariants({ variant: 'cta', size: 'lg' }), 'mt-auto')}
-            onclick={promptSignIn}>Sign in to upgrade</button
+            onclick={promptSignIn}
           >
+            Sign in to upgrade
+          </button>
         {/if}
         {#if error}
           <p class="text-sm text-destructive">{error}</p>
@@ -381,8 +385,10 @@
           <button
             type="button"
             class={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'mt-auto')}
-            onclick={promptSignIn}>Sign in to upgrade</button
+            onclick={promptSignIn}
           >
+            Sign in to upgrade
+          </button>
         {/if}
       </section>
     {/if}
@@ -390,9 +396,8 @@
 
   <!-- A price gets weighed against the alternatives; the comparison pages do it with sources. -->
   <p class="-mt-4 text-center text-sm text-muted-foreground">
-    Weighing it against Simplify, Jobright or AIApply? <a href={resolve('/compare')} class="underline"
-      >See how freehire compares</a
-    > on features and price.
+    Weighing it against Simplify, Jobright or AIApply?
+    <a href={resolve('/compare')} class="underline">See how freehire compares</a> on features and price.
   </p>
 
   {#if plans}

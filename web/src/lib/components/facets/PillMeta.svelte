@@ -16,6 +16,6 @@
   }: { included: boolean; excluded: boolean; count?: string; class?: string } = $props();
 </script>
 
-{#if excluded}<span class="sr-only">, excluded</span>{/if}{#if count !== undefined}<span
-    class={cn(pillCountClass(included || excluded), className)}><span class="sr-only">, </span>{count}</span
-  >{/if}
+{#if excluded}<span class="sr-only">, excluded</span>{/if}{#if count !== undefined}
+  <span class={cn(pillCountClass(included || excluded), className)}><span class="sr-only">,</span>{count}</span>
+{/if}

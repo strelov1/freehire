@@ -72,39 +72,48 @@
         <BuddyCompanyLogo name={c.name} size="sm" class="size-5 ring-2 ring-muted {i > 0 ? '-ml-1.5' : ''}" />
       {/each}
     </span>
-    <span
-      >You both applied to <span class="font-medium text-foreground">{common.map((c) => c.name).join(', ')}</span></span
-    >
+    <span>
+      You both applied to <span class="font-medium text-foreground">{common.map((c) => c.name).join(', ')}</span>
+    </span>
   </p>
 {/snippet}
 
-{#if status === 'loading'}<States state="loading" />{:else if status === 'error'}<States
+{#if status === 'loading'}
+  <States state="loading" />
+{:else if status === 'error'}
+  <States
     state="error"
     message="Could not load your conversations."
     onRetry={() => {
       status = 'loading';
       void refreshList();
     }}
-  />{:else}
+  />
+{:else}
   <div class="flex flex-col gap-4 lg:h-160 lg:flex-row">
     <section
       aria-label="Conversations"
       class="flex max-h-64 shrink-0 flex-col overflow-y-auto rounded-xl border border-border bg-card p-1.5 lg:max-h-none lg:w-64"
     >
-      {#if messagingDock.conversations.length === 0}<p class="p-4 text-sm text-muted-foreground">
+      {#if messagingDock.conversations.length === 0}
+        <p class="p-4 text-sm text-muted-foreground">
           No conversations yet. Message someone from the feed or your network.
-        </p>{/if}
-      {#each messagingDock.conversations as c (c.id)}<ConversationRow
+        </p>
+      {/if}
+      {#each messagingDock.conversations as c (c.id)}
+        <ConversationRow
           conversation={c}
           selected={selected?.id === c.id}
           onselect={(next) => (selectedId = next.id)}
-        />{/each}
+        />
+      {/each}
     </section>
     <section
       class="flex min-h-96 min-w-0 flex-1 flex-col rounded-xl border border-border bg-card p-4"
       aria-label="Chat"
     >
-      {#if !selected}<p class="m-auto text-sm text-muted-foreground">Choose a conversation to read.</p>
+      {#if !selected}
+        <p class="m-auto text-sm text-muted-foreground">Choose a conversation to read.</p>
       {:else}
         {#key selected.id}
           <ConversationPane

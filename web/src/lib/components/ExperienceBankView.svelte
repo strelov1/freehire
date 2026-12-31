@@ -454,9 +454,7 @@
           role="toolbar"
           aria-label="Selected achievements"
         >
-          <span class="text-sm text-muted-foreground">
-            {selected.length} selected
-          </span>
+          <span class="text-sm text-muted-foreground">{selected.length} selected</span>
           <Button size="sm" disabled={!mergeReady || busy} onclick={requestMerge}>Merge</Button>
           <Button size="sm" variant="secondary" disabled={dock.turnActive} onclick={() => dock.launchFor(selected)}>
             <Bot class="size-3.5" />Tailor with assistant

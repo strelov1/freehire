@@ -51,9 +51,9 @@
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
-        <a href="#how-it-works" class="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >See how it works ↓</a
-        >
+        <a href="#how-it-works" class="text-sm font-medium text-muted-foreground hover:text-foreground">
+          See how it works ↓
+        </a>
       </div>
       <p class="mt-3 text-xs text-muted-foreground">
         A lookup that finds nobody is not counted · Cancel any time · 14-day refund
@@ -71,8 +71,10 @@
               <span
                 class="ml-1 rounded-sm px-1.5 py-0.5 text-xs font-normal {c.badge === 'Verified'
                   ? 'bg-brand-muted text-brand-strong'
-                  : 'bg-muted text-muted-foreground'}">{c.badge}</span
+                  : 'bg-muted text-muted-foreground'}"
               >
+                {c.badge}
+              </span>
             </p>
             <p class="text-xs text-muted-foreground">{c.title}</p>
             <p class="text-sm text-brand-strong">{c.email}</p>
@@ -105,9 +107,9 @@
         </p>
         <div class="mt-8 flex flex-wrap items-center gap-3">
           <ProCheckoutButton {price} />
-          <a href={resolve('/pricing')} class="text-sm font-medium text-muted-foreground hover:text-foreground"
-            >Compare plans</a
-          >
+          <a href={resolve('/pricing')} class="text-sm font-medium text-muted-foreground hover:text-foreground">
+            Compare plans
+          </a>
         </div>
       </div>
       <ul class="grid gap-px overflow-hidden rounded-xl border border-border bg-border">
@@ -134,9 +136,9 @@
       <h2 class="text-balance text-2xl font-semibold tracking-tight">An application, plus a person who reads it.</h2>
       <div class="flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
-        <a href={resolve('/jobs')} class="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >Browse jobs first</a
-        >
+        <a href={resolve('/jobs')} class="text-sm font-medium text-muted-foreground hover:text-foreground">
+          Browse jobs first
+        </a>
       </div>
     </div>
   </section>

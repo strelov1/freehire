@@ -187,9 +187,9 @@
               <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span class="truncate font-medium">{base.title}</span>
                 {#if base.is_default}
-                  <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
-                    >{s.base.defaultBadge}</span
-                  >
+                  <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                    {s.base.defaultBadge}
+                  </span>
                 {/if}
               </p>
               <p class="truncate text-sm text-muted-foreground">
@@ -269,28 +269,28 @@
         </p>
         <ol class="mx-auto mt-5 flex max-w-sm flex-col gap-3 text-left text-sm">
           <li class="flex items-start gap-3">
-            <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-              >1</span
-            >
+            <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+              1
+            </span>
             <span>{s.empty.step1}</span>
           </li>
           <li class="flex items-start gap-3">
-            <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-              >2</span
-            >
-            <span
-              >{s.empty.step2Lead} <strong class="font-medium text-foreground">{s.empty.tailorMyCv}</strong>
-              {s.empty.step2Tail}</span
-            >
+            <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+              2
+            </span>
+            <span>
+              {s.empty.step2Lead} <strong class="font-medium text-foreground">{s.empty.tailorMyCv}</strong>
+              {s.empty.step2Tail}
+            </span>
           </li>
           <li class="flex items-start gap-3">
-            <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-              >3</span
-            >
-            <span
-              >{s.empty.step3Lead} <strong class="font-medium text-foreground">{s.empty.tailorMyCv}</strong>
-              {s.empty.step3Tail}</span
-            >
+            <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+              3
+            </span>
+            <span>
+              {s.empty.step3Lead} <strong class="font-medium text-foreground">{s.empty.tailorMyCv}</strong>
+              {s.empty.step3Tail}
+            </span>
           </li>
         </ol>
         <div class="mt-6 text-center">
@@ -317,7 +317,8 @@
             href={`${resolve('/tailor/[slug]', { slug: cv.job_slug })}?cv=${cv.id}`}
             class="absolute inset-0"
             aria-label={format(s.openAria, { title: cv.job_title })}
-          ></a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+          ></a
+          ><!-- eslint-enable svelte/no-navigation-without-resolve -->
           <EntityLogo
             name={cv.job_company}
             src={companyLogoUrl(cv.job_company) ?? undefined}

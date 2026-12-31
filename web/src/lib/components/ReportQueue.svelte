@@ -127,10 +127,8 @@
             </div>
             <p class="whitespace-pre-wrap text-sm text-muted-foreground">{r.details}</p>
             <span class="text-xs text-muted-foreground">
-              by {r.reporter_email ?? 'unknown'}{r.contact_telegram ? ` · TG: ${r.contact_telegram}` : ''} · {timeAgo(
-                r.created_at,
-                locale(),
-              )}
+              by {r.reporter_email ?? 'unknown'}{r.contact_telegram ? ` · TG: ${r.contact_telegram}` : ''} ·
+              {timeAgo(r.created_at, locale())}
             </span>
           </div>
 
@@ -142,7 +140,8 @@
                   bind:value={note}
                   rows="3"
                   placeholder={decisionNotePlaceholder(deciding.kind)}
-                  class="w-full resize-y rounded border border-border bg-background px-2 py-1 text-sm"></textarea>
+                  class="w-full resize-y rounded border border-border bg-background px-2 py-1 text-sm"
+                ></textarea>
               </label>
               <label class="flex items-center gap-2 text-sm">
                 <input type="checkbox" bind:checked={notifyReporter} class="size-4 rounded border-input" />

@@ -241,7 +241,13 @@
   <div class="flex min-h-5 items-center justify-end gap-2 text-xs">
     <!-- Voiced through the shared announcer (see persist); this is only what is seen. -->
     <span class={saveState === 'error' ? 'text-destructive-strong' : 'text-muted-foreground'}>
-      {#if saveState === 'saving'}{s.saving}{:else if saveState === 'saved'}{s.saved}{:else if saveState === 'error'}{s.saveFailed}{/if}
+      {#if saveState === 'saving'}
+        {s.saving}
+      {:else if saveState === 'saved'}
+        {s.saved}
+      {:else if saveState === 'error'}
+        {s.saveFailed}
+      {/if}
     </span>
     {#if saveState === 'error'}
       <button

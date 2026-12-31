@@ -69,8 +69,8 @@
     <span>example</span>
   </figcaption>
   <p class="sr-only">
-    An example: the agent rewrites {LAST} CV bullets toward a backend payments role, the job match rises from {DEMO_SCORES[0]}
-    to {DEMO_SCORES[LAST]}, and it asks about {ASKED_LABEL}
+    An example: the agent rewrites {LAST} CV bullets toward a backend payments role, the job match rises from
+    {DEMO_SCORES[0]} to {DEMO_SCORES[LAST]}, and it asks about {ASKED_LABEL}
     instead of writing them in.
   </p>
   <div aria-hidden="true" class="grid gap-px bg-border sm:grid-cols-5">

@@ -148,12 +148,14 @@
                     CV attached
                   </span>
                   <span class="flex-1"></span>
-                  <span class="rounded-md bg-foreground px-2.5 py-1 text-[11px] font-medium text-background">Refer</span
-                  >
+                  <span class="rounded-md bg-foreground px-2.5 py-1 text-[11px] font-medium text-background">
+                    Refer
+                  </span>
                   <span
                     class="rounded-md border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
-                    >Pass</span
                   >
+                    Pass
+                  </span>
                 </div>
               </article>
             {/each}

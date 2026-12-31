@@ -369,11 +369,11 @@
   }
 </script>
 
-<svelte:head
-  ><title
-    >{baseMode ? `Edit CV${title ? ` · ${title}` : ''}` : `Tailor CV${job ? ` · ${job.title}` : ''}`} — freehire</title
-  ></svelte:head
->
+<svelte:head>
+  <title>
+    {baseMode ? `Edit CV${title ? ` · ${title}` : ''}` : `Tailor CV${job ? ` · ${job.title}` : ''}`} — freehire
+  </title>
+</svelte:head>
 
 <!-- Full-width workspace loses the account shell nav; the same left-edge icon rail as
      the Agent page brings the account sections back. It stays put across every state. -->
@@ -502,11 +502,13 @@
         resetError={reset.error}
         {cvId}
         bind:tab={artifactTab}
-        mobileVisible={mobileView === 'jd' ||
+        mobileVisible={
+          mobileView === 'jd' ||
           mobileView === 'jobmatch' ||
           mobileView === 'score' ||
           mobileView === 'letter' ||
-          mobileView === 'history'}
+          mobileView === 'history'
+        }
       />
     </div>
   {/if}

@@ -158,7 +158,8 @@
                 bind:value={description}
                 rows="5"
                 aria-describedby="{uid}-text-hint"
-                class="min-h-24 resize-y py-2 {fieldClass}"></textarea>
+                class="min-h-24 resize-y py-2 {fieldClass}"
+              ></textarea>
               <span id="{uid}-text-hint" class="text-xs text-muted-foreground">{s.textHint}</span>
             </div>
           </div>

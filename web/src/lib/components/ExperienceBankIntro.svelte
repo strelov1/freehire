@@ -18,8 +18,8 @@
         Nothing recorded yet. Upload a CV, add a job or project below, or talk it through with the assistant — whatever
         you confirm is kept here and reused in every CV you build.
       {:else}
-        {totalAtoms} achievement{totalAtoms === 1 ? '' : 's'} on record. These are what your tailored CVs are built from —
-        edit or remove anything that is not right.
+        {totalAtoms} achievement{totalAtoms === 1 ? '' : 's'} on record. These are what your tailored CVs are built from
+        — edit or remove anything that is not right.
       {/if}
     </p>
     <!-- Capped, and right-aligned only once it shares the row: the example is two lines

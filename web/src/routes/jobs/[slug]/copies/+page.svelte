@@ -25,8 +25,10 @@
 <div class="mx-auto w-full max-w-3xl px-4 py-6">
   <a
     href={resolve('/jobs/[slug]', { slug: data.job.public_slug })}
-    class="text-sm text-muted-foreground hover:text-foreground">← {data.job.title}</a
+    class="text-sm text-muted-foreground hover:text-foreground"
   >
+    ← {data.job.title}
+  </a>
 
   <h1 class="mt-2 text-xl font-semibold">{totalLabel} openings across locations</h1>
   <p class="mt-1 text-sm text-muted-foreground">{data.job.title}</p>
@@ -49,9 +51,9 @@
     <nav class="mt-5 flex items-center justify-between text-sm">
       {#if hasPrev}
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- copiesHref is already resolve()'d; only a query-string offset is appended, which the linter can't trace through the variable -->
-        <a href={prevHref} class="font-medium text-brand-strong hover:underline" data-sveltekit-reset="false"
-          >← Previous</a
-        >
+        <a href={prevHref} class="font-medium text-brand-strong hover:underline" data-sveltekit-reset="false">
+          ← Previous
+        </a>
       {:else}
         <span></span>
       {/if}

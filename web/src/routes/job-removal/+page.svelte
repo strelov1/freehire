@@ -48,9 +48,9 @@
       <p class="font-mono text-xs text-muted-foreground">// legal</p>
       <h1 class="text-4xl font-semibold leading-none tracking-tighter sm:text-5xl">Remove a job posting</h1>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        Paste the link to a posting on freehire and pay {price} once. As soon as the payment goes through, the posting is
-        taken down automatically: its page answers "not found", it leaves search, and it does not come back even if the original
-        site lists it again. No email back and forth.
+        Paste the link to a posting on freehire and pay {price} once. As soon as the payment goes through, the posting
+        is taken down automatically: its page answers "not found", it leaves search, and it does not come back even if
+        the original site lists it again. No email back and forth.
       </p>
     </header>
 

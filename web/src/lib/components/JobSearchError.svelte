@@ -27,9 +27,9 @@
 {#snippet actions()}
   <div class="flex flex-wrap items-center justify-center gap-3">
     {#if notice?.upgrade}
-      <Button variant="cta" size="sm" href={resolve('/pricing')} target="_blank" rel="noopener noreferrer"
-        >Upgrade for higher search limits</Button
-      >
+      <Button variant="cta" size="sm" href={resolve('/pricing')} target="_blank" rel="noopener noreferrer">
+        Upgrade for higher search limits
+      </Button>
     {/if}
     <Button variant="outline" size="sm" onclick={onRetry}>Retry search</Button>
   </div>

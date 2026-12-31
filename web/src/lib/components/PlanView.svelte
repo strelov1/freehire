@@ -261,9 +261,9 @@
               {fmtDate(plan.pro_until)}
             </span>
           {:else if plan.plan === 'free'}
-            <span class="text-xs text-muted-foreground"
-              >{hasApiPlan ? s.planStrip.freeWithApi : s.planStrip.freeSubtitle}</span
-            >
+            <span class="text-xs text-muted-foreground">
+              {hasApiPlan ? s.planStrip.freeWithApi : s.planStrip.freeSubtitle}
+            </span>
           {/if}
         </div>
         <!-- Both, not one or the other. A subscriber below the top tier has two things to do
@@ -277,9 +277,9 @@
             <!-- To /pricing rather than straight to checkout: the choice between monthly and
                  annual belongs on a page that can explain it, and sending someone to a payment
                  form without it silently sells them the monthly one. -->
-            <a class={buttonVariants({ variant: 'cta', size: 'sm' })} href={resolve('/pricing')}
-              >{plan.plan === 'free' ? s.planStrip.upgrade : s.planStrip.upgradeUltra}</a
-            >
+            <a class={buttonVariants({ variant: 'cta', size: 'sm' })} href={resolve('/pricing')}>
+              {plan.plan === 'free' ? s.planStrip.upgrade : s.planStrip.upgradeUltra}
+            </a>
           {/if}
           <!-- eslint-disable svelte/no-navigation-without-resolve -- the payment provider's own page, not a SvelteKit route -->
           {#if manageUrl}
@@ -287,8 +287,10 @@
               class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
               href={manageUrl}
               target="_blank"
-              rel="noopener noreferrer">{s.planStrip.manageSubscription}</a
+              rel="noopener noreferrer"
             >
+              {s.planStrip.manageSubscription}
+            </a>
           {/if}
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
         </div>
@@ -301,13 +303,14 @@
           <div class="flex flex-col gap-0.5">
             <span class="text-base font-semibold">{s.apiStrip.tiers[apiPlan.tier]}</span>
             <span class="text-xs text-muted-foreground">
-              {#if apiPlan.until}{s.planStrip.runsUntilPrefix} {fmtDate(apiPlan.until)} ·
+              {#if apiPlan.until}
+                {s.planStrip.runsUntilPrefix} {fmtDate(apiPlan.until)} ·
               {/if}{s.apiStrip.separate}
             </span>
           </div>
-          <a class="rounded-md border border-border px-3 py-1.5 text-sm font-medium" href={resolve('/my/api')}
-            >{s.apiStrip.keys}</a
-          >
+          <a class="rounded-md border border-border px-3 py-1.5 text-sm font-medium" href={resolve('/my/api')}>
+            {s.apiStrip.keys}
+          </a>
         </div>
       {/if}
 
@@ -317,10 +320,8 @@
           <div class="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <span class="text-sm font-medium">
-                {money(billing.amount_cents, billing.currency)} / {tokenLabel(
-                  s.subscription.interval,
-                  billing.interval,
-                )}
+                {money(billing.amount_cents, billing.currency)} /
+                {tokenLabel(s.subscription.interval, billing.interval)}
               </span>
               <span class="text-xs text-muted-foreground">
                 {tokenLabel(s.subscription.status, billing.status)}
@@ -356,9 +357,9 @@
                       {/if}
                       {#if inv.receipt_url}
                         <!-- eslint-disable svelte/no-navigation-without-resolve -- the payment provider's hosted invoice, not a SvelteKit route -->
-                        <a class="text-xs underline" href={inv.receipt_url} target="_blank" rel="noopener noreferrer"
-                          >{s.subscription.receipt}</a
-                        ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+                        <a class="text-xs underline" href={inv.receipt_url} target="_blank" rel="noopener noreferrer">
+                          {s.subscription.receipt}
+                        </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
                       {/if}
                     </span>
                   </li>
@@ -424,7 +425,8 @@
             {usage.tokens.toLocaleString()}
             {plural(locale(), usage.tokens, s.usage.tokens)}{usage.failed > 0
               ? ` · ${usage.failed} ${s.usage.failedSuffix}`
-              : ''} · {s.usage.resetsPrefix}
+              : ''}
+            · {s.usage.resetsPrefix}
             {fmtDate(usage.resets_at)}
           </p>
           <p class="mt-2 text-xs text-muted-foreground">{s.usage.explanation}</p>
@@ -447,7 +449,7 @@
             <li class="flex items-center justify-between gap-3 px-4 py-2 text-sm">
               <span class="min-w-0 truncate">
                 <span>{entry.label}</span>
-                {#if entry.subtitle}<span class="text-muted-foreground"> · {entry.subtitle}</span>{/if}
+                {#if entry.subtitle}<span class="text-muted-foreground">· {entry.subtitle}</span>{/if}
               </span>
               <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{fmtDate(entry.created_at)}</span>
             </li>

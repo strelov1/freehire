@@ -69,7 +69,7 @@
           <li>
             <span class="font-medium">{review.rating} ★</span>
             <span class="text-muted-foreground">· {mockTopicLabel(review.topic)} · {review.day}</span>
-            {#if review.comment}<span> — {review.comment}</span>{/if}
+            {#if review.comment}<span>— {review.comment}</span>{/if}
           </li>
         {/each}
       </ul>

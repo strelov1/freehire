@@ -99,9 +99,9 @@
 
   {#if kind === 'linkedin'}
     <p class="text-sm text-muted-foreground text-pretty" role="status">
-      We can't open LinkedIn links. On your LinkedIn profile choose <span class="font-medium text-foreground"
-        >More → Save to PDF</span
-      >, then drop that PDF here — or paste the profile's text.
+      We can't open LinkedIn links. On your LinkedIn profile choose
+      <span class="font-medium text-foreground">More → Save to PDF</span>, then drop that PDF here — or paste the
+      profile's text.
     </p>
   {:else if text.trim() === ''}
     <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -111,8 +111,9 @@
           type="button"
           onclick={() => tryExample(example)}
           class="text-brand-strong underline decoration-dotted underline-offset-4 hover:decoration-solid"
-          >{example}</button
         >
+          {example}
+        </button>
       {/each}
     </p>
   {/if}
@@ -141,8 +142,10 @@
         <a
           href={signinUrl({ returnTo: returnTo ?? resolve('/'), mode: 'login' })}
           onclick={() => onboardingGate.skipAsGuest()}
-          class="font-medium text-foreground underline-offset-4 hover:underline">Sign in</a
-        ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Sign in
+        </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
       </span>
       <button type="button" onclick={onskip} class="underline-offset-4 hover:text-foreground hover:underline">
         Create an account without a CV

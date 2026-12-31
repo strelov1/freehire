@@ -55,9 +55,9 @@
     <Button variant="primary" size="sm" onclick={signIn}>Sign in</Button>
     <Button variant="outline" size="sm" onclick={signUp}>Sign up</Button>
     {#if !directApply}
-      <Button variant="ghost" size="sm" class="col-span-2" onclick={continueToPosting}
-        >Continue without signing in</Button
-      >
+      <Button variant="ghost" size="sm" class="col-span-2" onclick={continueToPosting}>
+        Continue without signing in
+      </Button>
     {/if}
   </div>
 </div>

@@ -232,9 +232,8 @@
             {variant.lead}
           {:else}
             Postings read straight from employers’ own applicant-tracking systems, de-duplicated, classified and linked
-            to the company behind them. Use them in your product under a plain licence — <span class="text-foreground"
-              >no per-job metering</span
-            >, no sales call.
+            to the company behind them. Use them in your product under a plain licence —
+            <span class="text-foreground">no per-job metering</span>, no sales call.
           {/if}
         </p>
         <div class="mt-9 flex flex-wrap items-center gap-3">
@@ -426,10 +425,10 @@
       <ApiPlans prices={plans.prices} initialInterval={variant ? 'month' : 'year'} />
     {:else}
       <p class="text-center text-muted-foreground">
-        Plans are on the <a
-          href={resolve('/pricing')}
-          class="font-medium text-foreground underline-offset-4 hover:underline">pricing page</a
-        >.
+        Plans are on the
+        <a href={resolve('/pricing')} class="font-medium text-foreground underline-offset-4 hover:underline">
+          pricing page
+        </a>.
       </p>
     {/if}
   </section>
@@ -449,8 +448,11 @@
       The full text is the
       <a
         href={resolve('/terms') + '#data-licence'}
-        class="font-medium text-foreground underline-offset-4 hover:underline">data licence</a
-      ><!-- eslint-enable svelte/no-navigation-without-resolve --> in our terms.
+        class="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        data licence
+      </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+      in our terms.
     </p>
   </section>
 
@@ -480,9 +482,9 @@
         <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Before you ask.</h2>
         <p class="mt-4 text-sm leading-relaxed text-muted-foreground">
           Something missing? Write to
-          <a href="mailto:hello@freehire.me" class="font-medium text-foreground underline-offset-4 hover:underline"
-            >hello@freehire.me</a
-          >
+          <a href="mailto:hello@freehire.me" class="font-medium text-foreground underline-offset-4 hover:underline">
+            hello@freehire.me
+          </a>
           — we add features on request.
         </p>
       </div>
@@ -514,7 +516,8 @@
         No key, no card, no sales call. Paste it into a terminal, then take a plan when you ship.
       </p>
       <pre
-        class="mx-auto mt-8 max-w-2xl overflow-x-auto rounded-lg border border-border bg-background px-4 py-3 text-left font-mono text-xs">{keylessCurl}</pre>
+        class="mx-auto mt-8 max-w-2xl overflow-x-auto rounded-lg border border-border bg-background px-4 py-3 text-left font-mono text-xs"
+        >{keylessCurl}</pre>
       <div class="mt-8 flex flex-wrap justify-center gap-3">
         <Button href="#plans" variant="primary" size="lg">Choose a plan</Button>
         <Button href={resolve('/my/integrations/api-keys')} variant="outline" size="lg">Your API keys</Button>

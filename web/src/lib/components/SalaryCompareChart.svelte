@@ -94,12 +94,12 @@
         aria-hidden="true"
       >
         <line x1="0" y1={model.topY} x2={model.width} y2={model.topY} class="stroke-border" stroke-dasharray="2 3" />
-        <text x="0" y={model.topY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12"
-          >{money(model.max)}</text
-        >
-        <text x="0" y={model.baselineY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12"
-          >{money(model.min)}</text
-        >
+        <text x="0" y={model.topY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12">
+          {money(model.max)}
+        </text>
+        <text x="0" y={model.baselineY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12">
+          {money(model.min)}
+        </text>
         {#if hovered !== null}
           <line
             x1={model.slotX[hovered]}
@@ -141,8 +141,10 @@
               y={model.baselineY + 18}
               text-anchor="middle"
               class="fill-muted-foreground max-sm:hidden"
-              font-size="12">{shortMonth(key)}</text
+              font-size="12"
             >
+              {shortMonth(key)}
+            </text>
           {/if}
         {/each}
       </svg>

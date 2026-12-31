@@ -39,9 +39,9 @@
         {t.label}
         {#if t.saving > 0}
           <!-- The saving is the reason to pick this tab, so it gets the accent, not a fade. -->
-          <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong"
-            >−{t.saving}%</span
-          >
+          <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong">
+            −{t.saving}%
+          </span>
         {/if}
       </button>
     {/each}

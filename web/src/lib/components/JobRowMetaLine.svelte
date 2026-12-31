@@ -29,28 +29,31 @@
        The opening dot is a flex item of its own, so when the whole line wraps under
        the badges it stays behind at the end of theirs; when the touch-only date is all
        the line holds, it is touch-only too, or a desktop card ends on "New ·". -->
-  {#if metaLeadDot}<span
+  {#if metaLeadDot}
+    <span
       class={[
         'text-xs text-muted-foreground',
         !(metaFacts.length || salary || (hideCompany && isViewed)) && 'hidden pointer-coarse:inline',
       ]}
-      aria-hidden="true">·</span
-    >{/if}
+      aria-hidden="true"
+    >
+      ·
+    </span>
+  {/if}
   <span class="min-w-0 text-xs font-medium text-muted-foreground">
     <!-- The rail's viewed mark, for the employer's page where the rail is not drawn. -->
-    {#if hideCompany && isViewed}<Check
-        class="mr-1 inline size-3.5 align-text-bottom"
-        aria-label="You have viewed this"
-      />{/if}
+    {#if hideCompany && isViewed}
+      <Check class="mr-1 inline size-3.5 align-text-bottom" aria-label="You have viewed this" />
+    {/if}
     {#if touchPosted}
-      <span class="mr-1 hidden whitespace-nowrap tabular-nums pointer-coarse:inline-block"
-        >{touchPosted}{#if metaFacts.length || salary}<span aria-hidden="true">&nbsp;·</span>{/if}</span
-      >
+      <span class="mr-1 hidden whitespace-nowrap tabular-nums pointer-coarse:inline-block">
+        {touchPosted}{#if metaFacts.length || salary}<span aria-hidden="true">&nbsp;·</span>{/if}
+      </span>
     {/if}
     {#each metaFacts as fact, i (i)}
-      <span class="mr-1 inline-block whitespace-nowrap"
-        >{fact}{#if i < metaFacts.length - 1 || salary}<span aria-hidden="true">&nbsp;·</span>{/if}</span
-      >
+      <span class="mr-1 inline-block whitespace-nowrap">
+        {fact}{#if i < metaFacts.length - 1 || salary}<span aria-hidden="true">&nbsp;·</span>{/if}
+      </span>
     {/each}
     <!-- The pay leads into the same line, in ink, rather than standing alone in bold at
        the card's foot, where cards with and without it ended at different heights. -->

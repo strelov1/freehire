@@ -95,9 +95,9 @@
           {/if}
           <span class="text-xs text-muted-foreground">proposed {timeAgo(p.created_at, locale())}</span>
           {#if p.status === 'approved'}
-            <span class="text-xs text-destructive"
-              >Approved, but its jobs did not all move. Resume to finish the merge.</span
-            >
+            <span class="text-xs text-destructive">
+              Approved, but its jobs did not all move. Resume to finish the merge.
+            </span>
           {/if}
         </div>
         <div class="flex shrink-0 gap-2">

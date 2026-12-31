@@ -109,8 +109,10 @@
                     href={resolve('/jobs/[slug]', { slug: m.job.public_slug })}
                     target="_blank"
                     rel="noopener"
-                    class="line-clamp-2 text-sm font-semibold hover:underline">{m.job.title}</a
+                    class="line-clamp-2 text-sm font-semibold hover:underline"
                   >
+                    {m.job.title}
+                  </a>
                   <p class="line-clamp-1 text-xs text-muted-foreground">{meta(m.job)}</p>
                 </div>
                 {#if ranked}

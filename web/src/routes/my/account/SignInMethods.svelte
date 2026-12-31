@@ -195,8 +195,9 @@
           <div class="flex items-center gap-2">
             <Badge variant="secondary">{s.signIn.connected}</Badge>
             {#if row.canUnlink}
-              <Button variant="outline" size="sm" onclick={() => disconnect(row.provider)}>{s.signIn.disconnect}</Button
-              >
+              <Button variant="outline" size="sm" onclick={() => disconnect(row.provider)}>
+                {s.signIn.disconnect}
+              </Button>
             {:else}
               <span class="text-sm text-muted-foreground">{s.signIn.onlyMethod}</span>
             {/if}

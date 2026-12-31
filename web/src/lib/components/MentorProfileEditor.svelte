@@ -212,9 +212,8 @@
 
   {#if profile}
     <p class="text-muted-foreground text-sm">
-      Your timezone and session length live on the <a class="underline" href={resolve('/my/mentorship/schedule')}
-        >schedule page</a
-      > now, alongside when you're free.
+      Your timezone and session length live on the
+      <a class="underline" href={resolve('/my/mentorship/schedule')}>schedule page</a> now, alongside when you're free.
     </p>
   {/if}
 
@@ -306,10 +305,9 @@
           Meeting link — optional. Your connected calendar mints a real Google Meet link for every booking, so you only
           need this as a fallback.
         {:else}
-          Meeting link — a room you own. Only booked seekers ever see it. Don't want to paste one? Connect <a
-            class="underline"
-            href={resolve('/my/integrations')}>Calendar</a
-          > instead and we'll create a fresh Meet link for every booking.
+          Meeting link — a room you own. Only booked seekers ever see it. Don't want to paste one? Connect
+          <a class="underline" href={resolve('/my/integrations')}>Calendar</a> instead and we'll create a fresh Meet
+          link for every booking.
         {/if}
       </span>
       <Input bind:value={form.meeting_url} class="mt-1 w-full" />
@@ -341,7 +339,8 @@
       <textarea
         bind:value={form.bio}
         rows="4"
-        class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"></textarea>
+        class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
+      ></textarea>
     </label>
   </div>
 

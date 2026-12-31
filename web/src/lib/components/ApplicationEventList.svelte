@@ -40,7 +40,7 @@
       <div class="min-w-0 flex-1">
         <p class="text-sm">
           <span class="font-medium">{e.company_slug}</span>
-          {#if e.role_title}<span class="text-muted-foreground"> · {e.role_title}</span>{/if}
+          {#if e.role_title}<span class="text-muted-foreground">· {e.role_title}</span>{/if}
         </p>
         <p class="text-sm text-muted-foreground">{eventLabel(e, locale())}</p>
         {#if e.email_subject}
@@ -49,16 +49,17 @@
         <p class="mt-0.5 text-xs text-muted-foreground">
           {#if e.observed}{timeOf(e.occurred_at)}{:else}{s.recordedByYou}{/if}
           {#if boardRefFor(e)}
-            · <a class="underline hover:no-underline" href={resolve('/my/tracking/[id]', { id: boardRefFor(e) ?? '' })}
-              >{s.applicationLink}</a
-            >
+            ·
+            <a class="underline hover:no-underline" href={resolve('/my/tracking/[id]', { id: boardRefFor(e) ?? '' })}>
+              {s.applicationLink}
+            </a>
           {/if}
           {#if e.email_id}
             ·
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()d base plus a query string; there is no dynamic route segment to resolve -->
-            <a class="underline hover:no-underline" href={`${resolve('/my/inbox')}?message=${e.email_id}`}
-              >{s.messageLink}</a
-            >
+            <a class="underline hover:no-underline" href={`${resolve('/my/inbox')}?message=${e.email_id}`}>
+              {s.messageLink}
+            </a>
           {/if}
         </p>
       </div>

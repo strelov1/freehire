@@ -34,9 +34,9 @@
     {:else}
       <p class="text-sm text-muted-foreground">{s.none}</p>
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() is applied; the rule cannot see through the appended section anchor -->
-      <a href={resolve('/pricing') + '#api'} class="text-sm font-medium underline-offset-4 hover:underline"
-        >{s.seePlans}</a
-      >
+      <a href={resolve('/pricing') + '#api'} class="text-sm font-medium underline-offset-4 hover:underline">
+        {s.seePlans}
+      </a>
     {/if}
   </section>
 {/if}
