@@ -60,9 +60,11 @@
   {:else}
     <EntityLogo
       name={row.option.label}
-      src={(row.option.key === 'company'
-        ? companyLogoUrl(row.option.label)
-        : sourceLogoUrl(row.option.label, SOURCE_LOGO_DOMAINS[row.option.id])) ?? undefined}
+      src={
+        (row.option.key === 'company'
+          ? companyLogoUrl(row.option.label)
+          : sourceLogoUrl(row.option.label, SOURCE_LOGO_DOMAINS[row.option.id])) ?? undefined
+      }
       shape="square"
       size="xs"
     />

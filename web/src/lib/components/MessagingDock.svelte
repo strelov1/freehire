@@ -220,10 +220,11 @@
               aria-label={w.minimized ? `Expand conversation with ${name}` : `Minimize conversation with ${name}`}
               onclick={() => toggle(w)}
             >
-              {#if w.minimized}<ChevronUp class="size-4" aria-hidden="true" />{:else}<Minus
-                  class="size-4"
-                  aria-hidden="true"
-                />{/if}
+              {#if w.minimized}
+                <ChevronUp class="size-4" aria-hidden="true" />
+              {:else}
+                <Minus class="size-4" aria-hidden="true" />
+              {/if}
             </button>
             <button
               type="button"
@@ -269,10 +270,11 @@
             Messaging
             <UnreadBadge count={unread} />
           </span>
-          {#if messagingDock.expanded}<ChevronDown class="size-4" aria-hidden="true" />{:else}<ChevronUp
-              class="size-4"
-              aria-hidden="true"
-            />{/if}
+          {#if messagingDock.expanded}
+            <ChevronDown class="size-4" aria-hidden="true" />
+          {:else}
+            <ChevronUp class="size-4" aria-hidden="true" />
+          {/if}
         </button>
         <button
           type="button"
@@ -285,9 +287,9 @@
       </div>
       {#if messagingDock.expanded}
         <div id="messaging-dock-list" class="max-h-96 overflow-y-auto border-t border-border">
-          {#if messagingDock.conversations.length === 0}<p class="p-3 text-sm text-muted-foreground">
-              No conversations yet.
-            </p>{/if}
+          {#if messagingDock.conversations.length === 0}
+            <p class="p-3 text-sm text-muted-foreground">No conversations yet.</p>
+          {/if}
           <div class="divide-y divide-border">
             {#each messagingDock.conversations as c (c.id)}
               <ConversationRow
@@ -299,8 +301,10 @@
           </div>
           <a
             href={resolve('/buddies/chats')}
-            class="block border-t border-border p-3 text-sm font-medium text-brand hover:underline">Open all chats</a
+            class="block border-t border-border p-3 text-sm font-medium text-brand hover:underline"
           >
+            Open all chats
+          </a>
         </div>
       {/if}
     </section>

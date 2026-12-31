@@ -32,7 +32,12 @@
       <p class="text-sm text-muted-foreground">{s.outboundEmpty}</p>
     {:else}
       <dl class="grid grid-cols-2 gap-3">
-        {#each [[s.outboundClicks, r.clicks], [s.outboundVisitors, r.visitors]] as [label, value] (label)}
+        {#each
+          [
+            [s.outboundClicks, r.clicks],
+            [s.outboundVisitors, r.visitors],
+          ] as [label, value] (label)
+        }
           <div class="flex flex-col gap-1">
             <dt class="text-xs text-muted-foreground">{label}</dt>
             <dd class="text-lg font-semibold tabular-nums">{number.format(Number(value))}</dd>

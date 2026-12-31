@@ -198,15 +198,19 @@
               ? 'bg-brand text-brand-foreground'
               : day.isToday
                 ? 'bg-brand-muted text-brand-strong'
-                : 'text-foreground'}">{day.dayOfMonth}</span
+                : 'text-foreground'}"
           >
+            {day.dayOfMonth}
+          </span>
           <span class="flex h-2 items-center justify-center gap-0.5" aria-hidden="true">
             {#if day.interviews.length}<span class="size-1.5 bg-brand" title={s.interview}></span>{/if}
-            {#each marks.shown as e (e.id)}<span
+            {#each marks.shown as e (e.id)}
+              <span
                 class="size-1.5 rounded-full {tone(e.kind)}"
                 class:bg-current={e.observed}
                 style="border: 1px solid currentColor"
-              ></span>{/each}
+              ></span>
+            {/each}
             {#if marks.remaining}<span class="text-xs text-muted-foreground">+</span>{/if}
           </span>
         </button>
@@ -234,7 +238,7 @@
                 <div class="min-w-0 flex-1">
                   <p class="text-sm" class:line-through={iv.status === 'cancelled'}>
                     <span class="font-medium">{iv.company_slug}</span>
-                    {#if iv.role_title}<span class="text-muted-foreground"> · {iv.role_title}</span>{/if}
+                    {#if iv.role_title}<span class="text-muted-foreground">· {iv.role_title}</span>{/if}
                   </p>
                   <p class="text-sm text-muted-foreground">
                     {iv.title || s.interview}
@@ -244,10 +248,13 @@
                   <p class="mt-0.5 text-xs text-muted-foreground">
                     {clockOf(iv.starts_at)}
                     {#if iv.application_id}
-                      · <a
+                      ·
+                      <a
                         class="underline hover:no-underline"
-                        href={resolve('/my/tracking/[id]', { id: boardRefFor(iv) ?? '' })}>{s.applicationLink}</a
+                        href={resolve('/my/tracking/[id]', { id: boardRefFor(iv) ?? '' })}
                       >
+                        {s.applicationLink}
+                      </a>
                     {/if}
                     {#if iv.join_url && iv.status !== 'cancelled'}
                       ·

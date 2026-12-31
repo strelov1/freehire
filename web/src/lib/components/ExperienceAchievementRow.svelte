@@ -131,13 +131,23 @@
     <div class="flex flex-col gap-2">
       <FormField label="Achievement">
         {#snippet children({ id, describedBy })}
-          <textarea {id} aria-describedby={describedBy} bind:value={draftClaim} rows="2" class={textareaClass}
+          <textarea
+            {id}
+            aria-describedby={describedBy}
+            bind:value={draftClaim}
+            rows="2"
+            class={textareaClass}
           ></textarea>
         {/snippet}
       </FormField>
       <FormField label="Context" hint="Where this happened — team, product, constraint…">
         {#snippet children({ id, describedBy })}
-          <textarea {id} aria-describedby={describedBy} bind:value={draftContext} rows="2" class={textareaClass}
+          <textarea
+            {id}
+            aria-describedby={describedBy}
+            bind:value={draftContext}
+            rows="2"
+            class={textareaClass}
           ></textarea>
         {/snippet}
       </FormField>
@@ -148,7 +158,8 @@
             aria-describedby={describedBy}
             bind:value={draftMetrics}
             rows="2"
-            class="{textareaClass} font-mono"></textarea>
+            class="{textareaClass} font-mono"
+          ></textarea>
         {/snippet}
       </FormField>
       <div class="flex items-center gap-2">
@@ -216,9 +227,7 @@
         {#if atom.skills?.length}
           <p class="mt-1 flex flex-wrap gap-1.5">
             {#each atom.skills as skill (skill)}
-              <Chip variant="brand">
-                <SkillIcon slug={skill} class="mr-1 size-3 shrink-0" />{skill}
-              </Chip>
+              <Chip variant="brand"><SkillIcon slug={skill} class="mr-1 size-3 shrink-0" />{skill}</Chip>
             {/each}
           </p>
         {/if}

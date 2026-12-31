@@ -183,8 +183,8 @@
           <div class="min-w-0 flex-1">
             <p class="text-base leading-tight font-medium break-words">{SITE_HEADLINE[status.site.status]}</p>
             <p class="mt-1 text-sm text-muted-foreground">
-              Database {status.site.database} · {nfPercent.format(status.site.error_rate)} error rate over the last {status
-                .site.window_minutes} min
+              Database {status.site.database} · {nfPercent.format(status.site.error_rate)} error rate over the last
+              {status.site.window_minutes} min
             </p>
             <!-- Reported beside the error rate, never conditionally. The two answer
                    different questions — the error rate describes requests that FINISHED,
@@ -270,9 +270,7 @@
           {/if}
 
           {#if filtered.length === 0}
-            <p class="mt-6 text-sm text-muted-foreground">
-              No providers match “{query.trim()}”.
-            </p>
+            <p class="mt-6 text-sm text-muted-foreground">No providers match “{query.trim()}”.</p>
           {:else}
             <ul class="mt-4 overflow-hidden rounded-2xl border">
               {#each filtered as p, i (p.provider)}
@@ -285,11 +283,10 @@
                     <div class="min-w-0 flex-1">
                       <p class="truncate font-medium">{sourceLabel(p.provider)}</p>
                       <p class="text-sm text-muted-foreground">
-                        {KIND_LABEL[p.kind]} · {nf.format(p.healthy_boards)} / {nf.format(p.total_boards)} boards healthy{#if p.cooled_boards > 0}<span
-                            class="text-warning-strong"
-                          >
-                            · {nf.format(p.cooled_boards)} in cooldown</span
-                          >{/if}
+                        {KIND_LABEL[p.kind]} · {nf.format(p.healthy_boards)} / {nf.format(p.total_boards)} boards
+                        healthy{#if p.cooled_boards > 0}
+                          <span class="text-warning-strong">· {nf.format(p.cooled_boards)} in cooldown</span>
+                        {/if}
                       </p>
                     </div>
                     <div class="shrink-0 text-right">

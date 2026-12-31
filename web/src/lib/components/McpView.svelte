@@ -38,8 +38,8 @@
       Search jobs right inside your AI assistant.
     </h1>
     <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-      {MCP_CATALOG_PITCH} Find your next role inside Claude, ChatGPT or your coding assistant. Connect your freehire account
-      with OAuth to search, save your shortlist, track applications and manage alerts.
+      {MCP_CATALOG_PITCH} Find your next role inside Claude, ChatGPT or your coding assistant. Connect your freehire
+      account with OAuth to search, save your shortlist, track applications and manage alerts.
     </p>
     <AgentSetupButton />
   </div>
@@ -79,9 +79,10 @@
     </li>
   </ul>
   <p class="mt-8 text-sm leading-relaxed text-muted-foreground">
-    Prefer a local server or the terminal? The <a
-      href={resolve('/cli')}
-      class="font-medium text-foreground underline-offset-4 hover:underline">CLI and npx MCP server</a
-    > use the same API.
+    Prefer a local server or the terminal? The
+    <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline">
+      CLI and npx MCP server
+    </a>
+    use the same API.
   </p>
 </section>

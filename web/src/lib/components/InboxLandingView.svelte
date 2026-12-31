@@ -167,10 +167,11 @@
           <h3 class="text-lg font-semibold tracking-tight">Claim a freehire address</h3>
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          You get an address like <code class="rounded bg-background/70 px-1.5 py-0.5 font-mono text-xs text-foreground"
-            >you@mail.freehire.me</code
-          >. Use it when you apply and the replies land here directly, or forward the job mail you already have. Nothing
-          else reaches it, and you can release it at any time.
+          You get an address like
+          <code class="rounded bg-background/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
+            you@mail.freehire.me
+          </code>. Use it when you apply and the replies land here directly, or forward the job mail you already have.
+          Nothing else reaches it, and you can release it at any time.
         </p>
       </div>
 
@@ -314,7 +315,8 @@
           <code class="font-mono text-foreground">inbox list --unclassified --body</code> is then your agent's work
           queue — a whole page of messages to judge in one call, and unlike
           <code class="font-mono text-foreground">inbox read</code> it marks nothing read.
-          <code class="font-mono text-foreground">inbox triage</code> records the verdict and moves the application's stage.
+          <code class="font-mono text-foreground">inbox triage</code> records the verdict and moves the application's
+          stage.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button href={resolve('/cli')} variant="primary" size="lg">Get the CLI</Button>

@@ -49,11 +49,14 @@
   {#if kind !== 'deleted'}
     <a
       class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-90"
-      href={resolve('/my/notifications/searches')}>Edit search</a
+      href={resolve('/my/notifications/searches')}
     >
+      Edit search
+    </a>
   {/if}
-  <Button variant={kind === 'deleted' ? 'primary' : 'ghost'} onclick={backToProfile}>Back to matching by profile</Button
-  >
+  <Button variant={kind === 'deleted' ? 'primary' : 'ghost'} onclick={backToProfile}>
+    Back to matching by profile
+  </Button>
   {#if failed}
     <p class="text-sm text-destructive">Didn't switch — try again.</p>
   {/if}

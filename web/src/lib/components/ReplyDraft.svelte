@@ -163,8 +163,10 @@
               href={gmailHref(compose)}
               target="_blank"
               rel="noopener noreferrer"
-              class="font-medium text-brand-strong hover:underline">Gmail</a
+              class="font-medium text-brand-strong hover:underline"
             >
+              Gmail
+            </a>
             <span aria-hidden="true">·</span>
             <a href={mailtoHref(compose)} class="font-medium text-brand-strong hover:underline">{s.mailApp}</a>
           </span>

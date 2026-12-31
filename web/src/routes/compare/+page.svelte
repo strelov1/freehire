@@ -97,9 +97,9 @@
           <span class="flex shrink-0 items-baseline gap-3">
             <span class="font-semibold">{pick.pick}</span>
             {#if pick.slug}
-              <a href={resolve('/compare/[slug]', { slug: pick.slug })} class="text-sm text-muted-foreground underline"
-                >freehire vs {rivalBySlug(pick.slug)?.name}</a
-              >
+              <a href={resolve('/compare/[slug]', { slug: pick.slug })} class="text-sm text-muted-foreground underline">
+                freehire vs {rivalBySlug(pick.slug)?.name}
+              </a>
             {/if}
           </span>
         </li>
@@ -127,9 +127,9 @@
       {#each RIVALS as rival (rival.slug)}
         <li class="flex flex-col gap-2 rounded-xl border border-border p-6">
           <h3 class="font-semibold tracking-tight">
-            <a href={resolve('/compare/[slug]', { slug: rival.slug })} class="hover:underline"
-              >freehire vs {rival.name}</a
-            >
+            <a href={resolve('/compare/[slug]', { slug: rival.slug })} class="hover:underline">
+              freehire vs {rival.name}
+            </a>
           </h3>
           <p class="text-sm leading-relaxed text-muted-foreground">{rival.summary}</p>
         </li>

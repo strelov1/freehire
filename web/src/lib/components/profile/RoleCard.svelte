@@ -140,16 +140,19 @@
           disabled={levelStatus.saving}
           aria-label={format(s.addTitleLevel, { level: levelLabel(level) })}
           class="rounded-full border border-border bg-card px-2.5 py-0.5 font-medium text-foreground hover:bg-accent"
-          >+ {levelLabel(level)}</button
         >
+          + {levelLabel(level)}
+        </button>
       </div>
     {/if}
     <p class="text-xs text-muted-foreground">{s.rolesHint}</p>
     {#if profile.specializations.length > 0}
       <a
         href={resolve(`/jobs?${new URLSearchParams({ category: profile.specializations.join(',') })}`)}
-        class="text-sm text-primary underline underline-offset-4">{s.findRoleJobs}</a
+        class="text-sm text-primary underline underline-offset-4"
       >
+        {s.findRoleJobs}
+      </a>
     {/if}
     {#if specError}
       <p class="text-xs text-destructive">{specError}</p>

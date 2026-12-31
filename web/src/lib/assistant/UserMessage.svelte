@@ -23,9 +23,9 @@
     <ul class={['flex flex-wrap gap-1.5', message.text && 'mt-2']} aria-label={s.attachedFiles}>
       {#each message.attachments as name, j (j)}
         <li>
-          <Chip class="max-w-full gap-1 bg-background"
-            ><FileText class="size-3 shrink-0" /><span class="truncate">{name}</span></Chip
-          >
+          <Chip class="max-w-full gap-1 bg-background">
+            <FileText class="size-3 shrink-0" /><span class="truncate">{name}</span>
+          </Chip>
         </li>
       {/each}
     </ul>

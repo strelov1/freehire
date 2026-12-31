@@ -215,9 +215,9 @@
     <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
       {#each others as other (other.slug)}
         <li>
-          <a href={resolve('/compare/[slug]', { slug: other.slug })} class="text-muted-foreground hover:underline"
-            >freehire vs {other.name}</a
-          >
+          <a href={resolve('/compare/[slug]', { slug: other.slug })} class="text-muted-foreground hover:underline">
+            freehire vs {other.name}
+          </a>
         </li>
       {/each}
       <li><a href={resolve('/compare')} class="text-muted-foreground hover:underline">All six side by side</a></li>

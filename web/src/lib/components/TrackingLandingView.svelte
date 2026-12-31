@@ -220,14 +220,19 @@
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">It follows up before you have to remember to.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
         The same silence a card's day-counter shows also goes out as a nudge — over email, Telegram or push — so a
-        stalled application doesn't just sit there. See what that looks like on the <a
+        stalled application doesn't just sit there. See what that looks like on the
+        <a
           href={resolve('/features/notifications')}
-          class="font-medium text-foreground underline-offset-4 hover:underline">Notifications</a
-        > page.
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Notifications
+        </a>
+        page.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
-        <Button href={resolve('/features/notifications')} variant="primary" size="lg">See how notifications work</Button
-        >
+        <Button href={resolve('/features/notifications')} variant="primary" size="lg">
+          See how notifications work
+        </Button>
         <Button href={resolve('/my/notifications/settings')} variant="ghost" size="lg">Notification settings</Button>
       </div>
     </div>

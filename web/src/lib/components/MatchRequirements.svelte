@@ -39,38 +39,44 @@
     <h2 class="{headingClass} text-muted-foreground">Requirements · ATS view</h2>
     {#if reqTotal}
       <div class="flex items-baseline gap-2">
-        <span class="text-xl font-bold tabular-nums leading-none"
-          >{reqTally.covered}<span class="font-medium text-muted-foreground">/{reqTotal}</span></span
-        >
+        <span class="text-xl font-bold tabular-nums leading-none">
+          {reqTally.covered}<span class="font-medium text-muted-foreground">/{reqTotal}</span>
+        </span>
         <span class="text-sm text-muted-foreground">requirements covered</span>
       </div>
       <div class="flex h-2 overflow-hidden rounded-full bg-secondary">
-        {#if reqTally.covered}<div
-            class="fit-meter h-full bg-brand"
-            style="width: {(reqTally.covered / reqTotal) * 100}%"
-          ></div>{/if}
-        {#if reqTally.addit}<div
-            class="fit-meter h-full bg-warning"
-            style="width: {(reqTally.addit / reqTotal) * 100}%"
-          ></div>{/if}
-        {#if reqTally.gap}<div
-            class="fit-meter h-full bg-destructive"
-            style="width: {(reqTally.gap / reqTotal) * 100}%"
-          ></div>{/if}
+        {#if reqTally.covered}
+          <div class="fit-meter h-full bg-brand" style="width: {(reqTally.covered / reqTotal) * 100}%"></div>
+        {/if}
+        {#if reqTally.addit}
+          <div class="fit-meter h-full bg-warning" style="width: {(reqTally.addit / reqTotal) * 100}%"></div>
+        {/if}
+        {#if reqTally.gap}
+          <div class="fit-meter h-full bg-destructive" style="width: {(reqTally.gap / reqTotal) * 100}%"></div>
+        {/if}
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {#if reqTally.covered}<span class="flex items-center gap-1.5"
-            ><span class="size-2 rounded-full bg-brand"></span>{reqTally.covered} covered</span
-          >{/if}
-        {#if reqTally.addit}<span class="flex items-center gap-1.5"
-            ><span class="size-2 rounded-full bg-warning"></span>{reqTally.addit} to add</span
-          >{/if}
-        {#if reqTally.gap}<span class="flex items-center gap-1.5"
-            ><span class="size-2 rounded-full bg-destructive"></span>{reqTally.gap} gap</span
-          >{/if}
-        {#if reqTally.synonym}<span class="flex items-center gap-1.5"
-            ><span class="size-2 rounded-full border border-dotted border-brand-strong"></span>{reqTally.synonym} via synonym</span
-          >{/if}
+        {#if reqTally.covered}
+          <span class="flex items-center gap-1.5">
+            <span class="size-2 rounded-full bg-brand"></span>{reqTally.covered} covered
+          </span>
+        {/if}
+        {#if reqTally.addit}
+          <span class="flex items-center gap-1.5">
+            <span class="size-2 rounded-full bg-warning"></span>{reqTally.addit} to add
+          </span>
+        {/if}
+        {#if reqTally.gap}
+          <span class="flex items-center gap-1.5">
+            <span class="size-2 rounded-full bg-destructive"></span>{reqTally.gap} gap
+          </span>
+        {/if}
+        {#if reqTally.synonym}
+          <span class="flex items-center gap-1.5">
+            <span class="size-2 rounded-full border border-dotted border-brand-strong"></span>{reqTally.synonym} via
+            synonym
+          </span>
+        {/if}
       </div>
     {/if}
   </div>
@@ -81,9 +87,7 @@
        status, replacing the repeated pills. -->
   {#if attentionReqs.length}
     <div class="rounded-xl border border-destructive/25 bg-destructive/5 p-4">
-      <h3 class="mb-2 text-xs font-semibold text-destructive-strong">
-        Needs attention · {attentionReqs.length}
-      </h3>
+      <h3 class="mb-2 text-xs font-semibold text-destructive-strong">Needs attention · {attentionReqs.length}</h3>
       <ul class={['grid gap-x-10 gap-y-0.5', !stacked && 'sm:grid-cols-2']}>
         {#each attentionReqs as r, i (i)}
           {@const meta = requirementStatusMeta(r.status)}
@@ -105,28 +109,31 @@
        instead of a wall of identical pills. `preferred` sits on the right. -->
   {#if coveredReqs.length}
     <div class="flex flex-col gap-2.5">
-      <h3 class="text-xs font-semibold text-muted-foreground">
-        Covered · {reqTally.covered}
-      </h3>
+      <h3 class="text-xs font-semibold text-muted-foreground">Covered · {reqTally.covered}</h3>
       <ul class={['grid gap-x-10', !stacked && 'sm:grid-cols-2 xl:grid-cols-3']}>
         {#each coveredReqs as r, i (i)}
           {@const syn = r.status === 'synonym-only'}
           {@const weak = r.evidence_strength === 'keyword'}
           <li class="flex items-baseline gap-2.5 border-b border-border/60 py-2">
-            <span class="shrink-0 text-xs leading-snug {syn ? 'text-muted-foreground' : 'text-brand-strong'}"
-              >{syn ? '≈' : '✓'}</span
-            >
+            <span class="shrink-0 text-xs leading-snug {syn ? 'text-muted-foreground' : 'text-brand-strong'}">
+              {syn ? '≈' : '✓'}
+            </span>
             <span
               class={['min-w-0 flex-1 text-sm leading-snug', syn && 'border-b border-dotted border-brand-strong/50']}
-              >{r.text}</span
             >
+              {r.text}
+            </span>
             {#if r.evidence_strength}
               <span
                 class={['shrink-0 text-xs font-medium', weak ? 'text-warning-strong' : 'text-muted-foreground']}
-                title={weak
-                  ? 'Only a bare mention in your CV — back it with a concrete result'
-                  : 'Backed by ' + r.evidence_strength + ' evidence in your CV'}>{r.evidence_strength}</span
+                title={
+                  weak
+                    ? 'Only a bare mention in your CV — back it with a concrete result'
+                    : 'Backed by ' + r.evidence_strength + ' evidence in your CV'
+                }
               >
+                {r.evidence_strength}
+              </span>
             {/if}
             {#if r.priority && r.priority.toLowerCase() !== 'required'}
               <span class="shrink-0 text-xs font-medium text-muted-foreground">{r.priority}</span>

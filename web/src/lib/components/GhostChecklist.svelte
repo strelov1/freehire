@@ -115,9 +115,9 @@
             <!-- The separator is glued to the fact with a non-breaking space: Svelte
                  trims leading whitespace inside an element, and a bare "·" would also
                  be free to wrap onto a line of its own. -->
-            <span
-              >{row.label}{#if row.detail}<span class="text-muted-foreground">&nbsp;· {row.detail}</span>{/if}</span
-            >
+            <span>
+              {row.label}{#if row.detail}<span class="text-muted-foreground">&nbsp;· {row.detail}</span>{/if}
+            </span>
           </li>
         {/each}
       </ul>

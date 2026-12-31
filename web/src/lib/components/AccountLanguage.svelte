@@ -175,9 +175,9 @@
     {#if saveState === 'saving'}
       <span class="text-xs text-muted-foreground">{s.saving}</span>
     {:else if saveState === 'saved'}
-      <span class="flex items-center gap-1 text-xs text-brand-strong"
-        ><Check class="size-3.5" aria-hidden="true" /> {s.saved}</span
-      >
+      <span class="flex items-center gap-1 text-xs text-brand-strong">
+        <Check class="size-3.5" aria-hidden="true" /> {s.saved}
+      </span>
     {:else if saveState === 'error'}
       <span class="text-xs text-destructive">{saveErrorMessage ?? s.saveFailed}</span>
     {/if}

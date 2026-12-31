@@ -108,9 +108,9 @@
       <div>
         <dt class="sr-only">Where</dt>
         <dd>
-          {place}{#if event.location && event.format !== 'online' && !place.includes(event.location)}<br /><span
-              class="text-muted-foreground">{event.location}</span
-            >{/if}
+          {place}{#if event.location && event.format !== 'online' && !place.includes(event.location)}
+            <br /><span class="text-muted-foreground">{event.location}</span>
+          {/if}
         </dd>
       </div>
     </div>

@@ -75,13 +75,12 @@
     { value: 'all', label: 'Everyone' },
   ]}
 >
-  {#if feed.length === 0 && feedError === 'first'}<States
-      state="error"
-      message="Could not load the feed."
-      onRetry={() => void loadFeed()}
-    />
-  {:else if feed.length === 0 && feedBusy}<States state="loading" />
-  {:else if feed.length === 0}<States state="empty" message="No application updates yet." />
+  {#if feed.length === 0 && feedError === 'first'}
+    <States state="error" message="Could not load the feed." onRetry={() => void loadFeed()} />
+  {:else if feed.length === 0 && feedBusy}
+    <States state="loading" />
+  {:else if feed.length === 0}
+    <States state="empty" message="No application updates yet." />
   {:else}
     <div class="flex flex-col gap-3">
       {#each days as group (group.day)}

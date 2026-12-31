@@ -65,15 +65,17 @@
              DiscussionIndex does) because both the typed-route check and the
              no-navigation-without-resolve lint rule read the href expression itself. -->
         <a
-          href={t.subject_type === 'company'
-            ? resolve('/companies/[slug]/discussion/[threadId]', {
-                slug: t.subject_slug,
-                threadId: String(t.id),
-              })
-            : resolve('/jobs/[slug]/discussion/[threadId]', {
-                slug: t.subject_slug,
-                threadId: String(t.id),
-              })}
+          href={
+            t.subject_type === 'company'
+              ? resolve('/companies/[slug]/discussion/[threadId]', {
+                  slug: t.subject_slug,
+                  threadId: String(t.id),
+                })
+              : resolve('/jobs/[slug]/discussion/[threadId]', {
+                  slug: t.subject_slug,
+                  threadId: String(t.id),
+                })
+          }
           class="flex gap-3 rounded-lg border border-border bg-card px-3.5 py-3 transition-colors hover:bg-muted/50"
         >
           <!-- Keyed on the raw employer name, never on `subject.employer`: that one

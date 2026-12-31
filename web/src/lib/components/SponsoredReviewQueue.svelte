@@ -70,7 +70,9 @@
             <span class="text-xs text-muted-foreground">
               {k.job_company} · {usd(k.cpc_cents)} per click · budget {usd(k.budget_cents)}
               {#if k.daily_cap_cents}
-                · cap {usd(k.daily_cap_cents)}/day{/if} · buyer #{k.owner_user_id}
+                · cap {usd(k.daily_cap_cents)}/day
+              {/if}
+              · buyer #{k.owner_user_id}
             </span>
           </div>
           {#if rejecting === k.id}
@@ -88,7 +90,8 @@
                   rows="2"
                   maxlength={1000}
                   bind:value={reason}
-                  class="w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm"></textarea>
+                  class="w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm"
+                ></textarea>
               </label>
               <div class="flex gap-2">
                 <Button type="submit" variant="destructive" size="sm" disabled={busy !== null || !reason.trim()}>
@@ -99,8 +102,9 @@
             </form>
           {:else}
             <div class="flex gap-2">
-              <Button variant="primary" size="sm" disabled={busy !== null} onclick={() => approve(k.id)}>Approve</Button
-              >
+              <Button variant="primary" size="sm" disabled={busy !== null} onclick={() => approve(k.id)}>
+                Approve
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"

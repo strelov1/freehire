@@ -177,14 +177,15 @@
         <h2 class="text-lg font-semibold tracking-tight">{s.title}</h2>
         <p class="text-sm text-muted-foreground">
           {s.intro.lead}
-          <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline"
-            >{s.intro.cliLink}</a
-          >{s.intro.orSendDirectly}
-          <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs">Authorization: Bearer &lt;key&gt;</code>{s.intro
-            .seeThe}
-          <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline"
-            >{s.intro.apiReferenceLink}</a
-          >
+          <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            {s.intro.cliLink}
+          </a>{s.intro.orSendDirectly}
+          <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs">Authorization: Bearer &lt;key&gt;</code>{
+            s.intro.seeThe
+          }
+          <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            {s.intro.apiReferenceLink}
+          </a>
           {s.intro.apiReferenceTail}
         </p>
       </div>
@@ -238,9 +239,9 @@
           </div>
         {/if}
         <div class="flex items-center gap-2">
-          <code bind:this={tokenEl} class="flex-1 overflow-x-auto rounded bg-background px-3 py-2 font-mono text-sm"
-            >{revealed.token}</code
-          >
+          <code bind:this={tokenEl} class="flex-1 overflow-x-auto rounded bg-background px-3 py-2 font-mono text-sm">
+            {revealed.token}
+          </code>
           <Button variant="secondary" size="sm" onclick={copyToken}>
             {copied ? s.reveal.copied : s.reveal.copy}
           </Button>
@@ -248,13 +249,14 @@
         {#if copyFailed}
           <p class="text-xs text-destructive">{s.reveal.copyFailed}</p>
         {/if}
-        <pre
-          class="overflow-x-auto rounded bg-background px-3 py-2 font-mono text-xs text-muted-foreground">{cliExample}</pre>
+        <pre class="overflow-x-auto rounded bg-background px-3 py-2 font-mono text-xs text-muted-foreground">{
+          cliExample
+        }</pre>
         <p class="text-xs text-muted-foreground">
           {s.reveal.newToCli}
-          <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline"
-            >{s.reveal.commandReferenceLink}</a
-          >.
+          <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            {s.reveal.commandReferenceLink}
+          </a>.
         </p>
       </div>
     {/if}

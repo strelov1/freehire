@@ -55,11 +55,9 @@
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline gap-2">
-          <span class="min-w-0 flex-1 truncate text-sm font-medium"
-            >{e.direction === 'outgoing'
-              ? `${s.sent} · ${e.to_addrs || e.from_addr}`
-              : e.from_name || e.from_addr}</span
-          >
+          <span class="min-w-0 flex-1 truncate text-sm font-medium">
+            {e.direction === 'outgoing' ? `${s.sent} · ${e.to_addrs || e.from_addr}` : e.from_name || e.from_addr}
+          </span>
           <span class="shrink-0 text-[11px] text-muted-foreground">{timeAgo(e.received_at, locale())}</span>
         </div>
         <div class="mt-0.5 truncate text-sm text-muted-foreground">{e.subject || s.noSubject}</div>
@@ -88,11 +86,16 @@
           <p class="text-sm text-muted-foreground">{s.loading}</p>
         {:else if expandedBody?.body_html}
           <!-- Untrusted sender HTML isolated in a sandboxed iframe (no scripts/forms/navigation). -->
-          <iframe title={s.messageBodyTitle} sandbox="" srcdoc={expandedBody.body_html} class="h-96 w-full bg-white"
+          <iframe
+            title={s.messageBodyTitle}
+            sandbox=""
+            srcdoc={expandedBody.body_html}
+            class="h-96 w-full bg-white"
           ></iframe>
         {:else if expandedBody?.body_text}
-          <pre
-            class="max-h-96 overflow-y-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{expandedBody.body_text}</pre>
+          <pre class="max-h-96 overflow-y-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{
+            expandedBody.body_text
+          }</pre>
         {:else}
           <p class="text-sm text-muted-foreground">{s.noContent}</p>
         {/if}

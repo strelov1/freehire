@@ -11,7 +11,9 @@
   const s = $derived(t(messages, locale()));
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <!-- The account shell (my/+layout) owns the container, auth gate, and noindex.
      Full column width, like every other section, so card edges do not move between pages.

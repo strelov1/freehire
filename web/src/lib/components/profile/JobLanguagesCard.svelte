@@ -84,9 +84,7 @@
 
 <section id="job-languages" class="mt-8 flex scroll-mt-20 flex-col gap-4 border-t border-border pt-6">
   <div class="flex items-baseline justify-between gap-3">
-    <h2 class="flex items-center gap-2 text-base font-semibold">
-      <Languages class="size-4.5" />{s.heading}
-    </h2>
+    <h2 class="flex items-center gap-2 text-base font-semibold"><Languages class="size-4.5" />{s.heading}</h2>
     <SaveStatusLine {status} />
   </div>
   <p class="text-sm text-muted-foreground">{s.description}</p>
@@ -151,15 +149,16 @@
               : ''}"
           >
             <span aria-hidden="true">
-              {#if option.flag}<CountryFlag code={option.flag} label={option.label} />{:else}<Globe
-                  class="size-4"
-                />{/if}
+              {#if option.flag}
+                <CountryFlag code={option.flag} label={option.label} />
+              {:else}
+                <Globe class="size-4" />
+              {/if}
             </span>
             <span>{option.label}</span>
-            {#if selected.includes(option.value)}<Check
-                aria-hidden="true"
-                class="ml-auto size-4 text-brand-strong"
-              />{/if}
+            {#if selected.includes(option.value)}
+              <Check aria-hidden="true" class="ml-auto size-4 text-brand-strong" />
+            {/if}
           </li>
         {:else}
           <li role="option" aria-selected="false" aria-disabled="true" class="px-3 py-2 text-sm text-muted-foreground">
@@ -180,9 +179,9 @@
           onclick={() => toggle(code)}
           class="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-sm hover:bg-accent disabled:opacity-60"
         >
-          <span aria-hidden="true"
-            >{#if flag}<CountryFlag code={flag} label={languageLabel(code)} />{:else}<Globe class="size-4" />{/if}</span
-          >
+          <span aria-hidden="true">
+            {#if flag}<CountryFlag code={flag} label={languageLabel(code)} />{:else}<Globe class="size-4" />{/if}
+          </span>
           {languageLabel(code)}<X aria-hidden="true" class="size-3.5" />
         </button>
       {/each}

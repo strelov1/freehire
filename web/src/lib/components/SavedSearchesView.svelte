@@ -130,9 +130,9 @@
 {#if !isAuthenticated()}
   <div class="flex flex-col items-center gap-3 py-12 text-center">
     <p class="text-sm text-muted-foreground">Sign in to manage your saved searches.</p>
-    <Button variant="primary" href={signinUrl({ returnTo: page.url.pathname + page.url.search, mode: 'login' })}
-      >Sign in</Button
-    >
+    <Button variant="primary" href={signinUrl({ returnTo: page.url.pathname + page.url.search, mode: 'login' })}>
+      Sign in
+    </Button>
   </div>
 {:else}
   <div class="flex flex-col gap-6">

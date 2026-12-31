@@ -137,7 +137,8 @@
         rows={8}
         maxlength={24000}
         class="mt-2 block w-full resize-y rounded-lg border border-input bg-background p-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        placeholder="Paste your experience and skills from your CV"></textarea>
+        placeholder="Paste your experience and skills from your CV"
+      ></textarea>
       <p id="resume-hint" class="mt-2 text-sm text-muted-foreground">Your CV text stays in this browser tab.</p>
       <Button class="mt-4" type="submit" variant="primary" disabled={!resume.trim()}>Review CV</Button>
     </form>
@@ -163,13 +164,15 @@
       <p class="text-sm text-muted-foreground">Review the full posting and edit your CV in Tailor.</p>
       <Button
         variant="outline"
-        href={isAuthenticated()
-          ? tailorPath
-          : signinUrl({
-              returnTo: tailorPath,
-              cancelTo: `${resolve('/tools/job-fit')}?job=${encodeURIComponent(job.public_slug)}`,
-              mode: 'login',
-            })}
+        href={
+          isAuthenticated()
+            ? tailorPath
+            : signinUrl({
+                returnTo: tailorPath,
+                cancelTo: `${resolve('/tools/job-fit')}?job=${encodeURIComponent(job.public_slug)}`,
+                mode: 'login',
+              })
+        }
       >
         {isAuthenticated() ? 'Open in Tailor' : 'Sign in to open Tailor'}
         <ArrowRight class="size-4" aria-hidden="true" />

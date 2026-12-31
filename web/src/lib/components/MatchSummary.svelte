@@ -45,9 +45,9 @@
   <section class="flex flex-col gap-3 border-t border-border pt-4" aria-label="Fit analysis">
     {#if noCv}
       <div class="flex items-center justify-between gap-2">
-        <span class="flex items-center gap-1.5 text-xs text-muted-foreground"
-          ><FileText class="size-3.5 shrink-0" />Upload a CV to analyse</span
-        >
+        <span class="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <FileText class="size-3.5 shrink-0" />Upload a CV to analyse
+        </span>
         <Button variant="primary" size="sm" href={resolve('/my/profile')}>Upload CV</Button>
       </div>
     {:else if analysis}

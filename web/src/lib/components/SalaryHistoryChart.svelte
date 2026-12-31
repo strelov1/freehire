@@ -109,8 +109,10 @@
               onclick={() => {
                 picked = i;
                 hovered = null;
-              }}>{seriesLabel(s)}</button
+              }}
             >
+              {seriesLabel(s)}
+            </button>
           {/each}
         </div>
       {/if}
@@ -128,12 +130,12 @@
         <line x1="0" y1={model.topY} x2={model.width} y2={model.topY} class="stroke-border" stroke-dasharray="2 3" />
         <!-- Axis text is drawn in the viewBox, so a phone shrinks it to ~4px; there it is
              hidden and the same range is written as text under the chart. -->
-        <text x="0" y={model.topY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12"
-          >{money(model.max)}</text
-        >
-        <text x="0" y={model.baselineY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12"
-          >{money(model.min)}</text
-        >
+        <text x="0" y={model.topY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12">
+          {money(model.max)}
+        </text>
+        <text x="0" y={model.baselineY - 6} class="fill-muted-foreground max-sm:hidden" font-size="12">
+          {money(model.min)}
+        </text>
 
         {#each model.segments as seg, s (s)}
           {#if seg.length > 1}
@@ -189,8 +191,10 @@
               y={model.baselineY + 18}
               text-anchor="middle"
               class="fill-muted-foreground max-sm:hidden"
-              font-size="12">{shortMonth(key)}</text
+              font-size="12"
             >
+              {shortMonth(key)}
+            </text>
           {/if}
         {/each}
       </svg>
@@ -221,11 +225,9 @@
     </div>
 
     <p class="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums sm:hidden">
-      <span
-        >{longMonth(model.slots[0] ?? currentMonth)} – {longMonth(
-          model.slots[model.slots.length - 1] ?? currentMonth,
-        )}</span
-      >
+      <span>
+        {longMonth(model.slots[0] ?? currentMonth)} – {longMonth(model.slots[model.slots.length - 1] ?? currentMonth)}
+      </span>
       <span>{money(model.min)} – {money(model.max)}</span>
     </p>
 

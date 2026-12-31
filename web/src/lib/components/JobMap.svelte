@@ -412,9 +412,9 @@
               />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-medium text-foreground">{job.title}</span>
-                <span class="block truncate text-sm text-muted-foreground"
-                  >{job.company}{job.location ? ` · ${job.location}` : ''}</span
-                >
+                <span class="block truncate text-sm text-muted-foreground">
+                  {job.company}{job.location ? ` · ${job.location}` : ''}
+                </span>
                 <span class="block text-xs text-muted-foreground">{timeAgo(job.posted_at, locale())}</span>
               </span>
             </a>

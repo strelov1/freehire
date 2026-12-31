@@ -24,9 +24,9 @@
     {tag.billed}
     {#if tag.saving}
       <!-- The saving is the reason to pick this price, so it gets the accent, not a fade. -->
-      <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong"
-        >Save {tag.saving}</span
-      >
+      <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong">
+        Save {tag.saving}
+      </span>
     {/if}
   </p>
 {/if}

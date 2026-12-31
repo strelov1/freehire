@@ -217,7 +217,12 @@
               {#if q.required}<span class="text-destructive" aria-hidden="true">*</span>{/if}
             </legend>
             <div class="flex gap-4 text-sm">
-              {#each [['true', 'Yes'], ['false', 'No']] as [value, label] (value)}
+              {#each
+                [
+                  ['true', 'Yes'],
+                  ['false', 'No'],
+                ] as [value, label] (value)
+              }
                 <label class="flex items-center gap-1.5">
                   <input
                     type="radio"
@@ -243,7 +248,13 @@
                   {/each}
                 </select>
               {:else}
-                <textarea {id} {required} bind:value={answers[q.id]} rows="2" maxlength={2000} class={areaClass}
+                <textarea
+                  {id}
+                  {required}
+                  bind:value={answers[q.id]}
+                  rows="2"
+                  maxlength={2000}
+                  class={areaClass}
                 ></textarea>
               {/if}
             {/snippet}

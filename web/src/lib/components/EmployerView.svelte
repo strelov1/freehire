@@ -138,7 +138,9 @@
   });
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 {#if status !== 'ready' || phase === 'pending' || phase === 'revoked'}
   <AccountPageHeading class="mb-6">

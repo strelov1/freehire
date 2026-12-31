@@ -60,9 +60,7 @@
     >
       <span id="account-setup-heading" class="font-semibold tracking-tight">Finish setting up</span>
       <span class="tabular-nums text-muted-foreground">{done} of {steps.length} done</span>
-      <span class="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
-        · Next: {outstanding[0]?.label}
-      </span>
+      <span class="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">· Next: {outstanding[0]?.label}</span>
       <ChevronDown
         class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open/setup:rotate-180"
         aria-hidden="true"

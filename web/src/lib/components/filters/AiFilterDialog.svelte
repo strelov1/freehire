@@ -304,15 +304,17 @@
         {#each STAGES as id, i (id)}
           <li class="flex items-center gap-2" aria-current={i === step ? 'step' : undefined}>
             {#if i < step}
-              <span class="grid size-5 place-items-center rounded-full bg-brand text-brand-foreground"
-                ><Check class="size-3" /></span
-              >
+              <span class="grid size-5 place-items-center rounded-full bg-brand text-brand-foreground">
+                <Check class="size-3" />
+              </span>
             {:else}
               <span
                 class="grid size-5 place-items-center rounded-full text-xs {i === step
                   ? 'bg-foreground text-background'
-                  : 'border border-border text-muted-foreground'}">{i + 1}</span
+                  : 'border border-border text-muted-foreground'}"
               >
+                {i + 1}
+              </span>
             {/if}
             <span class={i === step ? 'font-medium' : 'text-muted-foreground'}>{s.steps[id]}</span>
             {#if i < STAGES.length - 1}<span class="h-px w-6 bg-border"></span>{/if}
@@ -346,7 +348,8 @@
               e.preventDefault();
               submitDescription();
             }
-          }}></textarea>
+          }}
+        ></textarea>
         <div class="mt-4 flex items-end justify-between gap-4">
           <input bind:this={fileInput} type="file" accept=".pdf,application/pdf" class="hidden" onchange={onCvPicked} />
           {#if cvFile}
@@ -381,15 +384,15 @@
               onclick={() => fileInput?.click()}
               class="flex items-center gap-3 rounded-lg border border-dashed border-border px-3 py-2 text-left hover:bg-muted"
             >
-              <span class="grid size-8 shrink-0 place-items-center rounded-md bg-brand-muted text-brand-strong"
-                ><Plus class="size-4" /></span
-              >
+              <span class="grid size-8 shrink-0 place-items-center rounded-md bg-brand-muted text-brand-strong">
+                <Plus class="size-4" />
+              </span>
               <span class="text-sm">
-                <span class="font-medium">{s.addCv}</span> <span class="text-xs text-muted-foreground">{s.pdf}</span><br
-                />
-                <span class={cvError ? 'text-destructive-strong' : 'text-brand-strong'}
-                  >{cvError ?? s.clickToUpload}</span
-                >
+                <span class="font-medium">{s.addCv}</span>
+                <span class="text-xs text-muted-foreground">{s.pdf}</span><br />
+                <span class={cvError ? 'text-destructive-strong' : 'text-brand-strong'}>
+                  {cvError ?? s.clickToUpload}
+                </span>
               </span>
             </button>
           {/if}
@@ -431,9 +434,9 @@
                 class="max-w-4/5 self-end rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
               >
                 {#if m.file}
-                  <span class="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"
-                    ><FileText class="size-3.5" /> {m.file}</span
-                  >
+                  <span class="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <FileText class="size-3.5" /> {m.file}
+                  </span>
                 {/if}
                 {m.text}
               </article>

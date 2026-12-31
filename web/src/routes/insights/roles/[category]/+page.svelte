@@ -67,8 +67,8 @@
     </div>
     {#if data.pulse.competition.views_through}
       <p class="mt-2 text-xs text-muted-foreground">
-        Views counted through {data.pulse.competition.views_through} (UTC); closures that only reflect our crawler, such as
-        an unreachable board, are left out of the close time.
+        Views counted through {data.pulse.competition.views_through} (UTC); closures that only reflect our crawler, such
+        as an unreachable board, are left out of the close time.
       </p>
     {/if}
   </section>
@@ -93,8 +93,10 @@
                 href={resolve('/insights/roles/[category]/[seniority]', {
                   category: data.category,
                   seniority: r.seniority,
-                })}>{seniorityLabel(r.seniority)}</a
+                })}
               >
+                {seniorityLabel(r.seniority)}
+              </a>
             {:else}
               {seniorityLabel(r.seniority)}
             {/if}

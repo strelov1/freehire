@@ -9,7 +9,7 @@
 
 {#if url}
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external posting required by the source's terms -->
-  <a href={url} target="_blank" rel="noopener noreferrer" class="relative z-20 text-xs underline underline-offset-2"
-    >View on Cerulean</a
-  >
+  <a href={url} target="_blank" rel="noopener noreferrer" class="relative z-20 text-xs underline underline-offset-2">
+    View on Cerulean
+  </a>
 {/if}

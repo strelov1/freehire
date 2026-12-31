@@ -78,9 +78,11 @@
       rel={sponsored ? 'sponsored nofollow noopener noreferrer' : 'nofollow noopener noreferrer'}
       data-sveltekit-reload={sponsored ? '' : undefined}
       onclick={onApplyClick}
-      aria-label={isAuthenticated()
-        ? `Apply to ${title} on the employer's site (opens in a new tab)`
-        : `Choose how to apply to ${title}`}
+      aria-label={
+        isAuthenticated()
+          ? `Apply to ${title} on the employer's site (opens in a new tab)`
+          : `Choose how to apply to ${title}`
+      }
       class="h-8 shrink-0 bg-transparent opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:w-8 pointer-coarse:px-0 pointer-coarse:opacity-100"
     >
       <ExternalLink class="size-4" aria-hidden="true" />

@@ -183,9 +183,7 @@
       {:else if medianBands === null}
         <p class="mt-1 text-sm text-muted-foreground">Salary figures are unavailable right now.</p>
       {:else if medianBands.length === 0}
-        <p class="mt-1 text-sm text-muted-foreground">
-          {scopeName}: too few open postings state a salary to show one.
-        </p>
+        <p class="mt-1 text-sm text-muted-foreground">{scopeName}: too few open postings state a salary to show one.</p>
       {:else}
         <p class="mt-0.5 text-xs text-muted-foreground">{scopeName}, open postings that state pay</p>
         <ul class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -193,11 +191,12 @@
             <li>
               <p class="text-xl font-semibold tracking-tight tabular-nums">
                 {formatSalary(b.p50, b.currency)}<span class="text-sm font-normal text-muted-foreground">
-                  / {b.period}</span
-                >
+                  / {b.period}
+                </span>
               </p>
               <p class="text-xs text-muted-foreground tabular-nums">
-                middle half {formatSalary(b.p25, b.currency)}–{formatSalary(b.p75, b.currency)} · {b.sample_size.toLocaleString()}
+                middle half {formatSalary(b.p25, b.currency)}–{formatSalary(b.p75, b.currency)} ·
+                {b.sample_size.toLocaleString()}
                 postings
               </p>
             </li>

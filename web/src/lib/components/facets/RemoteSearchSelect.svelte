@@ -183,9 +183,11 @@
     id={nav.listId}
     role="listbox"
     aria-label={fieldLabel}
-    class={expand
-      ? 'flex flex-col gap-0.5'
-      : 'absolute inset-x-0 top-full z-10 mt-1 flex max-h-60 flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg'}
+    class={
+      expand
+        ? 'flex flex-col gap-0.5'
+        : 'absolute inset-x-0 top-full z-10 mt-1 flex max-h-60 flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg'
+    }
   >
     {#each pickable as opt, i (opt.value)}
       <!-- mousedown (not click), preventDefault: keeps focus on the input instead of

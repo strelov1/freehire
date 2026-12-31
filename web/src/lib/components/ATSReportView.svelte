@@ -123,14 +123,12 @@
       {/if}
       {#if recommended.length > 0}
         <div class="flex flex-col gap-2">
-          <h3 class="text-xs font-semibold text-muted-foreground">
-            Recommended keywords ({recommended.length})
-          </h3>
+          <h3 class="text-xs font-semibold text-muted-foreground">Recommended keywords ({recommended.length})</h3>
           <div class="flex flex-wrap gap-1.5">
             {#each recommended as s (s)}
-              <span class="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive-strong"
-                >{s}</span
-              >
+              <span class="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive-strong">
+                {s}
+              </span>
             {/each}
           </div>
         </div>

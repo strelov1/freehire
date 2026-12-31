@@ -22,9 +22,11 @@
       {@const when = formatInstantIn(session.starts_at, timezone)}
       <li>
         <a
-          href={asMentor
-            ? resolve('/my/mentorship/bookings/[id]', { id: session.id })
-            : resolve('/my/mentorship/sessions/[id]', { id: session.id })}
+          href={
+            asMentor
+              ? resolve('/my/mentorship/bookings/[id]', { id: session.id })
+              : resolve('/my/mentorship/sessions/[id]', { id: session.id })
+          }
           class="focus-visible:ring-ring block rounded-lg focus-visible:ring-2 focus-visible:outline-none"
         >
           <Card class="p-4">

@@ -49,9 +49,9 @@
         </h1>
 
         <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground" style="--d:160ms">
-          {MCP_CATALOG_PITCH} Ask ChatGPT for roles that match your stack, location and salary expectations, and explore the
-          results as job cards. Sign in to freehire with OAuth when you connect, then save your shortlist and keep track of
-          your applications.
+          {MCP_CATALOG_PITCH} Ask ChatGPT for roles that match your stack, location and salary expectations, and explore
+          the results as job cards. Sign in to freehire with OAuth when you connect, then save your shortlist and keep
+          track of your applications.
         </p>
 
         <div class="reveal mt-9 flex flex-wrap items-center gap-3" style="--d:240ms">
@@ -64,9 +64,9 @@
             style:background-color="#{OPENAI_MARK.hex}"
             style:color={glyphColorFor(`#${OPENAI_MARK.hex}`)}
           >
-            <svg viewBox={OPENAI_MARK.viewBox} class="size-5 fill-current" aria-hidden="true"
-              ><path d={OPENAI_MARK.path} /></svg
-            >
+            <svg viewBox={OPENAI_MARK.viewBox} class="size-5 fill-current" aria-hidden="true">
+              <path d={OPENAI_MARK.path} />
+            </svg>
             Add to ChatGPT ↗
           </a>
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -125,8 +125,10 @@
           href={CHATGPT_APP_URL}
           target="_blank"
           rel="noopener noreferrer"
-          class="font-medium text-foreground underline-offset-4 hover:underline">Open freehire in ChatGPT</a
-        ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Open freehire in ChatGPT
+        </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
         and choose Add.
       </li>
       <li>
@@ -139,11 +141,11 @@
     <h2 class="mt-10 text-sm font-semibold text-muted-foreground">Save and track</h2>
     <p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
       Use the same freehire connection to save jobs and update your
-      <a href={resolve('/my/tracking')} class="font-medium text-foreground underline-offset-4 hover:underline"
-        >Tracking</a
-      >
-      board. When ChatGPT asks for access, sign in with freehire and approve the connection. The connection uses OAuth and
-      needs no API key. The
+      <a href={resolve('/my/tracking')} class="font-medium text-foreground underline-offset-4 hover:underline">
+        Tracking
+      </a>
+      board. When ChatGPT asks for access, sign in with freehire and approve the connection. The connection uses OAuth
+      and needs no API key. The
       <a href={resolve('/mcp')} class="font-medium text-foreground underline-offset-4 hover:underline">setup guide</a>
       also covers custom connections to the same MCP address.
     </p>
@@ -154,17 +156,21 @@
         href={GPT_URL}
         target="_blank"
         rel="noopener noreferrer"
-        class="font-medium text-foreground underline-offset-4 hover:underline">freehire GPT ↗</a
-      ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+        class="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        freehire GPT ↗
+      </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
       still works: paste an
       <a
         href={resolve('/my/integrations/api-keys')}
-        class="font-medium text-foreground underline-offset-4 hover:underline">API key</a
+        class="font-medium text-foreground underline-offset-4 hover:underline"
       >
+        API key
+      </a>
       into its authentication field. It calls the endpoints in the
-      <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline"
-        >API reference</a
-      >.
+      <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline">
+        API reference
+      </a>.
     </p>
   </section>
 
@@ -176,8 +182,10 @@
         href="https://github.com/strelov1/freehire"
         target="_blank"
         rel="noopener noreferrer"
-        class="font-medium text-foreground underline-offset-4 hover:underline">GitHub ↗</a
-      >.
+        class="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        GitHub ↗
+      </a>.
     </p>
   </section>
 </div>

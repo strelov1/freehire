@@ -84,8 +84,9 @@
 {#snippet label(text: string, tag?: string)}
   <div class="flex items-baseline justify-between gap-2">
     <h3 class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{text}</h3>
-    {#if tag}<span class="rounded-full bg-brand-muted px-2 py-0.5 text-xs font-medium text-brand-strong">{tag}</span
-      >{/if}
+    {#if tag}
+      <span class="rounded-full bg-brand-muted px-2 py-0.5 text-xs font-medium text-brand-strong">{tag}</span>
+    {/if}
   </div>
 {/snippet}
 
@@ -117,8 +118,9 @@
         class="rounded-lg border border-input bg-transparent px-2 py-2 text-sm text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-input/30"
       >
         {#each roles as r (r.id)}
-          <option value={r.id}>{r.label}{r.count !== undefined ? ` · ${r.count.toLocaleString('en')} jobs` : ''}</option
-          >
+          <option value={r.id}>
+            {r.label}{r.count !== undefined ? ` · ${r.count.toLocaleString('en')} jobs` : ''}
+          </option>
         {/each}
       </select>
     </div>
@@ -132,8 +134,10 @@
             aria-pressed={panel.level === l.id}
             {disabled}
             onclick={() => onedit({ level: l.id })}
-            class={pill(panel.level === l.id)}>{l.label}</button
+            class={pill(panel.level === l.id)}
           >
+            {l.label}
+          </button>
         {/each}
       </div>
     </div>
@@ -183,8 +187,10 @@
             aria-pressed={panel.where === w.id}
             {disabled}
             onclick={() => onedit({ where: w.id as WhereId })}
-            class={pill(panel.where === w.id)}>{w.label}</button
+            class={pill(panel.where === w.id)}
           >
+            {w.label}
+          </button>
         {/each}
       </div>
     </div>
