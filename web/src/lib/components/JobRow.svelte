@@ -21,7 +21,7 @@
   import { credentialBadges } from '#lib/credentials.js';
   import { directApplyTooltip } from './DirectApplyBadge.svelte';
   import { appliedCompanyTooltip } from './AppliedCompanyBadge.svelte';
-  import JobRowApplyGate from './JobRowApplyGate.svelte';
+  import ApplyGate from './ApplyGate.svelte';
   import { JobCardActions } from './jobCardActions.svelte';
   import JobRowCornerActions from './JobRowCornerActions.svelte';
   import JobShareButton from './JobShareButton.svelte';
@@ -481,9 +481,9 @@
     <JobRowSavedNote slug={job.public_slug} />
   {/if}
 
-  <JobRowApplyGate
+  <ApplyGate
     show={showApplyGate && !!applyJob}
-    title={job.title}
+    company={job.company}
     url={sponsoredUrl ?? (applyJob?.apply_url || applyJob?.url) ?? ''}
     onclose={() => (showApplyGate = false)}
   />
