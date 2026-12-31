@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -47,8 +48,12 @@ func (s *Store) Slugs(ctx context.Context, userID int64) ([]string, error) {
 		canonSlugs = append(canonSlugs, r.CanonicalSlug)
 	}
 
+	folds := make([]string, len(keys))
+	for i, k := range keys {
+		folds[i] = normalize.FoldSlug(k)
+	}
 	companyRows, err := s.q.ListHiringCompaniesByFoldedSlug(ctx, db.ListHiringCompaniesByFoldedSlugParams{
-		FoldedKeys: keys,
+		FoldedKeys: folds,
 		Slugs:      canonSlugs,
 	})
 	if err != nil {
