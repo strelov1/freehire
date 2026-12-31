@@ -532,3 +532,52 @@ func TestRevokeReportsAnUnreadableStore(t *testing.T) {
 		t.Errorf("blocked %v, want nothing", g.blocked)
 	}
 }
+
+// A claim stuck on a row lock or an exhausted pool is the database being slow, and the
+// caller's wait covers it like a slow gateway.
+func TestForDoesNotWaitPastPatienceForAStuckClaim(t *testing.T) {
+	q := &stuckClaim{fakeQueries: newFakeQueries(), release: make(chan struct{})}
+	r := testResolver(t, q, &routedGateway{mints: []string{"sk-slow"}})
+	r.patience = 20 * time.Millisecond
+
+	answered := make(chan string, 1)
+	go func() { answered <- r.For(context.Background(), 7) }()
+	select {
+	case got := <-answered:
+		if got != "" {
+			t.Errorf("For = %q, want \"\" while the claim is stuck", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("For waited for the claim past its patience")
+	}
+
+	close(q.release)
+	waitFor(t, func() bool { return stored(q.fakeQueries, 7) == "sk-slow" })
+}
+
+// stuckClaim holds every claim until the test releases it.
+type stuckClaim struct {
+	*fakeQueries
+	release chan struct{}
+}
+
+func (s *stuckClaim) ClaimUserLLMKey(ctx context.Context, arg db.ClaimUserLLMKeyParams) (db.ClaimUserLLMKeyRow, error) {
+	<-s.release
+	return s.fakeQueries.ClaimUserLLMKey(ctx, arg)
+}
+
+// The claim runs in a goroutine nothing above recovers: a panic there must cost the caller
+// its attribution, not the process.
+func TestForSurvivesAPanicWhileStoring(t *testing.T) {
+	r := testResolver(t, panickingClaim{newFakeQueries()}, &routedGateway{mints: []string{"sk-any"}})
+
+	if got := r.For(context.Background(), 7); got != "" {
+		t.Errorf("For = %q, want \"\" when storing panicked", got)
+	}
+}
+
+type panickingClaim struct{ *fakeQueries }
+
+func (panickingClaim) ClaimUserLLMKey(context.Context, db.ClaimUserLLMKeyParams) (db.ClaimUserLLMKeyRow, error) {
+	panic("claim")
+}

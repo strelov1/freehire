@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"runtime/debug"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -90,65 +91,69 @@ func (r *Resolver) read(ctx context.Context, userID int64) (Credential, bool) {
 // mint issues a credential and stores it. Two concurrent first calls both mint, the
 // database admits one, and the loser adopts the winner's value and revokes its own.
 //
-// The mint runs on a context detached from the caller's, and the caller waits for it only
-// so long. A create the gateway finishes after the caller stopped waiting still issues a
-// key, and its value is in that one response and nowhere else: abandoned, the key would
-// sit at the gateway active and unreferenced, holding the account's name, and the
+// The mint and the storing of its key run in their own goroutine, and the caller waits for
+// them only so long. A create the gateway finishes after the caller stopped waiting still
+// issues a key, and its value is in that one response and nowhere else: abandoned, the key
+// would sit at the gateway active and unreferenced, holding the account's name, and the
 // account's next mint would be refused that name. So whichever way the wait ends, the mint
 // runs to its own deadline and is then stored or revoked. The caller reads "" meanwhile
 // and spends on the service credential, exactly as for any gateway too slow to answer.
+//
+// Nothing of the caller's context goes into that goroutine, its values included: on a
+// request it chains to fasthttp's RequestCtx, which is reused for the next request.
 func (r *Resolver) mint(ctx context.Context, userID int64) Credential {
-	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mintTimeout)
-	done := make(chan mintOutcome, 1)
+	done := make(chan Credential, 1)
 	go func() {
-		cred, err := r.gateway.Mint(runCtx, userID)
-		done <- mintOutcome{cred: cred, err: err}
+		var cred Credential
+		defer func() {
+			// Nothing above this goroutine recovers, so a panic here would end the process.
+			if p := recover(); p != nil {
+				log.Printf("llmkey: mint for user %d panicked: %v\n%s", userID, p, debug.Stack())
+			}
+			done <- cred
+		}()
+		cred = r.mintAndSettle(userID)
 	}()
 
 	timer := time.NewTimer(r.wait())
 	defer timer.Stop()
 	select {
-	case out := <-done:
-		cred := r.settle(runCtx, userID, out)
-		cancel()
+	case cred := <-done:
 		return cred
 	case <-ctx.Done():
 	case <-timer.C:
 	}
 	log.Printf("llmkey: mint for user %d outlasted the request; storing it when the gateway answers", userID)
-	go func() {
-		defer cancel()
-		r.settle(runCtx, userID, <-done)
-	}()
 	return Credential{}
 }
 
-// mintOutcome is the mint's answer, on its way to settle whichever goroutine receives it.
-type mintOutcome struct {
-	cred Credential
-	err  error
-}
-
-// settle stores a minted credential for the account, or revokes it when it cannot be
-// stored. The same whichever way the caller's wait ended, which is why the caller's context
-// is not among its arguments: ctx is the mint's own, detached and still live.
-func (r *Resolver) settle(ctx context.Context, userID int64, out mintOutcome) Credential {
-	if out.err != nil {
-		log.Printf("llmkey: mint credential for user %d: %v", userID, out.err)
+// mintAndSettle asks the gateway for a credential and stores it for the account, or revokes
+// it when it cannot be stored.
+//
+// Storing starts its own deadline when the answer arrives: a create that used most of
+// mintTimeout would otherwise leave too little to store the key or to revoke it.
+func (r *Resolver) mintAndSettle(userID int64) Credential {
+	mintCtx, cancelMint := context.WithTimeout(context.Background(), mintTimeout)
+	defer cancelMint()
+	minted, err := r.gateway.Mint(mintCtx, userID)
+	if err != nil {
+		log.Printf("llmkey: mint credential for user %d: %v", userID, err)
 		return Credential{}
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
 	claimed, err := r.q.ClaimUserLLMKey(ctx, db.ClaimUserLLMKeyParams{
 		ID:       userID,
-		LlmKey:   pgconv.TextValid(out.cred.Secret),
-		LlmKeyID: pgconv.TextValid(out.cred.ID),
+		LlmKey:   pgconv.TextValid(minted.Secret),
+		LlmKeyID: pgconv.TextValid(minted.ID),
 	})
 	switch {
 	case err == nil:
 		return Credential{ID: claimed.LlmKeyID, Secret: claimed.LlmKey}
 	case errors.Is(err, pgx.ErrNoRows):
 		// Somebody else claimed first; ours is unreferenced and must go.
-		r.revoke(ctx, out.cred.ID)
+		r.revoke(context.Background(), minted.ID)
 		winner, err := r.q.GetUserLLMKey(ctx, userID)
 		if err != nil {
 			log.Printf("llmkey: re-read credential for user %d: %v", userID, err)
@@ -156,9 +161,10 @@ func (r *Resolver) settle(ctx context.Context, userID int64, out mintOutcome) Cr
 		}
 		return Credential{ID: winner.LlmKeyID, Secret: winner.LlmKey}
 	default:
-		// A live credential the database will never point at again: revoke it.
+		// A live credential the database will never point at again: revoke it. Not on
+		// ctx, which the failed claim may have used up; the client bounds the call itself.
 		log.Printf("llmkey: store credential for user %d: %v", userID, err)
-		r.revoke(ctx, out.cred.ID)
+		r.revoke(context.Background(), minted.ID)
 		return Credential{}
 	}
 }
