@@ -226,15 +226,12 @@ export function apiFootnotes(api: JobApi): Footnotes {
   );
 }
 
-/** freehire's live monthly price for the API and Data plans, in words. */
-export type ApiPrices = { api: string | null; data: string | null };
+/** freehire's live monthly price for the API plan, in words. */
+export type ApiPrices = { api: string | null };
 
 export function apiPrices(plans: PlansMatrix | null): ApiPrices {
-  const monthly = (tier: string): string | null => {
-    const price = plans?.prices.find((p) => p.tier === tier && p.interval === 'month');
-    return price ? money(price.amount_cents, price.currency) : null;
-  };
-  return { api: monthly('api'), data: monthly('data') };
+  const price = plans?.prices.find((p) => p.tier === 'api' && p.interval === 'month');
+  return { api: price ? money(price.amount_cents, price.currency) : null };
 }
 
 export function freehireApiCells(prices: ApiPrices, t: OurText): Record<ApiRow, Cell> {

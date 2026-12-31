@@ -29,7 +29,7 @@ describe('job API comparison', () => {
       prices: [{ id: 'a', tier: 'api', interval: 'month', amount_cents: 3900, currency: 'usd', default: true }],
       features: [],
     } as unknown as Parameters<typeof apiPrices>[0]);
-    expect(prices).toEqual({ api: '$39', data: null });
+    expect(prices).toEqual({ api: '$39' });
     expect(freehireApiCells(prices, ourText(blind)).price.text).toContain('$39 a month');
   });
 

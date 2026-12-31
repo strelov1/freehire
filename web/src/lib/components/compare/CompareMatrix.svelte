@@ -70,19 +70,20 @@
               {#if cell}
                 <div class="flex flex-col gap-1">
                   {#if cell.mark}<CompareMark mark={cell.mark} />{/if}
-                  <!-- A cell whose words only repeat its mark ("No", "Not found") shows the mark alone. -->
-                  <span
-                    class={cn('text-sm leading-relaxed', cell.mark && cell.text === MARK_LABEL[cell.mark] && 'sr-only')}
-                  >
-                    {#if cell.href && isOutside(cell.href)}
-                      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an outside page (the code's repository), opened in a new tab -->
-                      <a href={cell.href} target="_blank" rel="noopener" class="hover:underline">{cell.text}</a>
-                    {:else if cell.href}
-                      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolvePathname calls SvelteKit resolve for this typed path -->
-                      <a href={resolvePathname(cell.href)} class="hover:underline">{cell.text}</a>
-                    {:else}
-                      {cell.text}
-                    {/if}
+                  <!-- A cell whose words only repeat its mark ("No", "Not found") shows the mark alone.
+                       The footnotes sit outside the hidden words, so their numbers stay visible. -->
+                  <span class="text-sm leading-relaxed">
+                    <span class={cn(cell.mark && cell.text === MARK_LABEL[cell.mark] && 'sr-only')}>
+                      {#if cell.href && isOutside(cell.href)}
+                        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an outside page (the code's repository), opened in a new tab -->
+                        <a href={cell.href} target="_blank" rel="noopener" class="hover:underline">{cell.text}</a>
+                      {:else if cell.href}
+                        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolvePathname calls SvelteKit resolve for this typed path -->
+                        <a href={resolvePathname(cell.href)} class="hover:underline">{cell.text}</a>
+                      {:else}
+                        {cell.text}
+                      {/if}
+                    </span>
                     {#if column.footnotes && cell.sources?.length}
                       <CompareFootnotes sources={cell.sources} {...column.footnotes} />
                     {/if}
