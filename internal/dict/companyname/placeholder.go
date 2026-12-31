@@ -46,6 +46,8 @@ import (
 //     "scrumconnect.zohorecruit.eu" and "Scrumconnect Limited" fold to different company slugs.
 //   - successfactors, teamtailor: the host titles its root page "Jobs at {Name}", or states
 //     the name in og:site_name on /jobs.
+//   - catsone: the portal behind /careers titles itself "Careers | {Name}"
+//     (ExtractCatsoneTitle).
 //
 // These resolvers only run for a board whose stored company exactly equals its board id
 // (ListPlaceholderCompanyBoards). The query excludes SuccessFactors hubs because their root
@@ -68,10 +70,14 @@ func NewPlaceholderRegistry(http httpGetter) Registry {
 		"hiringroom": newTitleResolver(http, "https://%s.hiringroom.com/jobs", ExtractHiringRoomTitle),
 		// SuccessFactors and Teamtailor boards are career-site hosts. Their own pages
 		// state the employer as a title or og:site_name, respectively.
-		"successfactors": successfactorsResolver{http: http},
-		"teamtailor":     teamtailorResolver{http: http},
-		"zohorecruit":    zohoResolver{http: http},
-		"paycor":         newTitleResolver(http, "https://recruitingbypaycor.com/career/CareerHome.action?clientId=%s", ExtractPaycorTitle),
+		"successfactors": hostTitleResolver{newTitleResolver(http, "https://%s/", func(title string) string {
+			return employerNameFromHostPage(ExtractTitleName(title))
+		})},
+		"teamtailor": teamtailorResolver{http: http},
+		// The board is the careers host; /careers redirects to the tenant's portal, as in the adapter.
+		"catsone":     hostTitleResolver{newTitleResolver(http, "https://%s/careers", ExtractCatsoneTitle)},
+		"zohorecruit": zohoResolver{http: http},
+		"paycor":      newTitleResolver(http, "https://recruitingbypaycor.com/career/CareerHome.action?clientId=%s", ExtractPaycorTitle),
 	}
 }
 
@@ -105,17 +111,31 @@ func hostOnlyBoard(board string) bool {
 	return true
 }
 
-type successfactorsResolver struct{ http textGetter }
+// hostTitleResolver is a title resolver for a provider whose board is the career-site host itself.
+type hostTitleResolver struct{ *titleResolver }
 
-func (r successfactorsResolver) Name(ctx context.Context, board string) (string, error) {
+func (r hostTitleResolver) Name(ctx context.Context, board string) (string, error) {
 	if !hostOnlyBoard(board) {
 		return "", nil
 	}
-	name, err := newTitleResolver(r.http, "https://%s/", ExtractTitleName).Name(ctx, board)
-	if err != nil {
-		return "", err
+	return r.titleResolver.Name(ctx, board)
+}
+
+// ExtractCatsoneTitle reads the employer from a CATS portal's <title>, "Careers | {Name}". A
+// tagline set apart after the name ("STANDBY.es | Selección de Personal") is dropped. A pipe
+// inside the name ("G|M Business Interiors") is refused, because AcceptPlaceholder cuts at any
+// pipe and would store "G".
+func ExtractCatsoneTitle(title string) string {
+	title = strings.Join(strings.Fields(html.UnescapeString(title)), " ")
+	name, ok := cutPrefixFold(title, "Careers | ")
+	if !ok {
+		return ""
 	}
-	return employerNameFromHostPage(name), nil
+	name, _, _ = strings.Cut(name, " | ")
+	if strings.Contains(name, "|") {
+		return ""
+	}
+	return employerNameFromHostPage(name)
 }
 
 // teamtailorResolver reads the employer name from the Teamtailor career site's
@@ -142,7 +162,7 @@ func (r teamtailorResolver) Name(ctx context.Context, board string) (string, err
 func employerNameFromHostPage(name string) string {
 	normalized := strings.ToLower(strings.TrimSpace(name))
 	switch normalized {
-	case "careers", "jobs", "job search", "job opportunities", "career opportunities":
+	case "careers", "jobs", "job search", "job opportunities", "career opportunities", "recruitment":
 		return ""
 	case "teamtailor", "successfactors", "sap successfactors":
 		return ""

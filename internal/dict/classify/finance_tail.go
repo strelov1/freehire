@@ -197,6 +197,9 @@ var financeTailTable = []aliasEntry{
 	{"банка", "financial_services"},
 	{"кредитный", "financial_services"},
 	{"bankéř", "financial_services"},
+	{"mortgage", "financial_services"},
+	{"bankowości", "financial_services"},
+	{"bančni", "financial_services"},
 	{"banca", "financial_services"},
 
 	// Payments and cards.
@@ -234,11 +237,20 @@ var financeTailTable = []aliasEntry{
 	{"versicherungen", "financial_services"},
 	{"страхования", "financial_services"},
 	{"страхованию", "financial_services"},
+	{"siniestros", "financial_services"}, // an insurer's claims
+	// Not "ubezpieczenie", the benefit a title advertises.
+	{"ubezpieczeń", "financial_services"},
+	{"ubezpieczeniowy", "financial_services"},
+	{"ubezpieczeniowa", "financial_services"},
+	{"ubezpieczeniowych", "financial_services"},
+	{"ubezpieczeniowego", "financial_services"},
+	{"ubezpieczeniowej", "financial_services"},
 
 	// Investment and markets.
 	{"wealth", "financial_services"},
 	{"investment", "financial_services"},
 	{"investments", "financial_services"},
+	{"inversiones", "financial_services"},
 	{"finanzanlagen", "financial_services"},
 	{"capital market", "financial_services"},
 	{"capital markets", "financial_services"},
