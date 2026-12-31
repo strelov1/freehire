@@ -4,6 +4,7 @@ package classify
 import (
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
@@ -131,6 +132,12 @@ func matchSeniority(lower string) string {
 		lower = foldExecutive(lower)
 	}
 	grade := matchOrdered(lower, seniorityTable)
+	// A junior or an intern beside "director" is the grade of the job: "Junior Account Director", "Trainee Director".
+	if grade == "director" {
+		if entry := matchOrdered(lower, entrySeniorityTable()); entry != "" {
+			return entry
+		}
+	}
 	if grade != "" && (grade == "c_level" || !slices.Contains(executiveGrades, grade)) {
 		return grade
 	}
@@ -143,6 +150,13 @@ func matchSeniority(lower string) string {
 	}
 	return grade
 }
+
+// entrySeniorityTable is the junior and intern rows of seniorityTable.
+var entrySeniorityTable = sync.OnceValue(func() []aliasEntry {
+	return slices.DeleteFunc(slices.Clone(seniorityTable), func(e aliasEntry) bool {
+		return e.canonical != "junior" && e.canonical != "intern"
+	})
+})
 
 // matchLanguageSeniority reads the grade words the main table does not carry: the Japanese, Chinese and Korean ones, then the Indian rungs and entry-hire words (india.go), then German, Dutch, Danish, Spanish, Portuguese, French, Polish, Croatian/Serbian, Turkish and Vietnamese, in that order.
 func matchLanguageSeniority(lower string) string {
