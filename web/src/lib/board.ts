@@ -27,7 +27,12 @@ const STAGE_COLUMN: Record<string, StageColumnId> = Object.fromEntries(
 
 /** The column a tracked job currently sits in, or `null` when it is neither saved nor
  *  tracked and so has nothing to sit in. Priority: precise stage, then a legacy
- *  applied-without-stage row, then the saved mark, else off-board. */
+ *  applied-without-stage row, then the saved mark, else off-board.
+ *
+ *  A saved job with no stage whose vacancy closed sits in Closed: there is nothing left
+ *  to start on. Derived, not written, so it returns to the inbox if the posting reopens
+ *  and no application is counted for it. Rows with a stage are settled to `expired` by
+ *  the server (SettleClosedApplications). */
 export function columnOf(item: MyJob): BoardColumnId | null {
   const col = item.stage ? STAGE_COLUMN[item.stage] : undefined;
   if (col) return col;
@@ -40,7 +45,7 @@ export function columnOf(item: MyJob): BoardColumnId | null {
   //
   // Read-side only, deliberately: nothing writes a stage on the saver's behalf, so this
   // needed no migration and applies to every job saved before the rule as well as after.
-  if (item.saved_at) return 'unstaged';
+  if (item.saved_at) return item.job?.closed_at ? 'closed' : 'unstaged';
   return null;
 }
 

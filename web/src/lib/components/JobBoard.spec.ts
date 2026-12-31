@@ -343,6 +343,36 @@ describe('JobBoard — quick triage', () => {
     expect(screen.queryByText('Your board is empty')).toBeNull();
   });
 
+  // Saved and never staged: the case no server settlement touches.
+  const savedOnly = { ...posting, stage: null, applied_at: null };
+
+  it('keeps a saved job whose vacancy closed in Closed, not in No stage', () => {
+    render(JobBoard, { initial: [savedOnly] });
+    const column = (name: string) => within(screen.getByRole('region', { name }));
+    expect(column('Closed').getByText('Backend Engineer')).toBeTruthy();
+    expect(column('No stage').queryByText('Backend Engineer')).toBeNull();
+  });
+
+  it('puts a closed vacancy back in Closed after a drop into No stage', async () => {
+    saveJob.mockResolvedValue(undefined);
+    listMyJobs.mockResolvedValue({ items: [savedOnly] });
+    render(JobBoard, { initial: [savedOnly] });
+    const zone = (name: string) =>
+      screen.getByRole('region', { name }).querySelector('.overflow-y-auto') as HTMLElement;
+    const drop = (name: string, items: unknown[], trigger: string) =>
+      fireEvent(zone(name), new CustomEvent('finalize', { detail: { items, info: { trigger } } }));
+
+    // The library reports both columns in one tick, so neither is awaited before the other.
+    void drop('No stage', [savedOnly], 'droppedIntoZone');
+    void drop('Closed', [], 'droppedIntoAnother');
+
+    await waitFor(() =>
+      expect(within(screen.getByRole('region', { name: 'Closed' })).getByText('Backend Engineer')).toBeTruthy(),
+    );
+    expect(clearApplicationStage).not.toHaveBeenCalled();
+    expect(saveJob).not.toHaveBeenCalled();
+  });
+
   it.each(['board', 'list'] as const)('removes directly from the %s without opening the drawer', async (view) => {
     render(JobBoard, { initial: [posting], view });
     await fireEvent.click(screen.getByRole('button', { name: 'Remove Backend Engineer from board' }));

@@ -4,6 +4,7 @@
   import { BoardDrawer } from './boardDrawer.svelte';
   import { LoadOrder, type LoadVerdict } from './boardLoadOrder';
   import { fetchBoardRows } from './boardRows';
+  import { clearStage } from './boardClearStage';
   import { nearestColumn, scrollToColumn } from './boardScroll';
   import { BOARD_FILTERS, emptyColumns, listOrder, placeOnBoard, shownColumns } from './boardView';
   import { refreshAppliedCompanies } from '#lib/appliedCompanies.svelte.js';
@@ -273,6 +274,13 @@
     try {
       switch (to) {
         case 'unstaged':
+          // A closed vacancy has no place in the inbox (see columnOf): write nothing,
+          // and redraw the card where it was.
+          if (item.job?.closed_at) {
+            done();
+            await load(true);
+            return;
+          }
           await clearStage(item);
           // A row with no saved mark has nothing to keep it on the board once its stage
           // is gone; reload rather than leave a card the next load would not show.
@@ -362,22 +370,6 @@
     } finally {
       done();
     }
-  }
-
-  // The write behind "No stage", whether picked from a selector or by dropping a card
-  // into the inbox column.
-  async function clearStage(item: BoardItem) {
-    item.stage = null;
-    item.applied_at = null;
-    // Keeping the bookmark only means something while there is a posting to bookmark.
-    // An application whose posting was removed has no saved mark to preserve, and
-    // saveJob is addressed by a slug it does not have.
-    if (item.job) {
-      await api.saveJob(item.job.public_slug);
-      item.saved_at ??= new Date().toISOString();
-    }
-    await api.clearApplicationStage(item.id);
-    void refreshAppliedCompanies();
   }
 
   // Rejects on failure: the editor reports it beside itself and keeps the text for a retry.
