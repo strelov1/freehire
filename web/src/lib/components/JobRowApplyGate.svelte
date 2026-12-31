@@ -8,6 +8,11 @@
   // Every choice closes it through `onclose`.
   let { show, title, url, onclose }: { show: boolean; title: string; url: string; onclose: () => void } = $props();
 
+  // Counted here, not by the card: a card renders one gate, so one opening is one view.
+  $effect(() => {
+    if (show) track('signin_gate_view');
+  });
+
   function signUp() {
     track('signin_gate_signup');
     onclose();

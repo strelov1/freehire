@@ -25,6 +25,7 @@ describe.each(gates)('the sign-in offer on %s counts the choice', (_, open) => {
     ['Continue without signing in', 'signin_gate_continue'],
   ])('%s', async (name, event) => {
     open();
+    track.mockClear(); // the card's gate has already counted its view
     await fireEvent.click(screen.getByRole('button', { name }));
     expect(track).toHaveBeenCalledExactlyOnceWith(event);
   });
