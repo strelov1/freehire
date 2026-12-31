@@ -50,7 +50,9 @@ const ROUTE_LIMITS = {
   // 2026-12-26: 45 finance skill labels take 650 B of that room; 361.8 kB: the measured 360.82 kB
   // plus ~1 kB of room.
   // 2026-12-26: Financial Services, as on /jobs; 362.6 kB: the measured 361.57 kB plus ~1 kB of room.
-  '/jobs/[slug]': 362_600,
+  // 2026-12-31: a closed posting's notice lists open similar jobs; 363.8 kB: the measured 362.8 kB
+  // plus ~1 kB of room.
+  '/jobs/[slug]': 363_800,
   // 2026-12-19: same canonical-skill comparison as /jobs; 291.6 kB: the measured
   // 290.55 kB plus ~1 kB of room.
   // 2026-12-26: 45 finance skills, as on /jobs; 293.5 kB: the measured 292.52 kB plus ~1 kB of room.

@@ -6,7 +6,11 @@ import JobClosedNotice from './JobClosedNotice.svelte';
 vi.mock('$app/state', () => ({
   page: { data: { locale: 'en' }, url: new URL('http://localhost/jobs/acme-job'), state: {} },
 }));
-vi.mock('$app/paths', () => ({ resolve: (p: string) => p, base: '', assets: '' }));
+vi.mock('$app/paths', () => ({
+  resolve: (route: string, params?: { slug: string }) => route.replace('[slug]', params?.slug ?? '[slug]'),
+  base: '',
+  assets: '',
+}));
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock('#lib/analytics.js', () => ({ track }));
 
@@ -21,7 +25,7 @@ describe('JobClosedNotice similar postings', () => {
   it('lists the first three open ones and links the rest', async () => {
     const similar = [twin(0, { closed_at: '2026-10-02T00:00:00Z' }), twin(1), twin(2), twin(3), twin(4)];
     render(JobClosedNotice, { job: closedJob, similar });
-    expect(twins()).toHaveLength(3);
+    expect(twins().map((a) => a.getAttribute('href'))).toEqual(['/jobs/twin-1', '/jobs/twin-2', '/jobs/twin-3']);
     expect(twins()[0]?.textContent).toContain('Twin role 1');
     expect(twins()[0]?.textContent).toContain('Twin 1 · Berlin');
     expect(more()?.getAttribute('href')).toBe('#similar-jobs');
