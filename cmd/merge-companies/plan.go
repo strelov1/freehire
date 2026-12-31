@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
 // The two ways a slug duplicates another, recorded on every alias so a reversal can target one
@@ -91,9 +92,10 @@ func planMerges(companies []company, frozen map[string]bool, minJobs int, curate
 			continue
 		}
 		key := normalize.CompanyKey(c.Name)
-		if key == "" {
+		if key == "" || sources.SharedLabel(c.Name) {
 			// A name that folds to nothing says nothing about who the employer is; grouping
-			// on it would merge every untransliterable name into one company.
+			// on it would merge every untransliterable name into one company. Nor does the
+			// label of a board nobody has named yet.
 			continue
 		}
 		// A curated member, the canon itself, and anything the rule grouped with the canon all

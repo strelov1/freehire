@@ -232,7 +232,9 @@ retired one. `cmd/backfill-derive` loads the registry once per run and resolves 
 computes `role_fingerprint` (itself derived from the company slug); without that, a routine
 ~15h backfill would silently undo every spelling merge and churn the repost identities on the
 way out. A worker that cannot READ the registry must fail rather than proceed: an empty
-registry is indistinguishable from a catalogue with no merges.
+registry is indistinguishable from a catalogue with no merges. A posting under a label many boards
+share (`sources.PlaceholderLabel`) is keyed by its board's id, read from `external_id`; until
+2026-12-31 a re-derive put 65 unnamed Paycor employers on one page.
 
 **The merge worker plans from `jobs`, never from `companies.job_count`.** That column counts the
 postings the SEARCH INDEX holds, not the rows the worker rewrites, and the two diverge exactly
