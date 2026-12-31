@@ -6,19 +6,24 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/job/job"
 	"github.com/strelov1/freehire/internal/job/jobderive"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// registry answers like company_slug_aliases: by folded key.
+// registry answers like company_slug_aliases: for a slug as it is, then for its fold.
 type registry map[string]db.ResolveCompanySlugAliasesRow
 
-func (r registry) ResolveCompanySlugAliases(_ context.Context, keys []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+func (r registry) ResolveCompanySlugAliases(_ context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error) {
 	var rows []db.ResolveCompanySlugAliasesRow
-	for _, key := range keys {
-		if row, ok := r[key]; ok {
-			row.FoldedKey = key
+	for _, slug := range slugs {
+		row, ok := r[slug]
+		if !ok {
+			row, ok = r[normalize.FoldSlug(slug)]
+		}
+		if ok {
+			row.Slug = slug
 			rows = append(rows, row)
 		}
 	}
@@ -45,18 +50,21 @@ func fieldsOf(t *testing.T, company string) job.Fields {
 func TestResolveCompany(t *testing.T) {
 	merged := registry{
 		"freedom24": {CanonicalSlug: "freedom-24"},
+		// A retired slug whose name the rule does not clean: only the slug itself finds it.
+		"e2m-solutions-private": {CanonicalSlug: "e2m-solutions"},
 		// A moderator decided that this source names the wrong employer.
 		"acmejobs": {CanonicalSlug: "acme", DisplayName: "Acme"},
 		// The canon's name derives to another slug, so it must not be written to the posting.
 		"globexhr": {CanonicalSlug: "globex", DisplayName: "Globex Holding"},
 	}
 	for company, want := range map[string]struct{ slug, name string }{
-		"Freedom24":      {"freedom-24", "Freedom24"},
-		"FREEDOM 24 Ltd": {"freedom-24", "FREEDOM 24 Ltd"},
-		"Acme Jobs":      {"acme", "Acme"},
-		"Globex HR":      {"globex", "Globex HR"},
-		"Initech":        {"initech", "Initech"},
-		"":               {"", ""},
+		"Freedom24":             {"freedom-24", "Freedom24"},
+		"FREEDOM 24 Ltd":        {"freedom-24", "FREEDOM 24 Ltd"},
+		"E2M Solutions Private": {"e2m-solutions", "E2M Solutions Private"},
+		"Acme Jobs":             {"acme", "Acme"},
+		"Globex HR":             {"globex", "Globex HR"},
+		"Initech":               {"initech", "Initech"},
+		"":                      {"", ""},
 	} {
 		f := fieldsOf(t, company)
 		if err := f.ResolveCompany(t.Context(), merged); err != nil {

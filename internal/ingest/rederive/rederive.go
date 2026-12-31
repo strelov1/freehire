@@ -58,7 +58,7 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 	// jobderive is pure, so it re-derives the spelling the SOURCE used. Resolving through the
 	// alias registry here is what stops a backfill silently undoing every merge — and it must
 	// happen before the fingerprint, which is computed from the company slug.
-	if canonical, ok := canon[normalize.FoldSlug(d.CompanySlug)]; ok {
+	if canonical, ok := normalize.MergedInto(canon, d.CompanySlug); ok {
 		d.CompanySlug = canonical
 	}
 	fingerprint := jobhash.RoleFingerprint(db.UpsertJobParams{

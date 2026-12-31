@@ -41,10 +41,14 @@ for display names, and [internal/job/collections](../../internal/job/collections
   would open a fresh company — the duplicate restored on a timer. For the same reason there is
   deliberately **no foreign key** from `canonical_slug` to `companies(slug)`: the intuitive
   constraint would delete exactly what the table exists to keep.
-- **The registry is read from both ends.** Ingest asks by `folded_key` (hyphens removed) so a
-  spelling nobody ever merged still reaches the canon its folded form owns; `GET
-  /companies/:slug` asks by `alias_slug` to serve a 301 — and only AFTER the company read
-  misses, so a company that came back is never shadowed by the row that once retired it.
+- **The registry is read from both ends.** A retired slug answers for itself:
+  `e2m-solutions-private` is filed under the fold of the clean name, `e2msolutions`, and until
+  2026-12-31 a source that writes "E2M Solutions Private" opened the retired page again (62 such
+  pages since October). Ingest asks for any other slug by its `folded_key` (hyphens removed), so a
+  spelling nobody ever merged still reaches the canon its folded form owns. A slug of one word is its
+  own fold, so only a key answers for it: a retired `nix` must not take the company N-iX. `GET
+  /companies/:slug` asks by `alias_slug` to serve a 301 — and only AFTER the company read misses, so a
+  company that came back is never shadowed by the row that once retired it.
 - **A `board_name` row answers for no company name; it only redirects a page no company holds.** A
   board id is not a name. The HiringRoom board `veolia` belongs to a Peruvian subsidiary; once it
   was named, its row took every posting of the French group, and `/companies/veolia` stood empty.
@@ -64,14 +68,14 @@ for display names, and [internal/job/collections](../../internal/job/collections
   the same by construction, so the distinction only shows up on a curated group — whose members
   do not share a fold, that being what makes it curated. Writing the group's key there leaves
   the retiring spelling folding to a key no row holds: the merge reports success, the 301
-  works, and the next crawl of that board mints the duplicate again. Pinned by
-  `TestApplyMerges_WritesEachAliasOwnFoldedKey`.
+  works, and the next crawl that writes the name another way, or as one word, mints the duplicate
+  again. Pinned by `TestApplyMerges_WritesEachAliasOwnFoldedKey`.
 - **It folds the NAME, not the slug**, and 0112's comment said otherwise until migration 0144
   corrected it. `CompanyKey` strips a trailing legal form before folding, so "Sun Technologies,
   Inc." keys at `suntechnologies` while its stored slug folds to `suntechnologiesinc`. The name
-  is the correct side: ingest folds the name its SOURCE sends, so a key built from the slug
-  would be one no crawl ever asks for. The rows a curated merge writes are the visible
-  consequence — keys that differ within one group, which is what such a group IS, not corruption.
+  is the correct side: ingest folds the name its SOURCE sends, and almost every source sends one the
+  rule cleans. The rest is what the retired slug answers for. The rows a curated merge writes are the
+  visible consequence — keys that differ within one group, which is what such a group IS, not corruption.
 - **The canon freezes at first merge.** `InsertCompanySlugAlias` leaves a recorded merge alone
   and the worker holds elected slugs out of a later election. A re-election would move a URL
   that has already been redirecting and indexing.
