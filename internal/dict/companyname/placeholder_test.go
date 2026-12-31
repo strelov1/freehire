@@ -296,7 +296,7 @@ func TestHostOnlyBoardRequiresBareHost(t *testing.T) {
 }
 
 func TestPlaceholderResolversDoNotFetchNonHostBoards(t *testing.T) {
-	for _, provider := range []string{"successfactors", "teamtailor"} {
+	for _, provider := range []string{"successfactors", "teamtailor", "catsone"} {
 		t.Run(provider, func(t *testing.T) {
 			for _, board := range []string{"jobs.invalid/path", "bad_host.example", "127.0.0.1", "jobs..example.com"} {
 				getter := &recordingFakeHTTP{}
@@ -319,6 +319,7 @@ func TestPlaceholderSuccessFactorsUsesCareerPageTitle(t *testing.T) {
 		"https://jobs.volvogroup.com/":  `<html><head><title>Jobs at Volvo Group</title></head></html>`,
 		"https://jobs.generic.com/":     `<html><head><title>Job Search</title></head></html>`,
 		"https://jobs.careers.example/": `<html><head><title>Jobs at Careers</title></head></html>`,
+		"https://jobs.purpose.example/": `<html><head><title>Jobs at Recruitment</title></head></html>`,
 		"https://jobs.invalid/path/":    `<html><head><title>Jobs at Should Not Accept</title></head></html>`,
 	}
 	reg := NewPlaceholderRegistry(getter)
@@ -330,11 +331,36 @@ func TestPlaceholderSuccessFactorsUsesCareerPageTitle(t *testing.T) {
 		"jobs.volvogroup.com":  "Volvo Group",
 		"jobs.generic.com":     "",
 		"jobs.careers.example": "",
+		"jobs.purpose.example": "",
 		"jobs.invalid/path":    "",
 	} {
 		got, err := resolver.Name(context.Background(), board)
 		if err != nil || got != want {
 			t.Errorf("Name(%s) = %q, %v; want %q", board, got, err, want)
+		}
+	}
+}
+
+// Live-verified 2026-12-31: 389 of the 394 unnamed boards titled their portal "Careers | {Name}";
+// the other five answered 404.
+func TestPlaceholderCatsoneUsesThePortalTitle(t *testing.T) {
+	const board = "controlsjobs.catsone.com"
+	for title, want := range map[string]string{
+		"Careers | Blue Ridge Executive Search":          "Blue Ridge Executive Search",
+		"Careers | Nenni &amp; Associates":               "Nenni & Associates",
+		"Careers | 1-800-GOT-JUNK?":                      "1-800-GOT-JUNK?",
+		"\n  Careers  |  Akina, Inc.\n":                  "Akina, Inc.",
+		"Careers | STANDBY.es | Selección de Personal":   "STANDBY.es",
+		"Careers | G|M Business Interiors":               "", // would be stored as "G"
+		"Careers | Recruitment":                          "", // the page's purpose, not an employer
+		"Careers | ":                                     "",
+		"Careers":                                        "",
+		"Blue Ridge Executive Search | Field Technician": "",
+	} {
+		reg := NewPlaceholderRegistry(fakeHTTP{"https://" + board + "/careers": "<title>" + title + "</title>"})
+		got, err := reg["catsone"].Name(context.Background(), board)
+		if err != nil || got != want {
+			t.Errorf("Name of %q = %q, %v; want %q", title, got, err, want)
 		}
 	}
 }
