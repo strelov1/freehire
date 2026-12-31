@@ -10,8 +10,8 @@ import (
 // writer is the write side of a merge, narrowed to the two statements an apply run makes so
 // the loop below can be exercised without a database.
 type writer interface {
-	// InsertAlias records the retirement. ON CONFLICT DO NOTHING at the SQL layer, so a
-	// re-run neither errors nor moves a canon that is already frozen. The folded key written
+	// InsertAlias records the retirement. A recorded merge wins at the SQL layer, so a re-run
+	// neither errors nor moves a canon that is already frozen. The folded key written
 	// is the ALIAS's own (a.FoldedKey), which for a folded group is the group's key and for a
 	// curated one is not — see the field's comment.
 	InsertAlias(ctx context.Context, a alias, canonical string) error

@@ -3,36 +3,39 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
-// fakeAliases answers CanonicalCompanies from a canned folded_key -> canonical_slug map and
-// records every batch it was asked about, so a test can prove the lookup happens once per board
-// rather than once per posting.
+// fakeAliases answers CanonicalCompanies from a canned map of the registry's spellings (retired
+// slugs and folded keys) to canonical slugs, and records every batch it was asked about, so a test
+// can prove the lookup happens once per board rather than once per posting.
 type fakeAliases struct {
 	mu    sync.Mutex
 	canon map[string]string
-	// names is the display name per folded key, for the aliases a moderator made.
+	// names is the display name per canonical slug, for the aliases a moderator made.
 	names map[string]string
 	calls [][]string
 	err   error
 }
 
-func (f *fakeAliases) CanonicalCompanies(_ context.Context, foldedKeys []string) (map[string]CanonicalCompany, error) {
+func (f *fakeAliases) CanonicalCompanies(_ context.Context, slugs []string) (map[string]CanonicalCompany, error) {
 	f.mu.Lock()
-	f.calls = append(f.calls, append([]string(nil), foldedKeys...))
+	f.calls = append(f.calls, append([]string(nil), slugs...))
 	f.mu.Unlock()
 	if f.err != nil {
 		return nil, f.err
 	}
 	out := make(map[string]CanonicalCompany)
-	for _, k := range foldedKeys {
-		if c, ok := f.canon[k]; ok {
-			out[k] = CanonicalCompany{Slug: c, Name: f.names[k]}
+	for _, s := range slugs {
+		if c, ok := normalize.MergedInto(f.canon, s); ok {
+			out[s] = CanonicalCompany{Slug: c, Name: f.names[c]}
 		}
 	}
 	return out, nil
@@ -67,7 +70,30 @@ func TestRunStoresTheCanonicalCompanySlug(t *testing.T) {
 		t.Errorf("alias lookup ran %d times, want 1 per board run", len(aliases.calls))
 	}
 	if got := aliases.calls[0]; len(got) != 1 || got[0] != "dollartree" {
-		t.Errorf("alias lookup asked for %v, want [dollartree] (the folded key)", got)
+		t.Errorf("alias lookup asked for %v, want [dollartree]", got)
+	}
+}
+
+// A name the slug rule does not clean finds its company by the retired slug itself, and a name that
+// only folds like that slug is another spelling, maybe of another company.
+func TestRunFindsTheRetiredSlugItself(t *testing.T) {
+	src := fakeSource{provider: "himalayas", jobs: []sources.Job{
+		{ExternalID: "1", Title: "Backend Engineer", Company: "E2M Solutions Private", URL: "u"},
+		{ExternalID: "2", Title: "Backend Engineer", Company: "E2MSolutions Private", URL: "u"},
+	}}
+	store := &fakeStore{}
+	aliases := &fakeAliases{canon: map[string]string{"e2m-solutions-private": "e2m-solutions", "e2msolutions": "e2m-solutions"}}
+	r := Runner{Registry: registry(src), Store: store, Aliases: aliases}
+	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Himalayas", Provider: "himalayas"}}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	got := map[string]string{}
+	for _, j := range store.saved {
+		got[j.Fields().Company] = j.Fields().CompanySlug
+	}
+	want := map[string]string{"E2M Solutions Private": "e2m-solutions", "E2MSolutions Private": "e2msolutions-private"}
+	if !maps.Equal(got, want) {
+		t.Errorf("filed under %v, want %v", got, want)
 	}
 }
 
@@ -111,8 +137,8 @@ func TestRunAppliesTheModeratorAliasDisplayName(t *testing.T) {
 			"initech": "initech", "umbrellawrong": "umbrella",
 		},
 		names: map[string]string{
-			"acmewrong": "Acme", "globexworks": "Globex International",
-			"initech": "Initech", "umbrellawrong": "Umbrella Pharma",
+			"acme": "Acme", "globex-works": "Globex International",
+			"initech": "Initech", "umbrella": "Umbrella Pharma",
 		},
 	}
 	r := Runner{Registry: registry(src), Store: store, Aliases: aliases}
@@ -123,6 +149,10 @@ func TestRunAppliesTheModeratorAliasDisplayName(t *testing.T) {
 	}
 	if len(store.saved) != 6 {
 		t.Fatalf("len(saved) = %d, want 6", len(store.saved))
+	}
+	// The slug, not its fold: the registry also answers for a retired slug itself.
+	if asked := aliases.calls[0]; !slices.Contains(asked, "acme-wrong") {
+		t.Errorf("alias lookup asked for %v, want acme-wrong among them", asked)
 	}
 	// {company, slug, public_slug must contain, public_slug must not contain}
 	want := map[string][4]string{
@@ -162,7 +192,7 @@ func TestRunStreamingBoardAppliesTheModeratorAliasDisplayName(t *testing.T) {
 	store := &fakeStore{}
 	aliases := &fakeAliases{
 		canon: map[string]string{"acmewrong": "acme", "dollartree": "dollar-tree"},
-		names: map[string]string{"acmewrong": "Acme"},
+		names: map[string]string{"acme": "Acme"},
 	}
 	r := Runner{Registry: registry(src), Store: store, Aliases: aliases}
 	if _, err := r.Run(context.Background(), []sources.CompanyEntry{

@@ -33,7 +33,7 @@ type AliasResolver interface {
 // worker's alias registry. A rename that writes any other opens a second page the next crawl leaves.
 func CompanySlug(ctx context.Context, q AliasResolver, name string) (string, error) {
 	slug := normalize.CompanySlug(name)
-	aliases, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(slug)})
+	aliases, err := q.ResolveCompanySlugAliases(ctx, []string{slug})
 	if err != nil {
 		return "", fmt.Errorf("aliases: %w", err)
 	}

@@ -546,6 +546,7 @@ func TestMembers_AMergedCompanyKeepsItsTag(t *testing.T) {
 		"hi-bob":          {Slug: "hi-bob"},
 		"globex":          {Slug: "globex"},
 		"eleven-labs":     {Slug: "eleven-labs", Collections: held},
+		"e2m-solutions":   {Slug: "e2m-solutions", Collections: held},
 	}
 	merged := map[string]string{
 		"jpmorganchase": "jp-morgan-chase",
@@ -554,10 +555,12 @@ func TestMembers_AMergedCompanyKeepsItsTag(t *testing.T) {
 		"hibob":         "hi-bob",      // the same, but there is no tag to keep
 		"globexdenmark": "gone",        // no page there: the retry without the country still runs
 		"elevenlabs":    "eleven-labs", // reached by that retry
+
+		"e2m-solutions-private": "e2m-solutions", // a retired slug, not a fold
 	}
-	records := []Record{{Name: "JPMorgan Chase"}, {Name: "Nix"}, {Name: "Trading212"}, {Name: "HiBob"}, {Name: "Globex Denmark"}, {Name: "ElevenLabs Denmark ApS"}}
+	records := []Record{{Name: "JPMorgan Chase"}, {Name: "Nix"}, {Name: "Trading212"}, {Name: "HiBob"}, {Name: "Globex Denmark"}, {Name: "ElevenLabs Denmark ApS"}, {Name: "E2M Solutions Private"}}
 	got, stat := c.Members(records, companies, merged)
-	if want := []string{"eleven-labs", "globex", "hibob", "jp-morgan-chase", "trading-212"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"e2m-solutions", "eleven-labs", "globex", "hibob", "jp-morgan-chase", "trading-212"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("members = %v, want %v", got, want)
 	}
 	if want := []string{"Nix"}; !reflect.DeepEqual(stat.UnmatchedNames, want) {

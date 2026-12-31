@@ -1,11 +1,17 @@
 -- name: ResolveCompanySlugAliases :many
--- The canonical slug for each folded key in the batch — one round trip per board run, not
--- one per posting. pipeline.Runner folds the run's distinct company slugs, asks this once,
--- and hands the ONE resulting map to both the aggregator-coverage gate and the upsert, so
+-- The canonical slug for each company slug in the batch that has one — one round trip per board
+-- run, not one per posting. pipeline.Runner derives the run's distinct company slugs, asks this
+-- once, and hands the ONE resulting map to both the aggregator-coverage gate and the upsert, so
 -- neither can compare a slug the other would not have written.
 --
--- Keyed on folded_key rather than on alias_slug so a spelling that was never itself merged
--- still lands: "DollarTree" has no row, but it folds onto "dollartree", which does.
+-- A retired slug answers for itself, and that row alone decides. A source may write a name the slug
+-- rule does not clean: "E2M Solutions Private" opened e2m-solutions-private again, because its row
+-- is filed under the fold of the clean NAME, e2msolutions (62 such pages between October and
+-- December 2026).
+--
+-- Any other slug is looked up by its fold in folded_key, so a spelling that was never itself merged
+-- lands: "DollarTree" has no row, but it folds onto "dollartree", which does. A slug of one word is
+-- its own fold, so only a key answers for it: a retired `nix` must not take the company N-iX.
 --
 -- A board_name row answers for no name, because a board id is not a company's name: the board
 -- `veolia` of a Peruvian subsidiary took every posting of the French group, whose own page stood
@@ -18,19 +24,24 @@
 -- one. Without the ORDER BY a violation would resolve differently run to run; with it, the
 -- adapter can also see the conflict and say so.
 --
--- display_name is the name a posting under this key should show: the canon's companies.name
+-- display_name is the name a posting under this slug should show: the canon's companies.name
 -- for a MODERATOR alias (a person decided the source named the wrong employer, so its spelling
 -- is wrong, not merely different), '' for a rule-made class (legal_form, spelling), whose
 -- postings keep the source's spelling. '' also when the canon has no companies row. The rule
 -- lives here so every registry reader sees one policy.
-SELECT a.folded_key, a.canonical_slug,
-       COALESCE(CASE WHEN a.reason = 'moderator' THEN c.name END, '')::text AS display_name
-FROM company_slug_aliases a
-LEFT JOIN companies c ON c.slug = a.canonical_slug
-WHERE a.folded_key = ANY(@folded_keys::text[]) AND a.reason <> 'board_name'
+SELECT s.slug::text AS slug, a.canonical_slug,
+       COALESCE(CASE WHEN a.reason = 'moderator'
+                     THEN (SELECT c.name FROM companies c WHERE c.slug = a.canonical_slug) END, '')::text AS display_name
+FROM unnest(@slugs::text[]) AS s(slug)
+LEFT JOIN company_slug_aliases retired
+  ON retired.alias_slug = s.slug AND retired.alias_slug LIKE '%-%' AND retired.reason <> 'board_name'
+JOIN company_slug_aliases a
+  ON a.alias_slug = retired.alias_slug
+  OR (retired.alias_slug IS NULL AND a.folded_key = replace(s.slug, '-', ''))
+WHERE a.reason <> 'board_name'
 -- A moderator row sorts first within one canon, so a key that also holds a rule-made row for the
 -- same canon still resolves to the canon's name on every run.
-ORDER BY a.folded_key, a.canonical_slug, a.reason <> 'moderator';
+ORDER BY s.slug, a.canonical_slug, a.reason <> 'moderator';
 
 -- name: GetCompanySlugRedirect :one
 -- Where a retired slug should 301 to. GET /companies/:slug consults this only AFTER missing
@@ -161,19 +172,26 @@ WITH moved AS MATERIALIZED (
 SELECT id FROM updated;
 
 -- name: ListCompanySlugAliases :many
--- The whole registry, folded key to canonical slug, without the board_name rows, which answer for
--- no name (ResolveCompanySlugAliases). cmd/backfill-derive loads it once per run
--- and resolves in memory: it re-derives every job in the table, and jobderive is pure, so
--- without this a backfill would silently move every merged posting back to the spelling its
--- source happened to use — undoing the merges and taking role_fingerprint, which is computed
--- from the company slug, with it.
+-- The whole registry for a worker that resolves in memory: every spelling a row answers for, with
+-- its canonical slug. A spelling with a hyphen is a retired slug, one without is a folded key, so
+-- the two never meet and normalize.MergedInto answers as ResolveCompanySlugAliases does.
+-- cmd/backfill-derive loads it once per run: it re-derives every job in the table, and jobderive is
+-- pure, so without this a backfill would silently move every merged posting back to the spelling its
+-- source happened to use — undoing the merges and taking role_fingerprint, which is computed from
+-- the company slug, with it.
 --
--- Ordered for the same reason ResolveCompanySlugAliases is: one canonical slug per folded key
--- is the writer's invariant, and a violation should resolve identically every run.
-SELECT DISTINCT folded_key, canonical_slug
-FROM company_slug_aliases
-WHERE reason <> 'board_name'
-ORDER BY folded_key, canonical_slug;
+-- One row per spelling and ordered, so that a violation of "one canonical slug per folded key"
+-- resolves identically every run.
+WITH answer AS (
+    SELECT alias_slug AS spelling, canonical_slug
+    FROM company_slug_aliases WHERE reason <> 'board_name' AND alias_slug LIKE '%-%'
+    UNION ALL
+    SELECT folded_key, canonical_slug
+    FROM company_slug_aliases WHERE reason <> 'board_name' AND folded_key NOT LIKE '%-%'
+)
+SELECT DISTINCT ON (spelling) spelling::text AS spelling, canonical_slug
+FROM answer
+ORDER BY spelling, canonical_slug;
 
 -- name: InsertMissingCanonicalCompanies :execrows
 -- The first half of the merge worker's catalogue reconcile: a companies row for every canonical

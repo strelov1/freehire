@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -11,14 +12,16 @@ import (
 )
 
 type fakeJobRenamer struct {
-	canonical string // ResolveCompanySlugAliases answer, "" for none
+	canonical string   // ResolveCompanySlugAliases answer, "" for none
+	asked     []string // the slugs it was asked for
 	movedFrom []string
 	jobsErr   error
 	gotJobs   db.RenamePlaceholderBoardJobsParams
 	aliases   []db.InsertCompanySlugAliasParams
 }
 
-func (f *fakeJobRenamer) ResolveCompanySlugAliases(context.Context, []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+func (f *fakeJobRenamer) ResolveCompanySlugAliases(_ context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error) {
+	f.asked = slugs
 	if f.canonical == "" {
 		return nil, nil
 	}
@@ -81,9 +84,13 @@ func TestRenameBoardJobsAliasReason(t *testing.T) {
 
 func TestRenameBoardJobsUsesTheCanonicalSlug(t *testing.T) {
 	f := &fakeJobRenamer{canonical: "pella-corporation"}
-	slug, _, err := RenameBoardJobs(context.Background(), f, BoardRename{Provider: "oracle", Board: "h/x", OldName: "Old", Name: "Pella"}, boardWrote(1))
+	slug, _, err := RenameBoardJobs(context.Background(), f, BoardRename{Provider: "oracle", Board: "h/x", OldName: "Old", Name: "Pella Private"}, boardWrote(1))
 	if err != nil || slug != "pella-corporation" || f.gotJobs.NewSlug != "pella-corporation" {
 		t.Fatalf("slug %q, jobs slug %q, err %v; want the alias registry's canonical slug", slug, f.gotJobs.NewSlug, err)
+	}
+	// The slug, not its fold: a retired slug answers for itself.
+	if !slices.Equal(f.asked, []string{"pella-private"}) {
+		t.Errorf("the registry was asked for %v, want pella-private", f.asked)
 	}
 }
 
