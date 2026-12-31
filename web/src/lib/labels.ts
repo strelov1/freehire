@@ -38,7 +38,7 @@ const REGIONS: { code: string; short: string }[] = [
 
 export const REGION_LABELS: Record<string, string> = Object.fromEntries(REGIONS.map((r) => [r.code, r.short]));
 
-export const SENIORITY_LABELS: Record<string, string> = { c_level: 'C-level' };
+export const SENIORITY_LABELS: Record<string, string> = { vp: 'VP', c_level: 'C-level' };
 
 // The one role-type value (vocab.RoleTypeValues). There is deliberately no second
 // entry: the catalogue can show that a posting IS a management role and cannot show
@@ -195,6 +195,15 @@ export const JOB_CATEGORY_LABELS: Record<string, string> = { ...CATEGORY_LABELS,
  *  the vocabulary, so the fallback only fires for a code the SPA has not been taught. */
 export function categoryLabel(value: string): string {
   return CATEGORY_LABELS[value] ?? titleCase(value);
+}
+
+// The levels that name a post rather than describe one: "Head of Finance", but "Senior Finance".
+const POST_LEVELS = new Set(['head', 'director', 'vp']);
+
+/** A level and a role as one phrase: "Senior Backend", "Head of Finance". */
+export function roleTitle(seniority: string, category: string): string {
+  const level = SENIORITY_LABELS[seniority] ?? titleCase(seniority);
+  return `${level}${POST_LEVELS.has(seniority) ? ' of ' : ' '}${categoryLabel(category)}`;
 }
 
 export const DOMAIN_LABELS: Record<string, string> = {

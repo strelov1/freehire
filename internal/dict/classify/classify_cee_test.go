@@ -84,7 +84,7 @@ func TestParse_CentralEasternEuropeTitles(t *testing.T) {
 		{"Системний адміністратор", "system_administration"},
 		{"Адміністратор баз даних (Oracle)", "devops"},
 		// A bank's cashier is the teller.
-		{"Менеджер - касир відділення банку", "finance"},
+		{"Менеджер - касир відділення банку", "financial_services"},
 		// The CNC programmer is a production occupation (SOC 51-9162).
 		{"Programista CNC", "manufacturing"},
 		{"CNC PROGRAMER/PROGRAMERKA (CAD/CAM)", "manufacturing"},

@@ -71,10 +71,10 @@ var chineseOfficeCategoryTable = []aliasEntry{
 	{"審計", "finance"},
 	{"审计", "finance"},
 	{"稽核", "finance"},
-	{"投資經理", "finance"},
-	{"投资经理", "finance"},
-	{"行业研究", "finance"},
-	{"理財", "finance"},
+	{"投資經理", "financial_services"},
+	{"投资经理", "financial_services"},
+	{"行业研究", "financial_services"},
+	{"理財", "financial_services"},
 
 	// legal
 	{"法务", "legal"},

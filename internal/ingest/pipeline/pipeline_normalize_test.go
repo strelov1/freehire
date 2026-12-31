@@ -115,6 +115,28 @@ func TestNormalizeJobDerivesClassification(t *testing.T) {
 	}
 }
 
+// A platform's own level neither names an executive nor hides the one the title names.
+func TestNormalizeJobReadsExecutivesFromTheTitle(t *testing.T) {
+	for _, c := range []struct{ title, stated, want string }{
+		{"Director of Engineering", "lead", "director"},
+		{"Head of Sales", "c_level", "head"},
+		{"VP, Operations", "senior", "vp"},
+		{"Sales Executive", "c_level", ""},
+		{"Chief Accountant", "c_level", "lead"},
+		{"Backend Engineer", "senior", "senior"},
+		{"Assistant&nbsp;to&nbsp;CEO", "senior", "senior"},
+	} {
+		dj, err := normalizeJob(sources.CompanyEntry{Provider: "smartrecruiters", Board: "acme"},
+			sources.Job{ExternalID: "1", Company: "Acme", Title: c.title, Seniority: c.stated}, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := dj.Fields().Seniority; got != c.want {
+			t.Errorf("%q stated as %q: Seniority = %q, want %q", c.title, c.stated, got, c.want)
+		}
+	}
+}
+
 // A neutral display label shared by many boards must not become their company key.
 func TestNormalizeJobCompanyKeyKeepsSlugPerBoard(t *testing.T) {
 	e := sources.CompanyEntry{Provider: "paycor", Board: "b"}

@@ -41,7 +41,7 @@ func TestParseIndianSeniority(t *testing.T) {
 		{"Associate Data Scientist", "junior"},
 		{"Senior Associate - Finance", "senior"},
 		{"Associate", ""},
-		{"Associate Director, Engineering", ""},
+		{"Associate Director, Engineering", "director"},
 		{"Sales Associate", ""},
 
 		// Member of Technical Staff names no grade, its graded acronyms do.
@@ -66,7 +66,7 @@ func TestParseIndianSeniority(t *testing.T) {
 		{"AVP - Credit Risk", ""},
 		{"Assistant Vice President - Operations", ""},
 		{"Associate Vice President, Delivery", ""},
-		{"Vice President - Engineering", "c_level"},
+		{"Vice President - Engineering", "vp"},
 		{"Principal Engineer", "principal"},
 	}
 	for _, tc := range tests {

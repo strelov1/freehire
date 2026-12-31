@@ -122,7 +122,7 @@ var vietnameseGeneralCategoryTable = []aliasEntry{
 	{"tai chinh", "finance"},
 	{"kiem toan", "finance"},
 	{"ngan quy", "finance"},
-	{"tin dung", "finance"},
+	{"tin dung", "financial_services"},
 	{"cong no", "finance"},
 	{"nhan su", "hr"},
 	{"tien luong", "hr"},

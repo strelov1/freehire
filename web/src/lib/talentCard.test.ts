@@ -30,15 +30,23 @@ describe('talentHeading', () => {
     expect(talentHeading('', '', 'Role')).toBe('Role');
   });
 
-  // Both label maps are exception tables — SENIORITY_LABELS carries exactly one entry —
+  // Both label maps are exception tables — SENIORITY_LABELS carries only the acronyms —
   // so anything absent must fall through to titleCase, not to the raw slug. Reading them
   // as complete dictionaries rendered headings as "senior backend".
   it('title-cases a value the label map does not carry', () => {
     expect(talentHeading(undefined, 'data_engineering', 'Candidate')).toBe('Data Engineering');
   });
 
-  it('keeps the one label the map overrides', () => {
+  it('keeps the labels the map overrides', () => {
     expect(talentHeading('c_level', undefined, 'Candidate')).toBe('C-level');
+  });
+
+  // These three name a post, so they take "of": "Head of Finance", never "Head Finance".
+  it('says what a head, a director and a VP are of', () => {
+    expect(talentHeading('head', 'finance', 'Candidate')).toBe('Head of Finance');
+    expect(talentHeading('director', 'sales', 'Candidate')).toBe('Director of Sales');
+    expect(talentHeading('vp', 'data_engineering', 'Candidate')).toBe('VP of Data Engineering');
+    expect(talentHeading('head', undefined, 'Candidate')).toBe('Head');
   });
 });
 

@@ -22,7 +22,7 @@ func TestParse_BCSHeadsAndFields(t *testing.T) {
 		{"Agent (m/ž) u Službi Kontakt centar - Zagreb", "support"},
 		{"REFERENT ZA RAČUNOVODSTVO (M/Ž)", "finance"},
 		{"Suradnik za naplatu (m/ž)", "finance"},
-		{"Stručni saradnik za procenu šteta na imovini", "finance"},
+		{"Stručni saradnik za procenu šteta na imovini", "financial_services"},
 		{"Specijalist za zapošljavanje (m/ž)", "recruiting"},
 		{"Student u odjelu za ljudske potencijale (f/m)", "hr"},
 		{"Stručni suradnik za pravne poslove (m/ž)", "legal"},
@@ -77,7 +77,9 @@ func TestParse_BCSHeadsAndFields(t *testing.T) {
 		// the loan officer, customs, transport planning and the customer adviser.
 		{"Diplomirani inžinjer mašinstva", "industrial_engineering"},
 		{"Inženjer kvaliteta (m/ž)", "industrial_engineering"},
-		{"Kreditni službenik/službenik za klijente", "finance"},
+		{"Kreditni službenik/službenik za klijente", "financial_services"},
+		{"Bančni svetovalec", "financial_services"},
+		{"Bančni revizor", "finance"},
 		{"Carinski referent (m/ž)", "logistics"},
 		{"Organizator međunarodnog transporta (m/ž)", "logistics"},
 		{"Savjetnik za kupce (m/ž)", "support"},
@@ -216,6 +218,8 @@ func TestParse_BCSSeniority(t *testing.T) {
 		{"Izvršni direktor za finansije", "c_level"},
 		{"Finansijski direktor (m/ž)", "c_level"},
 		{"Predsjednik Uprave", "c_level"},
+		{"Direktor prodaje", "director"},
+		{"Direktor poslovnice Varaždin (m/ž)", ""},
 		{"Пословођа малопродајног објекта - приправник", "intern"},
 	}
 	for _, c := range cases {
@@ -223,12 +227,10 @@ func TestParse_BCSSeniority(t *testing.T) {
 			t.Errorf("Parse(%q).Seniority = %q, want %q", c.title, got, c.want)
 		}
 	}
-	// "Više" is "more" as often as "senior"; a director of a department, the assistant
-	// or deputy of a lead, and the Slovenian "vodja" (any manager) state no grade.
+	// "Više" is "more" as often as "senior"; the assistant or deputy of a director or a
+	// lead, and the Slovenian "vodja" (any manager) state no grade.
 	for _, title := range []string{
 		"Prodavac (više gradova)",
-		"Direktor prodaje",
-		"Direktor poslovnice Varaždin (m/ž)",
 		"Pomoćnik izvršnog direktora",
 		"Zamjenik voditelja smjene",
 		"Asistent šefa kuhinje",

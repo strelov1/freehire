@@ -1,6 +1,18 @@
-# internal/dict/classify — the Romance and Slavic language tables
+# internal/dict/classify — the language tables
 
 Part of [AGENT-REFERENCE.md](AGENT-REFERENCE.md): sections moved out of it for size.
+
+## Dutch compound heads
+
+`dutch.go` (`dutchCategoryTable`, `dutchSeniorityTable`) uses the German syntax and matcher (`matchHeads`). Trade-less heads (`medewerker`, `adviseur`, `coördinator`, `specialist`) are absent; only the trade-naming compound resolves ("magazijnmedewerker", "HR adviseur"). `medior` is `middle`; `hoofd` is `head`, a compound of it `lead`; `algemeen directeur`, `directeur-bestuurder`, `financieel/technisch directeur` are `c_level`. The fallback also sees English, French and German, so `stage` is whole-word only ("Urlaubstage", "Justage") with its English uses vetoed, and `-kok` vetoes "Bangkok".
+
+Measured 2026-10-25 over 42,176 Dutch postings (eures, recruitee, whatjobs-nl): category 54.9% → 72.8%, seniority 22.0% → 27.4%; 542k control titles hand-checked: the new readings are almost all Dutch/Flemish/French and correct.
+
+## Indian grade forms
+
+`india.go`'s `indianSeniorityTable` is read after the main table, so a stated grade wins ("Senior Software Engineer II" is senior). The SDE ladder (and SDET, "Software Development Engineer") reads SDE-1 junior, SDE-2 middle, SDE-3 senior; other ladders read only Roman I and II ("Software Engineer III" varies by employer; "Java Developer 2-5 Years" is a range). "Associate" grades only the role it precedes ("Associate Software Engineer"). SMTS/LMTS/PMTS are graded, bare MTS is not. Fresher junior, Apprentice intern, Team Leader lead.
+
+In the MAIN table: trainee HIRES ("Graduate Engineer Trainee", "Management Trainee", "Graduate Trainee", "Trainee Engineer") are junior, ahead of bare "trainee" (intern). No grade is ever read from a years figure. Measured 2026-10-25 over 63,305 Indian postings: seniority 31.6% → 34.1%; no wrong reading in the top 400 newly resolved.
 
 ## Spanish heads and fields
 
@@ -8,7 +20,7 @@ Spanish names a generic head plus field ("Técnico de mantenimiento", "Auxiliar 
 
 Bare "desarrollador"/"programador" resolve here after vetoes: business developer sales; property/energy project developer nothing; CNC/production programmer manufacturing; PLC/robot/maintenance/service programmer nothing. "Médico" sits below the sales field (equipment reps); "maestro" (foreman, kitchen, chain) and bare "bancario" (Portuguese banking lawyer) are absent.
 
-Grades (`spanishSeniorityTable`): becario/beca/prácticas/practicante/pasante/aprendiz intern, outranking `jefe` (lead); responsable, gerente, supervisor, coordinador state no grade; the assistant OF a jefe is cut first; only director general/ejecutivo/financiero and consejero delegado are c_level. "Semi senior" is folded to `ssr` in `matchSeniority` and is `middle` in the MAIN table (it contains "senior"); listed after `sr`, so "Ssr/Sr" keeps its upper bound. `estagio`/`estagiario` (intern) sit here too.
+Grades (`spanishSeniorityTable`): becario/beca/prácticas/practicante/pasante/aprendiz intern, outranking `jefe` (lead); responsable, gerente, supervisor, coordinador state no grade; the assistant OF a jefe is cut first; consejero delegado is c_level. The directors are in the MAIN table, the board's ahead of the plain one. "Semi senior" is folded to `ssr` in `matchSeniority` and is `middle` in the MAIN table (it contains "senior"); listed after `sr`, so "Ssr/Sr" keeps its upper bound. `estagio`/`estagiario` (intern) sit here too.
 
 Measured 2026-10-27 over 25,017 Spanish postings (whatjobs excluded): category 17.9% → 74.3%, seniority 6.9% → 11.0%, 74 semi-senior titles senior → middle; over 4,004 Portuguese: category 25.3% → 39.5%, seniority 1.8% → 17.4%; over 81k control titles category 68.0% → 71.2%, every new title hand-checked, misreadings became vetoes.
 
@@ -34,7 +46,7 @@ Two fixes reach the MAIN table: `unchefFrench` rewrites every non-kitchen "Chef 
 
 Bare "développeur" resolves here after business, property, territorial and network developers are vetoed. Field-less heads (technicien, chargé, responsable, conseiller, ingénieur, directeur, ...) resolve nothing.
 
-Grades (`frenchSeniorityTable`): stage/stagiaire, alternance/alternant, apprenti intern (outrank lead); `confirmé` middle; `débutant`, `jeune diplômé` junior; `chef d'équipe`, `chef de groupe`, `responsable d'équipe` lead. "Chef de projet", responsable, manager, directeur, expert state no grade; only general/executive/financial directors and PDG are c_level. An executive's assistant and "Responsable alternance" are cut first.
+Grades (`frenchSeniorityTable`): stage/stagiaire, alternance/alternant, apprenti intern (outrank lead); `confirmé` middle; `débutant`, `jeune diplômé` junior; `chef d'équipe`, `chef de groupe`, `responsable d'équipe` lead. "Chef de projet", responsable, manager, expert state no grade; general/executive/financial directors and PDG are c_level. An executive's assistant and "Responsable alternance" are cut first.
 
 Measured 2026-10-28 over 24,609 French postings (whatjobs excluded): category 20.5% → 72.8%, seniority 11.9% → 27.0%; 62 of 16,000 control titles changed, all correct.
 
@@ -46,7 +58,7 @@ It reads only titles that `looksPolish`: a Polish letter, a "(K/M)" notice (with
 
 Each answer follows the English twin (Relationship Manager finance, SAP Consultant solutions engineering, tokarz/frezer skilled trades). Role nouns outrank fields ("Elektroradiolog z obsługą recepcji"); "darmowy transport" is a perk, "branża produkcyjna" the client's sector. Generic heads (specjalista, kierownik, koordynator, doradca, inżynier, ...) resolve nothing; "Inżynier Systemów Hydraulicznych" is not "inżynier systemowy".
 
-Grades (`polishSeniorityTable`): młodszy/Mł. junior (bare "ml" is machine learning), starszy/St. senior, "Regular" middle, stażysta/praktykant/staż/praktyki intern, kierownik/lider zespołu, an opening "Lider", wiodący lead, prezes and general/executive/financial directors c_level. "Specjalista", plain "kierownik", "dyrektor" state no grade; a lead's assistant/deputy and an internships desk are cut first.
+Grades (`polishSeniorityTable`): młodszy/Mł. junior (bare "ml" is machine learning), starszy/St. senior, "Regular" middle, stażysta/praktykant/staż/praktyki intern, kierownik/lider zespołu, an opening "Lider", wiodący lead, prezes and general/managing/executive/financial directors c_level. "Specjalista" and plain "kierownik" state no grade; a lead's assistant/deputy and an internships desk are cut first.
 
 Measured 2026-10-29 over 5,096 Polish postings: category 64.5% → 84.1%, seniority 4.4% → 11.2%; over 27,690 control titles 4 changed, all Polish. "Data Warehouse" now reads data engineering in the main table (was logistics).
 
@@ -58,7 +70,7 @@ Bands as in Spanish: open applications, scholarships and mystery shopper vetoed;
 
 **Cyrillic** is transliterated only when the title is Serbian: a Serbian/Macedonian-only letter (ђ ј љ њ ћ џ) or a `serbianCyrillicCue` word (програмер, возач, продавац, конобар…). Without the gate, Russian/Ukrainian titles in shared letters ("Шеф-повар", "Контролер", "Кухар") changed category. A Latin title with a Cyrillic homoglyph ("CEO (СЕО)") is untouched.
 
-Grades (`bcsSeniorityTable`): pripravnik, praksa, praktikant, stažist intern (outrank lead); mlađi, niži, početnik junior; viši/viša, stariji senior ("više" = "more", absent); vođa, voditelj tima/smjene, šef, vodeći lead — "vođa"/"šef" keep diacritics because Slovenian "vodja" is any manager. Only general/executive/financial directors and the management board are c_level; a lead's or executive's assistant/deputy is cut first.
+Grades (`bcsSeniorityTable`): pripravnik, praksa, praktikant, stažist intern (outrank lead); mlađi, niži, početnik junior; viši/viša, stariji senior ("više" = "more", absent); vođa, voditelj tima/smjene, šef, vodeći lead — "vođa"/"šef" keep diacritics because Slovenian "vodja" is any manager. General/executive/financial directors and the management board are c_level; a lead's or executive's assistant/deputy is cut first.
 
 Measured 2026-10-29 over 1,921 hr/rs/ba/me postings: category 63.2% → 79.1%, seniority 2.4% → 6.7%; over 45,088 control titles no Russian/Ukrainian title changed, the 28 that changed are correct. Talentlyft titles stored with HTML entities ("Prodava&#x10D;") stay unresolved.
 
@@ -68,7 +80,7 @@ Slovenian titles reach the BCS machinery, but key words differ (senior "višji" 
 
 The CEE block already resolved 88% (2026-10-29, 2,900 MojeDelo + 3,621 ESS); the rest are mostly field-less heads ("Svetovalec", "Referent"), left unresolved like their English twins. "na CSD" is social work; bare "CSD" is also a hospital sterile department. "Poslovodja" is store manager; BCS "poslovođa" (also a site foreman) and "Projektni inženir" stay unresolved.
 
-Grades: višji/višja/višjega senior — never "višje"/"višjo" ("higher", "z višjo izobrazbo"); mlajši, začetnik junior; študentsko delo, pripravništvo intern; vodja izmene/skupine/ekipe, izmenovodja, skupinovodja, "vodilni" engineer/developer lead; finančni direktor c_level. Bare "vodja" and plain "direktor" state no grade. A lead's assistant/deputy ("Pomočnik vodje", "Namestnik vodje", "Pomočnik generalnega direktorja") is cut first. Measured: MojeDelo category 88.4% → 90.8%, seniority 1.4% → 4.6%; ESS 88.1% → 90.9%, 4.2% → 6.2%; every change hand-checked.
+Grades: višji/višja/višjega senior — never "višje"/"višjo" ("higher", "z višjo izobrazbo"); mlajši, začetnik junior; študentsko delo, pripravništvo intern; vodja izmene/skupine/ekipe, izmenovodja, skupinovodja, "vodilni" engineer/developer lead; finančni direktor c_level. Bare "vodja" states no grade. A lead's assistant/deputy ("Pomočnik vodje", "Namestnik vodje", "Pomočnik generalnega direktorja") is cut first. Measured: MojeDelo category 88.4% → 90.8%, seniority 1.4% → 4.6%; ESS 88.1% → 90.9%, 4.2% → 6.2%; every change hand-checked.
 
 `classify.IsTech` false for "PHP backend programer" is intended: programmer nouns stay out of the title-term detector (a term there wins outright; "CNC operater - programer" is a machine operator). Such a posting is technical via its category in `jobderive.deriveIsTech`.
 

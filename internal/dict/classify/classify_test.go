@@ -29,7 +29,7 @@ func TestParse(t *testing.T) {
 		{"Data Analyst", "", "data_analytics"},
 		{"QA Automation Engineer", "", "qa"},
 		{"Product Manager", "", "product"},
-		{"Head of Engineering", "c_level", ""},
+		{"Head of Engineering", "head", ""},
 		{"Mid Backend Developer", "middle", "backend"},
 		{"Старший backend-разработчик", "senior", "backend"},
 		{"Младший фронтенд разработчик", "junior", "frontend"},
@@ -182,7 +182,7 @@ func TestParseGradeBlindPhrases(t *testing.T) {
 		// "Middle East" is a region. 142 of 217 prod titles carrying it were being
 		// graded middle on the strength of the geography alone.
 		{"Middle East Editor", "", ""},
-		{"Sales Director – Middle East", "", "sales"},
+		{"Sales Director – Middle East", "director", "sales"},
 		{"Senior Backend Engineer, Middle East", "senior", "backend"},
 		// Hyphenated spellings of the same names. A hyphen is a word boundary, so the
 		// spaced phrase cannot mask them — each spelling is its own entry.
