@@ -86,6 +86,17 @@ func TestPlanMerges_IgnoresACompanyWithNoTwin(t *testing.T) {
 	}
 }
 
+func TestPlanMerges_LeavesUnnamedBoardsApart(t *testing.T) {
+	// Every Paycor board nobody has named yet shows the same label: one name, many employers.
+	got := planMerges([]company{
+		{Slug: "8a7883d08145828d018187aec7032b16", Name: "Employer via Paycor", JobCount: 4},
+		{Slug: "8a7883c694d8dc700194f130890f032d", Name: "Employer via Paycor", JobCount: 2},
+	}, nil, 0, nil)
+	if len(got) != 0 {
+		t.Errorf("planned %+v, want nothing", got)
+	}
+}
+
 func TestPlanMerges_RekeysALoneCompanyTheRuleNowKeysDifferently(t *testing.T) {
 	// 株式会社 used to reach Slug whole and come out as Chinese pinyin; it is now the `kk` mark. Nothing else carries
 	// this employer, so there is no group — but the write path and backfill-derive re-key it
