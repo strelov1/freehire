@@ -8,6 +8,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,21 +27,24 @@ func searchOutboxCount(t *testing.T, pool *pgxpool.Pool, jobID int64) int {
 	return n
 }
 
+// enqueueAgeCrossings runs the age half the way cmd/reindex does, one posting per chunk so every
+// chunk boundary is crossed.
 func enqueueAgeCrossings(ctx context.Context, q *Queries, since, until pgtype.Timestamptz) (int64, error) {
+	ids, err := q.ListSearchAgeCrossings(ctx, ListSearchAgeCrossingsParams{
+		OldDays: 90, StaleDays: 15, Since: since, Until: until,
+	})
+	if err != nil {
+		return 0, err
+	}
 	var n int64
-	for after := int64(0); ; {
-		r, err := q.EnqueueSearchAgeCrossings(ctx, EnqueueSearchAgeCrossingsParams{
-			OldDays: 90, StaleDays: 15, Since: since, Until: until, AfterID: after, ChunkSize: 1,
-		})
+	for chunk := range slices.Chunk(ids, 1) {
+		queued, err := q.EnqueueSearchAgeCrossings(ctx, chunk)
 		if err != nil {
 			return n, err
 		}
-		n += r.Enqueued
-		if r.LastID == 0 {
-			return n, nil
-		}
-		after = r.LastID
+		n += queued
 	}
+	return n, nil
 }
 
 // enqueueTimeCrossings runs both halves of the time-crossings pass the way cmd/reindex does,
@@ -238,7 +242,7 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 		}
 	})
 
-	t.Run("age chunks resume past conflicts and count each crossing once", func(t *testing.T) {
+	t.Run("the age read lists each crossing once, in id order", func(t *testing.T) {
 		reset(t)
 		until := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
 		since := until.Add(-2 * time.Hour)
@@ -248,63 +252,83 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 			OVERRIDING SYSTEM VALUE
 			SELECT id, 'test', 'age-' || id, 'https://example.test/' || id, 'Age', 'age-' || id, created, posted, private
 			FROM (VALUES
-				(1, $1::timestamptz - interval '90 days', NULL::timestamptz, false),
+				(9500, $2::timestamptz - interval '90 days 1 hour', NULL::timestamptz, false),
+				(1, $1::timestamptz - interval '90 days', NULL, false),
 				(40, $2::timestamptz - interval '90 days', $2::timestamptz - interval '15 days', false),
 				(42, $2::timestamptz - interval '91 days', $1::timestamptz - interval '15 days', false),
 				(95, $2::timestamptz - interval '91 days', $2::timestamptz - interval '15 days', false),
-				(99, $2::timestamptz - interval '90 days', NULL, true),
-				(9500, $2::timestamptz - interval '90 days 1 hour', NULL, false)
+				(99, $2::timestamptz - interval '90 days', NULL, true)
 			) AS v(id, created, posted, private)`, since, until)
 		clearOutbox(t, pool)
 
-		check := func(after, last, enqueued int64) {
-			t.Helper()
-			got, err := q.EnqueueSearchAgeCrossings(ctx, EnqueueSearchAgeCrossingsParams{
-				OldDays: 90, StaleDays: 15, AfterID: after, ChunkSize: 2,
-				Since: pgtype.Timestamptz{Time: since, Valid: true},
-				Until: pgtype.Timestamptz{Time: until, Valid: true},
-			})
+		ids, err := q.ListSearchAgeCrossings(ctx, ListSearchAgeCrossingsParams{
+			OldDays: 90, StaleDays: 15,
+			Since: pgtype.Timestamptz{Time: since, Valid: true},
+			Until: pgtype.Timestamptz{Time: until, Valid: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []int64{40, 95, 9500}; !slices.Equal(ids, want) {
+			t.Fatalf("listed %v, want %v", ids, want)
+		}
+
+		// A posting that closed after the read is not queued by its chunk.
+		exec(t, "UPDATE jobs SET closed_at = now() WHERE id = 95")
+		clearOutbox(t, pool)
+		for i, want := range []int64{2, 0} { // the second call finds both already queued
+			n, err := q.EnqueueSearchAgeCrossings(ctx, ids)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.LastID != last || got.Enqueued != enqueued {
-				t.Fatalf("after %d: got %+v, want last ID %d and %d enqueued", after, got, last, enqueued)
+			if n != want {
+				t.Errorf("call %d queued %d, want %d", i+1, n, want)
 			}
 		}
-		check(0, 95, 2)
-		check(0, 95, 0) // A retry finds every job of the first chunk in the queue.
-		check(95, 9500, 1)
-		check(9500, 0, 0)
-		for id, want := range map[int64]int{1: 0, 40: 1, 42: 0, 95: 1, 99: 0, 9500: 1} {
+		for id, want := range map[int64]int{40: 1, 95: 0, 9500: 1} {
 			if got := searchOutboxCount(t, pool, id); got != want {
 				t.Errorf("job %d queued %d times, want %d", id, got, want)
 			}
 		}
 	})
 
-	t.Run("sparse age chunks avoid scanning the whole catalogue", func(t *testing.T) {
+	t.Run("an age chunk and its read stay off the rest of the catalogue", func(t *testing.T) {
 		reset(t)
-		const jobs = 10000
+		const jobs, chunk = 10000, 100
 		until := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
-		// One in a hundred jobs crosses each threshold. Narrowing the window
-		// to two hours leaves the posted_at band empty.
-		exec(t, `INSERT INTO jobs (source, external_id, url, title, public_slug, created_at, posted_at)
+		// Half the catalogue crossed in the last day (a dense backlog), one in a
+		// hundred of the rest in the last two hours.
+		exec(t, `INSERT INTO jobs (source, external_id, url, title, public_slug, created_at)
 			SELECT 'test', 'age-' || g, 'https://example.test/' || g, 'Age', 'age-' || g,
-			       CASE g % 100 WHEN 0 THEN $1::timestamptz - interval '90 days 1 hour'
-			                    WHEN 1 THEN $1::timestamptz - interval '100 days'
-			                    ELSE $1::timestamptz END,
-			       CASE WHEN g % 100 = 1 THEN $1::timestamptz - interval '15 days 3 hours' END
+			       CASE WHEN g % 100 = 0 THEN $1::timestamptz - interval '90 days 1 hour'
+			            WHEN g % 2 = 0 THEN $1::timestamptz - interval '90 days 12 hours'
+			            ELSE $1::timestamptz END
 			FROM generate_series(1, $2::int) g`, until, jobs)
 		exec(t, "ANALYZE jobs")
-		for _, window := range []time.Duration{4 * time.Hour, 2 * time.Hour} {
-			for _, after := range []int64{0, jobs / 2, jobs * 9 / 10} {
-				read, plan := explainRowsRead(t, pool, "jobs", enqueueSearchAgeCrossings,
-					int32(50), after, until.Add(-window), int32(90), until, int32(15))
-				t.Logf("window %s after %d: read %.0f jobs rows, plan: %s", window, after, read, plan)
-				if read == 0 || read > jobs/4 {
-					t.Errorf("read %.0f of %d jobs for a sparse age chunk", read, jobs)
-				}
-			}
+
+		read, plan := explainRowsRead(t, pool, "jobs", listSearchAgeCrossings,
+			until.Add(-2*time.Hour), int32(90), until, int32(15))
+		t.Logf("sparse window: read %.0f jobs rows, plan: %s", read, plan)
+		if read == 0 || read > jobs/4 {
+			t.Errorf("read %.0f of %d jobs for a sparse window", read, jobs)
+		}
+
+		ids, err := q.ListSearchAgeCrossings(ctx, ListSearchAgeCrossingsParams{
+			OldDays: 90, StaleDays: 15,
+			Since: pgtype.Timestamptz{Time: until.Add(-24 * time.Hour), Valid: true},
+			Until: pgtype.Timestamptz{Time: until, Valid: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ids) != jobs/2 {
+			t.Fatalf("listed %d postings, want %d", len(ids), jobs/2)
+		}
+		// Explaining it analyses it, so the chunk is queued here: one statement, chunk rows.
+		read, plan = explainRowsRead(t, pool, "jobs", enqueueSearchAgeCrossings, ids[len(ids)-chunk:])
+		t.Logf("last chunk of a dense window: read %.0f jobs rows, plan: %s", read, plan)
+		if read != chunk {
+			t.Errorf("read %.0f jobs rows to queue a chunk of %d", read, chunk)
 		}
 	})
 
