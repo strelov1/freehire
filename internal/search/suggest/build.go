@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Kind says what a suggestion is, and so what picking it does: a title becomes the
@@ -63,7 +64,8 @@ type Input struct {
 func Build(in Input) []Document {
 	var docs []Document
 	add := func(kind Kind, slug, text string, jobs int) {
-		if jobs <= 0 || text == "" {
+		text = suggestionText(text)
+		if jobs <= 0 || strings.TrimSpace(text) == "" {
 			return
 		}
 		docs = append(docs, Document{
@@ -75,7 +77,7 @@ func Build(in Input) []Document {
 	// Titles: normalise, merge the spellings, then apply the floor and the craft test.
 	merged := make(map[string]int, len(in.Titles))
 	for raw, n := range in.Titles {
-		if t := Title(raw); t != "" {
+		if t := Title(suggestionText(raw)); t != "" {
 			merged[t] += n
 		}
 	}
@@ -108,6 +110,18 @@ func Build(in Input) []Document {
 	// Stable order, so builds diff cleanly.
 	sort.Slice(docs, func(i, j int) bool { return docs[i].ID < docs[j].ID })
 	return docs
+}
+
+// SearchDB stores each suggestion on one line with tab-separated fields.
+// Treat feed controls as word boundaries and preserve clean display names verbatim.
+func suggestionText(s string) string {
+	if strings.IndexFunc(s, unicode.IsControl) < 0 {
+		return s
+	}
+	words := strings.FieldsFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.IsSpace(r)
+	})
+	return strings.Join(words, " ")
 }
 
 // documentID builds the identifier Meilisearch dedupes on. The engine accepts only
