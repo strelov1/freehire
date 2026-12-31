@@ -1,9 +1,11 @@
 package mcpapp
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,7 +44,7 @@ type SearchInput struct {
 	// The listed values are the WHOLE of vocab.SeniorityValues, held there by
 	// TestSeniorityDescriptionNamesEveryLevel. It is a description, not an enum, so a level
 	// missing from it is still accepted but invisible to the agent reading the schema.
-	Seniority stringList `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, c_level"`
+	Seniority stringList `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, head, director, vp, c_level"`
 	Category  stringList `json:"category,omitempty" jsonschema:"role family, e.g. backend, frontend, devops, data"`
 	Skills    stringList `json:"skills,omitempty" jsonschema:"technologies, e.g. go, kubernetes, react"`
 	// RequireAllSkills turns skills from "any of" into "all of".
@@ -111,7 +113,7 @@ type SimilarJobsInput struct {
 // the answer down by seniority.
 type SalaryInput struct {
 	Category  string `json:"category,omitempty" jsonschema:"role family, e.g. backend, frontend, devops, data"`
-	Seniority string `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, c_level"`
+	Seniority string `json:"seniority,omitempty" jsonschema:"any of intern, junior, middle, senior, lead, staff, principal, head, director, vp, c_level"`
 	Country   string `json:"country,omitempty" jsonschema:"ISO 3166-1 alpha-2 code, e.g. DE"`
 }
 
@@ -204,9 +206,10 @@ func setPositive(v url.Values, param string, value int) {
 	}
 }
 
-// stringList is a list filter that also accepts a single bare value: models routinely send a
-// one-item list as a string (work_mode: "remote"). stringListSchema publishes both shapes, so
-// the SDK's validation lets either through to UnmarshalJSON.
+// stringList is a list filter that also accepts a single bare value and a list encoded in a
+// string: models routinely send a one-item list as a string (work_mode: "remote") and fill the
+// published string shape with a JSON array ("[\"US\",\"DE\"]"). stringListSchema publishes the
+// array and string shapes, so the SDK's validation lets either through to UnmarshalJSON.
 type stringList []string
 
 func (l *stringList) UnmarshalJSON(data []byte) error {
@@ -216,6 +219,21 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 		var one string
 		if err := json.Unmarshal(data, &one); err != nil {
 			return err
+		}
+		// No bare filter value or slug starts with "[", so such a string is a list that was
+		// encoded inside the string. Reading it as one literal value would match nothing.
+		if encoded := strings.TrimSpace(one); strings.HasPrefix(encoded, "[") {
+			// Pointers, because the codec reads a null item into a string as "" without an error.
+			var items []*string
+			if err := json.Unmarshal([]byte(encoded), &items); err != nil || slices.Contains(items, nil) {
+				return errors.New("expected an array of strings, such as [\"US\",\"DE\"], or a single string value; resend the field as an array of strings")
+			}
+			list := make(stringList, len(items))
+			for i, item := range items {
+				list[i] = *item
+			}
+			*l = list
+			return nil
 		}
 		*l = stringList{one}
 		return nil

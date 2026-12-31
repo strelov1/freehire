@@ -32,9 +32,9 @@ func activeRank(stage Stage) (int, bool) {
 // IsTerminal reports whether stage is a settled outcome. An automatic advance must never
 // move an application out of one (it would resurrect it) nor into one: accepted, rejected
 // and withdrawn are the candidate's call, never inferred from mail.
-// `expired` is settled too, but is likewise the candidate's own conclusion; nothing
-// computes it from a threshold, so silence stays the only automatic reading of a
-// quiet employer.
+// `expired` is settled too. The candidate sets it, and so does the server once the
+// posting closes (SettleClosedApplications). Nothing computes it from a threshold, so
+// silence stays the only automatic reading of a quiet employer.
 func IsTerminal(stage Stage) bool {
 	switch stage {
 	case StageAccepted, StageRejected, StageWithdrawn, StageExpired:

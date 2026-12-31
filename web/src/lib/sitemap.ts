@@ -7,6 +7,7 @@ import { ATS_PAGES, atsPagePath } from './atsPages';
 import { collectionSlugs } from './collections';
 import { COLLECTION_SECTIONS } from './collectionSections';
 import { RIVALS, comparePath } from './compare';
+import { JOB_APIS_SLUG } from './compare/jobApis';
 import { contributorGroups } from './contributors';
 import type { ContributorsSnapshot } from './contributors';
 import contributorsSnapshot from './data/contributors.json';
@@ -200,10 +201,10 @@ export function collectionPaths(): string[] {
   ];
 }
 
-/** The comparison hub and one page per compared product (`/compare/:slug`). A small,
+/** The comparison hub, the job API comparison and one page per compared product (`/compare/:slug`). A small,
  *  hand-written set, so it rides in the static-pages sub-sitemap like the collections. */
 export function comparePaths(): string[] {
-  return [comparePath(), ...RIVALS.map((rival) => comparePath(rival.slug))];
+  return [comparePath(), comparePath(JOB_APIS_SLUG), ...RIVALS.map((rival) => comparePath(rival.slug))];
 }
 
 /** The per-platform pages under /sources (`/sources/:platform`), one per applicant tracking

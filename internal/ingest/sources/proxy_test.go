@@ -123,6 +123,48 @@ func TestApplyProxyEgressLeavesHHOnTheDirectClient(t *testing.T) {
 	}
 }
 
+// trakstar's edge refuses the crawl host's IP on every path and serves the proxy, so the whole
+// crawl rides the fixed exit — one stateless feed GET per board needs no rotating exit — and
+// ClientFor hands the harvest prober the same lane.
+func TestApplyProxyEgressSendsTrakstarThroughTheFixedExit(t *testing.T) {
+	t.Setenv("SOURCES_PROXY_URL", "http://user:pass@proxy.example:8080")
+	t.Setenv("SOURCES_ROTATING_PROXY_URL", "http://user-rotate:pass@p.example:80")
+	registry := All(NewClient())
+	if err := ApplyProxyEgress(registry); err != nil {
+		t.Fatalf("valid proxy: %v", err)
+	}
+	src, ok := registry["trakstar"].(trakstar)
+	if !ok {
+		t.Fatalf("trakstar is %T", registry["trakstar"])
+	}
+	c, ok := src.http.(*Client)
+	if !ok {
+		t.Fatalf("trakstar's client is %T, want *Client", src.http)
+	}
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://acme.hire.trakstar.com/jobfeeds/acme", nil)
+	for name, hc := range map[string]*http.Client{"crawl": c.httpClient, "ClientFor": mustClientFor(t, "trakstar").httpClient} {
+		tr, ok := hc.Transport.(*http.Transport)
+		if !ok || tr.Proxy == nil {
+			t.Fatalf("%s lane has no proxy", name)
+		}
+		if got, err := tr.Proxy(req); err != nil || got == nil || got.Host != "proxy.example:8080" {
+			t.Errorf("%s lane proxy = %v (%v), want proxy.example:8080", name, got, err)
+		}
+		if tr.DisableKeepAlives {
+			t.Errorf("%s lane has keep-alives off; the fixed exit keeps its pool", name)
+		}
+	}
+}
+
+func mustClientFor(t *testing.T, provider string) *Client {
+	t.Helper()
+	c, err := ClientFor(provider)
+	if err != nil {
+		t.Fatalf("ClientFor(%q): %v", provider, err)
+	}
+	return c
+}
+
 func TestApplyProxyEgressInvalidURLFailsWithoutLeakingCreds(t *testing.T) {
 	// A control character makes url.Parse fail; the password must not surface in the error.
 	t.Setenv("SOURCES_PROXY_URL", "http://user:sup3rsecret@proxy.example:8080/\x7f")
@@ -162,6 +204,9 @@ func TestProxyForSendsOnlyTheRotatingProvidersThroughTheGateway(t *testing.T) {
 	}
 	if got := proxyFor("enlizt", fixed, rotating); got != fixed {
 		t.Errorf("enlizt proxy = %v, want the fixed exit", got)
+	}
+	if got := proxyFor("trakstar", fixed, rotating); got != fixed {
+		t.Errorf("trakstar proxy = %v, want the fixed exit", got)
 	}
 	if got := proxyFor("naukri", fixed, nil); got != fixed {
 		t.Errorf("naukri without a gateway = %v, want the fixed exit", got)

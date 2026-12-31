@@ -33,11 +33,16 @@ import (
 
 func startMeili(t *testing.T) (url, key string) {
 	t.Helper()
+	return startMeiliImage(t, "getmeili/meilisearch:v1.13")
+}
+
+func startMeiliImage(t *testing.T, image string) (url, key string) {
+	t.Helper()
 	ctx := context.Background()
 	key = "test-master-key"
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image:        "getmeili/meilisearch:v1.13",
+			Image:        image,
 			ExposedPorts: []string{"7700/tcp"},
 			Env:          map[string]string{"MEILI_MASTER_KEY": key, "MEILI_ENV": "development"},
 			WaitingFor:   wait.ForHTTP("/health").WithPort("7700/tcp").WithStartupTimeout(60 * time.Second),

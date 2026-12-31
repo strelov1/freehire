@@ -121,7 +121,8 @@ RETURNING job_id, applied_at, stage, notes, followed_up_at;
 -- posting no longer carries, 165 of them with no alias to bridge the two). The posting's
 -- own slug is what backfill-derive and merge-companies keep current; the snapshot is
 -- only the fallback that keeps a deleted posting's employer counted. Either one is then
--- resolved through company_slug_aliases, so an employer merged since still matches.
+-- resolved through company_slug_aliases, so an employer merged since still matches. A board_name
+-- row does not speak over a company that holds the slug: that one is another employer.
 --
 -- Bounded to the newest max_applications applications BEFORE the posting join, because
 -- the join is a random heap read per application: unbounded, the heaviest account
@@ -138,7 +139,9 @@ WITH recent AS (
 )
 SELECT COALESCE(al.canonical_slug, r.slug)::text AS company_slug
   FROM recent r
-  LEFT JOIN company_slug_aliases al ON al.alias_slug = r.slug
+  LEFT JOIN company_slug_aliases al
+         ON al.alias_slug = r.slug
+        AND (al.reason <> 'board_name' OR NOT EXISTS (SELECT 1 FROM companies c WHERE c.slug = r.slug))
  WHERE r.slug <> ''
  GROUP BY COALESCE(al.canonical_slug, r.slug)
  ORDER BY max(r.applied_at) DESC, company_slug;

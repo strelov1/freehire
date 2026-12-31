@@ -108,14 +108,13 @@ func TestDutchCompoundHeads(t *testing.T) {
 		{"Traineeship Functioneel Beheer Domein Samenleving", "", "intern"},
 		{"BBL Leerling IT", "", "intern"},
 		{"Teamleider Servicedesk", "it_support", "lead"},
-		{"Hoofd Engineering", "", "lead"},
+		{"Hoofd Engineering", "", "head"},
 		{"Adjunct Teamhoofd Externe Inhuur", "", "lead"},
 		{"Meewerkend Voorman", "", "lead"},
 		{"Leidinggevende Keuken", "", "lead"},
 		{"Algemeen Directeur", "", "c_level"},
 		{"Directeur-bestuurder Woningcorporatie", "", "c_level"},
-		// A plain "directeur" reads as the English "director" does: no grade.
-		{"Businessteam Directeur Wageningen", "", ""},
+		{"Businessteam Directeur Wageningen", "", "director"},
 		// "-leider" is a lead only where it leads: a companion and a trainer are not,
 		// nor is the assistant of a lead.
 		{"Praktijkopleider Verpleegkunde", "", ""},

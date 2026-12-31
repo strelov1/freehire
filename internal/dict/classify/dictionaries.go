@@ -31,10 +31,6 @@ var gradeBlindPhrases = []string{
 	// The hyphenated spellings of the two phrases above: a hyphen is a word boundary, so the spaced forms cannot mask them ("... (Middle-East & Africa)").
 	"middle-east",
 	"lead-generation",
-	// Corporate titles a rung below Vice President — an AVP leads a desk at a bank or an
-	// account at a services firm — not executives. They name no grade of their own.
-	"assistant vice president",
-	"associate vice president",
 	// "Second new graduate" — someone a year or three out of university — is written as a
 	// welcome ("第二新卒歓迎") on postings of every grade, so it states none. Cut, it also stops
 	// the 新卒 inside it from reading as a new-graduate hire.
@@ -45,8 +41,8 @@ var gradeBlindPhrases = []string{
 //
 // The first shape is the word FOLLOWED by the desk (optionally through "program(me)"): "Graduate Program Manager". The second is a desk in charge OF "graduate programs": "Director of Graduate Programs". A hire's own title never has that shape ("Graduate Project Manager" puts its craft between the two), and a real grade elsewhere survives the cut ("Senior Graduate Recruiter" is senior).
 var earlyCareersDeskPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`\b(?:graduate|(?:(?:industrial|industry|work|summer|student|sandwich) )?placement(?: year| student)?)(?: program(?:me)?s?)? (?:co-?ordinator|manager|director|officer|advis[eo]r|administrator|recruiter|recruiting|recruitment|admissions|school|studies|office|medical education|student cent(?:er|re))\b`),
-	regexp.MustCompile(`\b(?:director|manager|co-?ordinator|officer|head|dean|advis[eo]r|administrator)(?: of| for|,)? graduate program(?:me)?s\b`),
+	regexp.MustCompile(`\b(?:graduate|(?:(?:industrial|industry|work|summer|student|sandwich) )?placement(?: year| student)?)(?: program(?:me)?s?)? (co-?ordinator|manager|director|officer|advis[eo]r|administrator|recruiter|recruiting|recruitment|admissions|school|studies|office|medical education|student cent(?:er|re))\b`),
+	regexp.MustCompile(`\b(director|manager|co-?ordinator|officer|head|dean|advis[eo]r|administrator)(?: of| for|,)? graduate program(?:me)?s\b`),
 }
 
 // categoryNone is the sentinel canonical for a "blind" alias: a phrase that CONTAINS a categoryTable alias while naming no category of its own. "Software Design Engineer" is software engineering ("design" qualifies what is engineered) and the vocabulary has no value for a software generalist. Emitting nothing is the honest answer; is_tech comes from the tech-title detector.
@@ -59,18 +55,48 @@ const categoryNone = "-"
 // seniorityTable lists seniority aliases in precedence order (most specific /
 // highest rank first), each paired with its vocab.SeniorityValues canonical.
 var seniorityTable = []aliasEntry{
-	{"head of", "c_level"},
-	{"chief", "c_level"},
-	{"cto", "c_level"},
-	{"cpo", "c_level"},
+	// The executive grades. foldExecutive has cut the words that only look like one and folded
+	// the longer spellings, so "Chief Risk Officer" arrives here as "chief executive".
+	{"chief executive", "c_level"},
 	{"ceo", "c_level"},
-	{"vp", "c_level"},
-	{"vice president", "c_level"},
-	{"директор", "c_level"},
-	{"руководитель", "c_level"},
+	{"cfo", "c_level"},
+	{"coo", "c_level"},
+	{"cio", "c_level"},
+	{"cto", "c_level"},
+	{"ciso", "c_level"},
+	{"chro", "c_level"},
+	{"cpo", "c_level"},
+	{"managing director", "c_level"},
+	{"general director", "c_level"},
+	{"president", "c_level"},
+	// The Spanish board, ahead of the "director" its titles open with.
+	{"director general", "c_level"},
+	{"directora general", "c_level"},
+	{"director ejecutivo", "c_level"},
+	{"directora ejecutiva", "c_level"},
+	{"director financiero", "c_level"},
+	{"directora financiera", "c_level"},
+	{"генеральный директор", "c_level"},
+	{"финансовый директор", "c_level"},
+	{"технический директор", "c_level"},
+	{"коммерческий директор", "c_level"},
+	{"операционный директор", "c_level"},
+	{"исполнительный директор", "c_level"},
+	{"vp", "vp"},
+	{"svp", "vp"},
+	{"evp", "vp"},
+	{"rvp", "vp"},
+	{"vice president", "vp"},
+	{"director", "director"},
+	{"directora", "director"},
+	{"директор", "director"},
+	{"head of", "head"},
+	{"руководитель", "head"},
 	{"principal", "principal"},
 	{"staff", "staff"},
 	{"lead", "lead"},
+	// A chief who is no officer leads a craft or a crew: "Chief Engineer", "Chief Accountant", "Crew Chief".
+	{"chief", "lead"},
 	{"ведущий", "lead"},
 	{"тимлид", "lead"},
 	{"teamlead", "lead"},

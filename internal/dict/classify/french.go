@@ -182,21 +182,29 @@ var frenchKitchenField = map[string]bool{
 // "CFA", courants faibles — which the main table reads as the chief financial officer:
 // "Technicien de maintenance CFO/CFA", "Conducteur de travaux CFO". It is rewritten only
 // on a French title that also names electrical or building work (frenchElectricalWork),
-// so "Directeur financier (CFO)" stays the executive. Its boundaries are spelled out
-// because RE2's \b is ASCII-only and would never sit before an "é".
+// so "Directeur financier (CFO)" stays the executive. A weaker word counts only ahead of
+// it: "Chef de projet CFO" wires a building, "CFO - Projets de transformation" runs the
+// finances. Its boundaries are spelled out because RE2's \b is ASCII-only and would
+// never sit before an "é".
 var (
 	frenchCFO            = regexp.MustCompile(`\bcfo\b`)
-	frenchElectricalWork = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*)(?:$|[^\p{L}\p{N}_])`)
+	frenchElectricalWork = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*|(?:projets?|activit[ée]s?|techniques?)\P{L}(?:.*\P{L})?cfo)(?:$|[^\p{L}\p{N}_])`) //nolint:misspell // French, not English
 )
+
+// foldFrenchCFO writes a French electrician's "CFO" out as the power wiring it is (frenchCFO).
+func foldFrenchCFO(lower string) string {
+	if strings.Contains(lower, "cfo") && looksFrench(lower) && frenchElectricalWork.MatchString(lower) {
+		return frenchCFO.ReplaceAllString(lower, "courant fort")
+	}
+	return lower
+}
 
 // unchefFrench rewrites a French non-kitchen "chef de X" so the main table's "chef" (a
 // cook) does not read it, and a French electrician's "CFO" so it does not read the
 // executive (frenchCFO).
 func unchefFrench(lower string) string {
 	lower = strings.ReplaceAll(lower, "&#39;", "'") // an apostrophe some feeds leave escaped
-	if strings.Contains(lower, "cfo") && looksFrench(lower) && frenchElectricalWork.MatchString(lower) {
-		lower = frenchCFO.ReplaceAllString(lower, "courant fort")
-	}
+	lower = foldFrenchCFO(lower)
 	if !strings.Contains(lower, "chef") {
 		return lower
 	}
@@ -238,9 +246,9 @@ func matchFrenchCategory(lower string) string {
 // student holds beside their degree, the closest this vocabulary has being the intern.
 // "Confirmé" is the experienced rung between junior and senior; "Débutant" and "jeune
 // diplômé" the junior. The team's own lead is the "chef d'équipe"; "Chef de projet" is
-// a desk, not a grade, as "Project Manager" is none, and "responsable", "manager",
-// "directeur" and "expert" state none either. Only the general, executive and financial
-// directors are the board.
+// a desk, not a grade, as "Project Manager" is none, and "responsable", "manager" and
+// "expert" state none either. The directors here are the board; directorWord reads a plain
+// "directeur".
 var frenchSeniorityTable = []aliasEntry{
 	{"president directeur general", "c_level"},
 	{"pdg", "c_level"},

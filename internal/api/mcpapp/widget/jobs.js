@@ -475,6 +475,7 @@
 
   function label(value) {
     if (value === "c_level") return "C-level";
+    if (value === "vp") return "VP";
     const words = String(value).replace(/[_-]+/g, " ");
     return words.charAt(0).toUpperCase() + words.slice(1);
   }

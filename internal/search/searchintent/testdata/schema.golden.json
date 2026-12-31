@@ -375,6 +375,9 @@
           "lead",
           "staff",
           "principal",
+          "head",
+          "director",
+          "vp",
           "c_level"
         ],
         "type": "string"
