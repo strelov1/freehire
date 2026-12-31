@@ -15,7 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-// Migration 0359 gives whoever chose `finance` or `c_level` the values split from them. The template
+// Migration 0361 gives whoever chose `finance` or `c_level` the values split from them. The template
 // database already ran it over nothing, so the test seeds the old choices and runs the file again, as
 // the deploy did over the real rows. The second run is a repeat, which must change nothing.
 func TestFilterSplitMigration_KeepsStoredChoices(t *testing.T) {
@@ -175,7 +175,7 @@ func TestFilterSplitMigration_WidensAConcurrentEdit(t *testing.T) {
 
 func filterSplitMigration(t *testing.T) string {
 	t.Helper()
-	sql, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "0359_split_filters_keep_followers.sql"))
+	sql, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "0361_split_filters_keep_followers.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}

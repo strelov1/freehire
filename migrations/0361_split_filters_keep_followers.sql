@@ -29,9 +29,9 @@
 --     level. So only the excluded values are widened there: they apply one by one in every mode.
 --   * a query that would outgrow saved_searches_query_check (4000) is skipped: failing it would
 --     fail the whole file.
---   * a saved search keeps its query_revision and updated_at. The new query finds everything the old
---     one did, so a match waiting for its digest is still a match, and none of this is an edit by
---     the user. A profile's updated_at moves: it is the version that an open feed page and a résumé
+--   * a saved search keeps its query_revision and updated_at: none of this is an edit by the user.
+--     A widened include finds everything the old query did, so a match waiting for its digest is
+--     still a match. A widened exclude finds less, and such a waiting match may go out once more. A profile's updated_at moves: it is the version that an open feed page and a résumé
 --     merge compare before they go on with what they read.
 --   * the searches are locked as they are read, so an edit of one of them that lands meanwhile is
 --     widened, not overwritten.
