@@ -63,6 +63,7 @@ func TestSeniorityFromDescription(t *testing.T) {
 		{"the boss behind the comma", "We are looking for a Director of Sales, supporting our CEO.", "director"},
 		{"the boss after under", "We are hiring a Director of Sales under our CEO.", "director"},
 		{"the boss after directly", "We are looking for a Head of Marketing directly under the CEO.", "head"},
+		{"hiring as experience", "You have experience hiring a Director of Sales and building a team.", ""},
 		{"a function behind the comma", "We are looking for a Vice President, Accounting to run our books.", "vp"},
 		{"the chief officer's team", "You will advise the Chief Technology Officer.", ""},
 		{"previous experience", "Previous experience as a Vice President is required.", ""},

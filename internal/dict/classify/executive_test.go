@@ -52,7 +52,7 @@ func TestExecutiveGrades(t *testing.T) {
 		"senior": {
 			"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO",
 			"Senior Associate, Regulatory Reporting (Form PF / CPO-PQR)",
-			"CFO | Senior Analyst", "CFO & Treasury Senior Analyst", "Senior Accountant (reporting into the CFO)", "Senior Accountant working for the CFO",
+			"CFO | Senior Analyst", "CFO & Treasury Senior Analyst", "Senior Art-Director", "Senior Art Director", "Senior Accountant (reporting into the CFO)", "Senior Accountant working for the CFO",
 		},
 		"principal": {"Principal Applied Scientist - CTO Office"},
 		"junior":    {"Junior Creative Director", "Junior Account Director"},
