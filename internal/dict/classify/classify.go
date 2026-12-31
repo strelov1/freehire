@@ -134,7 +134,7 @@ func matchSeniority(lower string) string {
 	grade := matchOrdered(lower, seniorityTable)
 	// A junior or an intern beside "director" is the grade of the job: "Junior Account Director", "Trainee Director".
 	if grade == "director" {
-		if entry := matchOrdered(lower, entrySeniorityTable()); entry != "" {
+		if entry := entryDirector(lower); entry != "" {
 			return entry
 		}
 	}
@@ -149,6 +149,20 @@ func matchSeniority(lower string) string {
 		return "director"
 	}
 	return grade
+}
+
+// entryDirector is the junior or intern grade of a text whose every "director" line carries one, or "". Parse also reads a whole CV, where the internship on one line and the directorship on another are two jobs.
+func entryDirector(lower string) string {
+	entry := ""
+	for line := range strings.SplitSeq(lower, "\n") {
+		if matchOrdered(line, seniorityTable) != "director" {
+			continue
+		}
+		if entry = matchOrdered(line, entrySeniorityTable()); entry == "" {
+			return ""
+		}
+	}
+	return entry
 }
 
 // entrySeniorityTable is the junior and intern rows of seniorityTable.
