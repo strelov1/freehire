@@ -48,6 +48,7 @@ func foldExecutiveLine(lower string) string {
 	lower = chiefOfficer.ReplaceAllStringFunc(lower, func(m string) string {
 		return m[:strings.LastIndex(m, "chief")] + "chief executive"
 	})
+	lower = chiefOfStaffToo.ReplaceAllString(lower, "$1 / $2")
 	lower = standaloneHead.ReplaceAllString(lower, "head of$1")
 	lower = headOfFunction.ReplaceAllString(lower, "${2}head of ${1}${3}")
 	return cutServed(lower)
@@ -129,11 +130,14 @@ var servesChief = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b(?:\s*[^\s/].*)?
 
 var chiefOfStaff = regexp.MustCompile(`\bchief[\s-]of[\s-]staff\b`)
 
-// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set apart before theirs is its own (titleJoints): "CTO / Principal Consultant".
+// chiefOfStaffToo is a chief of staff who holds an office as well, "Chief of Staff & COO": written with the slash servesChief stops at.
+var chiefOfStaffToo = regexp.MustCompile(`\b(chief[\s-]of[\s-]staff) (?:&|and|\|) ((?:` + cSuite + `|chief executive)\b)`)
+
+// officeStaff are the ranks that work in an executive's office or sell to it: "Analyst, Group COO", "Consultant CFO Transformation". A title set apart before theirs is its own (ownTitle): "CTO / Principal Consultant".
 var officeStaff = regexp.MustCompile(`\b(?:analyst|associate|specialist|consultant)\p{L}*`)
 
-// titleJoints set one person's two titles apart.
-var titleJoints = []string{" / ", " & ", " and ", " | "}
+// ownTitle is a title up to where the next one starts. An "&", an "and" or a "|" parts two only right after the office: the "CFO Risk & Controls Analyst" is one.
+var ownTitle = regexp.MustCompile(`^.*(?: / |\b(?:` + cSuite + `|chief executive)\)? (?:&|and|\|) )`)
 
 // executivesOwn is what belongs to an executive: "Director's Office", "CEO Assistant".
 var executivesOwn = regexp.MustCompile(`\b(?:` + cSuite + `|chief executive|president|director|vp|head(?: of)?)(?:['’]s\b|\s+(?:executive |personal |office )*(?:assistants?|secretary|assisten\p{L}*|sekret\p{L}*)\b)`)
@@ -153,10 +157,7 @@ func cutServed(lower string) string {
 		return cutGrades(m, executiveGrades)
 	})
 	if at := officeStaff.FindStringIndex(lower); at != nil {
-		own := 0
-		for _, joint := range titleJoints {
-			own = max(own, strings.LastIndex(lower[:at[0]], joint)+1)
-		}
+		own := len(ownTitle.FindString(lower[:at[0]]))
 		lower = lower[:own] + cSuiteWord.ReplaceAllString(lower[own:], " ")
 	}
 	return executivesOwn.ReplaceAllString(lower, " ")

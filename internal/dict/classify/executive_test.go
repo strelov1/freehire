@@ -14,7 +14,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Founding CPO", "CTO / Principal Consultant", "CTO & Principal Consultant", "CEO and Principal Consultant", "CTO | Lead Consultant", "Deputy Chief Technology Officer",
 			"Chief Risk & Compliance Officer", "Chief Diversity, Equity & Inclusion Officer", "Chief Nurse Executive",
 			"Managing Director, Head of Trade Finance", "Senior Managing Director, Reinsurance", "Market President",
-			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
+			"Chief of Staff / COO", "Chief of Staff & Chief Operating Officer", "Chief of Staff and COO", "Chief Technology Officer (CTO) & Principal Consultant", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
 			"Director/a General", "Directora Financiera", "Генеральный директор", "Финансовый директор", "Directeur général",
 			"Dyrektor Zarządzający", "CFO - Projets de transformation H/F",
 			"Director-a General", "Director/as Financiero",
@@ -68,7 +68,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Assistante du Directeur Général", "Assistante du Directeur/Directrice", "Asystentka Dyrektora Finansowego",
 			// The office, the advice sold to it and its staff.
 			"Operations Analyst - CEO's Office", "CTO Advisory Manager", "Analyst, Trade Operations, Group COO",
-			"Consultant CFO Transformation", "Analyst / Associate - Office of the COO", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
+			"Consultant CFO Transformation", "Analyst / Associate - Office of the COO", "CFO Risk & Controls Analyst", "COO Risk and Controls Analyst", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
 			"Chief Data & Analytics Office - Associate", "Treasury and Chief Investment Office (TCIO) Controller, Analyst",
 			// Another meaning of the word.
 			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
