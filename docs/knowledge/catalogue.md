@@ -47,6 +47,7 @@ sources:
   - resource: ../../tools/gen-contracts/vocab.go
   - resource: ../../internal/dict/classify/learning.go
   - resource: ../../internal/dict/classify/executive.go
+  - resource: ../../internal/ingest/pipeline/pipeline_stream.go
   - resource: ../../internal/dict/classify/finance_tail.go
   - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
@@ -158,6 +159,8 @@ other table, so it files only a title that nothing else placed.
 C-suite, VP, director and head are four levels. A title that names somebody else's
 executive, such as an assistant to a CEO, states none of them; the
 [rules](../../internal/dict/classify/AGENT-REFERENCE.md#executive-levels) list the rest.
+A crawled posting takes these four levels from its own text: platforms file a sales executive
+or a cook under "executive", so the crawl [drops the level they state](../../internal/ingest/pipeline/pipeline_stream.go).
 
 The Specialization picker groups L&D programs, instructional design, digital
 learning, and learning strategy under Learning & Development. Selecting the

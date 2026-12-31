@@ -2,7 +2,6 @@ package classify
 
 import (
 	"html"
-	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
@@ -49,7 +48,7 @@ var executiveHire = regexp.MustCompile(`\b(?:(?:looking for|seeking|hiring) an?|
 // hiredExecutive is the grade of the executive a lowercased description hires. The title's own rules read it: a director of photography, a director's assistant and a chief engineer are none.
 func hiredExecutive(lower string) string {
 	for _, hire := range executiveHire.FindAllStringSubmatch(lower, -1) {
-		if grade := matchSeniority(hire[1]); slices.Contains(executiveGrades, grade) {
+		if grade := matchSeniority(hire[1]); IsExecutive(grade) {
 			return grade
 		}
 	}

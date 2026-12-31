@@ -427,8 +427,7 @@ func remotedotcomEmploymentType(t string) string {
 // an array but postings carry at most one value, so the first recognized one is taken.
 //
 // Of freehire's lead/staff/principal rungs only lead is a management rank, so manager lands on
-// lead and director and executive on c_level, matching classify's title dictionary ("head of",
-// "vice president", "директор"). The rank is structured, not guessed from a title.
+// lead. Director and executive are read from the title alone (kit.Job.Seniority).
 func remotedotcomSeniority(values []string) string {
 	for _, v := range values {
 		switch v {
@@ -440,8 +439,6 @@ func remotedotcomSeniority(values []string) string {
 			return "senior"
 		case "manager":
 			return "lead"
-		case "director", "executive":
-			return "c_level"
 		}
 	}
 	return ""

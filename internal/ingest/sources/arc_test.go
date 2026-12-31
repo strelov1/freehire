@@ -292,7 +292,7 @@ func TestArcSeniority(t *testing.T) {
 		{[]string{"staff"}, "staff"},
 		{[]string{"principal"}, "principal"},
 		{[]string{"lead"}, "lead"},
-		{[]string{"cto"}, "c_level"},
+		{[]string{"cto"}, ""},
 		{[]string{"senior", "senior"}, "senior"},
 		// A seniority-less role name, or two levels at once, states no single level.
 		{[]string{"manager"}, ""},
