@@ -147,7 +147,8 @@ func ExtractCatsoneTitle(title string) string {
 func ExtractGr8PeopleTitle(title string) string {
 	title = strings.Join(strings.Fields(html.UnescapeString(title)), " ")
 	name, ok := cutPrefixFold(title, "Search Careers at ")
-	if !ok || strings.Contains(name, "|") {
+	// AcceptPlaceholder decodes the name once more, so a pipe may still hide in it.
+	if !ok || strings.Contains(html.UnescapeString(name), "|") {
 		return ""
 	}
 	return name
@@ -180,7 +181,8 @@ func (r siteNameResolver) Name(ctx context.Context, board string) (string, error
 // as loosely as Oracle's ("Freddie Mac Careers Careers Careers"). Phenom's mark on a site it
 // restored ("Welbehealth LLC DsUpgradeBackUp") is cut first, and one letter ("J") is refused.
 func ExtractPhenomSiteName(name string) string {
-	name = strings.TrimSuffix(strings.Join(strings.Fields(name), " "), " DsUpgradeBackUp")
+	name = strings.Join(strings.Fields(html.UnescapeString(name)), " ")
+	name = strings.TrimSuffix(name, " DsUpgradeBackUp")
 	name = ExtractOracleSiteName(name)
 	if utf8.RuneCountInString(name) < 2 {
 		return ""
