@@ -35,6 +35,7 @@ func TestPlaceholderGr8PeopleUsesTheJobListTitle(t *testing.T) {
 		"Search Careers at Randstad North America": "Randstad North America",
 		"\n Search Careers at All&#x27;s Well \n":  "All's Well",
 		"Search Careers at G|M Interiors":          "", // would be stored as "G"
+		"Search Careers at G&#124;M Interiors":     "",
 		"Search Careers at Careers":                "",
 		"Search Global Careers":                    "",
 		"GR8 People - 404":                         "", // a tenant that is gone

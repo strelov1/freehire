@@ -145,7 +145,8 @@ func ExtractCatsoneTitle(title string) string {
 // ExtractGr8PeopleTitle reads the employer from the <title> of a gr8people job list, "Search
 // Careers at {Name}". A pipe inside the name is refused as in ExtractCatsoneTitle.
 func ExtractGr8PeopleTitle(title string) string {
-	name, ok := cutPrefixFold(strings.Join(strings.Fields(title), " "), "Search Careers at ")
+	title = strings.Join(strings.Fields(html.UnescapeString(title)), " ")
+	name, ok := cutPrefixFold(title, "Search Careers at ")
 	if !ok || strings.Contains(name, "|") {
 		return ""
 	}
