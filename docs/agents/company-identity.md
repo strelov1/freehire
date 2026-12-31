@@ -45,6 +45,13 @@ for display names, and [internal/job/collections](../../internal/job/collections
   spelling nobody ever merged still reaches the canon its folded form owns; `GET
   /companies/:slug` asks by `alias_slug` to serve a 301 — and only AFTER the company read
   misses, so a company that came back is never shadowed by the row that once retired it.
+- **A `board_name` row answers for no company name; it only redirects a page no company holds.** A
+  board id is not a name. The HiringRoom board `veolia` belongs to a Peruvian subsidiary; once it
+  was named, its row took every posting of the French group, and `/companies/veolia` stood empty.
+  So did the pages of Huawei, Legrand and CEA (14 companies and about 1,800 of the postings the site
+  showed, 2026-12-31).
+  A board id that is the company's own name written together is recorded as `spelling`, and
+  answers. A later merge of the slug takes a `board_name` row over.
 - **A name with no posting behind it resolves through the same key, and refuses what is
   unsettled.** `internal/job/formeremployer` maps the company names of a person's experience
   bank to slugs for the "Hiring again" filter: `CompanyKey` of the name, the registry by
@@ -65,7 +72,7 @@ for display names, and [internal/job/collections](../../internal/job/collections
   is the correct side: ingest folds the name its SOURCE sends, so a key built from the slug
   would be one no crawl ever asks for. The rows a curated merge writes are the visible
   consequence — keys that differ within one group, which is what such a group IS, not corruption.
-- **The canon freezes at first merge.** `InsertCompanySlugAlias` is `ON CONFLICT DO NOTHING`
+- **The canon freezes at first merge.** `InsertCompanySlugAlias` leaves a recorded merge alone
   and the worker holds elected slugs out of a later election. A re-election would move a URL
   that has already been redirecting and indexing.
 - **One resolved map, two consumers.** `pipeline.Runner` resolves the registry once per board
@@ -187,7 +194,7 @@ with one by-hand rebuild**, `systemctl start --no-block freehire-reindexw.servic
 runs it since 2026-11-05, so nothing else carries the re-key into search. Until it runs, a
 merged company under-counts its jobs and nothing 404s. Do not set `REINDEX_DEDUP`.
 
-A merge by a RULE (`legal_form`, `spelling`, `board_name`) leaves `jobs.company` alone. The
+A merge by a RULE (`legal_form`, `spelling`) leaves `jobs.company` alone. The
 source keeps sending "DollarTree", so the next crawl would put it back. Job pages, cards, search
 documents and logos read `jobs.company`, so those postings show the source's spelling; only the
 company page shows `companies.name`.

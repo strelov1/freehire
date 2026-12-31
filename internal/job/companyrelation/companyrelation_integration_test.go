@@ -289,6 +289,36 @@ func TestSameRefusesACanonWhoseNameResolvesElsewhere(t *testing.T) {
 	}
 }
 
+// The redirect of a renamed board is no decision about a name, so it stands in the way of no merge:
+// neither on the retiring slug, which the approval takes over, nor on the canon.
+func TestApproveSameTakesOverABoardIDsRedirect(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	user := seed(t, pool)
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
+		 VALUES ('novartis-slovenija', 'lek', 'novartisslovenija', 'board_name'),
+		        ('novartis', 'lek', 'novartis', 'board_name')`); err != nil {
+		t.Fatal(err)
+	}
+	s := New(pool)
+	p, err := s.Propose(ctx, user, Proposal{Kind: KindSame, CompanySlug: "novartis-slovenija", TargetSlug: "novartis"})
+	if err != nil {
+		t.Fatalf("propose: %v", err)
+	}
+	if _, err := s.Approve(ctx, p.ID, user); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	var canon, reason string
+	if err := pool.QueryRow(ctx,
+		`SELECT canonical_slug, reason FROM company_slug_aliases WHERE alias_slug = 'novartis-slovenija'`).Scan(&canon, &reason); err != nil {
+		t.Fatal(err)
+	}
+	if canon != "novartis" || reason != "moderator" {
+		t.Errorf("alias = (%q, %q), want (novartis, moderator)", canon, reason)
+	}
+}
+
 func TestSubsidiaryLinksAndStaysOneLevel(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()

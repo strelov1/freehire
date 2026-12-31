@@ -7,7 +7,11 @@ package db
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestResolveCompanySlugAliasesDisplayNameByReason(t *testing.T) {
@@ -47,6 +51,77 @@ func TestResolveCompanySlugAliasesDisplayNameByReason(t *testing.T) {
 			t.Errorf("%s: display_name = %q (found %v), want %q", key, r.DisplayName, ok, want)
 		}
 	}
+}
+
+// A board id's row redirects the old page and answers for no company: neither for a crawl, nor for a
+// backfill, nor for an employer who claims the name. A merge by name takes it over.
+func TestBoardNameRowOnlyRedirects(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "TRUNCATE company_slug_aliases, companies, jobs RESTART IDENTITY CASCADE"); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+	record := func(canon, key, reason string) {
+		t.Helper()
+		if _, err := q.InsertCompanySlugAlias(ctx, InsertCompanySlugAliasParams{
+			AliasSlug: "globex", CanonicalSlug: canon, FoldedKey: key, Reason: reason,
+		}); err != nil {
+			t.Fatalf("record globex -> %s: %v", canon, err)
+		}
+	}
+	// check asks as each reader does. merged is "" while no company was merged into another.
+	check := func(when, redirect, merged string) {
+		t.Helper()
+		var want []string
+		if merged != "" {
+			want = []string{merged}
+		}
+		if got, err := q.GetCompanySlugRedirect(ctx, "globex"); err != nil || got != redirect {
+			t.Errorf("%s: the old page redirects to %q, %v; want %q", when, got, err, redirect)
+		}
+		got, err := q.GetCompanySlugAlias(ctx, "globex")
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("%s: alias: %v", when, err)
+		}
+		if got != merged {
+			t.Errorf("%s: globex is merged into %q, want %q", when, got, merged)
+		}
+		resolved, err := q.ResolveCompanySlugAliases(ctx, []string{"globex", "globexintl"})
+		if err != nil {
+			t.Fatalf("%s: resolve: %v", when, err)
+		}
+		var canons []string
+		for _, r := range resolved {
+			canons = append(canons, r.CanonicalSlug)
+		}
+		if canons = slices.Compact(canons); !slices.Equal(canons, want) {
+			t.Errorf("%s: a crawl resolves the name to %v, want %v", when, canons, want)
+		}
+		listed, err := q.ListCompanySlugAliases(ctx)
+		if err != nil {
+			t.Fatalf("%s: list: %v", when, err)
+		}
+		canons = nil
+		for _, r := range listed {
+			canons = append(canons, r.CanonicalSlug)
+		}
+		if canons = slices.Compact(canons); !slices.Equal(canons, want) {
+			t.Errorf("%s: a backfill reads %v, want %v", when, canons, want)
+		}
+	}
+	record("globex-peru", "globex", "board_name")
+	check("after the rename", "globex-peru", "")
+	record("globex-chile", "globex", "board_name")
+	check("after a second rename", "globex-peru", "")
+	// The key of a merge is the fold of the name the source sends, here "Globex Intl".
+	record("globex-group", "globexintl", "spelling")
+	check("after the merge", "globex-group", "globex-group")
+	if rows, err := q.ResolveCompanySlugAliases(ctx, []string{"globexintl"}); err != nil || len(rows) == 0 {
+		t.Errorf("the merge's own key resolves to %+v, %v; want globex-group", rows, err)
+	}
+	record("globex-holding", "globexintl", "spelling")
+	check("the canon is frozen", "globex-group", "globex-group")
 }
 
 func TestRekeyRenamesOnlyForAnApproval(t *testing.T) {
