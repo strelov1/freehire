@@ -14,7 +14,8 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
 ## Always true
 - **Submits only when every required question is answered.** `SidecarClient.Submit` returns
   `StatusApplied`, `StatusParked` (with the unmapped reasons) or a verdict that nothing
-  here can act on (`StatusJobClosed`, withdrawn; `StatusUnconfirmed`, dead-lettered;
+  here can act on (`StatusJobClosed`, withdrawn; `StatusAlreadyApplied`, recorded and
+  retired; `StatusUnconfirmed`, dead-lettered;
   `StatusCaptchaRefused`, retried on its own budget); there is no partial-fill outcome. A required field with no known answer parks the whole attempt — nothing here ever
   guesses.
 - **A `Park` is not a retry.** A parked attempt needs new data, not another try — it is
@@ -36,6 +37,14 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
   while a slower worker is still on it, it is **fenced on the claim that produced the
   verdict** (`Claimed.ClaimedAt`): the stale worker's refusal is that same `Failed`, and the
   replacement's in-flight attempt is left alone.
+- **An application the employer says it already holds ends the attempt as applied, never
+  as sent by us.** `StatusAlreadyApplied` calls `Store.AlreadyApplied`: the job is marked
+  applied and the row retired with an `already_applied` event, which the list and the
+  assistant show as its own status, not `submitted`. Our own press may or may not be what
+  put the application there, so the ledger source is `system`,
+  which keeps the "auto-apply submitted" notification from firing, and an earlier applied
+  date is kept. A failed write dead-letters, as in `recordApplied`. It counts as healthy
+  (`RunStats.AlreadyApplied`).
 - **A provider that refuses to serve anyone is deferred, not failed.** When `SidecarClient.Submit`
   errors with a `browseruse.IsUnavailable` error (402 insufficient balance, 429, 503 — all
   before a run exists), `process` returns `outbox.Deferred`: no `Store.Fail`, so no attempt is
@@ -60,16 +69,18 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
 - **Two outcomes are dead-lettered immediately rather than retried normally, both through
   the shared `deadLetterImmediately` (`Store.DeadLetterUncertain`, which also stamps
   `submit_uncertain_at` so a candidate's retry refuses the row — an exhausted ordinary
-  budget looks identical by `failed_at` alone, and IS safe to retry):** a real submission that
-  fails to record locally (`recordApplied`, when `Store.Submit` errors after the sidecar
-  already reported `StatusApplied`), and an unconfirmed submission (`StatusUnconfirmed` —
+  budget looks identical by `failed_at` alone, and IS safe to retry):** an application the
+  employer holds that fails to record locally (`recordApplied`, when `Store.Submit` errors
+  after the sidecar already reported `StatusApplied`, and `recordAlreadyApplied`), and an
+  unconfirmed submission (`StatusUnconfirmed` —
   the sidecar pressed submit but could not tell whether the employer accepted it). Both
   share the same reasoning: the ordinary retry path would eventually re-arm the row for
   reclaim and risk calling the browser driver again for a job that may already have been
   applied to, which the "never submit twice" invariant forbids outright. The second case was
   found by code review, not the original design — an earlier version mapped an unconfirmed
-  result to a plain `error`, which took the ordinary (retryable) path. `Store.Submit` and
-  `Store.DeadLetterUncertain` therefore run on `finalWriteContext`, which a stop signal does
+  result to a plain `error`, which took the ordinary (retryable) path. `Store.Submit`,
+  `Store.AlreadyApplied` and `Store.DeadLetterUncertain` therefore run on
+  `finalWriteContext`, which a stop signal does
   not cancel: a deploy can stop the worker while the employer already holds the application,
   and a write refused on the run's ended context leaves the row for the next run to submit.
 - **`SidecarClient.Submit` takes the whole `Claimed`, not its individual fields** — mirroring

@@ -44,9 +44,8 @@ func newBrowserSession(ctx context.Context, allocatorOpts []chromedp.ExecAllocat
 	return browserCtx, cancel, nil
 }
 
-// renderedHTML navigates to formURL, waits for readySelector (the application form, proof the
-// client-side render pass that reveals fields like Greenhouse's `country` has run), and
-// returns the rendered HTML.
+// renderedHTML navigates to formURL, waits for readySelector (the application form) and for
+// the controls the page's script adds to it (captureSettledForm), and returns the HTML.
 //
 // A posting the board has already closed is recognised as soon as the navigation lands,
 // from where it landed (postingClosedURL), and returned as an *unscannableFormError without
@@ -60,7 +59,6 @@ func newBrowserSession(ctx context.Context, allocatorOpts []chromedp.ExecAllocat
 // load.
 func renderedHTML(ctx context.Context, formURL, readySelector string) (string, error) {
 	probeCtx, probeCancel := context.WithTimeout(ctx, pageLoadTimeout)
-	var pageHTML string
 	err := chromedp.Do(probeCtx, chromedp.Navigate(formURL))
 	if err == nil {
 		// A redirect is followed before Navigate returns, so the location is already final.
@@ -71,15 +69,12 @@ func renderedHTML(ctx context.Context, formURL, readySelector string) (string, e
 		}
 		err = chromedp.Do(probeCtx, chromedp.WaitVisible(chromedp.ID(readySelector)))
 	}
-	if err == nil {
-		pageHTML, err = chromedp.Run(probeCtx, chromedp.OuterHTML("html"))
-	}
 	// Checked before cancel: a context's Err() is not overwritten once Done closes, so this
 	// tells the probe's own deadline apart from any other failure.
 	probeTimedOut := errors.Is(probeCtx.Err(), context.DeadlineExceeded)
 	probeCancel()
 	if err == nil {
-		return pageHTML, nil
+		return captureSettledForm(ctx, readySelector)
 	}
 	if !probeTimedOut {
 		return "", err
@@ -148,12 +143,13 @@ func (e *unscannableFormError) Error() string {
 // The closed-posting check reads the page as well as the URL: Greenhouse answers a gone
 // token with a redirect, but the location read after Navigate can miss it (the redirect
 // lands during the selector wait), and then the captured page is the error page itself.
+// Lever redirects nowhere: it serves its own not-found page in place of the form.
 func classifyUnscannableForm(pageURL, pageHTML string) unscannableFormReason {
 	// The page's own footprint is only evidence on Greenhouse's own hosts, the same ones
 	// postingClosedURL accepts: on any other page (a Lever form that mentions a Greenhouse
 	// board, say) the same shape is not a closure, and acting on it would withdraw a live
 	// application. The URL branch keeps its own host check.
-	if postingClosedURL(pageURL) || (greenhousePage(pageURL) && postingClosedPage(pageHTML)) {
+	if postingClosedURL(pageURL) || (greenhousePage(pageURL) && postingClosedPage(pageHTML)) || leverClosedPage(pageURL, pageHTML) {
 		return reasonPostingClosed
 	}
 	if hasRecaptchaMarker(pageHTML) {
@@ -203,6 +199,22 @@ func greenhousePage(pageURL string) bool {
 func postingClosedPage(pageHTML string) bool {
 	lower := strings.ToLower(pageHTML)
 	return strings.Contains(lower, greenhouseEmbedPath+"?") && strings.Contains(lower, "error=true")
+}
+
+// leverClosedPage reports whether rendered HTML is Lever's own answer, sent with a 404, to
+// the form of a posting that no longer exists. Lever's hosts only, and its title and sentence
+// together, since a closure withdraws the application.
+func leverClosedPage(pageURL, pageHTML string) bool {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return false
+	}
+	lever := layouts["lever"]
+	if host := u.Hostname(); host != lever.host && host != lever.euHost {
+		return false
+	}
+	lower := strings.ToLower(pageHTML)
+	return strings.Contains(lower, "<title>not found") && strings.Contains(lower, "might have closed, or it has been removed")
 }
 
 // greenhouseEmbedPath is the path prefix of Greenhouse's board page, the scope of the

@@ -38,6 +38,15 @@ func TestDeriveRow_ResolvesThroughTheAliasRegistry(t *testing.T) {
 	}
 }
 
+// A retired slug whose name the slug rule does not clean must survive a pass too.
+func TestDeriveRow_FindsTheRetiredSlugItself(t *testing.T) {
+	canon := map[string]string{"e2m-solutions-private": "e2m-solutions", "e2msolutions": "e2m-solutions"}
+	job := db.Job{ID: 1, Title: "Backend Engineer", Company: "E2M Solutions Private", Source: "adzuna", ExternalID: "1", CompanySlug: "e2m-solutions"}
+	if params, _, moved := rederive.Row(job, canon); params.CompanySlug != "e2m-solutions" || moved {
+		t.Errorf("CompanySlug = %q, moved = %v; want it left on e2m-solutions", params.CompanySlug, moved)
+	}
+}
+
 // TestDeriveRow_FingerprintFollowsTheCanonicalSlug: role_fingerprint is computed from the
 // company slug, so it has to be computed from the RESOLVED one or every merged posting's
 // repost identity churns on the next backfill.

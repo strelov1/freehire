@@ -274,3 +274,26 @@ func TestProcessSumsBothCountersAcrossTwoFiles(t *testing.T) {
 		t.Errorf("view_count = %d, want 4", v)
 	}
 }
+
+func TestMirrorFailureStillAppliesViews(t *testing.T) {
+	pool := startPostgres(t)
+	id := seedJob(t, pool, "acme")
+	t.Setenv("DATABASE_URL", pool.Config().ConnString())
+	t.Setenv("VIEW_LOG_BASE", "access.log")
+	t.Setenv("VIEW_LOG_DIR", writeLog(t, "access.log.1", logLine("1.1.1.1", "/jobs/acme", "human", "21/Jul/2026:12:00:00 +0000")))
+	t.Setenv("AGENT_VIEW_LOG_DIR", "")
+	t.Setenv("FREEHIRE_SEARCHDB", "1")
+	t.Setenv("FREEHIRE_SEARCHDB_ROLLBACK", "1")
+	t.Setenv("MEILI_URL", "http://localhost:17802")
+	t.Setenv("MEILI_MASTER_KEY", "primary")
+	t.Setenv("MEILI_ROLLBACK_URL", "")
+	prev := viewDeltas
+	viewDeltas = map[int64]int64{}
+	t.Cleanup(func() { viewDeltas = prev })
+	if code := run(); code != 1 {
+		t.Fatalf("expected mirror configuration error, got exit %d", code)
+	}
+	if got := viewCount(t, pool, id); got != 1 {
+		t.Fatalf("view count = %d, want 1 despite mirror error", got)
+	}
+}

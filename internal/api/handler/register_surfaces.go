@@ -143,6 +143,7 @@ func (h *assistantHandlers) wireOptional(cfg Config, store *assistant.Store, ans
 		h.events = p
 	}
 	h.answerBank = answerBank
+	h.pool = cfg.Pool
 	h.support.pool = cfg.Pool
 	if cfg.SupportLLM != nil {
 		supportLLM := cfg.SupportLLM.WithTimeout(assistantLLMTimeout)

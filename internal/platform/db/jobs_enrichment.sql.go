@@ -56,6 +56,22 @@ func (q *Queries) EnqueueJobEnrichment(ctx context.Context, arg EnqueueJobEnrich
 	return result.RowsAffected(), nil
 }
 
+const lockJobNoKey = `-- name: LockJobNoKey :one
+SELECT id FROM jobs WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// Holds one posting still while its caller reads it, or what hangs on it, in a SECOND statement:
+// if another writer committed during the wait, that READ COMMITTED snapshot sees its result, and
+// this statement's does not. NO KEY UPDATE, not LockJob's FOR UPDATE: a crawl that holds the
+// job_activity row also references the job, and would deadlock against the stronger lock (see
+// jobs_close_unseen.sql).
+func (q *Queries) LockJobNoKey(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockJobNoKey, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const setJobEnrichment = `-- name: SetJobEnrichment :exec
 UPDATE jobs
 SET enrichment         =

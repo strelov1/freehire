@@ -347,7 +347,7 @@ func companyBySlugOrAlias(ctx context.Context, q *db.Queries, slug string) (comp
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return company, "", err
 	}
-	canonical, aliasErr := q.GetCompanySlugAlias(ctx, slug)
+	canonical, aliasErr := q.GetCompanySlugRedirect(ctx, slug)
 	switch {
 	case aliasErr == nil:
 		return company, canonical, err

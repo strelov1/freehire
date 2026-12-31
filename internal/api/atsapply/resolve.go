@@ -3,14 +3,12 @@ package atsapply
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
-	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // ResolvedField is one field ready to fill, with the exact value the widget expects: an
@@ -88,7 +86,7 @@ var answerKeyFor = map[string]string{
 // Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
 // every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
 // new resolver fully answers goes out without asking.
-const PreviewResolverVersion = 3
+const PreviewResolverVersion = 6
 
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
@@ -113,7 +111,8 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 			plan.Fields = append(plan.Fields, resolved)
 		case f.Required:
 			plan.Unmapped = append(plan.Unmapped, autoapply.UnmappedField{
-				ID: f.ID, Label: f.Label, Required: true, Reason: reason,
+				AnswerLimits: answerLimits(f),
+				ID:           f.ID, Label: f.Label, Required: true, Reason: reason, Options: optionsToPick(f),
 			})
 		}
 		// An optional, unresolved field is neither filled nor reported.
@@ -296,6 +295,13 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 		return ResolvedField{}, "file uploads other than the résumé are not resolved by this package", false
 	}
 
+	if resolved, stated, ok := postingAnswer(f, answers, facts); stated {
+		if !ok {
+			return ResolvedField{}, "the candidate's answer for this posting cannot be sent as it is", false
+		}
+		return resolved, "", true
+	}
+
 	// Before the keyed sources: a consent's value is whichever option agrees, which
 	// matchOption cannot find from a stored "yes" when the form words it "I acknowledge". An
 	// ungranted consent falls through to the bank like any question.
@@ -316,7 +322,8 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	value, stated := firstStated(answers, withSalaryUnits(f, answers, withoutOtherPayPeriods(f, answers, keys)))
+	usable := withoutAnotherPostingsYesNo(f, answers, withSalaryUnits(f, answers, withoutOtherPayPeriods(f, answers, keys)))
+	value, stated := firstStated(answers, usable)
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
@@ -325,10 +332,7 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 		return ResolvedField{}, reason, false
 	}
 
-	platformValue, matched := matchOption(f, value)
-	if !matched {
-		platformValue, matched = matchNoticePeriod(f, value)
-	}
+	platformValue, matched := firstTaken(f, answers, usable)
 	if !matched {
 		return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
 	}
@@ -338,10 +342,10 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 // answerKeysFor returns every answers-map key this field may be answered from, most
 // specific first: its id, the narrow label rules, then the answer bank.
 //
-// A list resolved by firstStated rather than the first matching rule's key: a rule can
-// match a fact the candidate has not stated ("Compensation expectations" matches the
-// desired_salary rule), and the bank must still be consulted then. A typed fact still wins
-// wherever it answers the question.
+// A list rather than the first matching rule's key: a rule can match a fact the candidate has
+// not stated ("Compensation expectations" matches the desired_salary rule), or one the field
+// does not take (a URL for a yes or no), and the bank must still be consulted then (firstTaken).
+// A typed fact still wins wherever it answers the question.
 func answerKeysFor(f MergedField) []string {
 	var keys []string
 	add := func(key string) {
@@ -469,50 +473,4 @@ func isCoverLetterTextField(f MergedField) bool {
 		return true
 	}
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(f.Label)), "cover letter")
-}
-
-// matchOption resolves free text against a field's offered options, returning the platform
-// value (not the label) of the option it matches case-insensitively. A field with no
-// options takes the text verbatim. Shared by resolveOne and ResolveWithDrafting: an answer
-// never uses an option the platform did not offer.
-func matchOption(f MergedField, text string) (value string, ok bool) {
-	text = strings.TrimSpace(text)
-	if len(f.Options) == 0 {
-		return text, true
-	}
-	for _, opt := range f.Options {
-		if strings.EqualFold(strings.TrimSpace(opt.Label), text) {
-			return opt.Value, true
-		}
-	}
-	return "", false
-}
-
-// noticePeriodDays reads a notice period stated as a number of days, the shape the profile
-// stores it in ("30 days", screeninganswers.Answers.AutofillFields).
-var noticePeriodDays = regexp.MustCompile(`(?i)^\s*([0-9]+)\s*days?\s*$`)
-
-// matchNoticePeriod matches a notice period of N days onto Manatal's notice-period select by
-// the duration it submits (applyform.ManatalNoticePeriodValue): "0 days" is the option
-// labelled "Immediately", which matchOption's label match cannot see. A count the select
-// does not offer (14 days) matches nothing and parks — rounding would state another notice.
-func matchNoticePeriod(f MergedField, text string) (string, bool) {
-	if f.ID != applyform.ManatalNoticePeriodID {
-		return "", false
-	}
-	m := noticePeriodDays.FindStringSubmatch(text)
-	if m == nil {
-		return "", false
-	}
-	days, err := strconv.Atoi(m[1])
-	if err != nil {
-		return "", false
-	}
-	want := applyform.ManatalNoticePeriodValue(days)
-	for _, opt := range f.Options {
-		if opt.Value == want {
-			return want, true
-		}
-	}
-	return "", false
 }

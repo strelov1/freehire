@@ -17,9 +17,12 @@ func TestResolve(t *testing.T) {
 		{Slug: "care", Countries: []string{"us"}},
 		{Slug: "upwork", Countries: []string{"us"}},
 		{Slug: "freelance", Countries: []string{"in"}},
+		{Slug: "acme", Countries: []string{"us"}},
+		{Slug: "e2m-solutions", Countries: []string{"in"}},
 	}
 	canons := map[string][]string{
-		"jpmorganchase": {"jp-morgan-chase"},
+		"jpmorganchase":         {"jp-morgan-chase"},
+		"e2m-solutions-private": {"e2m-solutions"},
 	}
 
 	tests := []struct {
@@ -30,9 +33,11 @@ func TestResolve(t *testing.T) {
 		{"a distinctive name resolves through the fold", []Employment{{Company: "Accenture"}}, []string{"accenture"}},
 		{"a legal form does not stop it", []Employment{{Company: "Accenture plc"}}, []string{"accenture"}},
 		{"the alias registry answers a spelling the fold alone would miss", []Employment{{Company: "JPMorganChase"}}, []string{"jp-morgan-chase"}},
+		{"a name the slug rule does not clean resolves through the slug a merge retired", []Employment{{Company: "E2M Solutions Private"}}, []string{"e2m-solutions"}},
 		{"two slugs sharing a fold are a contest, refused", []Employment{{Company: "VK", Location: "Moscow, Russia"}}, nil},
 		{"a name that names no employer is refused even when a company carries it", []Employment{{Company: "Freelance"}, {Company: "Upwork"}}, nil},
 		{"a short name with no place is refused", []Employment{{Company: "IBM"}}, nil},
+		{"dots do not make a short name long", []Employment{{Company: "A.C.M.E."}}, nil},
 		{"a short name in a country the company hires in resolves", []Employment{{Company: "IBM", Location: "Bengaluru, India"}}, []string{"ibm"}},
 		{"a short name in a country it does not hire in is refused", []Employment{{Company: "CARE Pvt. Ltd.", Location: "Mumbai, India"}}, nil},
 		{"a company with no searchable job resolves to nothing", []Employment{{Company: "Nowhere Industries"}}, nil},
@@ -52,7 +57,7 @@ func TestResolve_ARegistryHoldingTwoCanonsForOneKeyIsRefused(t *testing.T) {
 	// The writer keeps one canon per folded key; a registry that holds two is a decision
 	// nobody made, and picking either would be the guess the filter exists to refuse.
 	companies := []Company{{Slug: "acme-one"}, {Slug: "acme-two"}}
-	canons := map[string][]string{"acmewidgets": {"acme-one", "acme-two"}}
+	canons := map[string][]string{"acme-widgets": {"acme-one", "acme-two"}}
 	if got := Resolve([]Employment{{Company: "Acme Widgets"}}, canons, companies); got != nil {
 		t.Errorf("Resolve = %v, want nothing", got)
 	}
@@ -71,9 +76,9 @@ func TestResolve_TheRegistryOutranksAnUnmergedTwin(t *testing.T) {
 func TestKeys_SkipsNonEmployersAndDeduplicates(t *testing.T) {
 	got := Keys([]Employment{
 		{Company: "Self-employed"}, {Company: "Accenture"}, {Company: "Accenture Inc."},
-		{Company: "Фриланс"}, {Company: "  "}, {Company: "Globant"},
+		{Company: "Фриланс"}, {Company: "  "}, {Company: "Dollar Tree"},
 	})
-	if want := []string{"accenture", "globant"}; !slices.Equal(got, want) {
+	if want := []string{"accenture", "dollar-tree"}; !slices.Equal(got, want) {
 		t.Errorf("Keys = %v, want %v", got, want)
 	}
 }

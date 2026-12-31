@@ -54,15 +54,14 @@ func (r Runner) fetchContext(ctx context.Context) (context.Context, context.Canc
 	return context.WithCancel(ctx)
 }
 
-// AliasLookup resolves folded company slugs to the canonical slug a merge elected for that
-// employer (company_slug_aliases). Keyed on the FOLD rather than on the slug so a spelling
-// that was never itself merged still lands: "DollarTree" has no alias row, but it folds onto
-// "dollartree", which does.
+// AliasLookup resolves company slugs to the canonical slug a merge elected for that employer
+// (company_slug_aliases). It answers by the slug asked for, whichever spelling of the registry
+// matched: "DollarTree" has no alias row, but it folds onto "dollartree", which does.
 //
-// Keys absent from the returned map have no canon and keep their derived slug. A lookup
+// Slugs absent from the returned map have no canon and stay as derived. A lookup
 // failure is not fatal — see companyCanonical.
 type AliasLookup interface {
-	CanonicalCompanies(ctx context.Context, foldedKeys []string) (map[string]CanonicalCompany, error)
+	CanonicalCompanies(ctx context.Context, slugs []string) (map[string]CanonicalCompany, error)
 }
 
 // CanonicalCompany is what the registry says a spelling really is: the canonical slug, and the

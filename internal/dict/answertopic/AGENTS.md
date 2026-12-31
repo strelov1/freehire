@@ -9,6 +9,9 @@ banked answer serves every phrasing of it.
   still keys, from the fold alone. This ordering is deliberate: `internal/api/atsapply`'s
   own `labelAnswerKeyFor` was a sole-route list, and its missing salary rule was invisible
   precisely because nothing reports the questions a list fails to match.
+- **A consent statement keys by its own words** (`isConsent`). Its legal text names notice
+  periods and dates; under the dictionary the "yes" it gets would overwrite what the candidate
+  said about theirs. `PrivacyTerms` is shared with `atsapply`'s consent rule.
 - **A question that folds to nothing is refused, never stored under an empty key.** A label
   of pure punctuation is what real forms produce, and a key derived from nothing can never
   be recalled.

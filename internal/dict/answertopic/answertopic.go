@@ -12,6 +12,7 @@
 package answertopic
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -72,6 +73,38 @@ var politeWrappers = []string{
 	"tell us",
 }
 
+// PrivacyTerms name an employer's privacy / personal-data terms, in the languages the
+// catalogue's forms are written in. Substring stems; internal/api/atsapply reads a consent
+// by them too.
+//
+// French "confidentialité" keeps its accent on purpose: unaccented, it would also match the
+// English "confidentiality", which on these forms is a non-compete or NDA question — a
+// statement about the candidate's contracts, not a consent.
+var PrivacyTerms = []string{
+	"privacy", "gdpr", "rgpd", "dsgvo", "lgpd",
+	"personal data", "personal information", "data protection", "processing of my data",
+	"datenschutz", "personenbezogen",
+	"données personnelles", "confidentialité",
+	"persoonsgegevens",
+	"datos personales", "privacidad",
+	"dados pessoais", "privacidade",
+	"персональн",
+}
+
+// consentOpenings start a statement the candidate agrees to rather than a question.
+var consentOpenings = []string{
+	"i agree", "i consent", "i acknowledge", "i accept", "i have read", "i hereby",
+	"by checking", "by ticking", "ich stimme",
+}
+
+// isConsent reports a consent statement. Its legal text speaks of notices, periods and dates
+// without asking about any, so it keys by its own words: under the dictionary, the "yes" it
+// gets would overwrite the candidate's notice period or start date.
+func isConsent(folded string) bool {
+	return slices.ContainsFunc(consentOpenings, func(o string) bool { return strings.HasPrefix(folded, o+" ") }) ||
+		slices.ContainsFunc(PrivacyTerms, func(t string) bool { return strings.Contains(folded, t) })
+}
+
 // Of returns the topic a question is keyed by, and whether it could be keyed at all.
 //
 // A question that folds to nothing (empty label, pure punctuation) is refused: a key
@@ -84,6 +117,9 @@ func Of(question string) (string, bool) {
 	folded := fold(question)
 	if folded == "" {
 		return "", false
+	}
+	if isConsent(folded) {
+		return folded, true
 	}
 	for _, entry := range dictionary {
 		for _, set := range entry.sets {

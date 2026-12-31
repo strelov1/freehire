@@ -235,6 +235,14 @@ describe('rankOptionMatches', () => {
     expect(rankOptionMatches(opts, 'go', aliases).map((o) => o.value)).toEqual(['go', 'google-cloud', 'django']);
   });
 
+  it('ranks a whole word ahead of a match inside one', () => {
+    const databases = [
+      { value: 'postgresql', label: 'PostgreSQL' },
+      { value: 'spark-sql', label: 'Spark SQL' },
+    ];
+    expect(rankOptionMatches(databases, 'sql').map((o) => o.value)).toEqual(['spark-sql', 'postgresql']);
+  });
+
   it('keeps the given order within a tier', () => {
     expect(rankOptionMatches(opts, 'gcp', aliases).map((o) => o.value)).toEqual(['google-cloud']);
     expect(rankOptionMatches(opts, '', aliases).map((o) => o.value)).toEqual(opts.map((o) => o.value));

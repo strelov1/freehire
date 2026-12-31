@@ -54,9 +54,10 @@ var browserUseProviders = map[string]bool{
 type browserUseOutcome string
 
 const (
-	outcomeConfirmed   browserUseOutcome = "CONFIRMED"
-	outcomeUnconfirmed browserUseOutcome = "UNCONFIRMED"
-	outcomeParked      browserUseOutcome = "PARKED"
+	outcomeConfirmed      browserUseOutcome = "CONFIRMED"
+	outcomeUnconfirmed    browserUseOutcome = "UNCONFIRMED"
+	outcomeParked         browserUseOutcome = "PARKED"
+	outcomeAlreadyApplied browserUseOutcome = "ALREADY_APPLIED"
 )
 
 // resumeFileValue returns the local path of the candidate's approved CV rendered by
@@ -128,8 +129,10 @@ func buildTask(in buildTaskInput) string {
 	b.WriteString("- Location: if the field is an autocomplete and offers no EXACT match for the value, you may choose the offered suggestion that names the SAME city in the SAME country (e.g. it adds a state or region the value did not carry). Never choose a suggestion naming a different city or a different country; if none names the same city and country, park.\n")
 	b.WriteString("- Text length: if the field has a maximum length (its maxlength attribute or a visible character counter) shorter than the value, and the field is a headline, summary, bio or similar free-text field rather than the answer to a specific question, type the value truncated to that maximum. For any other field, park instead of truncating.\n")
 	b.WriteString("- Phone and salary values above are already written for the field where this could be done; type them exactly as given, and if the page still will not accept one, park naming that field rather than altering the number. A salary line that names a currency is a fact about the figure, not text to type: enter the figure alone, and if the field is in a different currency, park.\n\n")
-	b.WriteString("End your final answer with exactly one of these three lines, verbatim, as the LAST line of your response and nothing after it:\n")
+	fmt.Fprintf(&b, "If the site itself says an application from this applicant for this job is already there (for example \"You already applied for this job.\"), do not press submit again: that is the %s answer below, not a park and not a confirmation.\n\n", outcomeAlreadyApplied)
+	b.WriteString("End your final answer with exactly one of these four lines, verbatim, as the LAST line of your response and nothing after it:\n")
 	b.WriteString(string(outcomeConfirmed) + ": <the exact confirmation text or message you saw after submitting>\n")
+	b.WriteString(string(outcomeAlreadyApplied) + ": <the exact message the site showed>\n")
 	b.WriteString(string(outcomeUnconfirmed) + "\n")
 	b.WriteString(string(outcomeParked) + ": <field label> | <why you could not submit — or, if no single field stopped you, just why>\n")
 	return b.String()
@@ -182,6 +185,11 @@ func parseOutcome(report string) (outcome browserUseOutcome, detail string) {
 		switch {
 		case strings.HasPrefix(line, string(outcomeConfirmed)+":"):
 			return outcomeConfirmed, strings.TrimSpace(strings.TrimPrefix(line, string(outcomeConfirmed)+":"))
+		case strings.HasPrefix(line, string(outcomeAlreadyApplied)+":"):
+			// A marker quoting nothing shows nothing the agent saw: unconfirmed.
+			if quoted := strings.TrimSpace(strings.TrimPrefix(line, string(outcomeAlreadyApplied)+":")); quoted != "" {
+				return outcomeAlreadyApplied, quoted
+			}
 		case line == string(outcomeUnconfirmed):
 			return outcomeUnconfirmed, ""
 		case line == string(outcomeNeedsEmailCode):
@@ -311,6 +319,10 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claim
 	switch outcome {
 	case outcomeConfirmed:
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, true, nil
+	case outcomeAlreadyApplied:
+		// The attempt ends on this verdict: the run is where to check it.
+		log.Printf("atsapply: queue %d: browser-use run %s says the application is already there", claimed.QueueID, runID)
+		return autoapply.SidecarResult{Status: autoapply.StatusAlreadyApplied}, true, nil
 	case outcomeParked:
 		return resultForParkedReport(detail), true, nil
 	case outcomeNeedsEmailCode:

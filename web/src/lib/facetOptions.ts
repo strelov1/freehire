@@ -1,4 +1,4 @@
-import { fuzzyMatch } from './fuzzy';
+import { fuzzyMatch, namedBy } from './fuzzy';
 import { api } from './api';
 import { sourceFamily, sourceLabel } from './sourceLabels';
 import { sourceLogoUrl } from './logo';
@@ -119,14 +119,15 @@ export function optionMatches(
 }
 
 /** How well a trimmed, lower-cased query names an option: 0 the label or an alias spelled
- *  exactly, 1 one that starts with the query, 2 one that contains it, 3 a typo-tolerant match,
- *  -1 no match. */
+ *  exactly, 1 one that starts with the query, 2 one the query names by a word (see namedBy),
+ *  3 one with the query inside a word, 4 a typo-tolerant match, -1 no match. */
 export function matchTier(o: FacetOption, q: string, searchAliases?: Record<string, readonly string[]>): number {
   const names = [o.label.toLowerCase(), ...(searchAliases?.[o.value] ?? [])];
   if (names.includes(q)) return 0;
   if (names.some((n) => n.startsWith(q))) return 1;
-  if (names.some((n) => n.includes(q))) return 2;
-  return optionMatches(o, q, searchAliases) ? 3 : -1;
+  if (names.some(namedBy(q))) return 2;
+  if (names.some((n) => n.includes(q))) return 3;
+  return optionMatches(o, q, searchAliases) ? 4 : -1;
 }
 
 /** The options matching `query`, best match first (see matchTier), each tier in the order

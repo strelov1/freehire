@@ -52,18 +52,16 @@ func authError(status int, code, message string) error {
 //     leaking internals.
 //
 // Anything that ends as a 500 is reported to the exception log
-// (observability.CaptureError), declared or fall-through. Routine 4xx, mapped 404s and
-// deployment-shaped 503s are not, so the inbox holds genuine faults. Panics are reported
-// by ReportPanic.
+// (observability.CaptureError), declared or fall-through, and so is a 503 for a search engine
+// that is down. Routine 4xx, mapped 404s and deployment-shaped 503s are not, so the inbox holds
+// genuine faults. Panics are reported by ReportPanic.
 func RenderError(c *fiber.Ctx, err error) error {
 	var ce *codedError
 	if errors.As(err, &ce) {
 		return c.Status(ce.status).JSON(fiber.Map{"error": ce.message, "code": ce.code})
 	}
 	status, msg, report := classify(err)
-	if errors.Is(err, search.ErrBusy) {
-		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(search.BusyRetryAfter.Seconds())))
-	}
+	setRetryAfter(c, err)
 
 	// A recovered panic was already captured with its stack by ReportPanic.
 	if report && c.Locals(LocalPanicReported) == nil {
@@ -71,6 +69,14 @@ func RenderError(c *fiber.Ctx, err error) error {
 	}
 
 	return c.Status(status).JSON(fiber.Map{"error": msg})
+}
+
+// setRetryAfter tells the caller when to ask again if err is a search engine that is
+// overloaded or down.
+func setRetryAfter(c *fiber.Ctx, err error) {
+	if errors.Is(err, search.ErrBusy) || errors.Is(err, search.ErrUnreachable) {
+		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(search.BusyRetryAfter.Seconds())))
+	}
 }
 
 // reportUnexpected reports err as a genuine fault, for call sites that build their own
@@ -154,9 +160,12 @@ func classify(err error) (status int, msg string, report bool) {
 	case errors.Is(err, search.ErrBadQuery):
 		return fiber.StatusBadRequest, "invalid search query", false
 	// Meilisearch's search queue was full: overload or a brief stall, not a code fault. The
-	// caller is told when to retry (RenderError sets Retry-After).
+	// caller is told when to retry (setRetryAfter).
 	case errors.Is(err, search.ErrBusy):
 		return fiber.StatusServiceUnavailable, "search is busy, try again shortly", false
+	// The search engine is down. The caller retries as when it is busy, but this is a fault.
+	case errors.Is(err, search.ErrUnreachable):
+		return fiber.StatusServiceUnavailable, "search is not available", true
 	default:
 		return fiber.StatusInternalServerError, "internal server error", true
 	}

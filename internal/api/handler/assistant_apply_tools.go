@@ -34,7 +34,7 @@ func (h *assistantHandlers) assistantApplyTools(jobID int64) []assistant.Tool {
 		bindToJob(h.autoApplyRetryTool(h.origin), slugOf),
 		bindToJob(h.autoApplyCancelTool(), slugOf),
 		h.answerBankListTool(),
-		h.answerBankSaveTool(),
+		bindToJob(h.answerBankSaveTool(), slugOf),
 		h.screeningAnswersGetTool(),
 	}
 }

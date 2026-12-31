@@ -2,7 +2,9 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -19,7 +21,9 @@ import (
 // the platform's own embed snippets name (api.hr-manager.net/JobPortal.svc/<alias>/...).
 //
 // The listing is GET api.hr-manager.net/jobportal.svc/<alias>/positionlist/json/, keyless and
-// reachable from a datacenter IP. With incads=1 each item carries its advertisement HTML, so a
+// reachable from a datacenter IP. An alias the platform does not know answers 400 with a
+// TransactionStatus of 1 ("Value cannot be null. Parameter name: connectionString"), its "no
+// such customer": ErrBoardGone. With incads=1 each item carries its advertisement HTML, so a
 // row is the whole posting and there is no detail request. Without take the API answers the
 // first 25 rows only; PositionCountSearch is the customer's total.
 //
@@ -119,6 +123,10 @@ func (s hrManager) list(ctx context.Context, board string) ([]hrManagerItem, err
 	q.Set("take", strconv.Itoa(hrManagerTake))
 	var r hrManagerList
 	if err := s.http.GetJSON(ctx, fmt.Sprintf(hrManagerListURL, board)+"?"+q.Encode(), &r); err != nil {
+		var se *StatusError
+		if errors.As(err, &se) && se.Code == http.StatusBadRequest {
+			return nil, fmt.Errorf("hrmanager: board %q: listing answered 400: %w", board, ErrBoardGone)
+		}
 		return nil, fmt.Errorf("hrmanager: board %q: listing: %w", board, err)
 	}
 	if r.TransactionStatus.StatusCode != 0 || r.PositionCountSearch == nil || r.PositionCountList == nil {

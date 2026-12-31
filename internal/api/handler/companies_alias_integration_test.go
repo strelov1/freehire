@@ -29,7 +29,8 @@ func TestGetCompanyRedirectsARetiredSlug(t *testing.T) {
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
 		 VALUES ('dollartree', 'dollar-tree', 'dollartree', 'spelling'),
-		        ('dollar-tree', 'dollar-tree-holdings', 'dollartree', 'spelling')`); err != nil {
+		        ('dollar-tree', 'dollar-tree-holdings', 'dollartree', 'spelling'),
+		        ('dollar-tree-careers-example-com', 'dollar-tree', 'dollartreecareersexamplecom', 'board_name')`); err != nil {
 		// The second row is deliberate: a slug that is BOTH a live company and an alias.
 		t.Fatalf("seed aliases: %v", err)
 	}
@@ -55,6 +56,13 @@ func TestGetCompanyRedirectsARetiredSlug(t *testing.T) {
 		}
 		if loc != "/api/v1/companies/dollar-tree" {
 			t.Errorf("Location = %q, want /api/v1/companies/dollar-tree", loc)
+		}
+	})
+
+	t.Run("so does the page a board had while it was called by its id", func(t *testing.T) {
+		status, loc := do(t, "/api/v1/companies/dollar-tree-careers-example-com")
+		if status != fiber.StatusMovedPermanently || loc != "/api/v1/companies/dollar-tree" {
+			t.Errorf("answer = %d %q, want 301 to /api/v1/companies/dollar-tree", status, loc)
 		}
 	})
 

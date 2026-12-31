@@ -10,7 +10,7 @@ import { SPECIALIZATION_ALIASES } from './specializationAliases';
 // silently fall out of the modal.
 
 import { CATEGORY_VALUES, type Category } from './generated/contracts';
-import { optionMatches } from './facetOptions';
+import { rankRoleMatches } from './roleSearch';
 import { JOB_CATEGORY_LABELS, categoryLabel } from './labels';
 
 // `SAVED` heads the job modal's "My filters" tab; `FILTERS` heads the (single-section)
@@ -133,17 +133,20 @@ export const CATEGORY_GROUPS: CategorySection[] = CATEGORY_GROUP_ORDER.map((name
   })),
 })).filter((s) => s.options.length > 0);
 
-/** CATEGORY_GROUPS narrowed to the specializations a search matches — by label with
- *  typo tolerance, or by any curated alias ("react developer", "фронтенд"), the same
- *  match the select facets use. Empty groups drop out; an empty search keeps them all. */
+/** CATEGORY_GROUPS narrowed to the specializations a search matches, by the rule the profile's
+ *  picker uses (see rankRoleMatches). Empty groups drop out; an empty search keeps them all. */
 export function searchCategoryGroups(query: string): CategorySection[] {
-  if (!query.trim()) return CATEGORY_GROUPS;
+  const q = query.trim();
+  if (!q) return CATEGORY_GROUPS;
+  const options = CATEGORY_GROUPS.flatMap((g) => g.options);
+  const found = new Set(rankRoleMatches(options, q, SPECIALIZATION_ALIASES).map((o) => o.value));
+  const wholeLearningGroup = /^(learning (?:and|&) development|l&d)$/i.test(q);
   return CATEGORY_GROUPS.map((g) => ({
     ...g,
     options:
-      g.name === 'Learning & Development' && /^(learning (?:and|&) development|l&d)$/i.test(query.trim())
+      wholeLearningGroup && g.name === 'Learning & Development'
         ? g.options
-        : g.options.filter((o) => optionMatches(o, query, SPECIALIZATION_ALIASES)),
+        : g.options.filter((o) => found.has(o.value)),
   })).filter((g) => g.options.length > 0);
 }
 

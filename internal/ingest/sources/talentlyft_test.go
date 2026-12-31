@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -114,5 +115,15 @@ func TestTalentLyftUnescapesTitle(t *testing.T) {
 func TestTalentLyftSitemapErrorIsBoardError(t *testing.T) {
 	if _, err := NewTalentLyft(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{Board: "inetec"}); err == nil {
 		t.Fatal("want a board-level error when the sitemap fails")
+	}
+}
+
+func TestTalentLyftMissingSitemapIsBoardGone(t *testing.T) {
+	for code, gone := range map[int]bool{404: true, 503: false} {
+		fake := (&routedHTTP{}).routeErr("nosuch.talentlyft.com/sitemap.xml", &StatusError{Method: "GET", Code: code})
+		_, err := NewTalentLyft(fake).Fetch(context.Background(), CompanyEntry{Board: "nosuch"})
+		if err == nil || errors.Is(err, ErrBoardGone) != gone {
+			t.Errorf("status %d: err = %v, want ErrBoardGone %v", code, err, gone)
+		}
 	}
 }

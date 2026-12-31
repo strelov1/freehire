@@ -204,4 +204,18 @@ func TestApplyPromptNarratesOneAttemptAndNeverAnswersForTheCandidate(t *testing.
 	if !strings.Contains(p, "Russian") {
 		t.Error("the apply prompt carries no language directive for the candidate's locale")
 	}
+	// The questions an answer is kept for one application for (atsapply.AnsweredPerPosting): told
+	// only about the right to work, the chat sent a relocation answer where no form reads it.
+	for _, want := range []string{"right to work", "relocation", "on-site", "demographics", "nationality", "English level", "heard about the job"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("the apply prompt does not say %q is answered for one application", want)
+		}
+	}
+	// A typed fact is read before the bank, so a correction saved to the bank alone is ignored,
+	// and a first or last name is the one fact a saved answer does outrank.
+	for _, want := range []string{"`screening_answers_set` as well", "their full name"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("the apply prompt never says %q", want)
+		}
+	}
 }

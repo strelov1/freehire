@@ -24,6 +24,10 @@ const (
 	// codeDeadlockDetected is 40P01: PostgreSQL killed one transaction in a lock cycle. Like
 	// 40001 it says nothing was wrong with the work, so run it again.
 	codeDeadlockDetected = "40P01"
+	// codeUndefinedTable is 42P01: the query names a relation that does not exist.
+	codeUndefinedTable = "42P01"
+	// codeLockNotAvailable is 55P03: PostgreSQL gave up on a lock (NOWAIT or lock_timeout).
+	codeLockNotAvailable = "55P03"
 	// codeDataCorrupted is XX001: a row cannot be read because its on-disk storage is
 	// damaged (e.g. "missing chunk number N for toast value").
 	codeDataCorrupted = "XX001"
@@ -62,6 +66,21 @@ func IsSerializationFailure(err error) bool {
 func IsDeadlock(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == codeDeadlockDetected
+}
+
+// IsUndefinedTable reports whether err is (or wraps) a query naming a relation that does
+// not exist (SQLSTATE 42P01), as when code runs before its migration.
+func IsUndefinedTable(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == codeUndefinedTable
+}
+
+// IsLockNotAvailable reports whether err is (or wraps) a lock PostgreSQL would not wait
+// for any longer (SQLSTATE 55P03): NOWAIT or lock_timeout. It is not a statement_timeout,
+// which raises 57014.
+func IsLockNotAvailable(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == codeLockNotAvailable
 }
 
 // IsDataCorrupted reports whether err is (or wraps) a Postgres data-corruption error

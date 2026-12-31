@@ -3,9 +3,39 @@ type: Reference
 title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
-  by: claude-code/claude-opus-5-6
-  at: 2026-12-27T02:08:20Z
+  by: claude-code/sonnet-5.6
+  at: 2026-12-29T11:37:34Z
 sources:
+  - resource: ../../cmd/build-suggestions/main.go
+  - resource: ../../cmd/reindex-companies/main.go
+  - resource: ../../internal/search/search/client_rebuild.go
+  - resource: ../../internal/search/search/job_writers.go
+  - resource: ../../cmd/search-drain/rollback.go
+  - resource: ../../cmd/backfill-derive/search.go
+  - resource: ../../cmd/rollup-views/main.go
+  - resource: ../../cmd/reindex/time_crossings.go
+  - resource: ../../cmd/server/search_backend.go
+  - resource: ../../internal/api/handler/facets.go
+  - resource: ../../internal/search/search/native.go
+  - resource: ../../internal/api/handler/search_searchdb.go
+  - resource: ../../web/src/lib/facetModel.ts
+  - resource: ../../cmd/search-drain/recovery.go
+  - resource: ../../cmd/search-drain/rebuilt.go
+  - resource: ../../cmd/search-drain/rebuilt_native_integration_test.go
+  - resource: ../../cmd/search-drain/recovery_integration_test.go
+  - resource: ../../internal/search/search/jobs_position.go
+  - resource: ../../cmd/reindex/main.go
+  - resource: ../../cmd/reindex/handover.go
+  - resource: ../../migrations/0359_searchdb_recovery.sql
+  - resource: ../../migrations/0360_searchdb_bluegreen.sql
+  - resource: ../../cmd/search-rollout/main.go
+  - resource: ../../cmd/search-rollout/handoff.go
+  - resource: ../../cmd/search-rollout/check.go
+  - resource: ../../cmd/search-drain/main.go
+  - resource: ../../cmd/search-drain/follow.go
+  - resource: ../../cmd/search-drain/bluegreen_integration_test.go
+  - resource: ../agents/workers/searchdb.md
+  - resource: ../agents/workers/search.md
   - resource: ../../internal/api/handler/search_first_page.go
   - resource: ../../internal/search/feed/indexed.go
   - resource: ../../internal/search/search/closure.go
@@ -55,7 +85,50 @@ Postings are normalized and upserted with `(source, external_id)` as the dedup k
 
 Background enrichment uses `enrichment_outbox`; embedding uses `semantic_outbox`.
 Search indexing has its own drain and rebuild paths. PostgreSQL stores the
-catalogue, while Meilisearch serves search documents.
+catalogue. Meilisearch serves search documents by default.
+
+The [API](../../cmd/server/search_backend.go) selects its own SearchDB endpoint
+and key at startup with `FREEHIRE_SEARCHDB=1`. It bypasses facetd and isolates
+cached counts. Restarting with the flag off restores Meilisearch and its facet
+routing. Workers keep their own settings and only one drain consumes the queue.
+The [native client](../../internal/search/search/native.go) sends search reads
+over TCP when `FREEHIRE_NATIVE_ADDR` is set. The web client preserves
+`q_prefix` when changing facets and clears it when replacing the query.
+
+An optional [rollback mirror](../../cmd/search-drain/rollback.go) requires
+receipts from both jobs indexes before acknowledging a wave. The same
+[worker settings](../../internal/search/search/job_writers.go) send direct
+view updates and fresh-class expiry to both engines. The daily
+[company](../../cmd/reindex-companies/main.go) and
+[suggestion](../../cmd/build-suggestions/main.go) workers stream each batch
+to both staging indexes in this mode. [Promotion](../../internal/search/search/client_rebuild.go)
+waits for both engines before swapping each independently. Rerun the worker
+after a partial publication before moving reads.
+
+A bounded [facet backfill](../../cmd/backfill-derive/search.go) reaches the index
+through the same queue: `BACKFILL_DERIVE_SEARCH=1` corrects a posting and queues it
+for the drain in one transaction.
+
+The [drain](../../cmd/search-drain/recovery.go) records acknowledged job IDs
+in PostgreSQL in the same transaction that completes their queue entries.
+A restarted or restored search node gets the newer revisions written straight
+to its index before reads open. Later runs compare both catalogues for missed
+changes. A [full rebuild](../../cmd/reindex/handover.go) loads a second jobs
+index and saves the position it started from. The
+[drain](../../cmd/search-drain/rebuilt.go) replays the newer IDs into it and
+publishes it. See the [rollout guide](../agents/workers/searchdb.md)
+for prerequisites, readiness checks and rollback.
+
+A [blue-green engine upgrade](../agents/workers/searchdb.md#blue-green-engine-upgrade)
+is a separate mode with two engines and one writer. Clients go through its
+[gateway](../../cmd/search-rollout/main.go), only the writer release may claim
+queue entries, and the standby runs its own
+[follower](../../cmd/search-drain/follow.go), which rebuilds changed documents
+from PostgreSQL. The mode does not combine with the rollback mirror. A
+[handover](../../cmd/search-rollout/handoff.go), in either direction, checks that
+the releases are compatible, pauses writes and moves the writer once the new one
+has caught up; reads continue. A promotion also needs the standby to have served
+all reads and passed a full audit.
 
 Unfiltered anonymous job search can reuse its first page during Meilisearch
 overload. PostgreSQL rechecks cached job visibility before the response.

@@ -69,7 +69,7 @@ type queries interface {
 	AddToWatchlist(ctx context.Context, arg db.AddToWatchlistParams) (pgtype.Timestamptz, error)
 	AddManyToWatchlist(ctx context.Context, arg db.AddManyToWatchlistParams) (db.AddManyToWatchlistRow, error)
 	RemoveFromWatchlist(ctx context.Context, arg db.RemoveFromWatchlistParams) error
-	ResolveCompanySlugAliases(ctx context.Context, foldedKeys []string) ([]db.ResolveCompanySlugAliasesRow, error)
+	ResolveCompanySlugAliases(ctx context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error)
 	ListWatchableCompaniesByFoldedSlug(ctx context.Context, arg db.ListWatchableCompaniesByFoldedSlugParams) ([]db.ListWatchableCompaniesByFoldedSlugRow, error)
 }
 
@@ -212,32 +212,35 @@ func cleanEntries(names []string) []string {
 	return out
 }
 
-// resolveAll maps each entry that names exactly one company to its slug. Three reads cover
-// the whole batch: the alias registry by folded key, then the companies those keys and
-// canonical slugs, and the entries typed as slugs, can land on.
+// resolveAll maps each entry that names exactly one company to its slug. Two reads cover
+// the whole batch: the alias registry by the entries' slugs, then the companies the folds of
+// those slugs, the canonical slugs and the entries typed as slugs can land on.
 func (s *Service) resolveAll(ctx context.Context, entries []string) (map[string]string, error) {
-	keyOf := make(map[string]string, len(entries))
-	var keys []string
+	slugOf := make(map[string]string, len(entries))
+	var named, keys []string
 	for _, e := range entries {
-		k := normalize.CompanyKey(e)
-		if k == "" {
+		slug := normalize.CompanySlug(e)
+		if slug == "" {
 			continue
 		}
-		keyOf[e] = k
-		keys = append(keys, k)
+		slugOf[e] = slug
+		named = append(named, slug)
+		keys = append(keys, normalize.FoldSlug(slug))
 	}
+	slices.Sort(named)
+	named = slices.Compact(named)
 	slices.Sort(keys)
 	keys = slices.Compact(keys)
 
-	aliasRows, err := s.q.ResolveCompanySlugAliases(ctx, keys)
+	aliasRows, err := s.q.ResolveCompanySlugAliases(ctx, named)
 	if err != nil {
 		return nil, fmt.Errorf("companywatch: aliases: %w", err)
 	}
 	canons := make(map[string][]string, len(aliasRows))
 	slugs := slices.Clone(entries)
 	for _, r := range aliasRows {
-		if !slices.Contains(canons[r.FoldedKey], r.CanonicalSlug) {
-			canons[r.FoldedKey] = append(canons[r.FoldedKey], r.CanonicalSlug)
+		if !slices.Contains(canons[r.Slug], r.CanonicalSlug) {
+			canons[r.Slug] = append(canons[r.Slug], r.CanonicalSlug)
 			slugs = append(slugs, r.CanonicalSlug)
 		}
 	}
@@ -260,29 +263,29 @@ func (s *Service) resolveAll(ctx context.Context, entries []string) (map[string]
 			out[e] = c.Slug
 			continue
 		}
-		if slug, ok := settle(keyOf[e], canons, bySlug, byFold); ok {
+		if slug, ok := settle(slugOf[e], canons, bySlug, byFold); ok {
 			out[e] = slug
 		}
 	}
 	return out, nil
 }
 
-// settle is the one company a folded key names, or false when none or several
-// do. A recorded alias wins. Otherwise one company sharing the fold is the
-// answer, and of several only a single one with open postings is (the hiring
-// namesake is the one a person means).
-func settle(key string, canons map[string][]string, bySlug map[string]db.ListWatchableCompaniesByFoldedSlugRow, byFold map[string][]db.ListWatchableCompaniesByFoldedSlugRow) (string, bool) {
-	if key == "" {
+// settle is the one company the slug of a name stands for, or false when none
+// or several do. A recorded alias wins. Otherwise one company sharing the fold
+// is the answer, and of several only a single one with open postings is (the
+// hiring namesake is the one a person means).
+func settle(slug string, canons map[string][]string, bySlug map[string]db.ListWatchableCompaniesByFoldedSlugRow, byFold map[string][]db.ListWatchableCompaniesByFoldedSlugRow) (string, bool) {
+	if slug == "" {
 		return "", false
 	}
-	if cs := canons[key]; len(cs) > 0 {
+	if cs := canons[slug]; len(cs) > 0 {
 		if len(cs) > 1 {
 			return "", false
 		}
 		c, ok := bySlug[cs[0]]
 		return c.Slug, ok
 	}
-	cs := byFold[key]
+	cs := byFold[normalize.FoldSlug(slug)]
 	if len(cs) == 1 {
 		return cs[0].Slug, true
 	}

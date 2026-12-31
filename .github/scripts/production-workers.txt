@@ -68,6 +68,7 @@ rollup-views
 schedule-board
 search-drain
 search-ping
+search-rollout
 search-settings-drift
 seed-adzuna-description-queue
 serve-probe

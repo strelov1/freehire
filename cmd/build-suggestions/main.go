@@ -74,9 +74,13 @@ func run() int {
 	defer analytics.Close()
 
 	q := db.New(pool)
-	client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
+	writers, err := search.NewJobWriters(ctx, cfg.MeiliURL, cfg.MeiliKey)
+	if err != nil {
+		log.Printf("build-suggestions: %v", err)
+		return 1
+	}
 
-	in, err := gather(ctx, q, db.New(analytics), client, floors)
+	in, err := gather(ctx, q, db.New(analytics), writers.Primary, floors)
 	if err != nil {
 		log.Printf("gather: %v", err)
 		return 1
@@ -89,7 +93,7 @@ func run() int {
 		return 1
 	}
 
-	if err := writeIndex(ctx, client, docs); err != nil {
+	if err := writeIndex(ctx, writers, docs); err != nil {
 		log.Printf("write index: %v", err)
 		return 1
 	}
@@ -195,14 +199,20 @@ func ints(m map[string]int64) map[string]int {
 	return out
 }
 
-func writeIndex(ctx context.Context, client *search.Client, docs []suggest.Document) error {
-	r := client.NewSuggestRebuild()
+func writeIndex(ctx context.Context, writers *search.JobWriters, docs []suggest.Document) error {
+	r := writers.NewSuggestRebuild()
+	// Cleanup is idempotent and tolerates absence, so a run that aborts before Promote
+	// (whose swap-and-drop is the normal teardown) leaves no orphan index behind.
+	defer func() {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := r.Cleanup(cctx); err != nil {
+			log.Printf("build-suggestions: cleanup: %v", err)
+		}
+	}()
 	if err := r.Prepare(ctx); err != nil {
 		return err
 	}
-	// Cleanup is idempotent and tolerates absence, so a run that aborts before Promote
-	// (whose swap-and-drop is the normal teardown) leaves no orphan index behind.
-	defer func() { _ = r.Cleanup(ctx) }()
 
 	for start := 0; start < len(docs); start += pushBatch {
 		end := min(start+pushBatch, len(docs))

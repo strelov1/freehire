@@ -154,22 +154,33 @@ func TestRenderError_UnconfiguredServiceIsNotReported(t *testing.T) {
 	}
 }
 
-// A full Meilisearch queue tells the caller when to retry, as Meilisearch told us, and
-// stays out of the exception logs.
-func TestRenderError_BusySearchSaysWhenToRetry(t *testing.T) {
-	app, tr := reportingApp(t, func(*fiber.Ctx) error {
-		return fmt.Errorf("search: query: %w: too many search requests", search.ErrBusy)
-	})
-	resp, err := app.Test(httptest.NewRequestWithContext(context.Background(), fiber.MethodGet, "/x", nil))
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != fiber.StatusServiceUnavailable || resp.Header.Get(fiber.HeaderRetryAfter) != "10" {
-		t.Errorf("status = %d, Retry-After = %q; want 503 and 10", resp.StatusCode, resp.Header.Get(fiber.HeaderRetryAfter))
-	}
-	if got := tr.count(); got != 0 {
-		t.Errorf("reported exceptions = %d, want 0", got)
+// Both a full Meilisearch queue and an engine that is down tell the caller when to retry, on a
+// hand-written route and on a contract one. Only the second is a fault for the exception logs.
+func TestSearchOutageSaysWhenToRetry(t *testing.T) {
+	for _, tt := range []struct {
+		err     error
+		reports int // of the two requests
+	}{{search.ErrBusy, 0}, {search.ErrUnreachable, 2}} {
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			outage := fmt.Errorf("search: query: %w: detail", tt.err)
+			app, tr := reportingApp(t, func(*fiber.Ctx) error { return outage })
+			app.Get("/api/v1/jobs/search", newContract(contractHandlers{
+				searchHandlers: &searchHandlers{search: &fakeSearcher{err: outage}},
+			}))
+			for _, path := range []string{"/x", "/api/v1/jobs/search"} {
+				resp, err := app.Test(httptest.NewRequestWithContext(context.Background(), fiber.MethodGet, path, nil))
+				if err != nil {
+					t.Fatalf("Test: %v", err)
+				}
+				defer resp.Body.Close()
+				if resp.StatusCode != fiber.StatusServiceUnavailable || resp.Header.Get(fiber.HeaderRetryAfter) != "10" {
+					t.Errorf("%s: status = %d, Retry-After = %q; want 503 and 10", path, resp.StatusCode, resp.Header.Get(fiber.HeaderRetryAfter))
+				}
+			}
+			if got := tr.count(); got != tt.reports {
+				t.Errorf("reported exceptions = %d, want %d", got, tt.reports)
+			}
+		})
 	}
 }
 
@@ -243,6 +254,7 @@ func TestClassify_ReportsOnlyUnexpected500(t *testing.T) {
 		{"wrapped client disconnect still 499", fmt.Errorf("search: query: %w", context.Canceled), statusClientClosedRequest, false},
 		{"malformed search query maps to 400", fmt.Errorf("search: query: %w: bad filter", search.ErrBadQuery), fiber.StatusBadRequest, false},
 		{"full search queue is a busy 503, not a fault", fmt.Errorf("search: query: %w: too many search requests", search.ErrBusy), fiber.StatusServiceUnavailable, false},
+		{"search engine that is down is a 503 and a fault", fmt.Errorf("search: query: %w: connection refused", search.ErrUnreachable), fiber.StatusServiceUnavailable, true},
 		{"server-side timeout is still reported", context.DeadlineExceeded, fiber.StatusInternalServerError, true},
 		// An autopilot run refused for want of a fit analysis has already said so to the
 		// candidate, on the stream they were reading, in words they can act on. Filing it
