@@ -55,12 +55,12 @@
   >
     <BuddyCompanyLogo name={job.company} size="md" />
     <span class="flex min-w-0 flex-1 flex-col">
-      <span class="truncate text-sm font-semibold group-hover:underline group-hover:underline-offset-2"
-        >{job.title}</span
-      >
-      <span class="truncate text-xs text-muted-foreground"
-        >{[job.company, job.location].filter(Boolean).join(' · ')}</span
-      >
+      <span class="truncate text-sm font-semibold group-hover:underline group-hover:underline-offset-2">
+        {job.title}
+      </span>
+      <span class="truncate text-xs text-muted-foreground">
+        {[job.company, job.location].filter(Boolean).join(' · ')}
+      </span>
     </span>
     <ArrowUpRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   </a>

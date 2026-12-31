@@ -82,7 +82,7 @@
     <summary
       class="inline-flex cursor-pointer list-none items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden"
     >
-      +{rest.length}<span class="sr-only"> more backers</span>
+      +{rest.length}<span class="sr-only">more backers</span>
     </summary>
     <div
       class="absolute left-0 z-10 mt-1 flex w-max flex-col gap-1 rounded-md border border-border bg-popover p-1.5 shadow-md"

@@ -341,9 +341,11 @@
           aria-hidden="true"
         />
         {REGION_LABELS[region] ?? region}
-        {#if regionCount(region)}<span class="text-xs font-normal text-muted-foreground"
-            ><span class="sr-only">, </span>{fmt(regionCount(region))}</span
-          >{/if}
+        {#if regionCount(region)}
+          <span class="text-xs font-normal text-muted-foreground">
+            <span class="sr-only">,</span>{fmt(regionCount(region))}
+          </span>
+        {/if}
       </button>
     </h3>
 
@@ -373,9 +375,9 @@
             class={pillClass(cInc || cExc, cExc, 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm')}
           >
             <!-- Decorative here: the flag's own label is the country name printed beside it. -->
-            <span aria-hidden="true" class="contents"
-              ><CountryFlag {code} label={countryLabel(code)} class="text-base" /></span
-            >
+            <span aria-hidden="true" class="contents">
+              <CountryFlag {code} label={countryLabel(code)} class="text-base" />
+            </span>
             {countryLabel(code)}<PillMeta included={cInc} excluded={cExc} />
           </button>
         {/each}

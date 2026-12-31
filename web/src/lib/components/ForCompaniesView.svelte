@@ -90,7 +90,8 @@
           <code class="font-mono text-foreground">sources/</code>. That's the whole change:
         </p>
         <pre
-          class="overflow-x-auto rounded-lg border border-border bg-secondary/60 p-3 font-mono text-sm leading-relaxed"><span
+          class="overflow-x-auto rounded-lg border border-border bg-secondary/60 p-3 font-mono text-sm leading-relaxed"
+        ><span
             class="text-muted-foreground"># sources/greenhouse.yml</span
           >
 - company: Acme Corp
@@ -114,8 +115,8 @@
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
           freehire is open source, so a new platform is one adapter in
-          <code class="font-mono text-foreground">internal/sources</code> — a small reader over your public job API. Send
-          it as a pull request, or open an issue asking for the platform and point us at your careers page.
+          <code class="font-mono text-foreground">internal/sources</code> — a small reader over your public job API.
+          Send it as a pull request, or open an issue asking for the platform and point us at your careers page.
         </p>
         <div class="flex flex-wrap gap-3">
           <Button href={repoUrl} variant="outline" size="sm">View the source</Button>
@@ -134,18 +135,20 @@
           Rather push than be pulled? Mint an
           <a
             href={resolve('/my/integrations/api-keys')}
-            class="font-medium text-foreground underline-offset-4 hover:underline">API key</a
+            class="font-medium text-foreground underline-offset-4 hover:underline"
           >
+            API key
+          </a>
           and post roles straight to freehire — one call per vacancy, from your own systems or the
-          <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline"
-            >freehire CLI</a
-          >. Submissions go through the same moderator review as everything else, then join the catalogue.
+          <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            freehire CLI
+          </a>. Submissions go through the same moderator review as everything else, then join the catalogue.
         </p>
         <p class="text-sm leading-relaxed text-muted-foreground">
           See the
-          <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline"
-            >API reference</a
-          >
+          <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            API reference
+          </a>
           for the full payload and endpoints.
         </p>
         <div class="flex flex-wrap gap-3">
@@ -154,7 +157,8 @@
         </div>
       </div>
       <pre
-        class="overflow-x-auto rounded-lg border border-border bg-secondary/60 p-3 font-mono text-sm leading-relaxed"><span
+        class="overflow-x-auto rounded-lg border border-border bg-secondary/60 p-3 font-mono text-sm leading-relaxed"
+      ><span
           class="text-muted-foreground"># POST a vacancy — goes to moderation review</span
         >
 curl -X POST https://freehire.me/api/v1/submissions \

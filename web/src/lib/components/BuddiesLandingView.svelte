@@ -110,9 +110,9 @@
       </p>
       <div class="mt-7 flex flex-wrap items-center gap-3">
         {@render join('buddies-consent-hero')}
-        <a href="#how-it-works" class="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >See how it works ↓</a
-        >
+        <a href="#how-it-works" class="text-sm font-medium text-muted-foreground hover:text-foreground">
+          See how it works ↓
+        </a>
       </div>
       <p class="mt-3 text-xs text-muted-foreground">Free · Anonymous · Leave any time</p>
       <div class="mt-2">{@render consent('buddies-consent-hero')}</div>

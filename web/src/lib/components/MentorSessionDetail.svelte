@@ -72,8 +72,10 @@
   <div>
     <a
       href={asMentor ? resolve('/my/mentorship/bookings') : resolve('/my/mentorship')}
-      class="text-muted-foreground hover:text-foreground text-sm">← {asMentor ? 'Booked with you' : 'All sessions'}</a
+      class="text-muted-foreground hover:text-foreground text-sm"
     >
+      ← {asMentor ? 'Booked with you' : 'All sessions'}
+    </a>
     <h1 class="mt-2 text-xl font-semibold">{starts.day} at {starts.time}–{ends.time}</h1>
     <p class="text-muted-foreground mt-1 text-sm">
       {session.headline} · UTC{starts.offset} · times shown in {timezone}
@@ -96,15 +98,11 @@
     {/if}
 
     {#if session.seeker_email}
-      <p class="text-sm">
-        <span class="text-muted-foreground">Booked by</span><br />{session.seeker_email}
-      </p>
+      <p class="text-sm"><span class="text-muted-foreground">Booked by</span><br />{session.seeker_email}</p>
     {/if}
 
     {#if session.note}
-      <p class="text-sm">
-        <span class="text-muted-foreground">Note</span><br />{session.note}
-      </p>
+      <p class="text-sm"><span class="text-muted-foreground">Note</span><br />{session.note}</p>
     {/if}
   </Card>
 
@@ -130,7 +128,8 @@
           bind:value={comment}
           rows="3"
           maxlength="1000"
-          class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"></textarea>
+          class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
+        ></textarea>
       </label>
       <div>
         <Button variant="primary" disabled={reviewing} onclick={submitReview}>

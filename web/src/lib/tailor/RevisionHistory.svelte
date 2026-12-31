@@ -95,9 +95,7 @@
         <p class={['text-sm', revision.reverted ? 'text-muted-foreground line-through' : 'text-foreground']}>
           {revision.title}
         </p>
-        <p class="text-xs text-muted-foreground">
-          {actorLabel(revision.actor)} · {when(revision.created_at)}
-        </p>
+        <p class="text-xs text-muted-foreground">{actorLabel(revision.actor)} · {when(revision.created_at)}</p>
         {#if revision.note}
           <!-- The assistant's own words, attributed. Never the entry's description. -->
           <p class="mt-1 border-l-2 border-brand-muted pl-2 text-xs italic text-muted-foreground">

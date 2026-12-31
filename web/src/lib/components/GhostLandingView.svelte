@@ -183,23 +183,23 @@
     <ul class="flex max-w-3xl flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
       <li>
         <strong class="font-medium text-foreground">We only check pages we crawl.</strong>
-        If we don't crawl a company's careers page, its jobs aren't judged on that criterion at all. Not finding something
-        isn't proof.
+        If we don't crawl a company's careers page, its jobs aren't judged on that criterion at all. Not finding
+        something isn't proof.
       </li>
       <li>
         <strong class="font-medium text-foreground">Age counts from when we first saw it.</strong>
-        Sources that refresh the date don't fool us, but a job that was up before we started crawling looks younger than it
-        is.
+        Sources that refresh the date don't fool us, but a job that was up before we started crawling looks younger than
+        it is.
       </li>
       <li>
         <strong class="font-medium text-foreground">Agencies trip this honestly.</strong>
-        They advertise roles that belong to their clients, so those roles really are missing from their own page. That's why
-        one criterion is never enough.
+        They advertise roles that belong to their clients, so those roles really are missing from their own page. That's
+        why one criterion is never enough.
       </li>
       <li>
         <strong class="font-medium text-foreground">A quiet company isn't a fake job.</strong>
-        Recruiters go quiet for ordinary reasons. That's why a silence needs a second person and a second signal before it
-        says anything.
+        Recruiters go quiet for ordinary reasons. That's why a silence needs a second person and a second signal before
+        it says anything.
       </li>
     </ul>
   </section>
@@ -233,8 +233,10 @@
       Checking a posting by hand?
       <a
         href={resolve('/blog/[slug]', { slug: '2026-12-18-how-to-tell-if-a-job-posting-is-still-real' })}
-        class="font-medium text-foreground underline-offset-4 hover:underline">The five-minute check</a
-      >.
+        class="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        The five-minute check
+      </a>.
     </p>
   </section>
 </article>

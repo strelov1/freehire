@@ -202,7 +202,13 @@
 
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-wrap gap-1.5" role="group" aria-label={s.stageLabel}>
-      {#each [['', s.allStages, allCount], ...STAGES.map( (st) => [st, s.stages[st], counts[st] ?? 0] )] as [value, label, n] (value)}
+      {#each
+        [['', s.allStages, allCount], ...STAGES.map((st) => [st, s.stages[st], counts[st] ?? 0])] as [
+          value,
+          label,
+          n,
+        ] (value)
+      }
         <button
           type="button"
           aria-pressed={stage === value}
@@ -362,8 +368,10 @@
                   variant="outline"
                   size="sm"
                   class="w-fit"
-                  disabled={savingWorkspace || moving || notes === (a.employer_notes ?? '')}>{s.saveNotes}</Button
+                  disabled={savingWorkspace || moving || notes === (a.employer_notes ?? '')}
                 >
+                  {s.saveNotes}
+                </Button>
               </form>
               {#if workspaceFeedback}
                 <p class={cn('text-sm', workspaceFeedback.error ? 'text-destructive' : 'text-brand-strong')}>

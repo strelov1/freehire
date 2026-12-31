@@ -270,16 +270,18 @@
       onclick={copy}
       class="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {#if copied}<Check class="size-3.5" aria-hidden="true" /> Copied{:else}<Copy
-          class="size-3.5"
-          aria-hidden="true"
-        /> Copy{/if}
+      {#if copied}
+        <Check class="size-3.5" aria-hidden="true" /> Copied
+      {:else}
+        <Copy class="size-3.5" aria-hidden="true" /> Copy
+      {/if}
     </button>
   </div>
   <!-- Wrapped rather than scrolled sideways, so every filter stays readable in the request,
        and a fixed height so the card never changes size. -->
   <pre
-    class="h-24 overflow-auto whitespace-pre-wrap break-all border-b border-border px-4 py-3 font-mono text-xs leading-relaxed">{code}</pre>
+    class="h-24 overflow-auto whitespace-pre-wrap break-all border-b border-border px-4 py-3 font-mono text-xs leading-relaxed"
+    >{code}</pre>
 
   <!-- One line, whatever it says: the card keeps a fixed height so the hero beside it never shifts. -->
   <div class="truncate px-4 pt-3 font-mono text-xs text-muted-foreground" aria-live="polite">
@@ -290,10 +292,10 @@
     {:else if result?.total === 0}
       <span><span class="text-foreground">200 OK</span> · 0 matches</span>
     {:else if result}
-      <span
-        ><span class="text-foreground">200 OK</span> · {result.total.toLocaleString('en-US')}
-        {result.total === 1 ? 'match' : 'matches'} · {result.ms} ms</span
-      >
+      <span>
+        <span class="text-foreground">200 OK</span> · {result.total.toLocaleString('en-US')}
+        {result.total === 1 ? 'match' : 'matches'} · {result.ms} ms
+      </span>
     {:else}
       <span>Sample response — press Run for a live one, no key needed</span>
     {/if}
@@ -305,8 +307,8 @@
       {error ? error.message : 'No open postings match. Try a broader keyword or fewer filters.'}
     </p>
   {:else}
-    <pre
-      class="h-80 overflow-auto px-4 pb-4 pt-2 font-mono text-xs leading-relaxed text-muted-foreground">{result?.body ??
-        (running ? '' : SAMPLE)}</pre>
+    <pre class="h-80 overflow-auto px-4 pb-4 pt-2 font-mono text-xs leading-relaxed text-muted-foreground">{
+      result?.body ?? (running ? '' : SAMPLE)
+    }</pre>
   {/if}
 </div>

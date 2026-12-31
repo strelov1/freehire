@@ -526,9 +526,9 @@
     <div class="rounded-xl border border-dashed border-border">
       <EmptyState title={s.noMatches} description={s.noMatchesDescription}>
         {#snippet action()}
-          <Button variant="outline" size="sm" class="min-h-11 sm:min-h-0" onclick={clearFilters}
-            >{s.clearFilters}</Button
-          >
+          <Button variant="outline" size="sm" class="min-h-11 sm:min-h-0" onclick={clearFilters}>
+            {s.clearFilters}
+          </Button>
         {/snippet}
       </EmptyState>
     </div>

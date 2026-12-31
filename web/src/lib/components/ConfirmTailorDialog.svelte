@@ -207,13 +207,13 @@
         </Button>
         <p class="text-xs text-muted-foreground">
           Monthly subscription, renews until you cancel. You come back here to continue — nothing starts on its own.
-          <a class="underline underline-offset-2" href={resolve('/pricing')} target="_blank" rel="noopener noreferrer"
-            >Yearly plans</a
-          >
+          <a class="underline underline-offset-2" href={resolve('/pricing')} target="_blank" rel="noopener noreferrer">
+            Yearly plans
+          </a>
           ·
-          <a class="underline underline-offset-2" href={resolve('/terms')} target="_blank" rel="noopener noreferrer"
-            >Terms</a
-          >
+          <a class="underline underline-offset-2" href={resolve('/terms')} target="_blank" rel="noopener noreferrer">
+            Terms
+          </a>
         </p>
         {#if buyError}
           <p class="text-xs text-destructive" role="alert">
@@ -234,8 +234,6 @@
          still starts. Saying "0 left" beside a button that works would be the one sentence
          on this dialog the candidate could prove wrong, so it says nothing instead. -->
   {:else if left}
-    <p class="mt-4 text-xs text-muted-foreground">
-      Starts one of today's CV editing sessions — {left} left.
-    </p>
+    <p class="mt-4 text-xs text-muted-foreground">Starts one of today's CV editing sessions — {left} left.</p>
   {/if}
 </ConfirmDialog>

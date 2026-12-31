@@ -88,9 +88,9 @@
         <!-- Jobs, not companies: two postings at one employer are two applications. -->
         <span class="text-muted-foreground">Applied to</span>
         <span class="font-semibold">{post.items.length} jobs</span>
-        <span class="block truncate text-xs text-muted-foreground"
-          >{[...new Set(post.items.map((it) => it.company.name))].join(', ')}</span
-        >
+        <span class="block truncate text-xs text-muted-foreground">
+          {[...new Set(post.items.map((it) => it.company.name))].join(', ')}
+        </span>
       </p>
     </div>
     <ul class="-mx-2 flex flex-col">
@@ -101,14 +101,16 @@
             <a
               href={resolve('/jobs/[slug]', { slug: it.job_slug })}
               class="group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-              >{@render jobRow(it)}</a
             >
+              {@render jobRow(it)}
+            </a>
           {:else}
             <a
               href={resolve('/companies/[slug]', { slug: it.company.slug })}
               class="group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-              >{@render jobRow(it)}</a
             >
+              {@render jobRow(it)}
+            </a>
           {/if}
         </li>
       {/each}

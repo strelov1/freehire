@@ -143,7 +143,13 @@
     </div>
   {/if}
   <div class="flex gap-4 border-b border-border text-sm">
-    {#each [{ id: 'existing', label: s.tabs.existing }, { id: 'url', label: s.tabs.url }, { id: 'text', label: s.tabs.text }] as tabOption (tabOption.id)}
+    {#each
+      [
+        { id: 'existing', label: s.tabs.existing },
+        { id: 'url', label: s.tabs.url },
+        { id: 'text', label: s.tabs.text },
+      ] as tabOption (tabOption.id)
+    }
       <button
         type="button"
         onclick={() => (tab = tabOption.id as typeof tab)}
@@ -216,20 +222,25 @@
       <form class="flex flex-col gap-4" onsubmit={submitText}>
         <label class="flex flex-col gap-1.5 text-sm">
           <span class="font-medium">{s.textLabel}</span>
-          <textarea bind:value={text} required rows="8" placeholder={s.textPlaceholder} class="resize-y {fieldClass}"
+          <textarea
+            bind:value={text}
+            required
+            rows="8"
+            placeholder={s.textPlaceholder}
+            class="resize-y {fieldClass}"
           ></textarea>
         </label>
         <div class="grid grid-cols-2 gap-3">
           <label class="flex flex-col gap-1.5 text-sm">
-            <span class="font-medium"
-              >{s.titleLabel} <span class="font-normal text-muted-foreground">{s.optional}</span></span
-            >
+            <span class="font-medium">
+              {s.titleLabel} <span class="font-normal text-muted-foreground">{s.optional}</span>
+            </span>
             <input bind:value={title} type="text" class={fieldClass} />
           </label>
           <label class="flex flex-col gap-1.5 text-sm">
-            <span class="font-medium"
-              >{s.companyLabel} <span class="font-normal text-muted-foreground">{s.optional}</span></span
-            >
+            <span class="font-medium">
+              {s.companyLabel} <span class="font-normal text-muted-foreground">{s.optional}</span>
+            </span>
             <input bind:value={company} type="text" class={fieldClass} />
           </label>
         </div>

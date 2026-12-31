@@ -159,9 +159,9 @@
             {/each}
           </ul>
           {#if held === card.price.tier}
-            <a href={resolve('/my/api')} class={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'mt-auto')}
-              >Your current plan · Open API workspace</a
-            >
+            <a href={resolve('/my/api')} class={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'mt-auto')}>
+              Your current plan · Open API workspace
+            </a>
           {:else if isAuthenticated()}
             <button
               type="button"
@@ -175,8 +175,10 @@
             <button
               type="button"
               class={cn(buttonVariants({ variant: buttonVariant, size: 'lg' }), 'mt-auto')}
-              onclick={promptLogin}>Sign in to subscribe</button
+              onclick={promptLogin}
             >
+              Sign in to subscribe
+            </button>
           {/if}
         </section>
       {/each}
@@ -185,21 +187,23 @@
       <p class="text-center text-sm text-destructive" role="alert">{error}</p>
     {/if}
     <p class="text-center text-sm text-muted-foreground">
-      What the API carries and who it is for is on the <a
-        href={resolve('/jobs-api')}
-        class="font-medium text-foreground underline-offset-4 hover:underline">Jobs API</a
-      >
+      What the API carries and who it is for is on the
+      <a href={resolve('/jobs-api')} class="font-medium text-foreground underline-offset-4 hover:underline">Jobs API</a>
       page. Keys live on your
       <a
         href={resolve('/my/integrations/api-keys')}
-        class="font-medium text-foreground underline-offset-4 hover:underline">API keys</a
+        class="font-medium text-foreground underline-offset-4 hover:underline"
       >
+        API keys
+      </a>
       page. What you may do with the data is in the
       <!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() is applied; the rule cannot see through the appended section anchor -->
       <a
         href={resolve('/terms') + '#data-licence'}
-        class="font-medium text-foreground underline-offset-4 hover:underline">data licence</a
-      ><!-- eslint-enable svelte/no-navigation-without-resolve -->.
+        class="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        data licence
+      </a><!-- eslint-enable svelte/no-navigation-without-resolve -->.
     </p>
   </section>
 {/if}

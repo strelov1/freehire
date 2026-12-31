@@ -135,8 +135,9 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 id="watchlist-list" class="text-base font-semibold tracking-tight">
         Your companies
-        <span class="ml-1 text-sm font-normal text-muted-foreground" data-testid="watchlist-count">{size} of {max}</span
-        >
+        <span class="ml-1 text-sm font-normal text-muted-foreground" data-testid="watchlist-count">
+          {size} of {max}
+        </span>
       </h2>
       <Button variant="outline" size="sm" href={`${resolve('/jobs')}?watchlist=true`}>Show jobs</Button>
     </div>

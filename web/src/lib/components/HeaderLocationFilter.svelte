@@ -181,8 +181,10 @@
         class={[
           'hidden max-w-40 truncate sm:inline',
           inferred && 'underline decoration-muted-foreground/40 decoration-dashed underline-offset-4',
-        ]}>{trailing}</span
+        ]}
       >
+        {trailing}
+      </span>
     {/if}
     <ChevronDown class="size-3.5 shrink-0 opacity-60" />
   </button>
@@ -240,8 +242,10 @@
               onclick={() => {
                 open = false;
                 trigger?.focus();
-              }}>Close</button
+              }}
             >
+              Close
+            </button>
           {/await}
         </div>
       {:else if variant === 'companies'}

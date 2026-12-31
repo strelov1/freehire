@@ -38,11 +38,19 @@
   const today = $derived(series.at(-1)?.new ?? 0);
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <div class="flex flex-col gap-6">
   <div class="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
-    {#each [[s.today, today], [s.month, total], [s.errorCount, errors]] as const as [label, value] (label)}
+    {#each
+      [
+        [s.today, today],
+        [s.month, total],
+        [s.errorCount, errors],
+      ] as const as [label, value] (label)
+    }
       <div class="flex flex-col gap-1 rounded-xl border border-border p-4">
         <span class="text-sm text-muted-foreground">{label}</span>
         <span class="text-2xl font-semibold tabular-nums">{loaded ? value.toLocaleString(locale()) : '—'}</span>

@@ -152,8 +152,8 @@
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
         Role, seniority, stack, region, company type, salary currency, even whether a posting looks real — twenty
-        filters, and almost every one can also mean <span class="text-foreground">"not this."</span> Build the search once,
-        save it to your profile, and let freehire keep running it for you.
+        filters, and almost every one can also mean <span class="text-foreground">"not this."</span> Build the search
+        once, save it to your profile, and let freehire keep running it for you.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>
@@ -330,10 +330,9 @@
     <div class="mt-6 grid gap-10 lg:grid-cols-[1fr_1fr]">
       <p class="max-w-xl text-sm leading-relaxed text-muted-foreground">
         Every parameter name on this page — <code class="font-mono text-foreground">role</code>,
-        <code class="font-mono text-foreground">regions</code>,
-        <code class="font-mono text-foreground">skills</code>,
-        <code class="font-mono text-foreground">company_type</code> — is the same one the public API and the freehire CLI
-        use. Start from the live vocabulary, then filter from a script instead of a browser tab.
+        <code class="font-mono text-foreground">regions</code>, <code class="font-mono text-foreground">skills</code>,
+        <code class="font-mono text-foreground">company_type</code> — is the same one the public API and the freehire
+        CLI use. Start from the live vocabulary, then filter from a script instead of a browser tab.
       </p>
       <div class="rounded-lg border border-border bg-secondary/40 p-4">
         <dl class="space-y-3">

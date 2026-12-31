@@ -98,8 +98,10 @@
   {#if profile.titles.length > 0}
     <a
       href={resolve(`/jobs?${new URLSearchParams({ q: titleQuery(profile.titles) })}`)}
-      class="text-sm text-primary underline underline-offset-4">{s.findTitleJobs}</a
+      class="text-sm text-primary underline underline-offset-4"
     >
+      {s.findTitleJobs}
+    </a>
   {/if}
   {#if error}
     <p class="text-xs text-destructive">{error}</p>

@@ -246,18 +246,21 @@
         <a
           href={resolve('/app')}
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
-          >your iPhone</a
-        >, from
+        >
+          your iPhone
+        </a>, from
         <a
           href={resolve('/agents')}
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
-          >your AI agent</a
-        >, or through
+        >
+          your AI agent
+        </a>, or through
         <a
           href={resolve('/jobs-api')}
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
-          >the API</a
-        >. Free and open source.
+        >
+          the API
+        </a>. Free and open source.
       </p>
     </div>
 
@@ -369,7 +372,9 @@
       <!-- The same preview as /features/extension, drawn smaller: `zoom` shrinks the layout box too, unlike a transform. -->
       <!-- Centred in whatever height the taller card beside it leaves, so the spare room
            sits around the preview instead of as one empty band above the buttons. -->
-      <div class="flex flex-1 items-center"><div class="w-full [zoom:0.7]"><ExtensionPanelPreview /></div></div>
+      <div class="flex flex-1 items-center">
+        <div class="w-full [zoom:0.7]"><ExtensionPanelPreview /></div>
+      </div>
 
       <div class="mt-auto flex flex-wrap items-center justify-end gap-3">
         <Button href={EXTENSION_STORE_URL} target="_blank" variant="primary" size="md">
@@ -410,8 +415,10 @@
       <button
         type="button"
         class="mt-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        onclick={() => (filtersOpen = false)}>Close</button
+        onclick={() => (filtersOpen = false)}
       >
+        Close
+      </button>
     </div>
   {/await}
 {/if}

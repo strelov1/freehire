@@ -70,14 +70,16 @@
               {#if it.closed}
                 <span
                   class="shrink-0 rounded-full border border-border px-1.5 py-0.5 text-xs font-semibold text-muted-foreground"
-                  >{s.closed}</span
                 >
+                  {s.closed}
+                </span>
               {/if}
               {#if it.stale}
                 <span
                   class="shrink-0 rounded-full border border-warning/40 px-1.5 py-0.5 text-xs font-semibold text-warning-strong"
-                  >{s.stale}</span
                 >
+                  {s.stale}
+                </span>
               {/if}
             </span>
             <span class="flex items-center gap-1.5 text-xs text-muted-foreground">

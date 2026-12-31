@@ -208,15 +208,17 @@
              drawn, whatever the status line says. The full notice is on /sources. -->
         {#if cityPlaces.length}
           <span class="text-xs text-muted-foreground">
-            <a href="https://www.geonames.org/" target="_blank" rel="noopener" class="underline hover:text-foreground"
-              >GeoNames</a
-            >,
+            <a href="https://www.geonames.org/" target="_blank" rel="noopener" class="underline hover:text-foreground">
+              GeoNames
+            </a>,
             <a
               href="https://creativecommons.org/licenses/by/4.0/"
               target="_blank"
               rel="noopener"
-              class="underline hover:text-foreground">CC BY 4.0</a
+              class="underline hover:text-foreground"
             >
+              CC BY 4.0
+            </a>
           </span>
         {/if}
       </div>
@@ -245,7 +247,9 @@
               >
                 <span class="min-w-0 flex-1 truncate">{place.label}</span>
                 <span class="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                  <span class="block h-full rounded-full bg-brand" style:width="{(place.count / maxCount) * 100}%"
+                  <span
+                    class="block h-full rounded-full bg-brand"
+                    style:width="{(place.count / maxCount) * 100}%"
                   ></span>
                 </span>
                 <span class="w-14 shrink-0 text-right tabular-nums text-muted-foreground">{fmt(place.count)}</span>

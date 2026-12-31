@@ -51,7 +51,11 @@
       else filters.pickPostedWithinDays(days);
     }}
   >
-    {#each freshnessOptions(openBound ? filters.value.openWithinDays : filters.value.postedWithinDays) as preset (preset.label)}
+    {#each
+      freshnessOptions(
+        openBound ? filters.value.openWithinDays : filters.value.postedWithinDays,
+      ) as preset (preset.label)
+    }
       <option value={String(preset.days ?? '')}>{preset.label}</option>
     {/each}
   </select>

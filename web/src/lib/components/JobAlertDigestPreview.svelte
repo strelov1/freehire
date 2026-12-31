@@ -42,9 +42,9 @@
       </span>
       <p class="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
         You're getting this because you set up a job alert on freehire.
-        <a href={resolve('/my/notifications/settings')} class="underline-offset-4 hover:underline"
-          >Manage notifications</a
-        >.
+        <a href={resolve('/my/notifications/settings')} class="underline-offset-4 hover:underline">
+          Manage notifications
+        </a>.
       </p>
     </div>
   </div>

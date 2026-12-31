@@ -79,9 +79,7 @@
                     : ''}
                 </p>
               </div>
-              <p class="text-muted-foreground shrink-0 text-xs">
-                Submitted {formatDate(profile.created_at, locale())}
-              </p>
+              <p class="text-muted-foreground shrink-0 text-xs">Submitted {formatDate(profile.created_at, locale())}</p>
             </div>
 
             {#if profile.bio}

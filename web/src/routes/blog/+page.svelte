@@ -49,7 +49,7 @@
   <header class="mb-6">
     <div class="flex flex-wrap items-baseline justify-between gap-3">
       <h1 class="text-2xl font-semibold tracking-tight">Blog</h1>
-      <a href={resolve('/blog/rss.xml')} class="text-sm text-muted-foreground hover:text-foreground"> RSS </a>
+      <a href={resolve('/blog/rss.xml')} class="text-sm text-muted-foreground hover:text-foreground">RSS</a>
     </div>
     <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
       Product updates and the occasional deeper dive.

@@ -117,7 +117,7 @@
           </span>
         {/each}
       </span>
-      <span>{summary.total}<span class="sr-only"> {summary.total === 1 ? 'reaction' : 'reactions'}</span></span>
+      <span>{summary.total}<span class="sr-only">{summary.total === 1 ? 'reaction' : 'reactions'}</span></span>
     </p>
   {/if}
 </div>

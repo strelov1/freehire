@@ -185,9 +185,9 @@
                   class="min-w-0 flex-1"
                   onkeydown={onRenameKey}
                 />
-                <Button variant="primary" size="sm" onclick={commitRename} disabled={!renameValue.trim() || busy}
-                  >Save</Button
-                >
+                <Button variant="primary" size="sm" onclick={commitRename} disabled={!renameValue.trim() || busy}>
+                  Save
+                </Button>
                 <Button variant="ghost" size="sm" onclick={cancelRename}>Cancel</Button>
               </li>
             {:else}

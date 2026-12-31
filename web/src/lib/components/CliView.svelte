@@ -197,9 +197,10 @@
         </h1>
 
         <p class="reveal mt-7 max-w-lg text-lg leading-relaxed text-muted-foreground" style="--d:160ms">
-          A small CLI and an <a href="#mcp" class="text-foreground underline-offset-4 hover:underline">MCP server</a> over
-          the same API the site runs on — so you, a script or an AI agent can search jobs, track applications and tailor a
-          CV without opening a browser.
+          A small CLI and an
+          <a href="#mcp" class="text-foreground underline-offset-4 hover:underline">MCP server</a> over the same API the
+          site runs on — so you, a script or an AI agent can search jobs, track applications and tailor a CV without
+          opening a browser.
         </p>
 
         <div class="reveal mt-9 flex flex-wrap items-center gap-3" style="--d:240ms">
@@ -212,10 +213,11 @@
         </div>
 
         <p class="reveal mt-5 text-sm leading-relaxed text-muted-foreground" style="--d:300ms">
-          Not on the terminal? <a
-            href={resolve('/agents')}
-            class="font-medium text-foreground underline-offset-4 hover:underline">Every way to connect an agent</a
-          > — MCP hosts, ChatGPT, and your own client.
+          Not on the terminal?
+          <a href={resolve('/agents')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            Every way to connect an agent
+          </a>
+          — MCP hosts, ChatGPT, and your own client.
         </p>
       </div>
 
@@ -232,14 +234,15 @@
             <li class="flex gap-4 px-4 py-4">
               <span
                 class="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background"
-                >{step.n}</span
               >
+                {step.n}
+              </span>
               <div class="min-w-0 flex-1">
                 <p class="text-sm text-muted-foreground">{step.label}</p>
                 <div class="mt-1.5 flex items-center gap-3">
-                  <code class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-sm text-foreground"
-                    >{step.cmd}</code
-                  >
+                  <code class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-sm text-foreground">
+                    {step.cmd}
+                  </code>
                   {@render copyButton(step.cmd, step.label)}
                 </div>
               </div>
@@ -258,10 +261,10 @@
       <div class="lg:col-span-2">
         <h2 class="text-2xl font-semibold tracking-tight">Ask in plain words. The agent runs the CLI.</h2>
         <p class="mt-4 max-w-md leading-relaxed text-muted-foreground">
-          One request — <span class="text-foreground"
-            >“find senior remote Golang backend jobs in Europe and pick the 3 best”</span
-          >. Claude Code searches with <code class="font-mono text-foreground">freehire search</code>, reads the
-          postings with <code class="font-mono text-foreground">freehire job</code>, and explains its picks.
+          One request —
+          <span class="text-foreground">“find senior remote Golang backend jobs in Europe and pick the 3 best”</span>.
+          Claude Code searches with <code class="font-mono text-foreground">freehire search</code>, reads the postings
+          with <code class="font-mono text-foreground">freehire job</code>, and explains its picks.
         </p>
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
           A real, unedited session against the live catalogue, sped up 1.5×.
@@ -335,21 +338,25 @@
             href="https://modelcontextprotocol.io"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-foreground underline-offset-4 hover:underline">Model Context Protocol</a
-          >, so Claude Desktop, Claude Code or any MCP host can drive freehire. It runs via
+            class="text-foreground underline-offset-4 hover:underline"
+          >
+            Model Context Protocol
+          </a>, so Claude Desktop, Claude Code or any MCP host can drive freehire. It runs via
           <code class="font-mono text-foreground">npx</code> — no global install.
         </p>
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
           It reads the CLI's sign-in from <code class="font-mono text-foreground">~/.freehire/creds.json</code>. On a
           machine without it, add
-          <code class="whitespace-nowrap font-mono text-foreground"
-            >"env": &lbrace; "FREEHIRE_TOKEN": "fhk_…" &rbrace;</code
-          >
+          <code class="whitespace-nowrap font-mono text-foreground">
+            "env": &lbrace; "FREEHIRE_TOKEN": "fhk_…" &rbrace;
+          </code>
           with a key from
           <a
             href={resolve('/my/integrations/api-keys')}
-            class="font-medium text-foreground underline-offset-4 hover:underline">API keys</a
-          >.
+            class="font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            API keys
+          </a>.
         </p>
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
           Glama lists both the
@@ -357,15 +364,19 @@
             href="https://glama.ai/mcp/servers/strelov1/freehire-mcp"
             target="_blank"
             rel="noopener noreferrer"
-            class="font-medium text-foreground underline-offset-4 hover:underline">npm server</a
+            class="font-medium text-foreground underline-offset-4 hover:underline"
           >
+            npm server
+          </a>
           and the
           <a
             href="https://glama.ai/mcp/connectors/me.freehire/freehire"
             target="_blank"
             rel="noopener noreferrer"
-            class="font-medium text-foreground underline-offset-4 hover:underline">hosted connector</a
-          >, with their tools and quality scores.
+            class="font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            hosted connector
+          </a>, with their tools and quality scores.
         </p>
         <div class="mt-6">
           <Button href={MCP_REPO} target="_blank" rel="noopener noreferrer" variant="outline" size="md">
@@ -395,10 +406,10 @@
       </div>
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
         Search jobs, employers and market data, read your profile, save jobs, update tracking and manage alerts. Hosted
-        MCP uses OAuth, with no API key to paste. The <a
-          href={resolve('/mcp')}
-          class="font-medium text-foreground underline-offset-4 hover:underline">MCP setup guide</a
-        >
+        MCP uses OAuth, with no API key to paste. The
+        <a href={resolve('/mcp')} class="font-medium text-foreground underline-offset-4 hover:underline">
+          MCP setup guide
+        </a>
         includes the sign-in steps for each assistant.
       </p>
     </div>
@@ -417,15 +428,17 @@
             href={SKILLS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            class="font-medium text-foreground underline-offset-4 hover:underline">agent skill</a
-          ><!-- eslint-enable svelte/no-navigation-without-resolve -->
-          is named for the task, so a host loads only what the question needs. Install the Claude Code plugin to get them
-          with their slash commands.
+            class="font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            agent skill
+          </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+          is named for the task, so a host loads only what the question needs. Install the Claude Code plugin to get
+          them with their slash commands.
         </p>
       </div>
       <div class="flex min-w-0 items-start gap-3 rounded-lg border border-border bg-secondary/60 p-3">
-        <pre
-          class="min-w-0 overflow-x-auto font-mono text-sm leading-relaxed">/plugin marketplace add strelov1/freehire-cli
+        <pre class="min-w-0 overflow-x-auto font-mono text-sm leading-relaxed">
+/plugin marketplace add strelov1/freehire-cli
 /plugin install freehire@freehire-cli</pre>
         {@render copyButton(
           '/plugin marketplace add strelov1/freehire-cli\n/plugin install freehire@freehire-cli',
@@ -453,18 +466,23 @@
         href={CLI_REPO}
         target="_blank"
         rel="noopener noreferrer"
-        class="font-medium text-foreground underline-offset-4 hover:underline">CLI ↗</a
+        class="font-medium text-foreground underline-offset-4 hover:underline"
       >
+        CLI ↗
+      </a>
       and the
       <a
         href={MCP_REPO}
         target="_blank"
         rel="noopener noreferrer"
-        class="font-medium text-foreground underline-offset-4 hover:underline">MCP server ↗</a
-      ><!-- eslint-enable svelte/no-navigation-without-resolve --> on GitHub. The same endpoints are in the
-      <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline"
-        >API reference</a
-      >.
+        class="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        MCP server ↗
+      </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+      on GitHub. The same endpoints are in the
+      <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline">
+        API reference
+      </a>.
     </p>
   </section>
 </div>

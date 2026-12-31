@@ -64,10 +64,9 @@
     {#if data.aliases.length > 0}
       <p class="mt-3 text-sm text-muted-foreground">
         Also written as
-        {#each data.aliases as alias, i (alias)}<span class="font-medium text-foreground">{alias}</span>{i <
-          data.aliases.length - 1
-            ? ', '
-            : ''}{/each}.
+        {#each data.aliases as alias, i (alias)}
+          <span class="font-medium text-foreground">{alias}</span>{i < data.aliases.length - 1 ? ', ' : ''}
+        {/each}.
       </p>
     {/if}
 
@@ -113,8 +112,8 @@
     <!-- Below the gate the list is withheld and the reason is said out loud, rather
          than the page quietly looking like nobody is hiring. -->
     <p class="text-sm text-muted-foreground">
-      Fewer than {data.minPostings} open jobs name {data.label} right now, so there is no listing here — a handful of postings
-      describes a moment, not a market.
+      Fewer than {data.minPostings} open jobs name {data.label} right now, so there is no listing here — a handful of
+      postings describes a moment, not a market.
     </p>
   {/if}
 </div>

@@ -56,10 +56,14 @@
       <p class="text-sm leading-relaxed text-muted-foreground">
         A plan you pay for on this website is cancelled together with your account: it ends right away and will not
         renew. The days left are not refunded automatically. A plan bought in the iPhone app is run by Apple: cancel it
-        in <a
+        in
+        <a
           href="https://apps.apple.com/account/subscriptions"
-          class="font-medium text-foreground underline-offset-4 hover:underline">Apple's subscription settings</a
-        > first, or Apple will keep charging you.
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Apple's subscription settings
+        </a>
+        first, or Apple will keep charging you.
       </p>
     </section>
 
@@ -67,9 +71,9 @@
       <h2 class="text-xl font-semibold tracking-tight">Can't sign in?</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
         If you can't access your account to delete it yourself, email us at
-        <a href="mailto:{contactEmail}" class="font-medium text-foreground underline-offset-4 hover:underline"
-          >{contactEmail}</a
-        >
+        <a href="mailto:{contactEmail}" class="font-medium text-foreground underline-offset-4 hover:underline">
+          {contactEmail}
+        </a>
         from the address on the account and we'll delete it for you.
       </p>
     </section>

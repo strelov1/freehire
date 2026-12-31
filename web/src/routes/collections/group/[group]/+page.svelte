@@ -61,9 +61,7 @@
             <span class="min-w-0 flex-1">
               <span class="block truncate font-semibold text-foreground">{row.title}</span>
               {#if row.count !== null}
-                <span class="block font-mono text-xs text-muted-foreground">
-                  {row.count.toLocaleString()} jobs
-                </span>
+                <span class="block font-mono text-xs text-muted-foreground">{row.count.toLocaleString()} jobs</span>
               {/if}
             </span>
           </div>

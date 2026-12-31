@@ -56,9 +56,9 @@
         >
           <span class="min-w-0">{iv.title || iv.company_slug}</span>
           <span class="flex items-center gap-3 sm:shrink-0">
-            <time datetime={iv.starts_at} class="text-xs text-muted-foreground sm:whitespace-nowrap"
-              >{when(iv.starts_at)}</time
-            >
+            <time datetime={iv.starts_at} class="text-xs text-muted-foreground sm:whitespace-nowrap">
+              {when(iv.starts_at)}
+            </time>
             {#if cancellable && oncancelled}
               <CancelInterviewButton interviewId={iv.id} {oncancelled} />
             {/if}
