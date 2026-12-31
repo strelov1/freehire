@@ -124,6 +124,25 @@ An unreadable store is NOT an account without a credential. `read` returns both 
 whether the store answered, because minting on a database fault would issue a fresh key per
 request, each unstorable and each abandoned.
 
+### A mint outlives the request
+
+The caller waits `mintPatience` (the admin timeout) for its mint and then reads `""`, but the
+mint and the storing of its key run in their own goroutine on contexts that take nothing from
+the caller's — up to `mintTimeout` for the create, then a fresh timeout for storing or
+revoking — and are always finished: stored, or revoked when it lost the race. A create the gateway
+finishes after the caller stopped waiting still issues a key, and its value is in that one
+response and nowhere else: abandoned, nothing can store, block or delete it, and it sits at
+the gateway active and unreferenced with the account's name on it — which the gateway then
+refuses to the account's next mint, landing it under a `-r` suffix. A gateway slow enough to
+cross the timeout does this on every such mint, so it is not a corner case to tolerate but a
+leak to close. Three ways to leave an unreferenced key remain: the process exiting while a mint
+is in flight (a deploy, or a cron worker finishing its run), a create the gateway finishes
+after `mintTimeout`, and a revoke that fails, since it is tried once and only logged.
+
+The patience is deliberately the same short timeout every other admin call gets: a gateway
+that has not answered by then is already degrading the request, and the call must not wait
+longer for attribution.
+
 ## A refused credential keeps its name
 
 `Forget` BLOCKS a credential the gateway refused (it keeps the spend history) and clears the

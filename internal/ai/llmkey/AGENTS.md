@@ -37,6 +37,10 @@ Read [Three rules that are easy to get wrong](AGENT-REFERENCE.md#three-rules-tha
 
 Read [Minting races](AGENT-REFERENCE.md#minting-races) before work involving this topic.
 
+### A mint outlives the request
+
+Read [A mint outlives the request](AGENT-REFERENCE.md#a-mint-outlives-the-request) before work involving this topic.
+
 ## A refused credential keeps its name
 
 Read [A refused credential keeps its name](AGENT-REFERENCE.md#a-refused-credential-keeps-its-name) before work involving this topic.
