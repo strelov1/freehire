@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { track } from '#lib/analytics.js';
   import { promptLogin, promptSignIn } from '#lib/signin.js';
   import { Button } from '#lib/ui/index.js';
 
@@ -22,16 +23,19 @@
   // without signing in" opens the posting in a new tab (the navigation the click was
   // holding back).
   function signUp() {
+    track('signin_gate_signup');
     onclose();
     promptSignIn();
   }
 
   function signIn() {
+    track('signin_gate_signin');
     onclose();
     promptLogin();
   }
 
   function continueToPosting() {
+    track('signin_gate_continue');
     onclose();
     window.open(url, '_blank', 'noopener,noreferrer');
   }

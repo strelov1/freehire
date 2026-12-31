@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { track } from '#lib/analytics.js';
   import { promptLogin, promptSignIn } from '#lib/signin.js';
   import { Button } from '#lib/ui/index.js';
 
@@ -8,17 +9,20 @@
   let { show, title, url, onclose }: { show: boolean; title: string; url: string; onclose: () => void } = $props();
 
   function signUp() {
+    track('signin_gate_signup');
     onclose();
     // Onboarding first, then back to this list; that page can skip straight to the sign-up form.
     promptSignIn();
   }
 
   function signIn() {
+    track('signin_gate_signin');
     onclose();
     promptLogin();
   }
 
   function continueToPosting() {
+    track('signin_gate_continue');
     onclose();
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
   }

@@ -238,6 +238,7 @@
     if (!isAuthenticated()) {
       e.preventDefault();
       showApplyGate = true;
+      track('signin_gate_view', { slug: job.public_slug });
     }
   }
 </script>

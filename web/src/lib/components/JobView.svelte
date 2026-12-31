@@ -153,6 +153,7 @@
     if (!isAuthenticated()) {
       event.preventDefault();
       showSignInPrompt = true;
+      track('signin_gate_view', { slug: job.public_slug });
       return;
     }
     if (!applied) tracking.askApplied = true;
@@ -165,6 +166,7 @@
     trackApplyClick();
     if (!isAuthenticated()) {
       showSignInPrompt = true;
+      track('signin_gate_view', { slug: job.public_slug });
       return;
     }
     // Offline or a deploy swap leaves it closed and the button live, so a retry works.
