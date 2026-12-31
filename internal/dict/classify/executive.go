@@ -58,8 +58,8 @@ var cSuiteWord = regexp.MustCompile(`\b` + cSuite + `\b`)
 // viceSpelling is every way a vice president is written out.
 var viceSpelling = regexp.MustCompile(`\bvice[\s-]+pr[eé]sident(?:e|s)?\b|\bv\.\s?p\b\.?`)
 
-// directorGender is the Spanish "Director/a", "Director(a)": the feminine would part it from the word that makes it the board ("Director/a General").
-var directorGender = regexp.MustCompile(`\bdirector(?:/a\b|\(a\))`)
+// directorGender is the Spanish "Director/a", "Director-a", "Director/as", "Director(a)": the feminine would part it from the word that makes it the board ("Director/a General").
+var directorGender = regexp.MustCompile(`\bdirector(?:[/-]as?\b|\(a\))`)
 
 // executiveBlind are the phrases whose executive word states no executive grade.
 var executiveBlind = []*regexp.Regexp{
@@ -68,7 +68,7 @@ var executiveBlind = []*regexp.Regexp{
 	// A craft, a licensed trade or a statutory office.
 	regexp.MustCompile(`\b(?:company|corporate) secretary\b|\bart director\b|\bdirecteur artistique\b|\bdirector of photography\b|\bfuneral director\b|(?:^|[^\p{L}])арт[\s-]?директор\p{L}*`),
 	// Whoever runs one shop, one restaurant or one building site, which other languages call its director: the Store Manager's job, and a manager states no grade.
-	regexp.MustCompile(`\bstore director\b`),
+	regexp.MustCompile(`\bstore director\b|\bdirektor\S*\s+(?:/\s*direktorica\s+)?(?:poslovnic|poslovalnic|prodavaonic|prodavnic)\p{L}*`),
 	regexp.MustCompile(`\bdirect(?:eur|rice)\S*\s+(?:/\s*directrice\s+)?(?:adjoint\S*\s+)?d[eu]\s+(?:magasin|supermarch|restaurant|restauration)\p{L}*`),
 	regexp.MustCompile(`\bdirector\S*\s+de\s+(?:tienda|restaurante|sucursal)\b|\bdiret?c?tor\S*\s+(?:adjunt\S*\s+)?(?:de\s+)?obras?\b`),
 	regexp.MustCompile(`директор\p{L}*\s+(?:магазин|салон|ресторан|кафе|офиса продаж|м\.?\s?косметик)\p{L}*`),
@@ -111,7 +111,7 @@ var aide = regexp.MustCompile(strings.Join([]string{
 	// "Assistant to the CEO", "Personal Assistant". The "Assistant Director" is a rank: servedUpToSeparator.
 	`\bassistants?\s*(?:$|[,|(–—:]|-\s|(?:to|for|of|supporting)\b)`,
 	`\b(?:executive|personal|administrative|management|private) assistants?\b`,
-	`\b[pe]\.?a\.? to\b|\bdriver (?:to|for)\b|\breport(?:s|ed|ing)? to\b|\bbras droit\b|\bauprès d`,
+	`\b[pe]\.?a\.? to\b|\bdriver (?:to|for)\b|\breport(?:s|ed|ing)?(?: direct(?:ly)?)? to\b|\bbras droit\b|\bauprès d`,
 	// The assistant and the secretary of the other languages.
 	`(?:^|[^\p{L}])(?:secret[aá]r(?:y|ies|i[oa])|secr[ée]taire|sekret\p{L}*|assistent(?:in|e)?|assistenz|assistante|asistente|ayudante|auxiliar|adjunt[oa](?:/a)? (?:al?|del?|d[oa])|adjoint\S* (?:au|à|du|de)|asistan\p{L}*|asystent\p{L}*|помощник\p{L}*|помічник\p{L}*|\p{L}*-?ассистент\p{L}*|асистент\p{L}*|секретар\p{L}*)(?:$|[^\p{L}])`,
 	// A title that opens with the internship.

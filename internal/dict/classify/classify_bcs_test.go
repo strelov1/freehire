@@ -217,7 +217,7 @@ func TestParse_BCSSeniority(t *testing.T) {
 		{"Finansijski direktor (m/ž)", "c_level"},
 		{"Predsjednik Uprave", "c_level"},
 		{"Direktor prodaje", "director"},
-		{"Direktor poslovnice Varaždin (m/ž)", "director"},
+		{"Direktor poslovnice Varaždin (m/ž)", ""},
 		{"Пословођа малопродајног објекта - приправник", "intern"},
 	}
 	for _, c := range cases {

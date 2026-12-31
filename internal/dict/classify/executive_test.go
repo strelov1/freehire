@@ -17,6 +17,10 @@ func TestExecutiveGrades(t *testing.T) {
 			"Chief of Staff / COO", "Global Head of Marketing / Chief Marketing Officer", "Chief Officer/CEO",
 			"Director/a General", "Directora Financiera", "Генеральный директор", "Финансовый директор", "Directeur général",
 			"Dyrektor Zarządzający", "CFO - Projets de transformation H/F",
+			"Director-a General", "Director/as Financiero",
+			// The board's Croatian title is not hidden by an English director beside it.
+			"Izvršni direktor (m/ž) - Executive Director", "Financijski direktor / Finance Director (m/ž)",
+			"Director of Operations\nGeneralni direktor",
 		},
 		"vp": {
 			"VP, Operations", "Vice President - Engineering", "Senior Vice-President, Regulatory Affairs", "V.P. of Sales",
@@ -30,6 +34,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Directeur des ressources humaines", "Directrice Marketing", "Vertriebsdirektor (m/w/d)", "Diretora de Operações",
 			"Dyrektor Regionalny", "Direktor prodaje", "Regional Director - CEO's Office",
 			"Internal Audit Director", "Directeur technique H/F",
+			"Director-a Comercial", "Director, reporting directly to the CEO",
 		},
 		"head": {
 			"Head of Engineering", "Global Head of Digital Assets", "Practice Head", "Sales Head (B2B)", "Head - Internal Audit",
@@ -56,6 +61,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Executive Assistant to the CEO", "EA to VP/Director", "CEO Assistant", "Secretary to the Managing Director",
 			"Personal Assistant to Head HR", "Executive Assistant to the Practice Head", "Practice Head Assistant",
 			"Assistant Head - Payroll",
+			"Office Manager reporting directly to Director", "Accountant reporting direct to Finance Director",
 			"Business Manager to the CEO", "Chief of Staff", "Chief of Staff, CFO", "Driver to the Chairman and CEO",
 			"Assistant Director of Admissions", "Assistant Vice President - Operations", "AVP - Credit Risk",
 			"Asistente del Director General", "Secretária do Diretor", "Помощник генерального директора",
@@ -71,6 +77,7 @@ func TestExecutiveGrades(t *testing.T) {
 			// Whoever runs one shop, site, project or choir.
 			"Store Director", "Directeur de magasin H/F", "Director de tienda", "Diretor de obra", "Директор магазина",
 			"Руководитель проектов", "Музыкальный руководитель", "General Manager",
+			"Direktorica poslovnice", "Direktor / Direktorica poslovnice",
 		},
 	} {
 		for _, title := range titles {
