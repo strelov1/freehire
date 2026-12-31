@@ -259,7 +259,7 @@ func draftFrom(r linksource.Resolved) job.Draft {
 			WorkMode:           r.Job.WorkMode,
 			Countries:          r.Job.Countries,
 			FallbackCountries:  r.Job.FallbackCountries,
-			Seniority:          r.Job.Seniority,
+			Seniority:          sources.StatedSeniority(r.Job),
 			Category:           r.Job.Category,
 			EmploymentType:     r.Job.EmploymentType,
 			Engagement:         r.Job.Engagement,
