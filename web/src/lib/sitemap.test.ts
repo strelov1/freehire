@@ -108,6 +108,7 @@ describe('comparePaths', () => {
     expect(paths[0]).toBe('/compare');
     expect(paths).toContain('/compare/hiring-cafe');
     expect(paths).toContain('/compare/simpleapply');
+    expect(paths).toContain('/compare/job-apis');
     expect(new Set(paths).size).toBe(paths.length);
   });
 
