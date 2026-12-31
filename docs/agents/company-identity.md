@@ -58,8 +58,8 @@ for display names, and [internal/job/collections](../../internal/job/collections
   answers. A later merge of the slug takes a `board_name` row over.
 - **A name with no posting behind it resolves through the same key, and refuses what is
   unsettled.** `internal/job/formeremployer` maps the company names of a person's experience
-  bank to slugs for the "Hiring again" filter: `CompanyKey` of the name, the registry by
-  `folded_key`, and otherwise the hiring companies whose slug folds to it
+  bank to slugs for the "Hiring again" filter: `CompanySlug` of the name, the registry as ingest
+  asks it, and otherwise the hiring companies whose slug shares its fold
   (`companies_folded_slug_idx`). Two hiring slugs on one key and no registry entry to choose
   between them is refused, never resolved — the `cmd/publish-logo-domains` rule, because a
   wrong employer shown under a familiar name is worse than none. The package doc carries the
