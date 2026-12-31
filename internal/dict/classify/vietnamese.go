@@ -167,10 +167,17 @@ var vietnameseCues = []aliasEntry{
 	{"quan ly", ""},
 }
 
-// vietnameseSeniorityTable lists the grade words of a Vietnamese title. "Giám Đốc" and "Trưởng Phòng" (director, department head) state no grade, as "Director" and "Manager" do not; "cao cap" is the senior rung of a bank's ladder ("Chuyên Viên Cao Cấp"), but only as the grade of a specialist or an expert, never "premium".
+// vietnameseSeniorityTable lists the grade words of a Vietnamese title. "Trưởng Phòng" (department head, the "Manager" of an English title) states no grade, and neither does the assistant ("trợ lý") or the secretary ("thư ký") of a "Giám Đốc", the director; "cao cap" is the senior rung of a bank's ladder ("Chuyên Viên Cao Cấp"), but only as the grade of a specialist or an expert, never "premium".
 var vietnameseSeniorityTable = []aliasEntry{
 	{"thuc tap sinh", "intern"},
 	{"thuc tap", "intern"},
+	{"truong nhom tro ly", "lead"}, // the lead of the assistants, not somebody's assistant
+	{"truong nhom thu ky", "lead"},
+	{"tro ly", ""},
+	{"thu ky", ""},
+	{"tong giam doc", "c_level"},
+	{"giam doc dieu hanh", "c_level"},
+	{"giam doc", "director"},
 	{"truong nhom", "lead"},
 	{"to truong", "lead"},
 	{"chuyen vien cao cap", "senior"},

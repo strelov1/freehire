@@ -58,10 +58,10 @@ var bcsCategoryTable = []aliasEntry{
 	{"razvoj* korporativn* poslovanj*", "sales"},
 	{"razvoj* zaposlenik*", "hr"},
 	// The insurer's claims handler, as "Claims adjuster" is.
-	{"obrad* stet*", "finance"},
-	{"procen* stet*", "finance"},
-	{"procjen* stet*", "finance"},
-	{"likvidacij* stet*", "finance"},
+	{"obrad* stet*", "financial_services"},
+	{"procen* stet*", "financial_services"},
+	{"procjen* stet*", "financial_services"},
+	{"likvidacij* stet*", "financial_services"},
 	// Quality assurance is the software tester or the plant's inspector, and the title
 	// rarely says which.
 	{"osiguranj* kvalitet*", categoryNone},
@@ -98,9 +98,9 @@ var bcsCategoryTable = []aliasEntry{
 	{"bi analiticar*", "data_analytics"},
 	{"sql analiticar*", "data_analytics"},
 	{"analiticar* podatak*", "data_analytics"},
-	{"kreditn* rizik*", "finance"},
-	{"kreditn* sluzbenik*", "finance"},
-	{"poslovn* odnos*", "finance"},
+	{"kreditn* rizik*", "financial_services"},
+	{"kreditn* sluzbenik*", "financial_services"},
+	{"poslovn* odnos*", "financial_services"},
 	{"uskladjenost* poslovanj*", "legal"},
 	// Category management is operations, as "Category Manager" is.
 	{"menadzer* kategorij*", "operations"},

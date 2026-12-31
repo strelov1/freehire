@@ -52,7 +52,7 @@ func TestExecutiveGrades(t *testing.T) {
 		"senior": {
 			"Senior Executive Assistant to the CEO", "Senior Associate, Trade Operations, Group COO",
 			"Senior Associate, Regulatory Reporting (Form PF / CPO-PQR)",
-			"CFO | Senior Analyst", "CFO & Treasury Senior Analyst", "Senior Accountant (reporting into the CFO)", "Senior Accountant working for the CFO",
+			"CFO | Senior Analyst", "CFO & Treasury Senior Analyst", "Senior Art-Director", "Senior Art Director", "Senior Accountant (reporting into the CFO)", "Senior Accountant working for the CFO",
 		},
 		"principal": {"Principal Applied Scientist - CTO Office"},
 		"junior":    {"Junior Creative Director", "Junior Account Director"},
@@ -78,7 +78,7 @@ func TestExecutiveGrades(t *testing.T) {
 			"Consultant CFO Transformation", "Analyst / Associate - Office of the COO", "CFO Risk & Controls Analyst", "COO Risk and Controls Analyst", "Researcher - United States ENG/CPO/AISWP", "Field CTO",
 			"Chief Data & Analytics Office - Associate", "Treasury and Chief Investment Office (TCIO) Controller, Analyst",
 			// Another meaning of the word.
-			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Funeral Director",
+			"Head Chef", "Head Start Teacher", "Head & Neck Surgeon", "Art Director", "Art-Director", "Directeur artistique", "Directrice artistique", "Funeral Director",
 			"Director of Photography", "Technicien CFO / CFA", "Chef.fe de Projet CFO Infrastructures H/F",
 			"Responsable d'Activité CFO H/F", "Responsable Technique CFO H/F", "Psychologue 2nd degré Y0012 CIO PAMIERS100%", "CPO Sales Manager", "CPO & Parts Manager", "Company Secretary",
 			// Whoever runs one shop, site, project or choir.
@@ -101,9 +101,35 @@ func TestExecutiveGradeOfACV(t *testing.T) {
 		"c_level":  "Director of Operations, 2015-2019\nDirecteur général, 2019-2025",
 		"director": "Regional leader in retail banking\nReporting to the CEO and the CFO\nDirector of Operations, 2019-2025\nBranch Manager, 2012-2019",
 		"head":     "Руководитель группы разработки, 2015-2019\nРуководитель отдела разработки, 2019-2025",
+		"junior":   "Junior Account Director, 2024-2025\nBarista, 2023",
 	} {
 		if got := Parse(cv).Seniority; got != want {
 			t.Errorf("Parse(%q).Seniority = %q, want %q", cv, got, want)
+		}
+	}
+}
+
+// An internship on one line of a CV and a directorship on another are two jobs.
+func TestEntryGradeElsewhereInACVKeepsTheDirector(t *testing.T) {
+	for _, cv := range []string{
+		"Junior Engineer, 2012\nSenior Engineer, 2015\nDirector of Operations, 2019-2025",
+		"Intern, 2010\nDirector of Engineering, 2019-2025",
+		"Junior Account Director, 2015\nDirector of Sales, 2019-2025",
+	} {
+		if got := Parse(cv).Seniority; got != "director" {
+			t.Errorf("Parse(%q).Seniority = %q, want director", cv, got)
+		}
+	}
+}
+
+// Between two entry directorships the table's precedence decides, whichever the CV lists first.
+func TestEntryDirectorshipsReadTheSameInEitherOrder(t *testing.T) {
+	for _, cv := range []string{
+		"Junior Account Director, 2024\nTrainee Director, 2023",
+		"Trainee Director, 2023\nJunior Account Director, 2024",
+	} {
+		if got := Parse(cv).Seniority; got != "junior" {
+			t.Errorf("Parse(%q).Seniority = %q, want junior", cv, got)
 		}
 	}
 }

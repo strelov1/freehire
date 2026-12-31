@@ -200,66 +200,27 @@ func (q *Queries) DeleteSearchOutboxCreatedBefore(ctx context.Context, before pg
 
 const enqueueSearchAgeCrossings = `-- name: EnqueueSearchAgeCrossings :execrows
 INSERT INTO search_outbox (job_id, job_posted_at)
-SELECT c.id, c.posted_at
-FROM (
-    SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
-      AND j.created_at >  $1::timestamptz - make_interval(days => $2::int)
-      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
-    UNION
-    SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
-      AND j.posted_at IS NOT NULL
-      AND COALESCE(j.posted_at, j.created_at) >  $1::timestamptz - make_interval(days => $4::int)
-      AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => $4::int)
-      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
-) c
-ORDER BY c.id
+SELECT j.id, COALESCE(j.posted_at, j.created_at)
+FROM jobs j
+WHERE j.id = ANY($1::bigint[])
+  AND j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+ORDER BY j.id
 ON CONFLICT (job_id) DO NOTHING
 `
 
-type EnqueueSearchAgeCrossingsParams struct {
-	Since     pgtype.Timestamptz `json:"since"`
-	OldDays   int32              `json:"old_days"`
-	Until     pgtype.Timestamptz `json:"until"`
-	StaleDays int32              `json:"stale_days"`
-}
-
-// Queue the open canonical postings whose search document changed in the window (since, until]
-// through their age alone, with no write to the row, and has to be built again to show it:
-//   - first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
-//     then depends on signals only this database has;
-//   - already that old when their posted date turned stale_days old (jobreality.StaleAgeDays):
-//     the fake-freshness flag turns off. A younger posting has no such flag, so its posted date
-//     changes nothing: without that condition this half queued ~140,000 postings a day for a
-//     couple of thousand real changes (2026-12-24).
+// Queue one chunk of what ListSearchAgeCrossings returned. A writer of one of these jobs waits
+// until the statement that queues it commits, so each chunk is its own transaction and the wait
+// is for one chunk, not for the whole window.
 //
-// Nothing else would ever queue them, so without this pass they waited for a full rebuild. The
-// commonest crossing is not here: at stale_days since first seen a fresh posting turns stale,
-// which needs nothing from this database, so the pass edits those documents where they are
-// (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
-//
-// Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
-// jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
-// posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
-// average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
-// jobs_company_slug_idx instead.
-//
-// DO NOTHING and id order, unlike the per-row writers' re-stamp: this one statement upserts
-// thousands of entries while every ingest transaction upserts its own, and the re-stamp's row
-// locks taken in scan order deadlocked against them on its first prod run (2026-11-05). An
-// entry already queued is pushed from the row as it stands when claimed. A wave already in
-// flight at the crossing misses it and deletes its entry; the caller's next run re-covers the
-// last hour of this window for exactly that case (cmd/reindex timeCrossingsOverlap).
-func (q *Queries) EnqueueSearchAgeCrossings(ctx context.Context, arg EnqueueSearchAgeCrossingsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, enqueueSearchAgeCrossings,
-		arg.Since,
-		arg.OldDays,
-		arg.Until,
-		arg.StaleDays,
-	)
+// The filters are applied again: a posting can close or fold into another one between the read
+// and its chunk. DO NOTHING and id order, unlike the per-row writers' re-stamp: every ingest
+// transaction upserts its own entry meanwhile, and the re-stamp's row locks taken in scan order
+// deadlocked against them on the first prod run (2026-11-05). An entry already queued is pushed
+// from the row as it stands when claimed. A wave already in flight at the crossing misses it and
+// deletes its entry; the caller's next run re-covers the last hour of its window for exactly that
+// case (cmd/reindex timeCrossingsOverlap).
+func (q *Queries) EnqueueSearchAgeCrossings(ctx context.Context, jobIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, enqueueSearchAgeCrossings, jobIds)
 	if err != nil {
 		return 0, err
 	}
@@ -364,6 +325,81 @@ func (q *Queries) EnqueueSearchUnseenCrossings(ctx context.Context, arg EnqueueS
 	var i EnqueueSearchUnseenCrossingsRow
 	err := row.Scan(&i.LastID, &i.Enqueued)
 	return i, err
+}
+
+const listSearchAgeCrossings = `-- name: ListSearchAgeCrossings :many
+SELECT c.id::bigint AS job_id
+FROM (
+    SELECT j.id
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.created_at >  $1::timestamptz - make_interval(days => $2::int)
+      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
+    UNION
+    SELECT j.id
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.posted_at IS NOT NULL
+      AND COALESCE(j.posted_at, j.created_at) >  $1::timestamptz - make_interval(days => $4::int)
+      AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => $4::int)
+      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
+) c
+ORDER BY c.id
+`
+
+type ListSearchAgeCrossingsParams struct {
+	Since     pgtype.Timestamptz `json:"since"`
+	OldDays   int32              `json:"old_days"`
+	Until     pgtype.Timestamptz `json:"until"`
+	StaleDays int32              `json:"stale_days"`
+}
+
+// The open canonical postings whose search document changed in the window (since, until]
+// through their age alone, with no write to the row, and has to be built again to show it:
+//   - first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
+//     then depends on signals only this database has;
+//   - already that old when their posted date turned stale_days old (jobreality.StaleAgeDays):
+//     the fake-freshness flag turns off. A younger posting has no such flag, so its posted date
+//     changes nothing: without that condition this half queued ~140,000 postings a day for a
+//     couple of thousand real changes (2026-12-24).
+//
+// Nothing else would ever queue them, so without this pass they waited for a full rebuild. The
+// commonest crossing is not here: at stale_days since first seen a fresh posting turns stale,
+// which needs nothing from this database, so the pass edits those documents where they are
+// (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
+//
+// The caller reads the whole window once, in id order, and queues it through
+// EnqueueSearchAgeCrossings a chunk at a time. Paging this statement by id instead would read
+// and sort the window again for every chunk.
+//
+// Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
+// jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
+// posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
+// average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
+// jobs_company_slug_idx instead.
+func (q *Queries) ListSearchAgeCrossings(ctx context.Context, arg ListSearchAgeCrossingsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listSearchAgeCrossings,
+		arg.Since,
+		arg.OldDays,
+		arg.Until,
+		arg.StaleDays,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var job_id int64
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const reapIneligibleSearchOutboxAfter = `-- name: ReapIneligibleSearchOutboxAfter :one

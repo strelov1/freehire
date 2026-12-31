@@ -348,9 +348,8 @@ func getroWorkMode(m string) string {
 }
 
 // getroSeniority maps Getro's LinkedIn-style seniority grade into freehire's vocabulary
-// (vocab.SeniorityValues: intern/junior/middle/senior/lead/staff/principal/c_level). It maps to a
-// candidate then checks vocabulary membership, so an unmapped or mis-mapped grade drops to "" and
-// lets the title dictionary decide rather than being guessed.
+// (vocab.SeniorityValues). It maps to a candidate, then checks vocabulary membership, so an
+// unmapped or mis-mapped grade drops to "" and lets the title dictionary decide rather than guess.
 func getroSeniority(level string) string {
 	var l string
 	switch strings.ToLower(strings.TrimSpace(level)) {
@@ -360,12 +359,9 @@ func getroSeniority(level string) string {
 		l = "junior"
 	case "senior":
 		l = "senior"
-	case "cxo":
-		l = "c_level"
-		// Getro's remaining grades — "associate", "mid_senior", "director", "vice_president" — are
-		// LinkedIn's cross-functional levels with no exact twin in freehire's IC-oriented ladder, so
-		// they are deliberately left unmapped: the title dictionary classifies them from the job
-		// title instead of this adapter guessing (per the dict-only "never guess unknowns" convention).
+		// Getro's remaining grades — "associate", "mid_senior", "director", "vice_president", "cxo" —
+		// are LinkedIn's cross-functional levels: the first two have no exact twin in freehire's
+		// ladder, and the executive ones are read from the job title alone (kit.Job.Seniority).
 	}
 	if slices.Contains(vocab.SeniorityValues, l) {
 		return l

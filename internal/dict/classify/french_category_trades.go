@@ -170,7 +170,7 @@ var frenchCategoryTrades = []aliasEntry{
 	{"responsable financier", "finance"},
 	{"administratif et financier", "finance"},
 	{"tresorier", "finance"},
-	{"actuaire", "finance"},
+	{"actuaire", "financial_services"},
 	{"juriste", "legal"},
 	{"juristes", "legal"},
 	{"avocat", "legal"},

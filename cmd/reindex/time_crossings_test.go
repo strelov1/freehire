@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -16,8 +17,13 @@ import (
 type crossingsFake struct {
 	cursor   string
 	getErr   error
-	enqErr   error
-	enqueued []db.EnqueueSearchAgeCrossingsParams
+	listErr  error
+	ageReads []db.ListSearchAgeCrossingsParams
+	// aged is what the age read returns; chunks collects what was queued from it.
+	aged   []int64
+	chunks [][]int64
+	// chunkErr fails the age chunk after the ones already queued.
+	chunkErr error
 	// unseenLast is the cursor each unseen call returns in turn (0 ends the walk).
 	unseenLast []int64
 	unseenErr  error
@@ -34,9 +40,17 @@ func (f *crossingsFake) SetMarkerPassCursor(_ context.Context, arg db.SetMarkerP
 	return nil
 }
 
-func (f *crossingsFake) EnqueueSearchAgeCrossings(_ context.Context, arg db.EnqueueSearchAgeCrossingsParams) (int64, error) {
-	f.enqueued = append(f.enqueued, arg)
-	return 3, f.enqErr
+func (f *crossingsFake) ListSearchAgeCrossings(_ context.Context, arg db.ListSearchAgeCrossingsParams) ([]int64, error) {
+	f.ageReads = append(f.ageReads, arg)
+	return f.aged, f.listErr
+}
+
+func (f *crossingsFake) EnqueueSearchAgeCrossings(_ context.Context, jobIDs []int64) (int64, error) {
+	if f.chunkErr != nil && len(f.chunks) > 0 {
+		return 0, f.chunkErr
+	}
+	f.chunks = append(f.chunks, jobIDs)
+	return int64(len(jobIDs)), nil
 }
 
 func (f *crossingsFake) EnqueueSearchUnseenCrossings(_ context.Context, arg db.EnqueueSearchUnseenCrossingsParams) (db.EnqueueSearchUnseenCrossingsRow, error) {
@@ -60,7 +74,7 @@ func TestEnqueueTimeCrossings(t *testing.T) {
 		if err := enqueueTimeCrossings(ctx, f, now); err != nil {
 			t.Fatal(err)
 		}
-		if got := f.enqueued[0].Since.Time; !got.Equal(now.Add(-24 * time.Hour)) {
+		if got := f.ageReads[0].Since.Time; !got.Equal(now.Add(-24 * time.Hour)) {
 			t.Errorf("since = %v", got)
 		}
 		if f.savedTo != now.Format(time.RFC3339Nano) {
@@ -78,18 +92,53 @@ func TestEnqueueTimeCrossings(t *testing.T) {
 		if err := enqueueTimeCrossings(ctx, f, now); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := f.enqueued[0].Since.Time, last.Add(-timeCrossingsOverlap); !got.Equal(want) {
+		if got, want := f.ageReads[0].Since.Time, last.Add(-timeCrossingsOverlap); !got.Equal(want) {
 			t.Errorf("since = %v, want %v", got, want)
 		}
 	})
 
-	t.Run("a failed enqueue keeps the cursor", func(t *testing.T) {
-		f := &crossingsFake{cursor: now.Add(-time.Hour).Format(time.RFC3339Nano), enqErr: errors.New("boom")}
+	t.Run("a failed age read keeps the cursor", func(t *testing.T) {
+		f := &crossingsFake{cursor: now.Add(-time.Hour).Format(time.RFC3339Nano), listErr: errors.New("boom")}
 		if err := enqueueTimeCrossings(ctx, f, now); err == nil {
 			t.Fatal("want error")
 		}
 		if f.savedTo != "" {
 			t.Errorf("cursor moved to %q after a failure", f.savedTo)
+		}
+	})
+
+	t.Run("the age half queues one read of the window in chunks", func(t *testing.T) {
+		aged := make([]int64, 2*ageCrossingsChunk+1)
+		for i := range aged {
+			aged[i] = int64(i + 1)
+		}
+		f := &crossingsFake{getErr: pgx.ErrNoRows, aged: aged}
+		if err := enqueueTimeCrossings(ctx, f, now); err != nil {
+			t.Fatal(err)
+		}
+		var sizes []int
+		for _, c := range f.chunks {
+			sizes = append(sizes, len(c))
+		}
+		if want := []int{ageCrossingsChunk, ageCrossingsChunk, 1}; !reflect.DeepEqual(sizes, want) {
+			t.Errorf("chunk sizes = %v, want %v", sizes, want)
+		}
+		if !reflect.DeepEqual(slices.Concat(f.chunks...), aged) {
+			t.Error("the chunks do not add up to what was read, in order")
+		}
+		if len(f.ageReads) != 1 || f.ageReads[0].OldDays != 90 || f.ageReads[0].StaleDays != 15 {
+			t.Errorf("age reads = %+v, want one of the 90 and 15 day window", f.ageReads)
+		}
+	})
+
+	t.Run("a failed age chunk keeps the cursor and skips the unseen half", func(t *testing.T) {
+		failed := errors.New("second chunk failed")
+		f := &crossingsFake{getErr: pgx.ErrNoRows, aged: make([]int64, ageCrossingsChunk+1), chunkErr: failed}
+		if err := enqueueTimeCrossings(ctx, f, now); !errors.Is(err, failed) {
+			t.Fatalf("got %v, want the age chunk failure", err)
+		}
+		if f.savedTo != "" || len(f.unseen) != 0 {
+			t.Fatalf("after failure: cursor = %q, unseen calls = %d", f.savedTo, len(f.unseen))
 		}
 	})
 
@@ -101,7 +150,7 @@ func TestEnqueueTimeCrossings(t *testing.T) {
 		var after []int64
 		for _, u := range f.unseen {
 			after = append(after, u.AfterID)
-			if !u.Since.Time.Equal(f.enqueued[0].Since.Time) || !u.Until.Time.Equal(now) {
+			if !u.Since.Time.Equal(f.ageReads[0].Since.Time) || !u.Until.Time.Equal(now) {
 				t.Errorf("unseen chunk window (%v, %v] differs from the age pass", u.Since.Time, u.Until.Time)
 			}
 		}
@@ -125,7 +174,7 @@ func TestEnqueueTimeCrossings(t *testing.T) {
 
 	t.Run("an unreadable cursor fails rather than guessing", func(t *testing.T) {
 		f := &crossingsFake{cursor: "not-a-time"}
-		if err := enqueueTimeCrossings(ctx, f, now); err == nil || len(f.enqueued) != 0 {
+		if err := enqueueTimeCrossings(ctx, f, now); err == nil || len(f.ageReads) != 0 {
 			t.Fatal("want an error and no enqueue")
 		}
 	})

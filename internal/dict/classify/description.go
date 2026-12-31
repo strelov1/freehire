@@ -2,7 +2,6 @@ package classify
 
 import (
 	"html"
-	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
@@ -44,12 +43,16 @@ var descriptionSeniorityPhrases = []struct {
 }
 
 // executiveHire is the executive a posting says it hires: "looking for a Director of Sales to run ...". Any other executive in the prose is the boss ("reporting to the VP of Sales") or a requirement ("experience as a Vice President").
-var executiveHire = regexp.MustCompile(`\b(?:(?:looking for|seeking|hiring) an?|(?:as|be) our|join(?:ing)? (?:us|our team) as(?: an?| the)?) ((?:(?:associate|senior|sr\.?|executive|group|global|regional) )*(?:director|vice president|vp|head of|chief)\b[^.;!?<\n]*?)(?:$|[.;!?<\n]| (?:to|who|that|with|alongside|reporting|supporting|assisting|advising)\b)`)
+var executiveHire = regexp.MustCompile(`\b(?:(?:looking for|seeking|hiring) an?|(?:as|be) our|join(?:ing)? (?:us|our team) as(?: an?| the)?) ((?:(?:associate|senior|sr\.?|executive|group|global|regional) )*(?:director|vice president|vp|head of|chief)\b[^.;!?<\n]*?)(?:$|[.;!?<\n]| (?:to|who|that|with|alongside|under|directly|reporting|supporting|assisting|advising)\b)`)
+
+// hiringExperience is "hiring" or "seeking" as something the candidate has done, which names nobody the posting hires.
+var hiringExperience = regexp.MustCompile(`\bexperience(?: in)? (?:hiring|seeking)\b`)
 
 // hiredExecutive is the grade of the executive a lowercased description hires. The title's own rules read it: a director of photography, a director's assistant and a chief engineer are none.
 func hiredExecutive(lower string) string {
+	lower = hiringExperience.ReplaceAllString(lower, "experience")
 	for _, hire := range executiveHire.FindAllStringSubmatch(lower, -1) {
-		if grade := matchSeniority(hire[1]); slices.Contains(executiveGrades, grade) {
+		if grade := matchSeniority(hire[1]); IsExecutive(grade) {
 			return grade
 		}
 	}

@@ -222,7 +222,7 @@ func TestSmartRecruitersSeniority(t *testing.T) {
 		"associate":        "middle",
 		"mid_senior_level": "senior",
 		"director":         "lead",
-		"executive":        "c_level",
+		"executive":        "",
 		"not_applicable":   "",
 		"":                 "",
 		"something_new":    "",

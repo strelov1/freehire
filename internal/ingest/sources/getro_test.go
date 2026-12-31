@@ -384,7 +384,7 @@ func TestGetroSeniority(t *testing.T) {
 		"internship":  "intern",
 		"entry_level": "junior",
 		"senior":      "senior",
-		"cxo":         "c_level",
+		"cxo":         "",
 		"":            "",
 	}
 	for in, want := range cases {

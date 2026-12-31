@@ -49,6 +49,7 @@ type Job struct {
 	// (e.g. an ATS timeType / typeOfEmployment enum), never a heuristic inferred from
 	// free text, and leaves them empty/nil otherwise so the pipeline's dictionaries
 	// decide. The pipeline gives a set value precedence over the dictionary (Skills are unioned).
+	// It takes the executive levels (head, director, vp, c_level) from the title alone.
 	Seniority          string
 	Category           string
 	EmploymentType     string
