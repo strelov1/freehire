@@ -8,6 +8,7 @@ package rederive
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/sources"
@@ -55,6 +56,12 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		EducationLevel: picklistLevel(sources.StatesEducationLevel(j.Source), j.EducationLevel),
 		EnglishLevel:   picklistLevel(sources.StatesEnglishLevel(j.Source), j.EnglishLevel),
 	})
+	// A label shared by every board nobody has named yet says nothing about the employer: the
+	// board's id is the company, as at ingest (sources.Job.CompanyKey).
+	board, _, _ := strings.Cut(j.ExternalID, ":")
+	if label := sources.PlaceholderLabel(j.Source, board); label != "" && label == j.Company {
+		d.CompanySlug = normalize.CompanySlug(board)
+	}
 	// jobderive is pure, so it re-derives the spelling the SOURCE used. Resolving through the
 	// alias registry here is what stops a backfill silently undoing every merge — and it must
 	// happen before the fingerprint, which is computed from the company slug.
