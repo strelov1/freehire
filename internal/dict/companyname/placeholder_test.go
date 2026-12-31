@@ -60,6 +60,18 @@ func TestPlaceholderUKGReadyUsesFormatSettings(t *testing.T) {
 	}
 }
 
+// storedName is what the pass writes for a board: the resolver's answer once AcceptPlaceholder
+// let it through, "" when the board keeps its placeholder.
+func storedName(t *testing.T, reg Registry, provider, board string) string {
+	t.Helper()
+	candidate, err := reg[provider].Name(context.Background(), board)
+	if err != nil {
+		t.Fatalf("%s: Name(%s): %v", provider, board, err)
+	}
+	name, _ := AcceptPlaceholder(board, candidate)
+	return name
+}
+
 func TestAcceptPlaceholder(t *testing.T) {
 	cases := []struct {
 		board, candidate, want string
@@ -70,6 +82,9 @@ func TestAcceptPlaceholder(t *testing.T) {
 		{"x/y", "", "", false},
 		{"x/y", "X/Y", "", false},            // the placeholder itself is no improvement
 		{"x/y", "Page Not Found", "", false}, // junk
+		{"x/y", "Acme | Careers", "Acme", true},
+		{"x/y", "Careers | Acme", "", false}, // the pipe leaves only the site's own label
+		{"x/y", "Phenom", "", false},         // the platform, not its tenant
 	}
 	for _, c := range cases {
 		got, ok := AcceptPlaceholder(c.board, c.candidate)
@@ -258,16 +273,17 @@ func TestPlaceholderZohoRecruitUsesTheSiteName(t *testing.T) {
 		"https://scrumconnect.zohorecruit.eu/jobs/Careers":       `<head><title>Join our team and deliver real innovation that improves people’s lives.</title><meta property="og:site_name" content="Scrumconnect Limited" /></head>`,
 		"https://burtandassociates.zohorecruit.com/jobs/Careers": `<head><meta property="og:site_name" content="MB&amp;A" /></head>`,
 		"https://nometa.zohorecruit.in/jobs/Careers":             `<head><title>Jobs at Careers</title></head>`,
+		"https://label.zohorecruit.com/jobs/Careers":             `<head><meta property="og:site_name" content="Careers" /></head>`,
 	}
 	reg := NewPlaceholderRegistry(getter)
 	for board, want := range map[string]string{
 		"scrumconnect.zohorecruit.eu":       "Scrumconnect Limited",
 		"burtandassociates.zohorecruit.com": "MB&A",
 		"nometa.zohorecruit.in":             "",
+		"label.zohorecruit.com":             "",
 	} {
-		got, err := reg["zohorecruit"].Name(context.Background(), board)
-		if err != nil || got != want {
-			t.Errorf("Name(%s) = %q, %v; want %q", board, got, err, want)
+		if got := storedName(t, reg, "zohorecruit", board); got != want {
+			t.Errorf("stored name of %s = %q, want %q", board, got, want)
 		}
 	}
 }
@@ -296,7 +312,7 @@ func TestHostOnlyBoardRequiresBareHost(t *testing.T) {
 }
 
 func TestPlaceholderResolversDoNotFetchNonHostBoards(t *testing.T) {
-	for _, provider := range []string{"successfactors", "teamtailor", "catsone"} {
+	for _, provider := range []string{"successfactors", "teamtailor", "phenom", "zohorecruit", "catsone", "gr8people"} {
 		t.Run(provider, func(t *testing.T) {
 			for _, board := range []string{"jobs.invalid/path", "bad_host.example", "127.0.0.1", "jobs..example.com"} {
 				getter := &recordingFakeHTTP{}
@@ -323,10 +339,6 @@ func TestPlaceholderSuccessFactorsUsesCareerPageTitle(t *testing.T) {
 		"https://jobs.invalid/path/":    `<html><head><title>Jobs at Should Not Accept</title></head></html>`,
 	}
 	reg := NewPlaceholderRegistry(getter)
-	resolver, ok := reg["successfactors"]
-	if !ok {
-		t.Fatal("placeholder registry has no SuccessFactors resolver")
-	}
 	for board, want := range map[string]string{
 		"jobs.volvogroup.com":  "Volvo Group",
 		"jobs.generic.com":     "",
@@ -334,9 +346,8 @@ func TestPlaceholderSuccessFactorsUsesCareerPageTitle(t *testing.T) {
 		"jobs.purpose.example": "",
 		"jobs.invalid/path":    "",
 	} {
-		got, err := resolver.Name(context.Background(), board)
-		if err != nil || got != want {
-			t.Errorf("Name(%s) = %q, %v; want %q", board, got, err, want)
+		if got := storedName(t, reg, "successfactors", board); got != want {
+			t.Errorf("stored name of %s = %q, want %q", board, got, want)
 		}
 	}
 }
@@ -358,9 +369,8 @@ func TestPlaceholderCatsoneUsesThePortalTitle(t *testing.T) {
 		"Blue Ridge Executive Search | Field Technician": "",
 	} {
 		reg := NewPlaceholderRegistry(fakeHTTP{"https://" + board + "/careers": "<title>" + title + "</title>"})
-		got, err := reg["catsone"].Name(context.Background(), board)
-		if err != nil || got != want {
-			t.Errorf("Name of %q = %q, %v; want %q", title, got, err, want)
+		if got := storedName(t, reg, "catsone", board); got != want {
+			t.Errorf("stored name of %q = %q, want %q", title, got, want)
 		}
 	}
 }
@@ -378,10 +388,6 @@ func TestPlaceholderTeamtailorUsesSiteName(t *testing.T) {
 		"https://jobs.invalid/path/jobs":     `<head><meta property="og:site_name" content="Should Not Accept" /></head>`,
 	}
 	reg := NewPlaceholderRegistry(getter)
-	resolver, ok := reg["teamtailor"]
-	if !ok {
-		t.Fatal("placeholder registry has no Teamtailor resolver")
-	}
 	for board, want := range map[string]string{
 		"jobs.bookbeat.com":     "BookBeat",
 		"jobs.no-meta.com":      "",
@@ -392,9 +398,8 @@ func TestPlaceholderTeamtailorUsesSiteName(t *testing.T) {
 		"jobs.spaces.example":   "",
 		"jobs.invalid/path":     "",
 	} {
-		got, err := resolver.Name(context.Background(), board)
-		if err != nil || got != want {
-			t.Errorf("Name(%s) = %q, %v; want %q", board, got, err, want)
+		if got := storedName(t, reg, "teamtailor", board); got != want {
+			t.Errorf("stored name of %s = %q, want %q", board, got, want)
 		}
 	}
 }

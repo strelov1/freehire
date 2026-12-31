@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -48,6 +49,9 @@ import (
 //     the name in og:site_name on /jobs.
 //   - catsone: the portal behind /careers titles itself "Careers | {Name}"
 //     (ExtractCatsoneTitle).
+//   - phenom: the home page's og:site_name (ExtractPhenomSiteName); its <title> is often a
+//     slogan ("Join Circle K and Discover Your Potential!").
+//   - gr8people: the job list titles itself "Search Careers at {Name}" (ExtractGr8PeopleTitle).
 //
 // These resolvers only run for a board whose stored company exactly equals its board id
 // (ListPlaceholderCompanyBoards). The query excludes SuccessFactors hubs because their root
@@ -68,16 +72,16 @@ func NewPlaceholderRegistry(http httpGetter) Registry {
 		"taleo":    taleoResolver{http: http},
 		// The portal's /jobs redirects to /portal on the newer layout; the client follows it.
 		"hiringroom": newTitleResolver(http, "https://%s.hiringroom.com/jobs", ExtractHiringRoomTitle),
-		// SuccessFactors and Teamtailor boards are career-site hosts. Their own pages
-		// state the employer as a title or og:site_name, respectively.
-		"successfactors": hostTitleResolver{newTitleResolver(http, "https://%s/", func(title string) string {
-			return employerNameFromHostPage(ExtractTitleName(title))
-		})},
-		"teamtailor": teamtailorResolver{http: http},
+		// These boards are career-site hosts. Their own pages state the employer as a title or
+		// og:site_name.
+		"successfactors": hostTitleResolver{newTitleResolver(http, "https://%s/", ExtractTitleName)},
+		"teamtailor":     siteNameResolver{http, "/jobs", strings.TrimSpace},
+		"phenom":         siteNameResolver{http, "/", ExtractPhenomSiteName},
+		"zohorecruit":    siteNameResolver{http, "/jobs/Careers", strings.TrimSpace},
 		// The board is the careers host; /careers redirects to the tenant's portal, as in the adapter.
-		"catsone":     hostTitleResolver{newTitleResolver(http, "https://%s/careers", ExtractCatsoneTitle)},
-		"zohorecruit": zohoResolver{http: http},
-		"paycor":      newTitleResolver(http, "https://recruitingbypaycor.com/career/CareerHome.action?clientId=%s", ExtractPaycorTitle),
+		"catsone":   hostTitleResolver{newTitleResolver(http, "https://%s/careers", ExtractCatsoneTitle)},
+		"gr8people": hostTitleResolver{newTitleResolver(http, "https://%s/jobs", ExtractGr8PeopleTitle)},
+		"paycor":    newTitleResolver(http, "https://recruitingbypaycor.com/career/CareerHome.action?clientId=%s", ExtractPaycorTitle),
 	}
 }
 
@@ -135,18 +139,34 @@ func ExtractCatsoneTitle(title string) string {
 	if strings.Contains(name, "|") {
 		return ""
 	}
-	return employerNameFromHostPage(name)
+	return name
 }
 
-// teamtailorResolver reads the employer name from the Teamtailor career site's
-// Open Graph metadata. The board is the career-site host itself.
-type teamtailorResolver struct{ http textGetter }
+// ExtractGr8PeopleTitle reads the employer from the <title> of a gr8people job list, "Search
+// Careers at {Name}". A pipe inside the name is refused as in ExtractCatsoneTitle.
+func ExtractGr8PeopleTitle(title string) string {
+	title = strings.Join(strings.Fields(html.UnescapeString(title)), " ")
+	name, ok := cutPrefixFold(title, "Search Careers at ")
+	// AcceptPlaceholder decodes the name once more, so a pipe may still hide in it.
+	if !ok || strings.Contains(html.UnescapeString(name), "|") {
+		return ""
+	}
+	return name
+}
 
-func (r teamtailorResolver) Name(ctx context.Context, board string) (string, error) {
+// siteNameResolver reads the employer from a career site's og:site_name, for a provider whose
+// board is the career-site host itself.
+type siteNameResolver struct {
+	http    textGetter
+	path    string // the page that carries the metadata
+	extract func(siteName string) string
+}
+
+func (r siteNameResolver) Name(ctx context.Context, board string) (string, error) {
 	if !hostOnlyBoard(board) {
 		return "", nil
 	}
-	body, err := r.http.GetText(ctx, "https://"+board+"/jobs")
+	body, err := r.http.GetText(ctx, "https://"+board+r.path)
 	if err != nil {
 		return "", err
 	}
@@ -154,40 +174,29 @@ func (r teamtailorResolver) Name(ctx context.Context, board string) (string, err
 	if m == nil {
 		return "", nil
 	}
-	return employerNameFromHostPage(html.UnescapeString(m[1])), nil
+	return r.extract(html.UnescapeString(m[1])), nil
 }
 
-// employerNameFromHostPage rejects exact career-site boilerplate and platform labels that can be
-// page metadata, not the employer, without blacklisting words that may occur in longer names.
-func employerNameFromHostPage(name string) string {
-	normalized := strings.ToLower(strings.TrimSpace(name))
-	switch normalized {
-	case "careers", "jobs", "job search", "job opportunities", "career opportunities", "recruitment":
+// ExtractPhenomSiteName reads the employer from a Phenom site's og:site_name, which tenants fill in
+// as loosely as Oracle's ("Freddie Mac Careers Careers Careers"). Phenom's mark on a site it
+// restored ("Welbehealth LLC DsUpgradeBackUp") is cut first, and one letter ("J") is refused.
+func ExtractPhenomSiteName(name string) string {
+	name = strings.Join(strings.Fields(html.UnescapeString(name)), " ")
+	name = strings.TrimSuffix(name, " DsUpgradeBackUp")
+	name = ExtractOracleSiteName(name)
+	if utf8.RuneCountInString(name) < 2 {
 		return ""
-	case "teamtailor", "successfactors", "sap successfactors":
-		return ""
-	default:
-		return strings.TrimSpace(name)
 	}
+	return name
 }
 
-type zohoResolver struct{ http textGetter }
-
-// Name reads the og:site_name of the careers page the zohorecruit adapter lists; the board is
-// the careers host itself ("scrumconnect.zohorecruit.eu").
-func (r zohoResolver) Name(ctx context.Context, board string) (string, error) {
-	if board == "" || strings.Contains(board, "/") {
-		return "", nil
-	}
-	body, err := r.http.GetText(ctx, "https://"+board+"/jobs/Careers")
-	if err != nil {
-		return "", err
-	}
-	m := ogSiteName.FindStringSubmatch(body)
-	if m == nil {
-		return "", nil
-	}
-	return html.UnescapeString(m[1]), nil
+// siteLabels are what a career site calls itself or its platform, never the employer. Only a whole
+// name is compared, because the words may occur in a longer one.
+var siteLabels = map[string]bool{
+	"careers": true, "jobs": true, "job search": true, "job opportunities": true,
+	"career opportunities": true, "recruitment": true,
+	"teamtailor": true, "successfactors": true, "sap successfactors": true, "phenom": true,
+	"phenom people": true, "gr8 people": true, "zoho recruit": true,
 }
 
 // ExtractHiringRoomTitle reads the employer from a HiringRoom portal's <title>, which has one
@@ -258,13 +267,13 @@ func ExtractPaycorTitle(title string) string {
 
 // AcceptPlaceholder decodes and validates a candidate resolved for a placeholder board. No
 // text relation to the board is required (see NewPlaceholderRegistry); what is refused is a
-// candidate that would be no improvement: empty, junk, or the placeholder itself.
+// candidate that would be no improvement: empty, junk, a site's own label, or the placeholder itself.
 func AcceptPlaceholder(board, candidate string) (string, bool) {
 	candidate = clean(html.UnescapeString(candidate))
-	if candidate == "" || strings.EqualFold(candidate, board) {
+	low := strings.ToLower(candidate)
+	if candidate == "" || strings.EqualFold(candidate, board) || siteLabels[low] {
 		return "", false
 	}
-	low := strings.ToLower(candidate)
 	for _, m := range junkMarkers {
 		if strings.Contains(low, m) {
 			return "", false
