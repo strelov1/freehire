@@ -163,6 +163,33 @@ count(*) FILTER (WHERE company = 'Texas Instruments') FROM jobs`).Scan(&moved, &
 	}
 }
 
+// A board's address is no employer's name, so its page redirects to the new one. A short board id
+// may be somebody's name: an alias "nix" -> "n-ix" would hand Nix's postings to N-iX.
+func TestRenameBoardRedirectsOnlyAnAddress(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Pool(t)
+	for _, c := range []struct{ provider, board, name, oldSlug, want string }{
+		{"catsone", "jobs.acme.test", "Acme", "jobs-acme-test", "acme (board_name)"},
+		{"greenhouse", "nix", "N-iX", "nix", ""},
+	} {
+		in := boardcatalog.InsertInput{Provider: c.provider, Board: c.board, Company: c.board}
+		if code := addBoard(ctx, pool, in, sources.Taxonomy()); code != 0 {
+			t.Fatalf("seed addBoard %s: exit = %d", c.board, code)
+		}
+		if code := renameBoard(ctx, pool, c.provider, c.board, "", c.name); code != 0 {
+			t.Fatalf("renameBoard %s: exit = %d, want 0", c.board, code)
+		}
+		var got string
+		if err := pool.QueryRow(ctx, `SELECT coalesce(max(canonical_slug || ' (' || reason || ')'), '')
+FROM company_slug_aliases WHERE alias_slug = $1`, c.oldSlug).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("%s renamed to %s: alias of %s = %q, want %q", c.board, c.name, c.oldSlug, got, c.want)
+		}
+	}
+}
+
 // A board name live in two regions shares one external_id namespace, so its postings cannot
 // be told apart by region: the rename is refused and nothing moves.
 func TestRenameBoardRefusesABoardLiveInAnotherRegion(t *testing.T) {
