@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,7 +28,16 @@ type Queries interface {
 type Resolver struct {
 	q       Queries
 	gateway *Client
+
+	// patience is how long For waits for a mint before it answers ""; zero means
+	// mintPatience. A field so a test can shorten it.
+	patience time.Duration
 }
+
+// mintPatience is how long a caller waits for its mint. The admin timeout again: a gateway
+// that has not answered by then is already degrading the request, and a call must not wait
+// longer for attribution.
+const mintPatience = requestTimeout
 
 // NewResolver wires the resolver. A nil gateway means nothing is ever minted and every
 // lookup reports "".
@@ -79,24 +89,66 @@ func (r *Resolver) read(ctx context.Context, userID int64) (Credential, bool) {
 
 // mint issues a credential and stores it. Two concurrent first calls both mint, the
 // database admits one, and the loser adopts the winner's value and revokes its own.
+//
+// The mint runs on a context detached from the caller's, and the caller waits for it only
+// so long. A create the gateway finishes after the caller stopped waiting still issues a
+// key, and its value is in that one response and nowhere else: abandoned, the key would
+// sit at the gateway active and unreferenced, holding the account's name, and the
+// account's next mint would be refused that name. So whichever way the wait ends, the mint
+// runs to its own deadline and is then stored or revoked. The caller reads "" meanwhile
+// and spends on the service credential, exactly as for any gateway too slow to answer.
 func (r *Resolver) mint(ctx context.Context, userID int64) Credential {
-	minted, err := r.gateway.Mint(ctx, userID)
-	if err != nil {
-		log.Printf("llmkey: mint credential for user %d: %v", userID, err)
+	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mintTimeout)
+	done := make(chan mintOutcome, 1)
+	go func() {
+		cred, err := r.gateway.Mint(runCtx, userID)
+		done <- mintOutcome{cred: cred, err: err}
+	}()
+
+	timer := time.NewTimer(r.wait())
+	defer timer.Stop()
+	select {
+	case out := <-done:
+		cred := r.settle(runCtx, userID, out)
+		cancel()
+		return cred
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+	log.Printf("llmkey: mint for user %d outlasted the request; storing it when the gateway answers", userID)
+	go func() {
+		defer cancel()
+		r.settle(runCtx, userID, <-done)
+	}()
+	return Credential{}
+}
+
+// mintOutcome is the mint's answer, on its way to settle whichever goroutine receives it.
+type mintOutcome struct {
+	cred Credential
+	err  error
+}
+
+// settle stores a minted credential for the account, or revokes it when it cannot be
+// stored. The same whichever way the caller's wait ended, which is why the caller's context
+// is not among its arguments: ctx is the mint's own, detached and still live.
+func (r *Resolver) settle(ctx context.Context, userID int64, out mintOutcome) Credential {
+	if out.err != nil {
+		log.Printf("llmkey: mint credential for user %d: %v", userID, out.err)
 		return Credential{}
 	}
 
 	claimed, err := r.q.ClaimUserLLMKey(ctx, db.ClaimUserLLMKeyParams{
 		ID:       userID,
-		LlmKey:   pgconv.TextValid(minted.Secret),
-		LlmKeyID: pgconv.TextValid(minted.ID),
+		LlmKey:   pgconv.TextValid(out.cred.Secret),
+		LlmKeyID: pgconv.TextValid(out.cred.ID),
 	})
 	switch {
 	case err == nil:
 		return Credential{ID: claimed.LlmKeyID, Secret: claimed.LlmKey}
 	case errors.Is(err, pgx.ErrNoRows):
 		// Somebody else claimed first; ours is unreferenced and must go.
-		r.revoke(ctx, minted.ID)
+		r.revoke(ctx, out.cred.ID)
 		winner, err := r.q.GetUserLLMKey(ctx, userID)
 		if err != nil {
 			log.Printf("llmkey: re-read credential for user %d: %v", userID, err)
@@ -106,9 +158,17 @@ func (r *Resolver) mint(ctx context.Context, userID int64) Credential {
 	default:
 		// A live credential the database will never point at again: revoke it.
 		log.Printf("llmkey: store credential for user %d: %v", userID, err)
-		r.revoke(ctx, minted.ID)
+		r.revoke(ctx, out.cred.ID)
 		return Credential{}
 	}
+}
+
+// wait is how long a caller waits for its mint.
+func (r *Resolver) wait() time.Duration {
+	if r.patience > 0 {
+		return r.patience
+	}
+	return mintPatience
 }
 
 // Forget drops a credential the gateway refused so the next call mints a replacement.
