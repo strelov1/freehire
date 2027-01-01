@@ -107,13 +107,13 @@
           These usually mean the role is not really being filled.
         </p>
         <p>
-          <span class="text-foreground">A job I applied to is gone.</span> Postings disappear when the source removes
-          them. Jobs you saved or tracked stay in your tracker with their details.
+          <span class="text-foreground">A job I applied to is gone.</span> A posting closes when its source removes it.
+          It leaves search and shows as closed. Jobs you saved or tracked stay in your tracker with their details.
         </p>
         <p>
           <span class="text-foreground">The apply button opens someone else's site.</span> That is the employer's own
-          application form. freehire aggregates postings. It does not receive applications and never applies on your
-          behalf.
+          application form. With Pro, background auto-apply can fill in and submit the form on some application systems.
+          Some employers publish on freehire and take applications here.
         </p>
       </div>
     </section>
