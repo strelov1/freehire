@@ -1,6 +1,5 @@
 <script module lang="ts">
-  export const directApplyTooltip =
-    'Published by the employer on freehire — apply here, your application goes straight to them';
+  export const directApplyTooltip = 'Published by the employer on freehire. Your application goes straight to them';
 </script>
 
 <script lang="ts">
