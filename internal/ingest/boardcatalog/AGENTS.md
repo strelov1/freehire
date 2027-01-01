@@ -66,7 +66,8 @@ postings; where the boards carried different company names, the copies stood sid
 `sources.BoardRepeater` looks a sample of the candidate's postings up on the tenant's live
 boards, and when all are there `Insert` returns `ErrRepeatedBoard` and stores nothing. To put
 brand sites in place of a parent's site, retire the parent first. The check needs the
-catalogue, so a dry run of `cmd/add-board` does not make it.
+catalogue and a request, so a dry run of `cmd/add-board` does not make it, nor does the
+public contribution flow, which recognises a link without asking the platform.
 
 ## Structure
 - `catalog.go` — `Status`, `InsertInput`, `Board`, and `Validate` (the registry check,
