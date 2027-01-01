@@ -1,19 +1,17 @@
 ---
 title: Talent Network is open to everyone now
 date: 2026-09-13
-summary: Joining the anonymous candidate catalogue no longer needs a beta invite, and the list is now open to search engines.
+summary: Joining the anonymous candidate catalogue no longer needs a beta invite, and search engines can now index the list.
 type: changelog
 tags:
   - talent-network
 draft: false
 ---
 
-[Talent Network](/talent) — the public catalogue where candidates appear anonymously by
-skills and experience, never by name or employer — was gated to a beta group while it
-found its feet. That gate is gone: any signed-in candidate can join from their
-[profile page](/my/profile), no invite needed.
+[Talent Network](/talent) is the public catalogue where candidates appear anonymously by
+skills and experience, never by name or employer. Any signed-in candidate can now join from
+their [profile page](/my/profile), no beta invite needed.
 
-The catalogue list is also indexable by search engines now, so it can actually be found.
+Search engines can now index the list.
 
-Nothing changes for anyone already in: your card, your handle, and what it does and
-doesn't show stay exactly the same.
+For existing members, your card, handle and what they show are unchanged.
