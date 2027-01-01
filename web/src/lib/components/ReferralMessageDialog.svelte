@@ -87,9 +87,9 @@
         buffer = frames.pop() ?? '';
         for (const frame of frames) handleFrame(frame);
       }
-      if (!message && !error) error = 'The connection ended before the message was ready. Please try again.';
+      if (!message && !error) error = 'The connection ended before the message was ready. Try again.';
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') error = 'The connection failed. Please try again.';
+      if ((e as Error).name !== 'AbortError') error = 'The connection failed. Try again.';
     } finally {
       drafting = false;
       controller = null;
@@ -126,12 +126,12 @@
     {#if recipient}
       <p class="text-sm text-muted-foreground">
         A short email to {recipient.name} ({recipient.title}) about this job, drafted from your experience bank. Edit
-        it, then send it yourself.
+        and send it yourself.
       </p>
     {:else}
       <p class="text-sm text-muted-foreground">
-        Paste a few lines from a public profile. We will use them once to draft a message you can edit and send
-        yourself. Closing this window clears the text.
+        Paste a few lines from a public profile. We use them once to draft a message you send yourself. Closing this
+        window clears them.
       </p>
       <label class="block text-sm font-medium" for="referral-channel">Message type</label>
       <select
@@ -154,7 +154,7 @@
         class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
       ></textarea>
       <p class="text-xs text-muted-foreground">
-        The draft uses your job and candidate-stated experience. The contact text is not saved.
+        The draft uses the job and your stated experience. The contact text is not saved.
       </p>
     {/if}
     <Button variant="outline" disabled={drafting || !profile.trim()} onclick={() => void generate()}>

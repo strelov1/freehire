@@ -128,6 +128,6 @@
   {#if failed}
     <!-- An alert, so the failure is announced: the button that caused it does not move
          focus, and a screen reader user would otherwise hear nothing at all. -->
-    <span role="alert" class="text-destructive">Could not save that — try again.</span>
+    <span role="alert" class="text-destructive">Could not save that. Try again.</span>
   {/if}
 </div>
