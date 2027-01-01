@@ -113,8 +113,7 @@
       options = fresh;
       cvKind = 'original';
     } catch (err) {
-      uploadError =
-        err instanceof ApiError && err.status === 413 ? err.message : "Couldn't upload your CV. Please try again.";
+      uploadError = err instanceof ApiError && err.status === 413 ? err.message : "Couldn't upload your CV. Try again.";
     } finally {
       uploading = false;
     }
@@ -127,9 +126,9 @@
       if (e.status === 409) return 'You already have an active request for this company.';
       if (e.status === 422) return 'That CV can no longer be shared. Upload your CV or tailor one again.';
       if (e.status === 429) return "You've reached today's referral request limit.";
-      if (e.status === 401) return 'Please sign in to request a referral.';
+      if (e.status === 401) return 'Sign in to request a referral.';
     }
-    return 'Something went wrong. Please try again.';
+    return 'Something went wrong. Try again.';
   }
 
   async function submit(e: SubmitEvent) {
@@ -165,7 +164,7 @@
       <span class="flex size-10 items-center justify-center rounded-full bg-secondary">
         <Check class="size-5" />
       </span>
-      <p class="text-sm">Request sent — the referrer will reach out if interested.</p>
+      <p class="text-sm">Request sent. The referrer will reach out if interested.</p>
       <Button variant="outline" onclick={onClose} class="mt-1">Close</Button>
     </div>
   {:else}
@@ -297,7 +296,7 @@
         <textarea
           bind:value={note}
           rows="3"
-          placeholder="Short intro — why you're a fit…"
+          placeholder="Why you're a fit…"
           class="resize-y rounded-md border border-border bg-background px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         ></textarea>
       </label>
