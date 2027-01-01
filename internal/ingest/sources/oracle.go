@@ -190,21 +190,10 @@ func (s oracle) listSlice(ctx context.Context, b oracleBoard, filter string) (or
 		if offset == 0 {
 			facets = ",facetsList=CATEGORIES%3BTITLES%3BLOCATIONS"
 		}
-		// offset must sit INSIDE the finder clause: Oracle ignores a top-level &offset=, which
-		// would re-fetch the first page forever.
-		u := fmt.Sprintf(
-			"https://%s/hcmRestApi/resources/latest/recruitingCEJobRequisitions"+
-				"?onlyData=true&expand=requisitionList.secondaryLocations,requisitionList.workLocation"+
-				"&finder=findReqs;siteNumber=%s%s%s,limit=%d,offset=%d,sortBy=POSTING_DATES_DESC",
-			b.host, b.site, facets, filter, oraclePageLimit, offset)
-		var resp oracleListResponse
-		if err := s.http.GetJSON(ctx, u, &resp); err != nil {
-			return oraclePage{}, nil, fmt.Errorf("oracle: list site %s: %w", b.site, err)
+		page, err := s.page(ctx, b, facets+filter, offset)
+		if err != nil {
+			return oraclePage{}, nil, err
 		}
-		if len(resp.Items) == 0 {
-			break
-		}
-		page := resp.Items[0]
 		if offset == 0 {
 			first = page
 		}
@@ -218,6 +207,26 @@ func (s oracle) listSlice(ctx context.Context, b oracleBoard, filter string) (or
 		}
 	}
 	return first, reqs, nil
+}
+
+// page reads one page of a listing, newest first; finder is appended to the findReqs clause. The
+// answer is empty when Oracle sends no envelope.
+func (s oracle) page(ctx context.Context, b oracleBoard, finder string, offset int) (oraclePage, error) {
+	// offset must sit INSIDE the finder clause: Oracle ignores a top-level &offset=, which
+	// would re-fetch the first page forever.
+	u := fmt.Sprintf(
+		"https://%s/hcmRestApi/resources/latest/recruitingCEJobRequisitions"+
+			"?onlyData=true&expand=requisitionList.secondaryLocations,requisitionList.workLocation"+
+			"&finder=findReqs;siteNumber=%s%s,limit=%d,offset=%d,sortBy=POSTING_DATES_DESC",
+		b.host, b.site, finder, oraclePageLimit, offset)
+	var resp oracleListResponse
+	if err := s.http.GetJSON(ctx, u, &resp); err != nil {
+		return oraclePage{}, fmt.Errorf("oracle: list site %s: %w", b.site, err)
+	}
+	if len(resp.Items) == 0 {
+		return oraclePage{}, nil
+	}
+	return resp.Items[0], nil
 }
 
 // detail fetches one requisition's detail and maps it to a Job. A failed request yields an
