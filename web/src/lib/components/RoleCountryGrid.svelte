@@ -222,8 +222,8 @@
       {shading === 'open'
         ? 'Darker means a larger share of that country’s open roles.'
         : 'Green grew, red shrank over 30 days.'}
-      Change compares publication dates. "—" means fewer than {GROWTH_MIN_BASE} a month ago. Covers postings on
-      freehire, not the whole job market.
+      Change compares publication dates. "—" means fewer than {GROWTH_MIN_BASE} a month ago or a hidden change. Covers
+      postings on freehire, not the whole job market.
       {#if grid.coverageJumps.size > 0}
         * freehire's postings for that country grew {COVERAGE_JUMP_RATIO}× or more in 30 days. That usually means new
         sources, not hiring, so the change is hidden.
