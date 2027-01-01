@@ -12,7 +12,8 @@
   import { Button } from '#lib/ui/index.js';
 
   const title = 'Interview prep';
-  const description = 'Pick a Freehire job to practice questions from its posting and find examples for your answers.';
+  const description =
+    'Pick a Freehire job to practice questions based on its posting and find examples for your answers.';
   const slug = $derived(page.url.searchParams.get('job'));
   const userID = $derived(currentUser()?.id);
   type SheetResult =

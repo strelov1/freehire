@@ -54,7 +54,7 @@
     {
       key: 'account',
       title: 'Yours to read and delete',
-      body: 'A read page stays in that conversation on your freehire account. Read or delete it on the web, and the panel starts a fresh one.',
+      body: 'A read page stays in that conversation on your freehire account. You can read or delete it on the web. Deleting it makes the panel start a fresh one.',
     },
   ];
 

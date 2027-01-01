@@ -49,7 +49,7 @@ export const EXTENSION_FAQ: FaqItem[] = [
   {
     question: 'Where does what it reads end up?',
     answer:
-      'Only in your conversation on freehire. You can read it on the web and delete it. The panel then starts a fresh one.',
+      'Only in your conversation on freehire. You can read it on the web. If you delete it, the panel starts a fresh one.',
   },
   {
     question: 'What does it cost?',
