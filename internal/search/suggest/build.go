@@ -63,7 +63,8 @@ type Input struct {
 func Build(in Input) []Document {
 	var docs []Document
 	add := func(kind Kind, slug, text string, jobs int) {
-		if jobs <= 0 || text == "" {
+		text = suggestionText(text)
+		if jobs <= 0 || strings.TrimSpace(text) == "" {
 			return
 		}
 		docs = append(docs, Document{
