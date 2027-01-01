@@ -10,7 +10,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
@@ -19,7 +18,6 @@ import (
 	"github.com/strelov1/freehire/internal/candidate/cv"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/platform/db"
-	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // This file holds the queue-scoped tailoring trigger and the candidate's review decision
@@ -95,7 +93,8 @@ type autoApplyTailorResponse struct {
 // interactive autopilot pass, and responds when it finishes. NOT a variant of
 // POST /assistant/sessions/:id/autopilot, which stays cookie-only.
 //
-// A foreign entry is 404 (never 403, like TailorCV); one already reviewed is 409.
+// A foreign entry is 404 (never 403, like TailorCV); one already reviewed is 409, except that
+// the orchestrator is answered with the tailored CV an entry already has.
 func (h *assistantHandlers) PostAutoApplyTailor(c *fiber.Ctx) error {
 	queueID, err := autoApplyQueueID(c.Params("queueId"))
 	if err != nil {
@@ -110,6 +109,13 @@ func (h *assistantHandlers) PostAutoApplyTailor(c *fiber.Ctx) error {
 		return err // foreign or missing → pgx.ErrNoRows → 404, per RenderError's own mapping
 	}
 	userID := entry.UserID
+	// The orchestrator calls again when it missed the first answer (a gateway timeout, a
+	// restart), by which time the entry may be approved. The CV is attached only by a
+	// finished run, so tailoring again would spend a second run and replace the CV the
+	// candidate may already be reading.
+	if isAutoApplySystemCaller(c.Context()) && entry.TailoredCvID != nil {
+		return c.JSON(fiber.Map{"data": autoApplyTailorResponse{TailoredCVID: entry.TailoredCvID.String()}})
+	}
 	if entry.ReviewDecision.Valid {
 		return fiber.NewError(fiber.StatusConflict, "this entry has already been reviewed")
 	}
@@ -227,11 +233,9 @@ func (h *assistantHandlers) PostAutoApplyTailor(c *fiber.Ctx) error {
 	}})
 }
 
-// autoApplyTailorFailedNotification is the kind for a tailoring run that gave up. Separate
-// from autoApplyReadyForReviewNotification because the centre groups by kind.
-const autoApplyTailorFailedNotification = "auto_apply_tailoring_failed"
-
-// recordTailoringFailure marks an entry whose run produced no CV, and tells the candidate.
+// recordTailoringFailure marks an entry whose run produced no CV. It tells the candidate
+// nothing: the orchestrator may still retry, so cmd/auto-apply announces the ones that stay
+// failed (NotifyAutoApplyTailoringFailed).
 //
 // Best-effort: the caller is already returning the run's failure. It must not fail silently
 // by leaving the entry looking in progress.
@@ -245,29 +249,10 @@ func (h *assistantHandlers) recordTailoringFailure(c *fiber.Ctx, queueID int64, 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Context()), 10*time.Second)
 	defer cancel()
 
-	row, err := h.queries.MarkAutoApplyTailorFailed(ctx, db.MarkAutoApplyTailorFailedParams{
+	if err := h.queries.MarkAutoApplyTailorFailed(ctx, db.MarkAutoApplyTailorFailedParams{
 		ID: queueID, LastError: cause.Error(),
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			// A guard fired: the entry already has a tailored CV or a decision; nothing to
-			// report (see MarkAutoApplyTailorFailed).
-			return
-		}
-		log.Printf("auto-apply: recording the tailoring failure for queue entry %d: %v", queueID, err)
-		return
-	}
-
-	if _, err := h.queries.RecordNotification(ctx, db.RecordNotificationParams{
-		UserID: row.UserID,
-		Kind:   autoApplyTailorFailedNotification,
-		Title:  "We couldn't prepare your application",
-		Body: fmt.Sprintf("Tailoring your CV for %s at %s didn't finish. Nothing was sent, and the job is still on your board.",
-			row.Title, row.Company),
-		PublicSlug: pgconv.TextValid(row.PublicSlug),
 	}); err != nil {
-		// Best-effort, the same convention every other RecordNotification call follows.
-		log.Printf("auto-apply: notifying the tailoring failure for queue entry %d: %v", queueID, err)
+		log.Printf("auto-apply: recording the tailoring failure for queue entry %d: %v", queueID, err)
 	}
 }
 

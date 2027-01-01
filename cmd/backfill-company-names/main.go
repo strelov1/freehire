@@ -36,6 +36,7 @@ import (
 	"github.com/strelov1/freehire/internal/dict/companyname"
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/job/jobdedup"
 	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
@@ -165,12 +166,20 @@ func run() int {
 	// The slugs the renames moved jobs onto and away from, for the companies reconcile below.
 	var movedTo, movedFrom []string
 	applied, failed := applyRenames(ctx, renames, func(ctx context.Context, r rename) (bool, error) {
-		slug, changed, err := writeRename(ctx, queries, r)
-		if changed {
-			movedTo = append(movedTo, slug)
-			movedFrom = append(movedFrom, r.oldSlug)
+		var (
+			slug    string
+			changed bool
+		)
+		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) (err error) {
+			slug, changed, err = writeRename(ctx, queries.WithTx(tx), r)
+			return err
+		})
+		if err != nil || !changed {
+			return false, err
 		}
-		return changed, err
+		movedTo = append(movedTo, slug)
+		movedFrom = append(movedFrom, r.oldSlug)
+		return true, nil
 	})
 	boardsApplied, boardsFailed := applyRenames(ctx, boardRenames, func(ctx context.Context, r placeholderRename) (bool, error) {
 		var (
@@ -252,18 +261,15 @@ type rename struct {
 // the order of the two writes.
 type renamer interface {
 	boardcatalog.AliasResolver
+	jobdedup.FingerprintStore
 	RenameSlugBoardCompany(context.Context, db.RenameSlugBoardCompanyParams) (int64, error)
-	RenameSlugCompany(context.Context, db.RenameSlugCompanyParams) (int64, error)
+	RenameSlugCompany(context.Context, db.RenameSlugCompanyParams) ([]int64, error)
 }
 
-// writeRename applies one resolved name to the board and then to its jobs, reporting the slug the
-// jobs moved onto and whether any job changed.
-//
-// The board goes FIRST: the adapter copies boards.company onto every posting, so a rename
-// written to jobs alone is undone by the next crawl. Renamed jobs no longer look slug-like, so
-// if the board write failed after them nothing would notice. In this order a failed jobs write
-// heals itself (the crawl carries the board's name) and a failed board write leaves the
-// company listed for the next run.
+// writeRename applies one resolved name to the board and to its jobs, reporting the slug the jobs
+// moved onto and whether any job changed. The caller runs it in ONE transaction: the adapter copies
+// boards.company onto every posting, so a rename written to jobs alone is undone by the next crawl,
+// and renamed jobs no longer look slug-like, so no later run would finish what a failed one left.
 func writeRename(ctx context.Context, q renamer, r rename) (string, bool, error) {
 	slug, err := boardcatalog.CompanySlug(ctx, q, r.name)
 	if err != nil {
@@ -277,12 +283,15 @@ func writeRename(ctx context.Context, q renamer, r rename) (string, bool, error)
 	}); err != nil {
 		return "", false, fmt.Errorf("board: %w", err)
 	}
-	n, err := q.RenameSlugCompany(ctx, db.RenameSlugCompanyParams{
+	ids, err := q.RenameSlugCompany(ctx, db.RenameSlugCompanyParams{
 		Name:    r.name,
 		NewSlug: slug,
 		OldSlug: r.oldSlug,
 	})
-	return slug, n > 0, err
+	if err != nil {
+		return "", false, err
+	}
+	return slug, len(ids) > 0, jobdedup.RefreshFingerprints(ctx, q, slug, ids)
 }
 
 // applyRenames writes each rename via write, counting rows changed (applied) and errors

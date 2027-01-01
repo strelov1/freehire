@@ -5,6 +5,7 @@
 - Pagination dies past roughly 2000 pages regardless of the `total` reported (594k), so no keyword is ever exhaustible; keep board keywords narrow enough to fit the page budget.
 - `snippet` is the FULL description HTML, not the highlighted excerpt the docs describe. The documented `onmousedown` field does not exist.
 - `salary` is always `"0.000000 - 0.000000"`, `job_type` always `""`, `logo` always `null` — all three are dropped rather than stored.
+- `company` is the literal `company name` when the feed does not know the employer: 2,615 of the 2,623 open Tanzanian postings on 2027-01-01, and a few in other thin markets. The adapter stores such a posting without an employer. Before, they all shared one employer page, and the board harvest gave that name to boards it found through them.
 - `age`/`age_days` measure the record's age in the reseller's index, not the posting date (postings from unrelated companies share one value), so `PostedAt` is left nil.
 - An invalid publisher answers **410** (docs claim 422); `unique_id` does not deduplicate despite the docs.
 - No country field, and its cities collide with foreign ones (London is Ohio, Vienna is Virginia) — the account's country is stated by the adapter, since the publisher id is per-country.

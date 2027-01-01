@@ -8,6 +8,8 @@ overrides:
   'undici@>=7.0.0 <7.30.1': 7.30.1
   'undici@>=8.0.0 <8.12.4': 8.12.4
   # tar 8 removes tar/extract. The compiler patch imports extract from tar's public entry point.
-  '@typespec/compiler>tar': 8.0.5
+  '@typespec/compiler>tar': 8.2.3
+  # GHSA advisory against js-yaml 4.3.2 (uncontrolled resource consumption), fixed in 4.3.3.
+  'js-yaml@>=4.0.0 <4.3.3': 4.3.3
 patchedDependencies:
   '@typespec/compiler@1.17.0': patches/@typespec__compiler@1.17.0.patch

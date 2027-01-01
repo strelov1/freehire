@@ -1,4 +1,4 @@
--- name: MarkAutoApplyTailorFailed :one
+-- name: MarkAutoApplyTailorFailed :exec
 -- Records that a tailoring run gave up without producing a CV (migration 0154), so the
 -- entry stops reading as one still being prepared.
 --
@@ -8,23 +8,13 @@
 -- worse than saying nothing. DeriveStatus ranks the same way and does not depend on this
 -- guard having fired.
 --
--- Returns the job's title/company/slug for the caller's own notification, the same shape and
--- for the same reason SetAutoApplyResolvedPreview already returns them: this statement
--- already holds the job_id its own WHERE resolved, and a second round trip for exactly what
--- this write just touched would be a query with no reason to exist. pgx.ErrNoRows means a
--- guard fired, which the caller treats as "nothing to say", never as an error.
-WITH updated AS (
-    UPDATE auto_apply_queue q
-    SET tailor_failed_at = now(),
-        last_error       = sqlc.arg(last_error)
-    WHERE q.id = sqlc.arg(id)
-      AND q.review_decision IS NULL
-      AND q.tailored_cv_id IS NULL
-    RETURNING q.job_id, q.user_id
-)
-SELECT j.public_slug, j.title, j.company, u.user_id
-FROM jobs j
-JOIN updated u ON u.job_id = j.id;
+-- Zero rows means a guard fired: nothing to say, never an error.
+UPDATE auto_apply_queue
+SET tailor_failed_at = now(),
+    last_error       = sqlc.arg(last_error)
+WHERE id = sqlc.arg(id)
+  AND review_decision IS NULL
+  AND tailored_cv_id IS NULL;
 
 -- name: GetAutoApplyQueueEntryForReview :one
 -- One read backing both the tailoring-trigger and the review-decision endpoints
@@ -115,3 +105,22 @@ WHERE q.tailored_cv_id IS NULL
   AND COALESCE((SELECT max(e.created_at) FROM auto_apply_events e
                 WHERE e.user_id = q.user_id AND e.job_id = q.job_id), q.created_at)
       < now() - make_interval(secs => sqlc.arg(stale_seconds)::bigint);
+
+-- name: NotifyAutoApplyTailoringFailed :execrows
+-- Tells candidates about tailoring that stayed failed. One failed request is not that: the
+-- orchestrator retries, and each failure moves tailor_failed_at, so only an entry quiet for
+-- quiet_seconds has been given up on. max_age_seconds keeps a first run from announcing old
+-- failures. The key names the failure, so a retry that fails again is announced again.
+INSERT INTO user_notifications (user_id, kind, title, body, public_slug, dedup_key)
+SELECT q.user_id, 'auto_apply_tailoring_failed', 'We couldn''t prepare your application',
+       format('Tailoring your CV for %s at %s didn''t finish. Nothing was sent, and the job is still on your board.',
+              j.title, j.company),
+       j.public_slug,
+       format('auto_apply_tailor_failed:%s:%s', q.id, floor(extract(epoch FROM q.tailor_failed_at))::bigint)
+FROM auto_apply_queue q
+JOIN jobs j ON j.id = q.job_id
+WHERE q.tailored_cv_id IS NULL
+  AND q.review_decision IS NULL
+  AND q.tailor_failed_at < now() - make_interval(secs => sqlc.arg(quiet_seconds)::bigint)
+  AND q.tailor_failed_at > now() - make_interval(secs => sqlc.arg(max_age_seconds)::bigint)
+ON CONFLICT (user_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING;

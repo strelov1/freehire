@@ -80,8 +80,8 @@ func TestRenameSlugCompany_LeavesAnEmployersPosting(t *testing.T) {
 		ids[source] = j.ID
 	}
 
-	if n, err := q.RenameSlugCompany(ctx, RenameSlugCompanyParams{Name: "Freedom24", NewSlug: "freedom-24", OldSlug: "freedom24"}); err != nil || n != 1 {
-		t.Fatalf("RenameSlugCompany = %d, %v; want 1, nil", n, err)
+	if moved, err := q.RenameSlugCompany(ctx, RenameSlugCompanyParams{Name: "Freedom24", NewSlug: "freedom-24", OldSlug: "freedom24"}); err != nil || len(moved) != 1 || moved[0] != ids["ashby"] {
+		t.Fatalf("RenameSlugCompany = %v, %v; want the ashby posting %d", moved, err, ids["ashby"])
 	}
 	for source, want := range map[string]string{"ashby": "freedom-24", "employer": "freedom24"} {
 		var got string
