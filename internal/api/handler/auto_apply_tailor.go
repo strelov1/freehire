@@ -108,14 +108,15 @@ func (h *assistantHandlers) PostAutoApplyTailor(c *fiber.Ctx) error {
 		return err // foreign or missing → pgx.ErrNoRows → 404, per RenderError's own mapping
 	}
 	userID := entry.UserID
-	if entry.ReviewDecision.Valid {
-		return fiber.NewError(fiber.StatusConflict, "this entry has already been reviewed")
-	}
 	// The orchestrator calls again when it missed the first answer (a gateway timeout, a
-	// restart). The CV is attached only by a finished run, so tailoring again would spend a
-	// second run and replace the CV the candidate may already be reading.
+	// restart), by which time the entry may be approved. The CV is attached only by a
+	// finished run, so tailoring again would spend a second run and replace the CV the
+	// candidate may already be reading.
 	if isAutoApplySystemCaller(c.Context()) && entry.TailoredCvID != nil {
 		return c.JSON(fiber.Map{"data": autoApplyTailorResponse{TailoredCVID: entry.TailoredCvID.String()}})
+	}
+	if entry.ReviewDecision.Valid {
+		return fiber.NewError(fiber.StatusConflict, "this entry has already been reviewed")
 	}
 	// The paid gate lives here, not in route middleware: the user this run spends for is the
 	// entry's OWNER, known only once the entry is read. A lapsed subscriber gets no

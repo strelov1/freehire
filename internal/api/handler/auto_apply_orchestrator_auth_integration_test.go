@@ -51,7 +51,8 @@ func TestPostAutoApplyTailor_OrchestratorSecretResolvesEntryOwner(t *testing.T) 
 	}
 }
 
-// A gateway timeout makes the orchestrator call again after the first run has finished.
+// A gateway timeout makes the orchestrator call again after the first run has finished, when
+// the entry may already be approved.
 func TestPostAutoApplyTailor_OrchestratorRetryKeepsTheFinishedCV(t *testing.T) {
 	pool := startPostgres(t)
 	truncateAutoApplyTailorTables(t, pool)
@@ -65,7 +66,8 @@ func TestPostAutoApplyTailor_OrchestratorRetryKeepsTheFinishedCV(t *testing.T) {
 	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
 	var cvID string
 	if err := pool.QueryRow(context.Background(),
-		`UPDATE auto_apply_queue SET tailored_cv_id = (SELECT id FROM cvs WHERE user_id = $2 LIMIT 1)
+		`UPDATE auto_apply_queue SET tailored_cv_id = (SELECT id FROM cvs WHERE user_id = $2 LIMIT 1),
+		        review_decision = 'approved', reviewed_at = now()
 		 WHERE id = $1 RETURNING tailored_cv_id::text`, queueID, userID).Scan(&cvID); err != nil {
 		t.Fatalf("attach a tailored cv: %v", err)
 	}
