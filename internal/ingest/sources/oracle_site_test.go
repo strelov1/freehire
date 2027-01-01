@@ -41,3 +41,26 @@ func TestOracleCanonicalBoardWithoutTransportDoesNotBlock(t *testing.T) {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
+
+// The id alone names a test environment, so it is refused without a transport too.
+func TestOracleCanonicalBoardRefusesTestHosts(t *testing.T) {
+	for host, test := range map[string]bool{
+		"egue-dev12.fa.us6.oraclecloud.com":               true,
+		"CBDT-Test.fa.us2.oraclecloud.com":                true,
+		"fa-emfh-test-saasfaprod1.fa.ocs.oraclecloud.com": true,
+		"rise-iambgs-dev1.fa.ocs.oraclecloud.com":         true,
+		"fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com":      false,
+		"vmcfa-prod-iccgjb.fa.ocs.oraclecloud.com":        false,
+		"city-devon-iabcde.fa.ocs.oraclecloud.com":        false,
+		"test.fa.us2.oraclecloud.com":                     false,
+	} {
+		board := host + "/CX_1"
+		got, err := NewOracle(nil).(BoardCanonicalizer).CanonicalBoard(context.Background(), board)
+		if test && (err == nil || got != "") {
+			t.Errorf("CanonicalBoard(%q) = %q, %v; want it refused", board, got, err)
+		}
+		if !test && (err != nil || got != board) {
+			t.Errorf("CanonicalBoard(%q) = %q, %v; want it unchanged", board, got, err)
+		}
+	}
+}
