@@ -95,7 +95,14 @@ func (l oracleLists) GetJSON(_ context.Context, u string, out any) error {
 			list = append(list, fmt.Sprintf(`{"Id": %q}`, id))
 		}
 	}
-	return json.Unmarshal(fmt.Appendf(nil, `{"items": [{"TotalJobsCount": %d, "requisitionList": [%s]}]}`, len(list), strings.Join(list, ",")), out)
+	var limit, offset int
+	_, part, _ := strings.Cut(rest, "limit=")
+	if _, err := fmt.Sscanf(part, "%d,offset=%d", &limit, &offset); err != nil {
+		return err
+	}
+	total := len(list)
+	list = list[min(offset, total):min(offset+limit, total)]
+	return json.Unmarshal(fmt.Appendf(nil, `{"items": [{"TotalJobsCount": %d, "requisitionList": [%s]}]}`, total, strings.Join(list, ",")), out)
 }
 
 func numbers(from, to int) []int {
@@ -109,15 +116,17 @@ func numbers(from, to int) []int {
 func TestOracleRepeatedOn(t *testing.T) {
 	const host = "acme.fa.us2.oraclecloud.com/"
 	lists := oracleLists{
-		"CX_1": numbers(1, 40),
-		"CX_2": numbers(101, 140),
-		"SAME": numbers(1, 40),
-		"PART": numbers(3, 25),
-		"BOTH": append(numbers(1, 20), numbers(101, 120)...),
-		"OWN":  append(numbers(1, 3), 500),
-		"1":    {1},
-		"10":   {10},
-		"NONE": {},
+		"CX_1":   numbers(1, 40),
+		"CX_2":   numbers(101, 140),
+		"SAME":   numbers(1, 40),
+		"PART":   numbers(3, 25),
+		"BOTH":   append(numbers(1, 20), numbers(101, 120)...),
+		"OWN":    append(numbers(1, 3), 500),
+		"1":      {1},
+		"10":     {10},
+		"NONE":   {},
+		"BRAND":  numbers(1, 120),
+		"PARENT": numbers(1, 3000),
 	}
 	cases := []struct {
 		name, site string
@@ -127,6 +136,7 @@ func TestOracleRepeatedOn(t *testing.T) {
 		{"part of a longer list", "PART", []string{host + "CX_1"}, []string{host + "CX_1"}},
 		{"split between two sites", "BOTH", []string{host + "CX_2", host + "CX_1"}, []string{host + "CX_1", host + "CX_2"}},
 		{"a posting of its own", "OWN", []string{host + "CX_1", host + "CX_2"}, nil},
+		{"only the newest postings are copies", "PARENT", []string{host + "BRAND"}, nil},
 		{"only a longer number matches", "1", []string{host + "10"}, nil},
 		{"another tenant's site", "SAME", []string{"other.fa.us2.oraclecloud.com/CX_1"}, nil},
 		{"itself under another spelling", "SAME", []string{host + "same"}, nil},

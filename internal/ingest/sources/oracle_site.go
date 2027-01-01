@@ -75,8 +75,8 @@ func (o oracle) CanonicalBoard(ctx context.Context, board string) (string, error
 }
 
 // oracleRepeatSample is how many requisitions of a candidate site RepeatedOn looks up, spread over
-// its first page. A site where one posting in ten is its own still passes for a repeat one time in
-// eight: most of what it lists is copies.
+// its first and its last page. A site where one posting in ten is its own still passes for a repeat
+// one time in eight: most of what it lists is copies.
 const oracleRepeatSample = 20
 
 // RepeatedOn looks a sample of the site's requisitions up on the tenant's live sites. Oracle lets a
@@ -100,9 +100,18 @@ func (o oracle) RepeatedOn(ctx context.Context, board string, live []string) []s
 	if err != nil || len(page.RequisitionList) == 0 {
 		return nil
 	}
+	reqs := page.RequisitionList
+	// The first page holds the newest postings, and those may all be one brand's.
+	if n := min(page.TotalJobsCount, oracleOffsetCap) - oraclePageLimit; n > 0 {
+		oldest, err := o.page(ctx, b, "", n)
+		if err != nil {
+			return nil
+		}
+		reqs = append(reqs, oldest.RequisitionList...)
+	}
 	var sample []string
-	step := (len(page.RequisitionList) + oracleRepeatSample - 1) / oracleRepeatSample
-	for part := range slices.Chunk(page.RequisitionList, step) {
+	step := (len(reqs) + oracleRepeatSample - 1) / oracleRepeatSample
+	for part := range slices.Chunk(reqs, step) {
 		sample = append(sample, part[0].ID)
 	}
 	on := make([]string, len(sample))

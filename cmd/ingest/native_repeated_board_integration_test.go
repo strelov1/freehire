@@ -17,16 +17,20 @@ import (
 )
 
 const (
-	liveSite     = "gist.fa.us2.oraclecloud.com/CX_1"
+	otherSite    = "gist.fa.us2.oraclecloud.com/CX_1"
+	liveSite     = "gist.fa.us2.oraclecloud.com/CX_2"
 	repeatedSite = "gist.fa.us2.oraclecloud.com/CX_9"
 )
 
-// repeatedSiteFixture is an Oracle tenant whose sites all list one posting, and the employer's
-// careers page that leads to the site the catalogue dropped for it.
+// repeatedSiteFixture is an Oracle tenant whose two live sites together list what CX_9 lists, and the
+// employer's careers page that leads to CX_9. The posting stands on the second live site only.
 type repeatedSiteFixture struct{}
 
 func (repeatedSiteFixture) Provider() string { return "oracle" }
 func (repeatedSiteFixture) Fetch(_ context.Context, e sources.CompanyEntry) ([]sources.Job, error) {
+	if e.Board == otherSite {
+		return nil, nil
+	}
 	host, site, _ := strings.Cut(e.Board, "/")
 	return []sources.Job{{ExternalID: "3735", URL: "https://" + host + "/hcmUI/CandidateExperience/en/sites/" + site + "/job/3735",
 		Title: "Senior Java Software Engineer", Company: e.Company, Description: "Build Java services from the employer's native ATS."}}, nil
@@ -45,7 +49,7 @@ func TestLinkedInDiscoveryKeepsToTheLiveBoardARepeatedOneCopies(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx, q := context.Background(), db.New(pool)
 	catalog := boardcatalog.NewQueriesRepository(q)
-	for _, board := range []string{liveSite, repeatedSite} {
+	for _, board := range []string{otherSite, liveSite, repeatedSite} {
 		if _, err := boardcatalog.NewInserter(catalog, sources.Taxonomy()).Insert(ctx, boardcatalog.InsertInput{Provider: "oracle", Board: board, Company: "Gist Limited"}, boardcatalog.StatusActive); err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +65,7 @@ func TestLinkedInDiscoveryKeepsToTheLiveBoardARepeatedOneCopies(t *testing.T) {
 		t.Helper()
 		var got string
 		if err := pool.QueryRow(ctx, `SELECT concat_ws(' ',
-			(SELECT string_agg(board, ' ') FROM boards WHERE status IN ('pending', 'active')),
+			(SELECT string_agg(board, ' ' ORDER BY board) FROM boards WHERE status IN ('pending', 'active')),
 			(SELECT string_agg(source || ' ' || external_id, ' ') FROM jobs WHERE closed_at IS NULL))`).Scan(&got); err != nil || got != want {
 			t.Fatalf("%s: live boards and open postings = %q, %v; want %q", when, got, err, want)
 		}
@@ -73,13 +77,14 @@ func TestLinkedInDiscoveryKeepsToTheLiveBoardARepeatedOneCopies(t *testing.T) {
 	if err := resolver.Resolve(ctx, entry, posting); err != nil {
 		t.Fatal(err)
 	}
-	stored("employer's careers page", liveSite)
+	const boards = otherSite + " " + liveSite
+	stored("employer's careers page", boards)
 
 	posting.ExternalApplyURL = "https://gist.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_9/job/3735"
 	if err := resolver.Resolve(ctx, entry, posting); err != nil {
 		t.Fatal(err)
 	}
-	stored("application link", liveSite+" oracle "+liveSite+":3735")
+	stored("application link", boards+" oracle "+liveSite+":3735")
 
 	origin, err := job.New(job.Draft{Input: jobderive.Input{Source: "linkedin", ExternalID: posting.ExternalID, Title: posting.Title, Company: posting.Company, Description: "Old LinkedIn discovery."}, URL: posting.URL})
 	if err != nil {
@@ -92,5 +97,5 @@ func TestLinkedInDiscoveryKeepsToTheLiveBoardARepeatedOneCopies(t *testing.T) {
 	if err != nil || report.Retired != 1 {
 		t.Fatalf("ownership report = %+v, %v; want the LinkedIn copy retired", report, err)
 	}
-	stored("old LinkedIn copy", liveSite+" oracle "+liveSite+":3735")
+	stored("old LinkedIn copy", boards+" oracle "+liveSite+":3735")
 }
