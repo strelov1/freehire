@@ -119,7 +119,7 @@
     <SectionLabel text="Sources" />
     <h2 class="mt-6 text-3xl font-semibold tracking-tight">Where the facts come from</h2>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Sources are numbered as in the table. freehire's figures come from its live plans and catalogue.
+      Each API's sources are numbered as in the table. freehire's figures come from its live plans and catalogue.
     </p>
     <div class="mt-8 grid gap-10 lg:grid-cols-2">
       {#each apis as { api, notes, anchor } (api.id)}

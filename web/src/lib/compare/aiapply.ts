@@ -104,7 +104,7 @@ export const aiapply: Rival = {
     },
     {
       question: 'What is a free alternative to AIApply?',
-      answer: `freehire is free for finding and tracking jobs: search, alerts, tracker and inbox. Tailoring, cover letters, autofill and auto-apply are in Pro, which is ${t.proPrices}.`,
+      answer: `freehire is free for finding and tracking jobs: search, alerts, tracker and inbox. The AI tools for tailoring, cover letters, autofill and auto-apply are in Pro, which is ${t.proPrices}.`,
     },
     {
       question: 'Does freehire have a live interview assistant like Interview Buddy?',

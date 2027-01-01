@@ -53,7 +53,7 @@ export const simpleapply: Rival = {
     },
     {
       title: 'Guarantees',
-      body: 'SimpleApply refunds you if you meet its conditions and get no interview request in the first 30 days. freehire promises no interviews.',
+      body: 'SimpleApply refunds you if you meet its conditions and get no interview request in the first 30 days. freehire does not guarantee interviews.',
     },
   ],
   rivalBetter: [
