@@ -67,6 +67,8 @@ const VALUES_OVERRIDE: Record<string, string> = {
   // cannot support, so the caveat has to ride with the row rather than be inferred.
   role_type:
     'people_manager — the title names a people-management role. One value only: carrying nothing means no management marker was found, NOT that the posting is individual-contributor work, so role_type_exclude means "no marker", not "IC"',
+  // The picker's grid runs to next year, so a sample of it would change every 1 January.
+  yc_batch: 'Season and year as YC labels them (Winter, Spring, Summer or Fall), e.g. Winter 2012',
 };
 
 // A note appended to a facet's value list rather than replacing it. `management` is no
@@ -273,11 +275,8 @@ export const COMPANY_FILTERS: FilterRow[] = [
   },
 ].map((f) => {
   const values = (f.options ?? []).map((o) => o.value);
-  return {
-    param: f.param,
-    label: f.label,
-    values: values.length > 30 ? `e.g. ${values.slice(0, 5).join(', ')}` : valuesOf(f.options),
-  };
+  const sampled = values.length > 30 ? `e.g. ${values.slice(0, 5).join(', ')}` : valuesOf(f.options);
+  return { param: f.param, label: f.label, values: VALUES_OVERRIDE[f.param] ?? sampled };
 });
 // API-only: the SPA's catalogue does not render it.
 COMPANY_FILTERS.push({
