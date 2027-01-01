@@ -103,7 +103,7 @@
         seniority: roleSeniority,
       })}
     >
-      What {roleTitle(roleSeniority, roleCategory)} jobs ask for — and how much of it you have →
+      What {roleTitle(roleSeniority, roleCategory)} jobs ask for, and how much of it you have →
     </a>
   </section>
 {/if}

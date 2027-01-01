@@ -26,11 +26,11 @@
   function messageFor(e: unknown): string {
     if (e instanceof ApiError) {
       if (e.status === 400) return 'That code is not valid or has expired. Send a new one.';
-      if (e.status === 429) return 'A code was just sent — check your inbox.';
+      if (e.status === 429) return 'A code was just sent. Check your inbox.';
       if (e.status === 503) return 'Email delivery is unavailable right now.';
       if (e.status === 409) return 'This email is already confirmed.';
     }
-    return 'Something went wrong. Please try again.';
+    return 'Something went wrong. Try again.';
   }
 
   async function sendCode() {

@@ -99,7 +99,7 @@
       renameOpen = false;
       announce(`Renamed to “${next}”`);
     } catch (err) {
-      renameError = err instanceof ApiError ? err.message : 'Could not rename this search. Please try again.';
+      renameError = err instanceof ApiError ? err.message : 'Could not rename this search. Try again.';
       announce(renameError, 'assertive');
     } finally {
       renameBusy = false;
@@ -121,7 +121,7 @@
     try {
       await savedSearches.remove(s.id);
     } catch {
-      error = 'Could not delete this search. Please try again.';
+      error = 'Could not delete this search. Try again.';
       announce(error, 'assertive');
     }
   }
@@ -140,8 +140,7 @@
       <!-- An h2: the page already carries the Notifications h1 and its tab strip. -->
       <h2 class="text-base font-semibold tracking-tight">Saved searches &amp; alerts</h2>
       <p class="text-sm text-muted-foreground">
-        Each saved set of filters can send you its new jobs — in Telegram, by email, or both. Reuse one anytime. Create
-        new saved searches from the filters panel on the jobs page.
+        Saved filters can send new jobs by Telegram, email or both. Create more from the filters panel on the jobs page.
       </p>
     </div>
 
@@ -181,7 +180,7 @@
       {/if}
 
       {#if items.length === 0}
-        <States state="empty" message="No saved searches yet. Save a filter set from the jobs page to see it here." />
+        <States state="empty" message="No saved searches yet. Save filters on the jobs page." />
       {:else}
         <div class="flex flex-col gap-3">
           {#each items as s (s.id)}

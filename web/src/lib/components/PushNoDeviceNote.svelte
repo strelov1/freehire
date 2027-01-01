@@ -6,6 +6,6 @@
 </script>
 
 <p class="text-xs text-muted-foreground">
-  No phone is set up for push, so push alerts reach nobody yet. Push will work after the next freehire app update: then
-  open Profile in the app and turn on Push notifications.
+  No phone is set up, so push alerts reach nobody yet. After the next freehire app update, turn on Push notifications in
+  the app's Profile.
 </p>
