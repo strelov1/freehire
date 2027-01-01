@@ -32,7 +32,7 @@
     failed = false;
     if (!(await feedSource.choose({ source: 'profile' }, mode)) && !feedSession.ended) {
       failed = true;
-      announce("Didn't switch — try again", 'assertive');
+      announce("Didn't switch. Try again", 'assertive');
     }
   }
 </script>
@@ -58,6 +58,6 @@
     Back to matching by profile
   </Button>
   {#if failed}
-    <p class="text-sm text-destructive">Didn't switch — try again.</p>
+    <p class="text-sm text-destructive">Didn't switch. Try again.</p>
   {/if}
 </div>

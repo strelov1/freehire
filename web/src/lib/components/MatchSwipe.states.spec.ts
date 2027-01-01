@@ -68,14 +68,14 @@ describe('MatchSwipe states', () => {
     render(MatchSwipe, { onClose: () => {} });
     await fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Your session ended')).toBeTruthy();
-    expect(screen.queryByText("Didn't save — try again")).toBeNull();
+    expect(screen.queryByText("Didn't save. Try again")).toBeNull();
     expect(goto).toHaveBeenCalledTimes(1);
   });
 
   it('shows the empty-profile screen and the date-sort banner', async () => {
     meFeed.mockResolvedValueOnce({ data: [], meta: { source: 'profile', total: 0, reason: 'no_profile' } });
     const { unmount } = render(MatchSwipe, { onClose: () => {} });
-    expect(await screen.findByText('Tell us about yourself — upload a CV or fill in your profile')).toBeTruthy();
+    expect(await screen.findByText('Upload a CV or fill in your profile')).toBeTruthy();
     unmount();
     meFeed.mockResolvedValueOnce({ data: [], meta: { source: 'profile', total: 0, degraded: 'no_match_vector' } });
     render(MatchSwipe, { onClose: () => {} });
