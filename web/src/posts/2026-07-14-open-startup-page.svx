@@ -1,7 +1,7 @@
 ---
 title: All our numbers, live
 date: 2026-07-14
-summary: A public /open page with freehire's live metrics — catalogue, movement, members, engagement, and open-source stats.
+summary: A public /open page shows freehire's live catalogue, movement, members, engagement and open-source metrics.
 type: changelog
 tags:
   - product
@@ -9,17 +9,12 @@ tags:
 draft: false
 ---
 
-Every number about freehire is now public at [/open](/open) — live, and pulled
-straight from the same API anyone (or any AI agent) can query.
+[/open](/open) shows our numbers live, from the API anyone (or any AI agent) can query:
 
-On the page:
+- *The catalogue*. Open jobs, companies, ATS platforms and Telegram channels.
+- *Daily movement*. Vacancies added versus removed over time.
+- *Members & engagement*. People, and jobs saved, applied to and viewed.
+- *What's inside*. Top countries, skills, seniority and the remote share.
+- *Open source*. GitHub stars, forks and contributors.
 
-- *The catalogue* — open jobs, companies, ATS platforms, and Telegram channels.
-- *Daily movement* — vacancies added versus removed over time.
-- *Members & engagement* — how many people are here, and how many jobs get
-  saved, applied to, and viewed.
-- *What's inside* — top countries, skills, seniority, and the remote share.
-- *Open source* — GitHub stars, forks, and contributors.
-
-No dashboards behind a login, no rounded-up vanity figures. Each headline number
-links to the API endpoint that produced it. Have a look: [/open](/open).
+No login. Each headline number links to its API endpoint.
