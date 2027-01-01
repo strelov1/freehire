@@ -33,7 +33,7 @@ export const messages = defineMessages(
     passwordRequired: 'Enter your password to confirm.',
     wrongPassword: 'That password is not right.',
     // Shown when the server rejects a proof this component believed was held.
-    refused: 'Please confirm it is you again.',
+    refused: 'Confirm it is you again.',
   },
   {
     ru: {

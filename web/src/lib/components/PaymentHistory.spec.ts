@@ -41,7 +41,7 @@ describe('payment history', () => {
     await screen.findByText('Paid');
     expect(screen.getByText('Payment failed')).toBeTruthy();
     expect(screen.getByText(/The bank reported insufficient funds/)).toBeTruthy();
-    expect(screen.getByText(/available credit limit/)).toBeTruthy();
+    expect(screen.getByText(/your credit limit and balance/)).toBeTruthy();
     expect(screen.getAllByText(/4242/)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /pay|purchase/i })).toBeNull();
   });
