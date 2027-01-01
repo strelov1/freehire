@@ -30,17 +30,17 @@
     {
       n: '01',
       title: 'Paste a link',
-      body: 'A single vacancy or a company’s careers page — on your contributions page, or sent to your linked Telegram chat. No forms, no fields.',
+      body: 'Send a vacancy or careers page link on your contributions page or in your linked Telegram chat.',
     },
     {
       n: '02',
       title: 'We read the board from the URL',
-      body: 'From the link alone we recognize the ATS and the company board — instantly, without fetching anything.',
+      body: 'We recognize the ATS and company board instantly, without fetching anything.',
     },
     {
       n: '03',
       title: 'New board? You’re rewarded',
-      body: 'If it’s a company we don’t track yet — the role isn’t in our catalogue — we add the board and crawl all of its openings.',
+      body: 'If we don’t track the company yet, we add its board and crawl all its openings.',
     },
   ];
 </script>
@@ -53,9 +53,9 @@
       A search engine is only as good as its coverage.
     </h1>
     <p class="max-w-xl text-lg leading-relaxed text-muted-foreground">
-      freehire is a free, open-source search engine for tech jobs. Its one job is to be
-      <span class="text-foreground">complete</span> — to surface every open role on the market, in one searchable place.
-      A company we don’t track is a blind spot. Help us close them.
+      freehire is a free, open-source tech job search engine. It aims to be
+      <span class="text-foreground">complete</span>, with every open role in one searchable place. Help us find
+      companies we miss.
     </p>
     <div class="flex flex-wrap items-center gap-3">
       <Button href={resolve('/my/contributions')} variant="primary" size="lg">Contribute a board</Button>
@@ -67,9 +67,8 @@
   <section class="flex flex-col gap-6">
     <h2 class="text-2xl font-semibold tracking-tight">Coverage is the whole game</h2>
     <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Every source we crawl folds into one normalized, deduplicated feed — searchable by stack, seniority and location.
-      The more company boards we track, the more of the real market you can actually see and compare. Openness is how it
-      scales: because freehire is open source, anyone can widen that coverage.
+      Every source feeds one deduplicated feed, searchable by stack, seniority and location. More boards means more of
+      the market, and anyone can add them.
     </p>
   </section>
 
@@ -84,12 +83,10 @@
           <h3 class="text-base font-semibold tracking-tight">Add a board slug, or a whole adapter</h3>
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          The source is on GitHub. Add one line to a board file to track a company on a supported ATS, or write a small
-          adapter for a platform we don’t read yet. See
+          Add one line to a board file for a supported ATS, or write a small adapter on GitHub. See
           <a href={resolve('/for-companies')} class="font-medium text-foreground underline-offset-4 hover:underline">
             for companies
-          </a>
-          for the details.
+          </a>.
         </p>
         <div class="flex flex-wrap gap-3">
           <Button href={repoUrl} variant="outline" size="sm">View the source</Button>
@@ -101,11 +98,10 @@
       <div class="flex flex-col gap-4 rounded-lg border border-border bg-secondary/40 p-5">
         <div class="flex flex-col gap-1">
           <span class="font-mono text-sm text-muted-foreground">The easy way</span>
-          <h3 class="text-base font-semibold tracking-tight">Just paste a link — and get rewarded</h3>
+          <h3 class="text-base font-semibold tracking-tight">Paste a link and get rewarded</h3>
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          We simplified that first step down to a single link, and we reward the community for it. Spot a company we’re
-          missing? Drop its link and you’ve just made the market a little more complete for everyone.
+          Spot a company we’re missing? Drop its link. We reward new coverage.
         </p>
         <div class="flex flex-wrap gap-2">
           {#each supportedAts as ats (ats)}
@@ -134,9 +130,8 @@
       {/each}
     </div>
     <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      The unit is the <span class="text-foreground">company board</span>, not a single vacancy — once we know the board,
-      we pull in all of its jobs. So a second link to a company we already cover earns nothing, and that’s deliberate:
-      you’re rewarded for genuinely new coverage.
+      We reward the <span class="text-foreground">company board</span>, not a vacancy, because we pull in all its jobs.
+      A second link to a covered company earns nothing.
     </p>
   </section>
 
@@ -144,8 +139,7 @@
   <section class="flex flex-col gap-4 rounded-lg border border-border p-6">
     <h2 class="text-xl font-semibold tracking-tight">What it’s for</h2>
     <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      A board we don’t track yet is a whole company’s openings nobody searching here can see. Adding one widens the
-      market for everyone looking — including you, next time you search.
+      Each untracked board hides a whole company’s openings from everyone searching here, including you.
     </p>
   </section>
 
@@ -153,8 +147,7 @@
   <section class="flex flex-col items-start gap-4 rounded-lg border border-border bg-secondary/40 p-6">
     <h2 class="text-xl font-semibold tracking-tight">Found a company we’re missing?</h2>
     <p class="max-w-xl text-sm leading-relaxed text-muted-foreground">
-      Paste its link — a vacancy or its careers page. If we don’t track it yet, you’ve found new coverage for everyone
-      searching here.
+      Paste a vacancy or careers page link. If we don’t track it yet, everyone gains.
     </p>
     <div class="flex flex-wrap gap-3">
       <Button href={resolve('/my/contributions')} variant="primary" size="lg">Contribute a board</Button>

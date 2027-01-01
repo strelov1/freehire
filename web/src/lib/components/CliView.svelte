@@ -11,8 +11,8 @@
   // The three steps from nothing to a first search. `auth login` opens the
   // browser (freehire-cli v0.24+), so a new user never handles an API key.
   const steps = [
-    { n: 1, label: 'Install — no Go needed', cmd: CLI_INSTALL },
-    { n: 2, label: 'Sign in — opens your browser, no key to paste', cmd: 'freehire auth login' },
+    { n: 1, label: 'Install (no Go needed)', cmd: CLI_INSTALL },
+    { n: 2, label: 'Sign in through your browser', cmd: 'freehire auth login' },
     { n: 3, label: 'Search', cmd: 'freehire search "golang" --remote --region eu' },
   ];
 
@@ -23,27 +23,27 @@
     {
       name: 'freehire-job-search',
       slash: '/job-search',
-      desc: 'Read the saved profile, ground every filter in facets, search, and shortlist.',
+      desc: 'Read your profile, pick filters from facets, search and shortlist.',
     },
     {
       name: 'freehire-track-applications',
       slash: '/track-applications',
-      desc: 'Where each application stands, stage moves, and reporting one that never answered.',
+      desc: 'Check applications, move stages and report no-reply.',
     },
     {
       name: 'freehire-market-fit',
       slash: '/market-fit',
-      desc: 'Score a stack against live vacancy demand and put a number on every gap.',
+      desc: 'Score a stack against live demand and size each gap.',
     },
     {
       name: 'freehire-tailor-cv',
       slash: '/tailor-cv',
-      desc: 'Reframe a CV toward one vacancy — every claim cited, nothing invented.',
+      desc: 'Reframe a CV for one vacancy. Every claim is cited, nothing invented.',
     },
     {
       name: 'freehire-mail-triage',
       slash: '/triage-inbox',
-      desc: 'Push a mail batch, judge each message, and drain the two link queues.',
+      desc: 'Push mail, judge each message and clear both link queues.',
     },
   ];
 
@@ -58,23 +58,22 @@
     {
       value: 'discover',
       label: 'Discover',
-      intro:
-        "Start from facets — it lists every filter's live values, so search and market-fit use real values, not guesses.",
+      intro: "Start with facets: it lists every filter's live values for search and market-fit.",
       commands: [
         { cmd: 'facets', desc: "Every filter's live values and counts." },
         { cmd: 'search <query>', desc: 'Matching jobs. Add --remote, --region, --company.' },
         { cmd: 'job <slug>', desc: "A job's full content." },
         { cmd: 'company <slug>', desc: 'A company and its open jobs.' },
-        { cmd: 'market-fit --skills go,react', desc: 'How much of the live market your skills cover, and the gaps.' },
+        { cmd: 'market-fit --skills go,react', desc: 'Market coverage of your skills, and gaps.' },
       ],
     },
     {
       value: 'track',
       label: 'Track',
       intro:
-        'Everything you save, apply to and stage shows up on your Tracking board. You still apply on the employer’s site — the CLI records that you did.',
+        'Saves, applications and stages appear on your Tracking board. You apply on the employer’s site, and the CLI records it.',
       commands: [
-        { cmd: 'save <slug>', desc: 'Bookmark a job (unsave to remove).' },
+        { cmd: 'save <slug>', desc: 'Save a job (unsave removes).' },
         { cmd: 'apply <slug>', desc: 'Mark a job applied.' },
         {
           cmd: 'stage <slug> <stage>',
@@ -82,14 +81,14 @@
         },
         { cmd: 'note <slug> <text>', desc: 'Attach a free-text note.' },
         { cmd: 'my --filter applied', desc: 'Your tracked jobs: all, viewed, saved or applied.' },
-        { cmd: 'profile', desc: 'Your saved search profile — skills, seniority, regions.' },
+        { cmd: 'profile', desc: 'Your saved search profile (skills, seniority, regions).' },
       ],
     },
     {
       value: 'cv',
       label: 'Tailor a CV',
       intro:
-        "Reframe your CV toward one job, grounded in what you actually did, then export an ATS-ready PDF. cv context splits the job's requirements into the ones your history covers but buries (reframe those) and the ones it doesn't (ask, don't invent).",
+        "Reframe your CV for one job, then export an ATS-ready PDF. cv context splits requirements into those your history buries (reframe) and lacks (ask, don't invent).",
       commands: [
         { cmd: 'cv context <id>', desc: 'The match analysis to reframe toward.' },
         { cmd: 'cv get <id>', desc: 'The CV document as JSON.' },
@@ -101,35 +100,35 @@
       value: 'mail',
       label: 'Mail',
       intro:
-        'freehire fetches no mail on this tier: your own client does, and inbox push hands it over. Then an agent judges each message and links it to an application.',
+        'Your mail client fetches the mail, and inbox push uploads it. An agent then judges each message and links it to an application.',
       commands: [
         {
           cmd: 'inbox push --file mail.json',
-          desc: 'Upload a batch. Keyed by Message-ID, so a re-sync updates instead of duplicating.',
+          desc: 'Upload a batch. Re-syncs update by Message-ID.',
         },
-        { cmd: 'inbox list --unclassified --body', desc: 'The work queue: unjudged mail with bodies inline.' },
+        { cmd: 'inbox list --unclassified --body', desc: 'Unjudged mail with bodies.' },
         {
           cmd: 'inbox triage <id> <signal>',
-          desc: 'Record what a message is; a confident verdict moves the application forward.',
+          desc: 'Tag a message. A confident verdict moves the application forward.',
         },
         {
           cmd: 'inbox list --link suggested',
-          desc: 'Proposed links awaiting your word — inbox confirm / inbox reject.',
+          desc: 'Proposed links to confirm or reject (inbox confirm / inbox reject).',
         },
         {
           cmd: 'inbox list --link unlinked',
-          desc: 'Mail with no application — inbox application records one from it.',
+          desc: 'Unlinked mail. inbox application creates an application.',
         },
       ],
     },
     {
       value: 'contribute',
       label: 'Contribute',
-      intro: 'Widen the catalogue. The last two need the moderator role.',
+      intro: 'Grow the catalogue. The last two need the moderator role.',
       commands: [
         {
           cmd: 'contribute <url>',
-          desc: "Hand freehire a job link; a board we don't track yet gets added and crawled.",
+          desc: 'Submit a job link. We add and crawl untracked boards.',
         },
         { cmd: 'contributions', desc: "The boards you've contributed and their state." },
         { cmd: 'submissions', desc: 'Jobs you submitted, and the review queue for moderators.' },
@@ -197,10 +196,9 @@
         </h1>
 
         <p class="reveal mt-7 max-w-lg text-lg leading-relaxed text-muted-foreground" style="--d:160ms">
-          A small CLI and an
-          <a href="#mcp" class="text-foreground underline-offset-4 hover:underline">MCP server</a> over the same API the
-          site runs on — so you, a script or an AI agent can search jobs, track applications and tailor a CV without
-          opening a browser.
+          A CLI and an
+          <a href="#mcp" class="text-foreground underline-offset-4 hover:underline">MCP server</a> over the site's API.
+          You, a script or an AI agent can search jobs, track applications and tailor a CV.
         </p>
 
         <div class="reveal mt-9 flex flex-wrap items-center gap-3" style="--d:240ms">
@@ -216,8 +214,7 @@
           Not on the terminal?
           <a href={resolve('/agents')} class="font-medium text-foreground underline-offset-4 hover:underline">
             Every way to connect an agent
-          </a>
-          — MCP hosts, ChatGPT, and your own client.
+          </a>, including MCP hosts, ChatGPT and your own client.
         </p>
       </div>
 
@@ -261,13 +258,13 @@
       <div class="lg:col-span-2">
         <h2 class="text-2xl font-semibold tracking-tight">Ask in plain words. The agent runs the CLI.</h2>
         <p class="mt-4 max-w-md leading-relaxed text-muted-foreground">
-          One request —
+          One request:
           <span class="text-foreground">“find senior remote Golang backend jobs in Europe and pick the 3 best”</span>.
           Claude Code searches with <code class="font-mono text-foreground">freehire search</code>, reads the postings
           with <code class="font-mono text-foreground">freehire job</code>, and explains its picks.
         </p>
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-          A real, unedited session against the live catalogue, sped up 1.5×.
+          An unedited session on the live catalogue, sped up 1.5×.
         </p>
       </div>
       <figure class="overflow-hidden rounded-xl border border-border shadow-sm lg:col-span-3">
@@ -333,7 +330,7 @@
         <h2 class="text-2xl font-semibold tracking-tight">Same sign-in, any AI host</h2>
         <p class="mt-4 max-w-md leading-relaxed text-muted-foreground">
           <code class="font-mono text-foreground">freehire-mcp</code> exposes the same search, market-fit and tracking
-          tools over the
+          tools over
           <a
             href="https://modelcontextprotocol.io"
             target="_blank"
@@ -341,12 +338,13 @@
             class="text-foreground underline-offset-4 hover:underline"
           >
             Model Context Protocol
-          </a>, so Claude Desktop, Claude Code or any MCP host can drive freehire. It runs via
-          <code class="font-mono text-foreground">npx</code> — no global install.
+          </a>
+          to Claude Desktop, Claude Code or any MCP host. It runs via
+          <code class="font-mono text-foreground">npx</code>, with no global install.
         </p>
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-          It reads the CLI's sign-in from <code class="font-mono text-foreground">~/.freehire/creds.json</code>. On a
-          machine without it, add
+          It uses the CLI sign-in in <code class="font-mono text-foreground">~/.freehire/creds.json</code>. Without one,
+          add
           <code class="whitespace-nowrap font-mono text-foreground">
             "env": &lbrace; "FREEHIRE_TOKEN": "fhk_…" &rbrace;
           </code>
@@ -359,7 +357,7 @@
           </a>.
         </p>
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Glama lists both the
+          Glama lists the
           <a
             href="https://glama.ai/mcp/servers/strelov1/freehire-mcp"
             target="_blank"
@@ -376,7 +374,8 @@
             class="font-medium text-foreground underline-offset-4 hover:underline"
           >
             hosted connector
-          </a>, with their tools and quality scores.
+          </a>
+          with tools and quality scores.
         </p>
         <div class="mt-6">
           <Button href={MCP_REPO} target="_blank" rel="noopener noreferrer" variant="outline" size="md">
@@ -394,10 +393,9 @@
       </figure>
     </div>
 
-    <h3 class="mt-12 text-lg font-semibold tracking-tight">Or connect by URL — nothing to install</h3>
+    <h3 class="mt-12 text-lg font-semibold tracking-tight">Or connect by URL, with no install</h3>
     <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      In Claude, add a custom connector; in ChatGPT, add a custom MCP server. Your assistant asks you to sign in to
-      freehire when you add it.
+      In Claude, add a custom connector. In ChatGPT, add a custom MCP server. Then sign in to freehire when asked.
     </p>
     <div class="mt-6 max-w-2xl rounded-xl border border-border bg-secondary/40 p-4">
       <div class="flex items-center gap-3 rounded-lg border border-border bg-secondary/60 px-3 py-2">
@@ -405,12 +403,12 @@
         {@render copyButton(mcpUrl, 'MCP URL')}
       </div>
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
-        Search jobs, employers and market data, read your profile, save jobs, update tracking and manage alerts. Hosted
-        MCP uses OAuth, with no API key to paste. The
+        Search jobs, employers and market data, read your profile, save jobs, update tracking and manage alerts. Sign-in
+        uses OAuth, with no API key. The
         <a href={resolve('/mcp')} class="font-medium text-foreground underline-offset-4 hover:underline">
           MCP setup guide
         </a>
-        includes the sign-in steps for each assistant.
+        has sign-in steps for each assistant.
       </p>
     </div>
   </section>
@@ -432,8 +430,7 @@
           >
             agent skill
           </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
-          is named for the task, so a host loads only what the question needs. Install the Claude Code plugin to get
-          them with their slash commands.
+          loads only when its task needs it. Install the Claude Code plugin to get them with slash commands.
         </p>
       </div>
       <div class="flex min-w-0 items-start gap-3 rounded-lg border border-border bg-secondary/60 p-3">
@@ -460,7 +457,7 @@
   <!-- Free / open-source / transparent — the project's promise, with the source. -->
   <section class="border-t border-border py-10">
     <p class="text-sm leading-relaxed text-muted-foreground">
-      Free and open source — no tracking, no lock-in. Read every line of the
+      Free and open source, with no tracking or lock-in. Read the
       <!-- eslint-disable svelte/no-navigation-without-resolve -- absolute GitHub URLs from #lib/cliLinks (shared with the JSON-LD's codeRepository), not SvelteKit routes -->
       <a
         href={CLI_REPO}
@@ -479,7 +476,7 @@
       >
         MCP server ↗
       </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
-      on GitHub. The same endpoints are in the
+      on GitHub. Endpoints are in the
       <a href={resolve('/docs/api')} class="font-medium text-foreground underline-offset-4 hover:underline">
         API reference
       </a>.

@@ -24,7 +24,7 @@
   const origin = $derived(page.url.origin);
   const canonical = $derived(`${origin}/open`);
   const description =
-    "The open startup page for freehire: live catalogue scale, daily job movement, what's inside, member growth, and open-source stats. Every figure comes straight from the public API.";
+    "freehire's open startup page: live catalogue scale, daily job movement, member growth and open-source stats, all from the public API.";
   // llms.txt points AI engines here for the live figures ("cite that page rather
   // than these floors"), so the page has to be readable as data, not just prose: a
   // Dataset naming the public JSON endpoints each number is read from, plus a
@@ -231,8 +231,8 @@
     <p class="font-mono text-xs text-muted-foreground">// open startup</p>
     <h1 class="mt-4 text-4xl font-semibold tracking-tighter sm:text-5xl">All our numbers, live.</h1>
     <p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-      freehire is an open, free search engine for jobs — so our metrics are open too. Every figure below is pulled live
-      from the same public API anyone (or any AI agent) can query. No dashboards behind a login, no vanity rounding.
+      freehire is a free, open job search engine, so our metrics are open too. Every figure comes live from the public
+      API anyone can query.
     </p>
   </header>
 
@@ -274,7 +274,7 @@
     </div>
     <h2 class="mt-3 text-xl font-semibold tracking-tight">Jobs added vs. removed</h2>
     <p class="mb-6 mt-1 text-sm text-muted-foreground">
-      New vacancies crawled in versus postings we detected as closed, per day.
+      New vacancies crawled and postings detected as closed, per day.
     </p>
     <ActivityBars points={data.activity} />
   </section>
@@ -288,9 +288,9 @@
       </div>
       <h2 class="mt-3 text-xl font-semibold tracking-tight">Open postings over time</h2>
       <p class="mb-6 mt-1 text-sm text-muted-foreground">
-        How many postings you could browse at the end of each day.
+        Browsable postings at the end of each day.
         {#if estimatedDays > 0}
-          The dashed part is reconstructed from today's records, not measured on the day.
+          The dashed part is reconstructed from today's records.
         {/if}
       </p>
       <GrowthArea
@@ -311,14 +311,10 @@
     <h2 class="mt-3 text-xl font-semibold tracking-tight">
       {members == null ? 'People on freehire' : `${nf.format(members)} people on freehire`}
     </h2>
-    <p class="mb-6 mt-1 text-sm text-muted-foreground">
-      Cumulative registered members over time. Early days — and that's the point of showing it.
-    </p>
+    <p class="mb-6 mt-1 text-sm text-muted-foreground">Registered members over time. It's early days.</p>
     <GrowthArea points={data.growth} label="Cumulative members over time" empty="No members yet." />
     <h3 class="mt-8 text-base font-semibold tracking-tight">New members per day</h3>
-    <p class="mb-6 mt-1 text-sm text-muted-foreground">
-      Same series, not cumulative — how many people signed up on each day.
-    </p>
+    <p class="mb-6 mt-1 text-sm text-muted-foreground">Sign-ups per day.</p>
     <SignupsBars points={data.growth} />
   </section>
 
@@ -330,10 +326,7 @@
     </div>
     <h2 class="mt-3 text-xl font-semibold tracking-tight">What people do here</h2>
     <p class="mb-6 mt-1 text-sm text-muted-foreground">
-      Job pages opened by every visitor, signed in or not, and bot-filtered — counted only from the day we started
-      filtering, which is why that one carries a date. Then the signed-in interactions on top, all-time: postings
-      tracked, CVs written and tailored to a vacancy, people who turned on job alerts, and inboxes wired up for
-      application mail.
+      Job views count all visitors, bot-filtered, from the date shown. The rest are all-time signed-in totals.
     </p>
     {#await data.engagement}
       <p class="text-sm text-muted-foreground">Loading engagement figures…</p>
@@ -437,12 +430,12 @@
         </div>
       {/if}
       <p class="mt-6 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        The whole pipeline is open source. Missing a job source you use? Adding it is usually one small adapter —
+        The whole pipeline is open source. A missing job source is usually one small adapter, and
         <a
           href="https://github.com/strelov1/freehire"
           class="font-medium text-foreground underline-offset-4 hover:underline"
         >
-          a PR is very welcome
+          a PR is welcome
         </a>.
       </p>
     </div>
