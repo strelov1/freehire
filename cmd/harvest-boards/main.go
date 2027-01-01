@@ -29,11 +29,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -212,10 +214,12 @@ func probeVerdict(candidates, kept, failures, mismatches, refused, answered int)
 
 // addBoards persists the probed-live boards at status='pending'. A duplicate is counted, not an
 // error: a concurrent harvest or curator landing the same board first is the unique index doing
-// its job.
+// its job. So is a board that only repeats live ones, which a probe of that board alone cannot see:
+// the longest lists go in first, or a tenant's brand site would enter before the site it repeats.
 func addBoards(ctx context.Context, repo boardcatalog.Repository, provider, region string, kept []entry) int {
+	slices.SortStableFunc(kept, func(a, b entry) int { return cmp.Compare(b.Jobs, a.Jobs) })
 	ins := boardcatalog.NewInserter(repo, sources.All(sources.NewClient()))
-	added, duplicate := 0, 0
+	added, duplicate, repeated := 0, 0, 0
 	for _, e := range kept {
 		b, err := ins.Insert(ctx, boardcatalog.InsertInput{
 			Provider: provider,
@@ -227,6 +231,9 @@ func addBoards(ctx context.Context, repo boardcatalog.Repository, provider, regi
 		switch {
 		case errors.Is(err, boardcatalog.ErrDuplicateBoard):
 			duplicate++
+		case errors.Is(err, boardcatalog.ErrRepeatedBoard):
+			repeated++
+			log.Printf("harvest-boards: skipped %s/%s: %v", provider, e.Board, err)
 		case err != nil:
 			log.Printf("harvest-boards: add %s/%s: %v", provider, e.Board, err)
 			return 1
@@ -239,7 +246,7 @@ func addBoards(ctx context.Context, repo boardcatalog.Repository, provider, regi
 			added++
 		}
 	}
-	log.Printf("harvest-boards: added %d boards (pending), %d already listed", added, duplicate)
+	log.Printf("harvest-boards: added %d boards (pending), %d already listed, %d with nothing new", added, duplicate, repeated)
 	return 0
 }
 
@@ -391,7 +398,7 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 				return
 			}
 			mu.Lock()
-			kept = append(kept, entry{Company: chooseCompany(name, want.company, slug), Board: slug})
+			kept = append(kept, entry{Company: chooseCompany(name, want.company, slug), Board: slug, Jobs: n})
 			mu.Unlock()
 		}(slug)
 	}
