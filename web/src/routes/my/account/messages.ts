@@ -75,7 +75,7 @@ export const messages = defineMessages(
       disconnect: 'Disconnect',
       onlyMethod: 'Only sign-in method',
       unlinkTitle: 'Disconnect {provider}',
-      unlinkNote: 'You can no longer sign in with {provider}. Your account and data stay.',
+      unlinkNote: 'After disconnecting, you can’t sign in with {provider}. Your account and data stay.',
       unlinkConfirmPrompt: 'This changes how you sign in, so confirm it’s you.',
       unlinkSubmit: 'Disconnect {provider}',
       disconnecting: 'Disconnecting…',

@@ -290,8 +290,8 @@
           <div class="border-b border-border px-4 py-3">
             <p class="text-xs leading-snug text-muted-foreground">
               {#if job}
-                Rebuilds this CV and your base CV from your experience bank and résumé. Keeps template and typography.
-                Undo this, or single agent edits, in the history below.
+                Rebuilds this CV from your experience bank and résumé. Your base CV doesn’t change. Keeps template and
+                typography. Undo this, or single agent edits, in the history below.
               {:else}
                 Rebuilds this CV from your experience bank and résumé. Keeps template and typography. You can undo it
                 below.
