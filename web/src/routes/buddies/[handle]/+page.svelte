@@ -181,13 +181,18 @@
   }
 </script>
 
-<svelte:head><title>{handle} · Interview buddies</title></svelte:head>
+<svelte:head>
+  <title>{handle} · Interview buddies</title>
+</svelte:head>
 
 <div class="flex flex-col gap-4 xl:flex-row xl:gap-6">
   <div class="flex min-w-0 flex-1 flex-col gap-4">
-    {#if view === 'loading'}<States state="loading" />
-    {:else if view === 'unavailable'}<States state="empty" message="This member is not available." />
-    {:else if view === 'error'}<States state="error" />
+    {#if view === 'loading'}
+      <States state="loading" />
+    {:else if view === 'unavailable'}
+      <States state="empty" message="This member is not available." />
+    {:else if view === 'error'}
+      <States state="error" />
     {:else if profile}
       {@const summary = profile.card_summary}
       <section class="rounded-xl border border-border bg-card">
@@ -211,9 +216,11 @@
               <p class="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
                 <span>{profile.handle}</span>
                 {#if summary.country}<span>{countryLabel(summary.country)}</span>{/if}
-                {#if profile.card.total_years}<span
-                    >{profile.card.total_years} {profile.card.total_years === 1 ? 'year' : 'years'} of experience</span
-                  >{/if}
+                {#if profile.card.total_years}
+                  <span>
+                    {profile.card.total_years} {profile.card.total_years === 1 ? 'year' : 'years'} of experience
+                  </span>
+                {/if}
               </p>
             </div>
             <!-- Wraps under the header on a narrow screen rather than squeezing the heading. -->
@@ -231,17 +238,17 @@
           {#if totals}
             <!-- The same events the year grid counts, so the two never disagree. -->
             <p class="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
-              <span
-                ><b class="font-semibold">{totals.applied}</b> <span class="text-muted-foreground">applied</span></span
-              >
-              <span
-                ><b class="font-semibold">{totals.interview}</b>
-                <span class="text-muted-foreground">{totals.interview === 1 ? 'interview' : 'interviews'}</span></span
-              >
-              <span
-                ><b class="font-semibold">{totals.offer}</b>
-                <span class="text-muted-foreground">{totals.offer === 1 ? 'offer' : 'offers'}</span></span
-              >
+              <span>
+                <b class="font-semibold">{totals.applied}</b> <span class="text-muted-foreground">applied</span>
+              </span>
+              <span>
+                <b class="font-semibold">{totals.interview}</b>
+                <span class="text-muted-foreground">{totals.interview === 1 ? 'interview' : 'interviews'}</span>
+              </span>
+              <span>
+                <b class="font-semibold">{totals.offer}</b>
+                <span class="text-muted-foreground">{totals.offer === 1 ? 'offer' : 'offers'}</span>
+              </span>
               <span class="text-muted-foreground">in the last year</span>
             </p>
           {/if}

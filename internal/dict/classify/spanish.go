@@ -86,17 +86,11 @@ func matchSpanishCategory(lower string) string {
 //
 // "Jefe" leads, as the German "-leiter" and the Dutch "-leider" do; "responsable",
 // "gerente", "supervisor" and "coordinador" state no grade, as "manager", "supervisor"
-// and "coordinator" state none in the main table. A plain "director" is left alone for
-// the same reason; only the general, executive and financial directors are the board.
+// and "coordinator" state none in the main table. The directors are in the main table, where
+// the English "director" would hide the board's.
 var spanishSeniorityTable = []aliasEntry{
 	// Argentina's "Gerente General" is the general manager, the executive.
 	{"gerente general", "c_level"},
-	{"director general", "c_level"},
-	{"directora general", "c_level"},
-	{"director ejecutivo", "c_level"},
-	{"directora ejecutiva", "c_level"},
-	{"director financiero", "c_level"},
-	{"directora financiera", "c_level"},
 	{"consejero delegado", "c_level"},
 	{"consejera delegada", "c_level"},
 	// The trainee grades outrank the lead, as in German: "Becario Jefe de Proyecto"

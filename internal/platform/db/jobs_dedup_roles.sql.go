@@ -307,8 +307,10 @@ type ListJobCopiesRow struct {
 // row, total is the cap (a lower bound), and the pages cover the openings read, ordered by
 // location, not the first locations of the whole group; that is the one way this list omits a
 // city the closure below claims in search. Only a `listed` member takes a place under the cap,
-// so a closed owner or a private member changes neither the total nor `capped`. Passing over
-// one still costs its heap read.
+// so a closed owner or a private member changes neither the total nor `capped`. A closed member
+// is not even read: jobs_open_duplicate_of_idx (0357) lists the open ones only. So an open
+// member folded under a closed one other than the owner, the anchor included, is missing until a
+// role pass repoints it.
 //
 // Membership is the DUPLICATE CLOSURE, not a shared role_fingerprint, and it is deliberately
 // the same closure DuplicateClosureGeoAll unions geography over. The two must not disagree: a
@@ -361,6 +363,37 @@ func (q *Queries) ListJobCopies(ctx context.Context, arg ListJobCopiesParams) ([
 			&i.Total,
 			&i.Capped,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoleTexts = `-- name: ListRoleTexts :many
+SELECT id, title, description FROM jobs WHERE id = ANY($1::bigint[])
+`
+
+type ListRoleTextsRow struct {
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// What role_fingerprint is hashed from besides the company page (jobdedup.RefreshFingerprints).
+func (q *Queries) ListRoleTexts(ctx context.Context, ids []int64) ([]ListRoleTextsRow, error) {
+	rows, err := q.db.Query(ctx, listRoleTexts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRoleTextsRow{}
+	for rows.Next() {
+		var i ListRoleTextsRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Description); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -583,4 +616,21 @@ func (q *Queries) RoleClusterCountsAll(ctx context.Context) ([]RoleClusterCounts
 		return nil, err
 	}
 	return items, nil
+}
+
+const setRoleFingerprints = `-- name: SetRoleFingerprints :exec
+UPDATE jobs SET role_fingerprint = v.fingerprint
+FROM (SELECT unnest($1::bigint[]) AS id, unnest($2::text[]) AS fingerprint) v
+WHERE jobs.id = v.id
+`
+
+type SetRoleFingerprintsParams struct {
+	Ids          []int64  `json:"ids"`
+	Fingerprints []string `json:"fingerprints"`
+}
+
+// The two arrays run in parallel. updated_at stays: the statement that moved the rows has set it.
+func (q *Queries) SetRoleFingerprints(ctx context.Context, arg SetRoleFingerprintsParams) error {
+	_, err := q.db.Exec(ctx, setRoleFingerprints, arg.Ids, arg.Fingerprints)
+	return err
 }

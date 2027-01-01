@@ -47,8 +47,6 @@
     <span class={['text-xs tabular-nums', touchActions && 'pointer-coarse:hidden']}>{posted}</span>
   {/if}
   {#if deadline}
-    <span class="whitespace-nowrap text-xs tabular-nums">
-      Apply by <time datetime={deadline}>{deadline}</time>
-    </span>
+    <span class="whitespace-nowrap text-xs tabular-nums">Apply by <time datetime={deadline}>{deadline}</time></span>
   {/if}
 </div>

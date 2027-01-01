@@ -99,8 +99,8 @@
     {#if view.requirements.unverifiable.length}
       <details class="mt-3">
         <summary class="cursor-pointer text-xs text-muted-foreground">
-          {view.requirements.unverifiable.length} requirement{view.requirements.unverifiable.length === 1 ? '' : 's'} could
-          not be checked automatically
+          {view.requirements.unverifiable.length} requirement{view.requirements.unverifiable.length === 1 ? '' : 's'}
+          could not be checked automatically
         </summary>
         <ul class="mt-1 space-y-1 text-xs text-muted-foreground">
           {#each view.requirements.unverifiable as req, i (i)}
@@ -109,9 +109,9 @@
               <span>
                 {req.text}
                 {#if req.cached_status}
-                  <span class="text-muted-foreground"
-                    >— the earlier match analysis read this as {req.cached_status}</span
-                  >
+                  <span class="text-muted-foreground">
+                    — the earlier match analysis read this as {req.cached_status}
+                  </span>
                 {/if}
               </span>
             </li>

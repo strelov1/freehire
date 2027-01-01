@@ -3,7 +3,9 @@
   import BuddySimilarRail from '#lib/components/BuddySimilarRail.svelte';
 </script>
 
-<svelte:head><title>Feed · Interview buddies</title></svelte:head>
+<svelte:head>
+  <title>Feed · Interview buddies</title>
+</svelte:head>
 
 <h1 class="sr-only">Interview buddies feed</h1>
 <div class="flex flex-col gap-4 xl:flex-row xl:gap-6">

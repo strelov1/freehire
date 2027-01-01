@@ -277,6 +277,38 @@ func TestMatch_FirstSearchReadsOnePage(t *testing.T) {
 	}
 }
 
+// A dictionary fix can give a posting a new level weeks after it appeared, and it then matches
+// alerts it never matched before. A running alert does not take it for news; one that was never
+// searched, or was away longer, still reads back to its own cutoff.
+func TestMatch_RunningAlertSkipsPostingsLongOlderThanItsLastSearch(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	day := 24 * time.Hour
+	sub := func(id int64, searched pgtype.Timestamptz) db.ListActiveSubscriptionsRow {
+		return db.ListActiveSubscriptionsRow{ID: id, UserID: id, Channel: ChannelEmail, Query: "seniority=director",
+			StartAt: ts(now.Add(-90 * day)), DigestFrequency: FrequencyInstant, LastSearchedAt: searched}
+	}
+	store := &fakeStore{active: []db.ListActiveSubscriptionsRow{
+		sub(1, ts(now.Add(-time.Hour))),
+		sub(2, pgtype.Timestamptz{}),
+		sub(3, ts(now.Add(-10*day))),
+	}}
+	searcher := &indexSearcher{hits: []search.JobDocument{hit(1, now), hit(2, now.Add(-6*day)), hit(3, now.Add(-8*day))}}
+	r := New(store, searcher, &fakeNotifier{}, DefaultConfig())
+	r.now = func() time.Time { return now }
+
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64][]int64{}
+	for _, m := range store.recorded {
+		got[m.sub] = append(got[m.sub], m.job)
+	}
+	want := map[int64][]int64{1: {1, 2}, 2: {1, 2, 3}, 3: {1, 2, 3}}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("recorded = %v, want %v", got, want)
+	}
+}
+
 // A saved query the search cannot parse fails every pass and never delivers, so
 // the pass pauses its subscriptions and does not search it; the rest run as usual.
 func TestMatch_PausesASubscriptionWhoseQueryCannotRun(t *testing.T) {

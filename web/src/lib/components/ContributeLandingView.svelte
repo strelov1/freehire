@@ -54,8 +54,8 @@
     </h1>
     <p class="max-w-xl text-lg leading-relaxed text-muted-foreground">
       freehire is a free, open-source search engine for tech jobs. Its one job is to be
-      <span class="text-foreground">complete</span> — to surface every open role on the market, in one searchable place. A
-      company we don’t track is a blind spot. Help us close them.
+      <span class="text-foreground">complete</span> — to surface every open role on the market, in one searchable place.
+      A company we don’t track is a blind spot. Help us close them.
     </p>
     <div class="flex flex-wrap items-center gap-3">
       <Button href={resolve('/my/contributions')} variant="primary" size="lg">Contribute a board</Button>
@@ -86,9 +86,9 @@
         <p class="text-sm leading-relaxed text-muted-foreground">
           The source is on GitHub. Add one line to a board file to track a company on a supported ATS, or write a small
           adapter for a platform we don’t read yet. See
-          <a href={resolve('/for-companies')} class="font-medium text-foreground underline-offset-4 hover:underline"
-            >for companies</a
-          >
+          <a href={resolve('/for-companies')} class="font-medium text-foreground underline-offset-4 hover:underline">
+            for companies
+          </a>
           for the details.
         </p>
         <div class="flex flex-wrap gap-3">

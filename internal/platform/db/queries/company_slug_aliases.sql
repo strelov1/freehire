@@ -110,7 +110,7 @@ FROM jobs
 WHERE company_slug = ANY(@slugs::text[])
 GROUP BY company_slug;
 
--- name: RekeyCompanySlugChunk :execrows
+-- name: RekeyCompanySlugChunk :many
 -- Move one chunk of a retired slug's jobs onto the canonical slug.
 --
 -- company_slug_folded is written in the same statement, as every write path that sets
@@ -118,7 +118,8 @@ GROUP BY company_slug;
 --
 -- Idempotent by construction rather than by a guard: the subquery selects rows still
 -- carrying the OLD slug, so an updated row leaves the set. A re-run updates zero, and
--- stopping mid-way costs nothing — the next run resumes with what is left.
+-- stopping mid-way costs nothing — the next run resumes with what is left. Returns the moved rows
+-- for jobdedup.RefreshFingerprints.
 UPDATE jobs
 SET company_slug = @canonical_slug,
     company_slug_folded = replace(@canonical_slug, '-', ''),
@@ -129,7 +130,8 @@ WHERE jobs.id IN (
     WHERE j.company_slug = @alias_slug
     ORDER BY j.id
     LIMIT @chunk_size
-);
+)
+RETURNING id;
 
 -- name: RekeyAndRenameCompanySlugChunk :many
 -- RekeyCompanySlugChunk for a moderator's approval: the moved rows also take the canon's

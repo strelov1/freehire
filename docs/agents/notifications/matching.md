@@ -26,6 +26,14 @@ Part of the [notifications](../notifications.md) conventions, the bullets of its
   measure it. **Carry-over sends are the one seam**: a message released earlier (a
   failed send, a relinked chat) can go out on a pass that did not search, and what was
   indexed since the last search then waits for the next due pass.
+- **A searched subscription does not record a posting created more than `maxMatchAge`
+  (7 days) before its previous search**; a match already recorded is sent as before. The first page has no other age limit, so a dictionary fix
+  that gave old postings a new level or category would mail them as new: on 2027-01-01 such a
+  backfill stood to reach 777 active alerts. A never-searched subscription is bounded by
+  `start_at` alone. The price: a posting that becomes findable only after a search made more
+  than 7 days past its `created_at` (restored, released when a duplicate's owner closed,
+  reopened, or given a field by late enrichment) is not announced, and a company newly added to a watchlist, or an
+  edited query, reaches back 7 days rather than to `start_at`.
 - **Nothing is sent until the pass has matched every due query, so matching speed is when
   digests arrive.** One query at a time, the 3,600 daily searches India is due at 09:00
   took hours (2026-12-26), and every other subscriber waited behind them. So `matchWorkers`

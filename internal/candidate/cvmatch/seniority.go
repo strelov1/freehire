@@ -73,8 +73,12 @@ func gradeRank(grade string) int {
 
 // humanizeGrade turns a canonical grade into the phrase a candidate reads.
 func humanizeGrade(grade string) string {
-	if grade == "c_level" {
+	switch grade {
+	case "vp":
+		return "VP"
+	case "c_level":
 		return "C-level"
+	default:
+		return grade
 	}
-	return grade
 }

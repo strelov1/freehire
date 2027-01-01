@@ -71,9 +71,7 @@
           <span class="truncate text-xs text-muted-foreground">
             {acc.work_email} · claimed {timeAgo(acc.created_at, locale())}
           </span>
-          <span class="break-words text-xs text-muted-foreground">
-            Known website: {acc.website || 'Not recorded'}
-          </span>
+          <span class="break-words text-xs text-muted-foreground">Known website: {acc.website || 'Not recorded'}</span>
           <span class="text-xs">{reviewMessages[acc.review_reason]}</span>
         </div>
         <div class="flex shrink-0 gap-2">

@@ -61,10 +61,8 @@ func resolvePlaceholders(ctx context.Context, rows []db.ListPlaceholderCompanyBo
 
 // placeholderWriter is the slice of db.Queries writePlaceholderRename needs.
 type placeholderWriter interface {
-	ResolveCompanySlugAliases(context.Context, []string) ([]db.ResolveCompanySlugAliasesRow, error)
-	RenamePlaceholderBoardJobs(context.Context, db.RenamePlaceholderBoardJobsParams) ([]string, error)
+	boardcatalog.JobRenamer
 	RenameSlugBoardCompany(context.Context, db.RenameSlugBoardCompanyParams) (int64, error)
-	InsertCompanySlugAlias(context.Context, db.InsertCompanySlugAliasParams) (int64, error)
 }
 
 // writePlaceholderRename applies one resolved name to the board's stored jobs and to the

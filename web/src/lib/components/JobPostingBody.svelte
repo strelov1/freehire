@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { roleAddressExists, seniorityLabel } from '#lib/insights.js';
-  import { categoryLabel } from '#lib/labels.js';
+  import { roleAddressExists } from '#lib/insights.js';
+  import { roleTitle } from '#lib/labels.js';
   import type { Job } from '#lib/types.js';
   import JobDescription from './JobDescription.svelte';
   import SkillChip from './SkillChip.svelte';
@@ -103,8 +103,7 @@
         seniority: roleSeniority,
       })}
     >
-      What {seniorityLabel(roleSeniority)}
-      {categoryLabel(roleCategory)} jobs ask for — and how much of it you have →
+      What {roleTitle(roleSeniority, roleCategory)} jobs ask for — and how much of it you have →
     </a>
   </section>
 {/if}

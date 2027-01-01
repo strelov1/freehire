@@ -21,7 +21,7 @@
   import JobFactsCard from './JobFactsCard.svelte';
   import JobPinnedHeader from './JobPinnedHeader.svelte';
   import JobApplyNotices from './JobApplyNotices.svelte';
-  import JobSignInGate from './JobSignInGate.svelte';
+  import ApplyGate from './ApplyGate.svelte';
   import { JobTailor } from '#lib/jobTailor.svelte.js';
   import { LazyDialog } from '#lib/lazyDialog.svelte.js';
   import { JobAutoApply } from './jobAutoApply.svelte';
@@ -40,13 +40,9 @@
   // below hydrate client-side.
   // `applyForm` is the employer's own screening form when its ATS publishes one —
   // null for most postings, which is the ordinary case and simply means one fewer tab.
-  // `hasSimilar` says the route renders similar postings under this one (JobRelated, at
-  // `#similar-jobs`), which is where a closed posting points its reader instead of Apply.
-  let {
-    job,
-    applyForm = null,
-    hasSimilar = false,
-  }: { job: Job; applyForm?: Display | null; hasSimilar?: boolean } = $props();
+  // `similar` is what the route renders under this posting (JobRelated, at `#similar-jobs`);
+  // a closed posting's notice lists the first of them as the way on instead of Apply.
+  let { job, applyForm = null, similar = [] }: { job: Job; applyForm?: Display | null; similar?: Job[] } = $props();
 
   // A closed posting takes no applications: the closure notice moves up beside the title,
   // and every control that would start one — Apply, auto-apply, Tailor my CV, the phone's
@@ -63,7 +59,6 @@
   const tracking = new JobInteraction(() => job);
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
-  let mobileSignInFeedback: HTMLDivElement | undefined = $state();
   let reportSlug = $state<string | null>(null);
   const reportDialog = new LazyDialog(() => import('./ReportDialog.svelte'));
   // The application form of a vacancy its employer publishes here (job.direct_apply). The
@@ -149,8 +144,8 @@
   // The Apply link opens the external posting; once the user has gone to apply,
   // offer the "Did you apply?" choice (only when signed in and not already applied).
   // Signed-out visitors are gated first: the click is intercepted (the link does
-  // not open) and a sign-in offer is shown instead — the posting opens only via
-  // "View without signing in" below.
+  // not open) and a sign-in offer opens instead (ApplyGate) — the posting opens only via
+  // its "Continue to employer".
   function onApplyClick(event: MouseEvent) {
     // Apply-intent — fired regardless of auth (the CTA click is the funnel step).
     trackApplyClick();
@@ -291,16 +286,6 @@
   {/if}
 {/snippet}
 
-{#snippet signInFeedback()}
-  {#if showSignInPrompt}
-    <JobSignInGate
-      directApply={!!job.direct_apply}
-      url={job.apply_url || job.url}
-      onclose={() => (showSignInPrompt = false)}
-    />
-  {/if}
-{/snippet}
-
 <!-- The page's one primary call to action, and the only button on it carrying the brand
      fill. It is here rather than in the Profile-match sidebar, where it used to sit under a
      score, a bar and up to thirty skill chips: applying sends the reader to somebody else's
@@ -370,7 +355,7 @@
   <header class="flex flex-col gap-3 lg:col-start-2 lg:row-start-2">
     <JobTitle title={job.title} lang={contentLang} {applied} {appliedToCompany} />
 
-    <JobClosedNotice {job} {hasSimilar} />
+    <JobClosedNotice {job} {similar} />
 
     <JobTalentNetworkNotice {job} />
 
@@ -473,10 +458,6 @@
       />
     {/if}
 
-    <!-- `contents`, not `block`: an empty wrapper still took a slot in the column's gap and
-         doubled the space between the tab row and the description. -->
-    <div class="hidden lg:contents">{@render signInFeedback()}</div>
-
     <JobTabPanels {panelId} {tabs} {job} lang={contentLang} {applyForm} />
   </div>
 
@@ -501,9 +482,6 @@
     <div
       class="pointer-events-none sticky bottom-0 z-30 -mx-5 flex flex-col gap-2 border-t border-border bg-background px-5 pb-safe pt-3 shadow-lg sm:-mx-4 sm:px-4 lg:hidden"
     >
-      <div class="pointer-events-auto lg:hidden" bind:this={mobileSignInFeedback}>
-        {@render signInFeedback()}
-      </div>
       <div class="pointer-events-auto flex gap-2">
         {@render tailorCta('lg', 'flex-1 rounded-xl font-semibold shadow-lg')}
         {#if cta.autoApply?.leads || cta.autoApply?.chat}
@@ -524,4 +502,12 @@
   <referralMessage.component slug={job.public_slug} company={job.company} onClose={referralMessage.close} />
 {/if}
 
-<JobScrollPadding {closed} signInPrompt={showSignInPrompt} feedbackEl={mobileSignInFeedback} />
+<JobScrollPadding {closed} />
+
+<ApplyGate
+  show={showSignInPrompt}
+  company={job.company}
+  directApply={!!job.direct_apply}
+  url={job.apply_url || job.url}
+  onclose={() => (showSignInPrompt = false)}
+/>

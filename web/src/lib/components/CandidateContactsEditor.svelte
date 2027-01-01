@@ -150,6 +150,7 @@
       oninput={edited}
       rows="3"
       class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-      placeholder={s.linksPlaceholder}></textarea>
+      placeholder={s.linksPlaceholder}
+    ></textarea>
   </label>
 </section>

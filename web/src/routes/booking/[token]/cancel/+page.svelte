@@ -49,9 +49,9 @@
       <p role="alert" class="text-destructive text-sm">Could not cancel right now. Please try again.</p>
     {/if}
     <div class="flex gap-3">
-      <Button variant="secondary" disabled={busy} onclick={cancel}
-        >{busy ? 'Cancelling…' : 'Yes, cancel the meeting'}</Button
-      >
+      <Button variant="secondary" disabled={busy} onclick={cancel}>
+        {busy ? 'Cancelling…' : 'Yes, cancel the meeting'}
+      </Button>
     </div>
   {/if}
 </div>

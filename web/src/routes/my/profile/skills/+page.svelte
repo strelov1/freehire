@@ -15,8 +15,6 @@
 <SkillsCard onProfileChanged={handleSaved} />
 
 <section id="account-avoid" class="mt-8 flex scroll-mt-20 flex-col gap-4 border-t border-border pt-6">
-  <h2 class="flex items-center gap-2 text-base font-semibold">
-    <Ban class="size-4.5" />{s.headings.avoid}
-  </h2>
+  <h2 class="flex items-center gap-2 text-base font-semibold"><Ban class="size-4.5" />{s.headings.avoid}</h2>
   <AvoidCard onProfileChanged={handleSaved} />
 </section>

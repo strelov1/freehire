@@ -128,22 +128,15 @@
              title and a logo's initials fallback each name the same thing the visible
              label beside them does, so it would be announced twice. `contents` keeps the
              wrapper out of the pill's flex layout. -->
-        <span aria-hidden="true" class="contents"
-          >{#if opt.flag}<CountryFlag
-              code={opt.flag}
-              label={opt.label}
-              class="text-base"
-            />{:else if techIcons}<SkillIcon
-              slug={opt.value}
-              class="size-3.5 shrink-0"
-            />{:else if entityLogos}<EntityLogo
-              name={opt.label}
-              src={opt.icon}
-              shape="square"
-              size="xs"
-              class="shrink-0"
-            />{/if}</span
-        >
+        <span aria-hidden="true" class="contents">
+          {#if opt.flag}
+            <CountryFlag code={opt.flag} label={opt.label} class="text-base" />
+          {:else if techIcons}
+            <SkillIcon slug={opt.value} class="size-3.5 shrink-0" />
+          {:else if entityLogos}
+            <EntityLogo name={opt.label} src={opt.icon} shape="square" size="xs" class="shrink-0" />
+          {/if}
+        </span>
         <!-- A very long value (roles like "Senior Business Development Representative")
              truncates to one line with an ellipsis instead of wrapping the pill onto
              two rows; the full label surfaces on hover via title. -->
@@ -164,8 +157,8 @@
     {/if}
   </div>
   {#if hiddenCount > 0}
-    <span class="px-1 text-xs text-muted-foreground"
-      >{format(s.more, { count: hiddenCount.toLocaleString(locale()) })}</span
-    >
+    <span class="px-1 text-xs text-muted-foreground">
+      {format(s.more, { count: hiddenCount.toLocaleString(locale()) })}
+    </span>
   {/if}
 </div>

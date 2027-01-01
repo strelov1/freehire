@@ -531,9 +531,7 @@
     </HeaderStatusPanel>
   {:else if ops.miss && ops.live && !dismissed}
     <HeaderStatusPanel {hero}>
-      <span class="text-muted-foreground">
-        No {ops.live.key} matches “{ops.live.value}”
-      </span>
+      <span class="text-muted-foreground">No {ops.live.key} matches “{ops.live.value}”</span>
     </HeaderStatusPanel>
   {:else if suggestOpen}
     <HeaderSuggestionList

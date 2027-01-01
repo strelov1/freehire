@@ -452,8 +452,10 @@
               <button
                 type="button"
                 class="text-xs text-muted-foreground underline-offset-2 hover:underline"
-                onclick={() => (tab = 'description')}>{s.returnToDescription}</button
+                onclick={() => (tab = 'description')}
               >
+                {s.returnToDescription}
+              </button>
             {/await}
           {:else if item.job}
             <p class="text-sm text-muted-foreground">{s.loading}</p>

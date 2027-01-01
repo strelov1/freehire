@@ -207,7 +207,8 @@
                   aria-describedby={describedBy}
                   class="w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   rows="2"
-                  bind:value={empSummary}></textarea>
+                  bind:value={empSummary}
+                ></textarea>
               {/snippet}
             </FormField>
             <FormField label="Stack" hint="Comma-separated, optional">
@@ -257,9 +258,7 @@
       {#if employment.stack?.length}
         <div class="flex flex-wrap gap-1.5">
           {#each employment.stack as tech (tech)}
-            <Chip variant="brand">
-              <SkillIcon slug={tech} class="mr-1 size-3 shrink-0" />{tech}
-            </Chip>
+            <Chip variant="brand"><SkillIcon slug={tech} class="mr-1 size-3 shrink-0" />{tech}</Chip>
           {/each}
         </div>
       {/if}

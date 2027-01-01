@@ -72,7 +72,9 @@
   }
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <div class="flex max-w-xl flex-col gap-6">
   {#if status === 'loading'}

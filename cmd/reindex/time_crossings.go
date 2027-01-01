@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,10 @@ const timeCrossingsOverlap = time.Hour
 // A day is what the daily full rebuild last left uncovered.
 const firstTimeCrossingsBand = 24 * time.Hour
 
+// ageCrossingsChunk is how many postings one EnqueueSearchAgeCrossings statement queues: a writer
+// of any of them waits until it commits.
+const ageCrossingsChunk = 1_000
+
 // unseenCrossingsChunk is how many job_activity rows one EnqueueSearchUnseenCrossings call reads.
 // Measured on the prod replica (2026-11-23): a million rows took 7-9s cold, so each statement
 // stays well under a minute while the whole table takes a few dozen calls.
@@ -39,7 +44,8 @@ const unseenCrossingsChunk = 1_000_000
 type timeCrossingsStore interface {
 	GetMarkerPassCursor(ctx context.Context, pass string) (string, error)
 	SetMarkerPassCursor(ctx context.Context, arg db.SetMarkerPassCursorParams) error
-	EnqueueSearchAgeCrossings(ctx context.Context, arg db.EnqueueSearchAgeCrossingsParams) (int64, error)
+	ListSearchAgeCrossings(ctx context.Context, arg db.ListSearchAgeCrossingsParams) ([]int64, error)
+	EnqueueSearchAgeCrossings(ctx context.Context, jobIds []int64) (int64, error)
 	EnqueueSearchUnseenCrossings(ctx context.Context, arg db.EnqueueSearchUnseenCrossingsParams) (db.EnqueueSearchUnseenCrossingsRow, error)
 }
 
@@ -73,14 +79,22 @@ func enqueueTimeCrossings(ctx context.Context, q timeCrossingsStore, now time.Ti
 		secs = append(secs, int64(w/time.Second))
 	}
 
-	n, err := q.EnqueueSearchAgeCrossings(ctx, db.EnqueueSearchAgeCrossingsParams{
+	aged, err := q.ListSearchAgeCrossings(ctx, db.ListSearchAgeCrossingsParams{
 		Since:     pgconv.Instant(since),
 		Until:     pgconv.Instant(now),
 		OldDays:   jobreality.OldAgeDays,
 		StaleDays: jobreality.StaleAgeDays,
 	})
 	if err != nil {
-		return fmt.Errorf("enqueue age crossings: %w", err)
+		return fmt.Errorf("list age crossings: %w", err)
+	}
+	var n int64
+	for chunk := range slices.Chunk(aged, ageCrossingsChunk) {
+		queued, err := q.EnqueueSearchAgeCrossings(ctx, chunk)
+		if err != nil {
+			return fmt.Errorf("enqueue age crossings from job %d: %w", chunk[0], err)
+		}
+		n += queued
 	}
 	for after := int64(0); ; {
 		r, err := q.EnqueueSearchUnseenCrossings(ctx, db.EnqueueSearchUnseenCrossingsParams{

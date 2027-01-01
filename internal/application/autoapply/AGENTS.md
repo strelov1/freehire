@@ -60,6 +60,12 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
   `tailor_failed` once the pair's newest history event is 6h old
   (`MarkStaleAutoApplyTailoringFailed` — measured from history, not `created_at`, so a
   retried old entry is not failed again mid-run). The candidate or agent then retries it.
+- **A failed tailoring is announced by `cmd/auto-apply`, not by the request that failed.** The
+  orchestrator retries, so `NotifyAutoApplyTailoringFailed` waits until the entry has stayed
+  failed for 30 minutes and then tells the candidate once. The orchestrator's repeated call for
+  an entry that already has a tailored CV answers with that CV instead of tailoring again.
+  Both depend on the gateway letting the call run: `freehire-ops` gives the tailor route its own
+  `proxy_read_timeout`.
 - **The history is a trigger, not a call.** `auto_apply_events` (migration 0196) is written
   by a trigger on `auto_apply_queue` from the OLD→NEW diff, so nothing here logs anything:
   a new write path is covered the moment it exists. The three writes the trigger cannot read from a

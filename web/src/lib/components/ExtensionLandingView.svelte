@@ -212,7 +212,15 @@
           <span class="tabular-nums">32 of 33 required answered</span>
         </figcaption>
         <ul class="divide-y divide-border text-sm">
-          {#each [['Full name', 'Alex Moreau'], ['Email', 'alex@example.com'], ['Years of experience', '8'], ['Work authorisation', 'EU citizen'], ['Notice period', '1 month']] as [label, value] (label)}
+          {#each
+            [
+              ['Full name', 'Alex Moreau'],
+              ['Email', 'alex@example.com'],
+              ['Years of experience', '8'],
+              ['Work authorisation', 'EU citizen'],
+              ['Notice period', '1 month'],
+            ] as [label, value] (label)
+          }
             <li class="flex items-baseline gap-3 px-4 py-2.5">
               <span class="text-success-strong">✓</span>
               <span class="w-40 shrink-0 text-muted-foreground">{label}</span>
@@ -274,8 +282,8 @@
             ⏺ read_current_page <span class="text-muted-foreground">— careers.example.com</span>
           </p>
           <p class="leading-relaxed">
-            Close. They want <span class="rounded bg-secondary px-1">Scala on the JVM</span> and you have neither, which is
-            the one gap a screener will catch. The rest lines up: distributed systems, streaming data, AWS.
+            Close. They want <span class="rounded bg-secondary px-1">Scala on the JVM</span> and you have neither, which
+            is the one gap a screener will catch. The rest lines up: distributed systems, streaming data, AWS.
           </p>
           <p class="font-mono text-xs text-brand">
             ⏺ read_profile <span class="text-muted-foreground">— your CV</span>

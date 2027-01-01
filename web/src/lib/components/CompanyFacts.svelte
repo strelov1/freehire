@@ -35,8 +35,10 @@
           <dt class="text-muted-foreground">{fact.term}</dt>
           <dd class="flex items-center justify-end gap-1.5 text-right font-medium">
             {#if fact.flag}<CountryFlag code={fact.flag} label={fact.value} class="shrink-0 text-base" />{/if}<span
-              class="min-w-0 break-words">{fact.value}</span
+              class="min-w-0 break-words"
             >
+              {fact.value}
+            </span>
           </dd>
         {/each}
       </dl>

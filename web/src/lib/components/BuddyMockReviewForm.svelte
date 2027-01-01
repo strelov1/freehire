@@ -37,8 +37,10 @@
         role="radio"
         aria-checked={rating === value}
         class="rounded-md border px-2 py-1 text-sm {rating === value ? 'border-primary bg-primary/5' : 'border-input'}"
-        onclick={() => (rating = value)}>{value} ★</button
+        onclick={() => (rating = value)}
       >
+        {value} ★
+      </button>
     {/each}
   </div>
   <textarea
@@ -47,7 +49,8 @@
     maxlength="1000"
     aria-label="Comment"
     class="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
-    placeholder="What went well, and what to practise next (optional)"></textarea>
+    placeholder="What went well, and what to practise next (optional)"
+  ></textarea>
   <div>
     <Button size="sm" disabled={sending || rating === 0} onclick={send}>
       {sending ? 'Sending…' : 'Send review'}

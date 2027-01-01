@@ -15,7 +15,7 @@ func TestGermanCompoundHeads(t *testing.T) {
 		{"Facharzt/Fachärztin (m/w/d) Innere Medizin", "healthcare", ""},
 		{"Oberarzt (m/w/d) Neuropädiatrie", "healthcare", "senior"},
 		{"Leitender Oberarzt (m/w/d) Kardiologie", "healthcare", "lead"},
-		{"Chefarzt (m/w/d) Unfallchirurgie", "healthcare", "c_level"},
+		{"Chefarzt (m/w/d) Unfallchirurgie", "healthcare", "head"},
 		{"Assistenzarzt Anästhesie m/w/d", "healthcare", "junior"},
 		{"Pflegefachkraft (m/w/d)", "healthcare", ""},
 		{"Gesundheits- und Krankenpfleger/in (m/w/d)", "healthcare", ""},

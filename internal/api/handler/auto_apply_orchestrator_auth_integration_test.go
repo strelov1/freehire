@@ -19,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 const testOrchestratorSecret = "orchestrator-secret-value"
@@ -47,6 +48,48 @@ func TestPostAutoApplyTailor_OrchestratorSecretResolvesEntryOwner(t *testing.T) 
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusConflict {
 		t.Fatalf("status = %d, want 409 — the secret should resolve THIS entry's real owner and reach the already-reviewed check", resp.StatusCode)
+	}
+}
+
+// A gateway timeout makes the orchestrator call again after the first run has finished, when
+// the entry may already be approved.
+func TestPostAutoApplyTailor_OrchestratorRetryKeepsTheFinishedCV(t *testing.T) {
+	pool := startPostgres(t)
+	truncateAutoApplyTailorTables(t, pool)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	// A second run would fail on this model, so 200 proves none started.
+	app, _ := newAutoApplyTailorAppWithOrchestratorSecret(pool, iss, failingTurnModel{}, testOrchestratorSecret)
+
+	userID, _ := autoApplyTailorUser(t, pool, iss, "orch-retry@example.test")
+	insertBaseCV(t, pool, userID)
+	job := insertAutoApplyJob(t, pool, "orch-retry")
+	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
+	var cvID string
+	if err := pool.QueryRow(context.Background(),
+		`UPDATE auto_apply_queue SET tailored_cv_id = (SELECT id FROM cvs WHERE user_id = $2 LIMIT 1),
+		        review_decision = 'approved', reviewed_at = now()
+		 WHERE id = $1 RETURNING tailored_cv_id::text`, queueID, userID).Scan(&cvID); err != nil {
+		t.Fatalf("attach a tailored cv: %v", err)
+	}
+
+	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodPost, "/api/v1/me/auto-apply/"+strconv.FormatInt(queueID, 10)+"/tailor", nil)
+	req.Header.Set(fiber.HeaderAuthorization, "Bearer "+testOrchestratorSecret)
+	resp, err := app.Test(req, 10_000)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var out struct {
+		Data autoApplyTailorResponse `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if out.Data.TailoredCVID != cvID {
+		t.Errorf("tailored_cv_id = %q, want the finished run's %q", out.Data.TailoredCVID, cvID)
 	}
 }
 

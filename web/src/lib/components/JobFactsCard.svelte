@@ -65,11 +65,20 @@
               </dd>
             {:else}
               <dd class="min-w-0 break-words text-right font-medium">
-                {#each facet.values as v, i (v.text)}{#if i > 0},
-                  {/if}{#if v.href}<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- internal filter link from filterHref; query-only, no route to resolve --><a
+                {#each facet.values as v, i (v.text)}
+                  {#if i > 0}
+                    ,
+                  {/if}{#if v.href}
+                    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- internal filter link from filterHref; query-only, no route to resolve --><a
                       href={v.href}
-                      class="hover:text-foreground hover:underline">{v.text}</a
-                    >{:else}{v.text}{/if}{/each}
+                      class="hover:text-foreground hover:underline"
+                    >
+                      {v.text}
+                    </a>
+                  {:else}
+                    {v.text}
+                  {/if}
+                {/each}
               </dd>
             {/if}
           </div>

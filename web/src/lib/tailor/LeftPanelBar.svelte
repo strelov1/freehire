@@ -52,8 +52,13 @@
         aria-live="polite"
         title={saveState === 'error' ? saveError : undefined}
       >
-        {#if saveState === 'saving'}Saving…{:else if saveState === 'saved'}Saved{:else if saveState === 'error'}Save
-          failed{/if}
+        {#if saveState === 'saving'}
+          Saving…
+        {:else if saveState === 'saved'}
+          Saved
+        {:else if saveState === 'error'}
+          Save failed
+        {/if}
       </span>
     {/if}
     <button

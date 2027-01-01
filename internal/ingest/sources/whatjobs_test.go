@@ -152,6 +152,22 @@ func TestWhatJobsFetchMapsPostingsAndSkipsUntrackedOnes(t *testing.T) {
 	}
 }
 
+// The feed writes "company name" for an employer it does not know. That is nobody's name, and the
+// posting stays: nearly the whole Tanzanian pool carries it.
+func TestWhatJobsLeavesAnUnknownEmployerUnnamed(t *testing.T) {
+	for sent, want := range map[string]string{
+		"company name":      "",
+		" Company Name ":    "",
+		"Company Name Ltd":  "Company Name Ltd",
+		"The Company Store": "The Company Store",
+	} {
+		p := whatjobsPosting{Title: "Chef", Company: sent, URL: "https://en-tz.whatjobs.com/pub_api__cpl__38632__7120?utm_source=7120"}
+		if j, ok := p.toJob("Tanzania"); !ok || j.Company != want {
+			t.Errorf("an employer sent as %q is stored as %q (ok=%v), want %q", sent, j.Company, ok, want)
+		}
+	}
+}
+
 // 96% of the feed's descriptions end with a reseller's tracking signature. It is not content —
 // it identifies the network the posting was resold through — so it must not reach the catalogue.
 func TestWhatJobsStripsResellerSignature(t *testing.T) {

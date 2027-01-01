@@ -172,7 +172,8 @@ func fourDayWeekWorkMode(wa string) string {
 }
 
 // fourDayWeekSeniority maps the platform's level onto vocab.SeniorityValues; an unknown or
-// absent level yields empty so the title dictionary decides.
+// absent level yields empty so the title dictionary decides, and so does "executive", which is
+// read from the title alone (kit.Job.Seniority).
 func fourDayWeekSeniority(level string) string {
 	switch level {
 	case "entry":
@@ -183,8 +184,6 @@ func fourDayWeekSeniority(level string) string {
 		return "senior"
 	case "lead":
 		return "lead"
-	case "executive":
-		return "c_level"
 	default:
 		return ""
 	}

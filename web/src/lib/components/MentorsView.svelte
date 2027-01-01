@@ -166,9 +166,11 @@
   {#if mentors.length === 0}
     <EmptyState
       title={active ? 'No mentors match these filters' : 'No mentors yet'}
-      description={active
-        ? 'Try a wider search — clear a filter and see who else is available.'
-        : 'Mentors are onboarded by hand. Check back soon.'}
+      description={
+        active
+          ? 'Try a wider search — clear a filter and see who else is available.'
+          : 'Mentors are onboarded by hand. Check back soon.'
+      }
     />
   {:else}
     <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

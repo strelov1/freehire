@@ -8,7 +8,9 @@
   const s = $derived(t(messages, locale()));
 </script>
 
-<svelte:head><title>{s.promote} — freehire</title></svelte:head>
+<svelte:head>
+  <title>{s.promote} — freehire</title>
+</svelte:head>
 
 <!-- Under /my so the account shell's sign-in redirect (with return to this URL) applies. -->
 <PromoteJobForm slug={page.url.searchParams.get('job')} />

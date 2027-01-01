@@ -8,6 +8,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,14 +27,32 @@ func searchOutboxCount(t *testing.T, pool *pgxpool.Pool, jobID int64) int {
 	return n
 }
 
+// enqueueAgeCrossings runs the age half the way cmd/reindex does, one posting per chunk so every
+// chunk boundary is crossed.
+func enqueueAgeCrossings(ctx context.Context, q *Queries, since, until pgtype.Timestamptz) (int64, error) {
+	ids, err := q.ListSearchAgeCrossings(ctx, ListSearchAgeCrossingsParams{
+		OldDays: 90, StaleDays: 15, Since: since, Until: until,
+	})
+	if err != nil {
+		return 0, err
+	}
+	var n int64
+	for chunk := range slices.Chunk(ids, 1) {
+		queued, err := q.EnqueueSearchAgeCrossings(ctx, chunk)
+		if err != nil {
+			return n, err
+		}
+		n += queued
+	}
+	return n, nil
+}
+
 // enqueueTimeCrossings runs both halves of the time-crossings pass the way cmd/reindex does,
-// walking job_activity one row per call so every chunk boundary is crossed.
+// one row per call so every chunk boundary is crossed.
 func enqueueTimeCrossings(t *testing.T, q *Queries, since, until pgtype.Timestamptz) int64 {
 	t.Helper()
 	ctx := context.Background()
-	n, err := q.EnqueueSearchAgeCrossings(ctx, EnqueueSearchAgeCrossingsParams{
-		OldDays: 90, StaleDays: 15, Since: since, Until: until,
-	})
+	n, err := enqueueAgeCrossings(ctx, q, since, until)
 	if err != nil {
 		t.Fatalf("enqueue age crossings: %v", err)
 	}
@@ -220,6 +239,167 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 			if got := searchOutboxCount(t, pool, id); got != want {
 				t.Errorf("job %d queued %d, want %d", id, got, want)
 			}
+		}
+	})
+
+	t.Run("the age read lists each crossing once, in id order", func(t *testing.T) {
+		reset(t)
+		until := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+		since := until.Add(-2 * time.Hour)
+		// Jobs 1 and 42 are exactly at the excluded lower bounds. Job 40
+		// crosses both thresholds at the inclusive upper bound.
+		exec(t, `INSERT INTO jobs (id, source, external_id, url, title, public_slug, created_at, posted_at, is_private)
+			OVERRIDING SYSTEM VALUE
+			SELECT id, 'test', 'age-' || id, 'https://example.test/' || id, 'Age', 'age-' || id, created, posted, private
+			FROM (VALUES
+				(9500, $2::timestamptz - interval '90 days 1 hour', NULL::timestamptz, false),
+				(1, $1::timestamptz - interval '90 days', NULL, false),
+				(40, $2::timestamptz - interval '90 days', $2::timestamptz - interval '15 days', false),
+				(42, $2::timestamptz - interval '91 days', $1::timestamptz - interval '15 days', false),
+				(95, $2::timestamptz - interval '91 days', $2::timestamptz - interval '15 days', false),
+				(99, $2::timestamptz - interval '90 days', NULL, true)
+			) AS v(id, created, posted, private)`, since, until)
+		clearOutbox(t, pool)
+
+		ids, err := q.ListSearchAgeCrossings(ctx, ListSearchAgeCrossingsParams{
+			OldDays: 90, StaleDays: 15,
+			Since: pgtype.Timestamptz{Time: since, Valid: true},
+			Until: pgtype.Timestamptz{Time: until, Valid: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []int64{40, 95, 9500}; !slices.Equal(ids, want) {
+			t.Fatalf("listed %v, want %v", ids, want)
+		}
+
+		// A posting that closed after the read is not queued by its chunk.
+		exec(t, "UPDATE jobs SET closed_at = now() WHERE id = 95")
+		clearOutbox(t, pool)
+		for i, want := range []int64{2, 0} { // the second call finds both already queued
+			n, err := q.EnqueueSearchAgeCrossings(ctx, ids)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n != want {
+				t.Errorf("call %d queued %d, want %d", i+1, n, want)
+			}
+		}
+		for id, want := range map[int64]int{40: 1, 95: 0, 9500: 1} {
+			if got := searchOutboxCount(t, pool, id); got != want {
+				t.Errorf("job %d queued %d times, want %d", id, got, want)
+			}
+		}
+	})
+
+	t.Run("an age chunk and its read stay off the rest of the catalogue", func(t *testing.T) {
+		reset(t)
+		const jobs, chunk = 10000, 100
+		until := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+		// Half the catalogue crossed in the last day (a dense backlog), one in a
+		// hundred of the rest in the last two hours.
+		exec(t, `INSERT INTO jobs (source, external_id, url, title, public_slug, created_at)
+			SELECT 'test', 'age-' || g, 'https://example.test/' || g, 'Age', 'age-' || g,
+			       CASE WHEN g % 100 = 0 THEN $1::timestamptz - interval '90 days 1 hour'
+			            WHEN g % 2 = 0 THEN $1::timestamptz - interval '90 days 12 hours'
+			            ELSE $1::timestamptz END
+			FROM generate_series(1, $2::int) g`, until, jobs)
+		exec(t, "ANALYZE jobs")
+
+		read, plan := explainRowsRead(t, pool, "jobs", listSearchAgeCrossings,
+			until.Add(-2*time.Hour), int32(90), until, int32(15))
+		t.Logf("sparse window: read %.0f jobs rows, plan: %s", read, plan)
+		if read == 0 || read > jobs/4 {
+			t.Errorf("read %.0f of %d jobs for a sparse window", read, jobs)
+		}
+
+		ids, err := q.ListSearchAgeCrossings(ctx, ListSearchAgeCrossingsParams{
+			OldDays: 90, StaleDays: 15,
+			Since: pgtype.Timestamptz{Time: until.Add(-24 * time.Hour), Valid: true},
+			Until: pgtype.Timestamptz{Time: until, Valid: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ids) != jobs/2 {
+			t.Fatalf("listed %d postings, want %d", len(ids), jobs/2)
+		}
+		// Explaining it analyses it, so the chunk is queued here: one statement, chunk rows.
+		read, plan = explainRowsRead(t, pool, "jobs", enqueueSearchAgeCrossings, ids[len(ids)-chunk:])
+		t.Logf("last chunk of a dense window: read %.0f jobs rows, plan: %s", read, plan)
+		if read != chunk {
+			t.Errorf("read %.0f jobs rows to queue a chunk of %d", read, chunk)
+		}
+	})
+
+	t.Run("a blocked age crossing does not hold an earlier job's outbox entry", func(t *testing.T) {
+		reset(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		until := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+		const first, last int64 = 40, 9500
+		exec(t, `INSERT INTO jobs (id, source, external_id, url, title, public_slug, created_at)
+			OVERRIDING SYSTEM VALUE VALUES
+			($1, 'test', 'first', 'https://example.test/first', 'First', 'job-first', $3),
+			($2, 'test', 'last', 'https://example.test/last', 'Last', 'job-last', $3)`,
+			first, last, until.Add(-90*24*time.Hour-time.Hour))
+		clearOutbox(t, pool)
+
+		// The pass inserts in job ID order. Hold the second key uncommitted:
+		// even ON CONFLICT DO NOTHING must wait to learn whether it exists.
+		holder, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = holder.Rollback(ctx) }()
+		if err := New(holder).EnqueueSearchOutbox(ctx, last); err != nil {
+			t.Fatal(err)
+		}
+		conn, err := pool.Acquire(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pid := conn.Conn().PgConn().PID()
+		done := make(chan error, 1)
+		go func() {
+			_, err := enqueueAgeCrossings(ctx, New(conn),
+				pgtype.Timestamptz{Time: until.Add(-2 * time.Hour), Valid: true},
+				pgtype.Timestamptz{Time: until, Valid: true})
+			conn.Release()
+			done <- err
+		}()
+		obsWaitBlocked(t, ctx, pool, pid, done)
+
+		writer, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = writer.Rollback(ctx) }()
+		if _, err := writer.Exec(ctx, `SET LOCAL lock_timeout = '1s'`); err != nil {
+			t.Fatal(err)
+		}
+		writeErr := New(writer).EnqueueSearchOutbox(ctx, first)
+		if err := writer.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		// A writer reaching the first job ahead of an out-of-order pass would
+		// also succeed. Check that the pass itself already committed that row.
+		var blocked, committed bool
+		if err := holder.QueryRow(ctx, `SELECT pg_backend_pid() = ANY(pg_blocking_pids($1)),
+			EXISTS (SELECT 1 FROM search_outbox WHERE job_id = $2)`, pid, first).Scan(&blocked, &committed); err != nil {
+			t.Fatal(err)
+		}
+		if err := holder.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if !blocked {
+			t.Fatal("the age pass was not waiting on the last job")
+		}
+		if writeErr != nil || !committed {
+			t.Fatalf("while the last job was blocked: write to first job = %v, first entry committed = %t", writeErr, committed)
 		}
 	})
 

@@ -134,8 +134,9 @@
             {#each [...thread].reverse() as message (message.id)}
               <li class="rounded-lg bg-muted/50 p-3">
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span class="font-medium text-foreground">{message.status === 'received' ? s.candidate : s.team}</span
-                  >
+                  <span class="font-medium text-foreground">
+                    {message.status === 'received' ? s.candidate : s.team}
+                  </span>
                   <time datetime={message.created_at}>{formatDateTime(message.created_at, locale())}</time>
                   {#if message.status !== 'received'}
                     <span class:text-destructive={message.status === 'failed'}>{s[message.status]}</span>
@@ -149,8 +150,9 @@
                     class="mt-2"
                     disabled={busy || loading}
                     onclick={() => message.request_key && send({ body: message.body, key: message.request_key })}
-                    >{s.retry}</Button
                   >
+                    {s.retry}
+                  </Button>
                 {/if}
               </li>
             {/each}

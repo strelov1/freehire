@@ -211,8 +211,8 @@
 
 {#snippet sourceLink(href: string, label: string)}
   <!-- eslint-disable svelte/no-navigation-without-resolve -- renders a caller-provided href (JSON API paths on /open), not an internal route -->
-  <a {href} class="font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-    ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+  <a {href} class="font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+    <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {label} ↗
   </a>
 {/snippet}
@@ -387,9 +387,9 @@
         </div>
         <div>
           <h3 class="mb-4 text-sm font-semibold">
-            Work mode{#if remoteShare != null}<span class="ml-2 font-normal text-muted-foreground"
-                >{remoteShare}% remote</span
-              >{/if}
+            Work mode{#if remoteShare != null}
+              <span class="ml-2 font-normal text-muted-foreground">{remoteShare}% remote</span>
+            {/if}
           </h3>
           {@render distributionBars(workMode)}
         </div>
@@ -437,10 +437,13 @@
         </div>
       {/if}
       <p class="mt-6 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        The whole pipeline is open source. Missing a job source you use? Adding it is usually one small adapter — <a
+        The whole pipeline is open source. Missing a job source you use? Adding it is usually one small adapter —
+        <a
           href="https://github.com/strelov1/freehire"
-          class="font-medium text-foreground underline-offset-4 hover:underline">a PR is very welcome</a
-        >.
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          a PR is very welcome
+        </a>.
       </p>
     </div>
   </section>

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -51,10 +52,23 @@ func (f *fakePlaceholderWriter) ResolveCompanySlugAliases(_ context.Context, slu
 	return out, nil
 }
 
-func (f *fakePlaceholderWriter) RenamePlaceholderBoardJobs(_ context.Context, arg db.RenamePlaceholderBoardJobsParams) ([]string, error) {
+func (f *fakePlaceholderWriter) RenamePlaceholderBoardJobs(_ context.Context, arg db.RenamePlaceholderBoardJobsParams) ([]db.RenamePlaceholderBoardJobsRow, error) {
 	f.calls = append(f.calls, "jobs "+arg.Source+" "+arg.BoardPattern+" "+arg.OldName+"->"+arg.Name+" ("+arg.NewSlug+")")
-	// One slug per moved job; an alias re-keyed one of them away from the placeholder's fold.
-	return []string{"secure-saashr-com-1553aps", "saashr-legacy", "secure-saashr-com-1553aps"}, nil
+	// An alias re-keyed one of the jobs away from the placeholder's fold.
+	return []db.RenamePlaceholderBoardJobsRow{{ID: 1, OldSlug: "secure-saashr-com-1553aps"}, {ID: 2, OldSlug: "saashr-legacy"}, {ID: 3, OldSlug: "secure-saashr-com-1553aps"}}, nil
+}
+
+func (f *fakePlaceholderWriter) ListRoleTexts(_ context.Context, ids []int64) ([]db.ListRoleTextsRow, error) {
+	var rows []db.ListRoleTextsRow
+	for _, id := range ids {
+		rows = append(rows, db.ListRoleTextsRow{ID: id})
+	}
+	return rows, nil
+}
+
+func (f *fakePlaceholderWriter) SetRoleFingerprints(_ context.Context, arg db.SetRoleFingerprintsParams) error {
+	f.calls = append(f.calls, fmt.Sprint("fingerprints ", arg.Ids))
+	return nil
 }
 
 func (f *fakePlaceholderWriter) RenameSlugBoardCompany(_ context.Context, arg db.RenameSlugBoardCompanyParams) (int64, error) {
@@ -80,11 +94,12 @@ func TestWritePlaceholderRename(t *testing.T) {
 	}
 	want := []string{
 		"jobs ukgready secure.saashr.com/1553aps:% secure.saashr.com/1553aps->Copper Moon Cafes LLC (copper-moon)",
+		"fingerprints [1 2 3]",
 		"board ukgready/secure.saashr.com/1553aps secure.saashr.com/1553aps->Copper Moon Cafes LLC",
 		// The old page 301s to the new one.
 		"alias secure-saashr-com-1553aps->copper-moon securesaashrcom1553aps board_name",
 	}
-	if len(f.calls) != 3 || f.calls[0] != want[0] || f.calls[1] != want[1] || f.calls[2] != want[2] {
+	if !slices.Equal(f.calls, want) {
 		t.Fatalf("calls = %q, want %q", f.calls, want)
 	}
 }

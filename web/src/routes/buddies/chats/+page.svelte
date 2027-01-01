@@ -23,7 +23,9 @@
   }
 </script>
 
-<svelte:head><title>Chats · Interview buddies</title></svelte:head>
+<svelte:head>
+  <title>Chats · Interview buddies</title>
+</svelte:head>
 
 <h1 class="sr-only">Chats</h1>
 <!-- BuddyChatView reads its initial conversation once, so a new one means a new view. -->

@@ -292,7 +292,7 @@ var japaneseTrailCategoryTable = []aliasEntry{
 	{"財務", "finance"},
 	{"税務", "finance"},
 	{"税理士", "finance"},
-	{"アクチュアリー", "finance"},
+	{"アクチュアリー", "financial_services"},
 	{"採用担当", "recruiting"},
 	{"採用コンサルタント", "recruiting"},
 	{"リクルーター", "recruiting"},

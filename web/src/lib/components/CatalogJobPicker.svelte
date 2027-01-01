@@ -72,9 +72,9 @@
             <span class="min-w-0 wrap-break-word">
               <span class="block text-sm font-medium">{option.title}</span>
               {#if option.company || option.location}
-                <span class="block text-sm text-muted-foreground"
-                  >{[option.company, option.location].filter(Boolean).join(' · ')}</span
-                >
+                <span class="block text-sm text-muted-foreground">
+                  {[option.company, option.location].filter(Boolean).join(' · ')}
+                </span>
               {/if}
             </span>
             <ArrowRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

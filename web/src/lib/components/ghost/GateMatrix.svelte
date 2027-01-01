@@ -28,7 +28,9 @@
        given nine unrelated cells in source order gets none of that. `scope` is what ties
        "nothing shown" back to "under 2 criteria" and "under 2 people". -->
     <table class="w-full border-separate border-spacing-0 overflow-hidden rounded-lg border border-border text-sm">
-      <caption class="sr-only"> The ghost level for each combination of the convergence and witness gates </caption>
+      <caption class="sr-only">
+        The ghost level for each combination of the convergence and witness gates
+      </caption>
       <thead>
         <tr>
           <td class="border-b border-border p-3"></td>

@@ -32,7 +32,7 @@
   <span class="flex flex-col gap-1">
     <span>We don't have this one yet.</span>
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- query string appended to a resolved path -->
-    <a href={signinHref} class="font-medium underline underline-offset-4"> Sign in to send it to us → </a>
+    <a href={signinHref} class="font-medium underline underline-offset-4">Sign in to send it to us →</a>
   </span>
 {:else if step?.kind === 'outcome'}
   <IntakeOutcome resolved={step.resolved} />
@@ -47,6 +47,6 @@
   <button type="button" onclick={onActivate} class="flex w-full items-center gap-2 text-left">
     <Link2 class="size-4 shrink-0 text-muted-foreground" />
     <span class="min-w-0 flex-1 truncate">Open this job link</span>
-    <kbd class="hidden shrink-0 rounded border border-border px-1.5 text-xs text-muted-foreground sm:inline"> ↵ </kbd>
+    <kbd class="hidden shrink-0 rounded border border-border px-1.5 text-xs text-muted-foreground sm:inline">↵</kbd>
   </button>
 {/if}

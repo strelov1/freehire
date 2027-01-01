@@ -1,6 +1,6 @@
 import type { CatalogueMember } from '#lib/generated/contracts.js';
 import { cityLabel } from '#lib/facets.js';
-import { CATEGORY_LABELS, SENIORITY_LABELS, titleCase } from '#lib/labels.js';
+import { categoryLabel, roleTitle, SENIORITY_LABELS, titleCase } from '#lib/labels.js';
 import { countryOfTimezone } from '#lib/timezoneCountry.js';
 
 // What a Talent Network card SAYS, derived once. The list card and the single-card page
@@ -15,13 +15,13 @@ import { countryOfTimezone } from '#lib/timezoneCountry.js';
  *  one unlabelled row of their history as "Role".
  *
  *  Both label maps are EXCEPTION tables, not full dictionaries: SENIORITY_LABELS carries
- *  one entry (`c_level`), and everything else is meant to fall through to titleCase, the
- *  same fallback insights.ts and facets.ts use. Reading them as complete — `?? value` —
- *  is why headings first rendered as "senior backend". */
+ *  only the acronyms (`vp`, `c_level`), and everything else is meant to fall through to
+ *  titleCase, the same fallback insights.ts and facets.ts use. Reading them as complete —
+ *  `?? value` — is why headings first rendered as "senior backend". */
 export function talentHeading(seniority: string | undefined, category: string | undefined, fallback: string): string {
-  const grade = seniority ? (SENIORITY_LABELS[seniority] ?? titleCase(seniority)) : '';
-  const discipline = category ? (CATEGORY_LABELS[category] ?? titleCase(category)) : '';
-  return [grade, discipline].filter(Boolean).join(' ') || fallback;
+  if (seniority && category) return roleTitle(seniority, category);
+  if (seniority) return SENIORITY_LABELS[seniority] ?? titleCase(seniority);
+  return category ? categoryLabel(category) : fallback;
 }
 
 /** Where a member is, in the three forms a card shows it. */

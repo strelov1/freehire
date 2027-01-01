@@ -349,6 +349,10 @@ func whatjobsExternalID(trackedURL string) (string, bool) {
 // reaches the catalogue.
 var whatjobsResellerMark = regexp.MustCompile(`\s*#J-\d+-Ljbffr\s*$`)
 
+// whatjobsUnnamed is what the feed writes as the employer of a posting when it knows none. Nearly
+// every Tanzanian posting carries it, so stored as given it made one employer of thousands of them.
+const whatjobsUnnamed = "company name"
+
 // toJob maps a posting, returning ok=false when the tracked URL carries no native id. The tracked
 // URL is stored verbatim — it is not IP-bound, so the stored copy serves any later visitor and the
 // publisher attribution rides along in its path. PostedAt is left nil on purpose (see
@@ -359,11 +363,15 @@ func (p whatjobsPosting) toJob(country string) (Job, bool) {
 	if !ok {
 		return Job{}, false
 	}
+	company := p.Company
+	if strings.EqualFold(strings.TrimSpace(company), whatjobsUnnamed) {
+		company = ""
+	}
 	return Job{
 		ExternalID:  id,
 		URL:         p.URL,
 		Title:       p.Title,
-		Company:     p.Company,
+		Company:     company,
 		Location:    whatjobsLocation(p.Location, country),
 		Description: sanitizeHTML(whatjobsResellerMark.ReplaceAllString(p.Snippet, "")),
 	}, true

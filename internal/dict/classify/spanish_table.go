@@ -344,8 +344,8 @@ var spanishCategoryTable = []aliasEntry{
 	{"dependiente", "retail"},
 	{"dependienta", "retail"},
 	{"dependientes", "retail"},
-	{"cajero bancario", "finance"}, // the bank teller
-	{"cajera bancaria", "finance"},
+	{"cajero bancario", "financial_services"}, // the bank teller
+	{"cajera bancaria", "financial_services"},
 	{"cajero", "retail"},
 	{"cajera", "retail"},
 	{"cajeros", "retail"},
@@ -396,26 +396,26 @@ var spanishCategoryTable = []aliasEntry{
 	{"cobrador", "finance"},
 	{"costos", "finance"},
 	{"costes", "finance"},
-	{"previsional", "finance"}, // the pension-fund advisor
-	{"asesor patrimonial", "finance"},
+	{"previsional", "financial_services"}, // the pension-fund advisor
+	{"asesor patrimonial", "financial_services"},
 	// The bank's counter and loan desk. Not a bare "bancario": a Portuguese "Advogado
 	// / Bancário" is a banking lawyer.
-	{"asesor bancario", "finance"},
-	{"asesora bancaria", "finance"},
-	{"ejecutivo bancario", "finance"},
-	{"ejecutiva bancaria", "finance"},
-	{"agente bancario", "finance"},
-	{"atencion bancaria", "finance"},
-	{"oferta bancaria", "finance"},
-	{"colocaciones bancaria", "finance"},
-	{"colocaciones bancarias", "finance"},
-	{"banquero", "finance"},
-	{"asesor financiero", "finance"},
-	{"asesora financiera", "finance"},
+	{"asesor bancario", "financial_services"},
+	{"asesora bancaria", "financial_services"},
+	{"ejecutivo bancario", "financial_services"},
+	{"ejecutiva bancaria", "financial_services"},
+	{"agente bancario", "financial_services"},
+	{"atencion bancaria", "financial_services"},
+	{"oferta bancaria", "financial_services"},
+	{"colocaciones bancaria", "financial_services"},
+	{"colocaciones bancarias", "financial_services"},
+	{"banquero", "financial_services"},
+	{"asesor financiero", "financial_services"},
+	{"asesora financiera", "financial_services"},
 	{"analista financiero", "finance"},
-	{"analista de riesgos", "finance"},
-	{"riesgo crediticio", "finance"},
-	{"asesor de credito", "finance"}, // the loan officer
+	{"analista de riesgos", "financial_services"},
+	{"riesgo crediticio", "financial_services"},
+	{"asesor de credito", "financial_services"}, // the loan officer
 	{"asesor fiscal", "finance"},
 	{"asesora fiscal", "finance"},
 	{"auditor de cuentas", "finance"},
@@ -491,6 +491,7 @@ var spanishCategoryTable = []aliasEntry{
 	// Band 3: the fields that give a generic head its category.
 	{"ventas", "sales"},
 	{"venta", "sales"},
+	{"banca comercial", "financial_services"}, // a bare "banca" is Portuguese too: finance_tail.go
 	{"financiero", "finance"},
 	{"financiera", "finance"},
 	{"operaciones", "operations"}, // the main table's "operations manager"

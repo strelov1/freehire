@@ -87,7 +87,8 @@
         rows="2"
         placeholder="Reply…"
         aria-label="Reply to {reply.author}"
-        class="node__form-body"></textarea>
+        class="node__form-body"
+      ></textarea>
       {#if formError}<p class="node__error">{formError}</p>{/if}
       <div class="node__form-actions">
         <Button type="submit" disabled={!canSubmit}>{submitting ? 'Posting…' : 'Reply'}</Button>

@@ -81,6 +81,9 @@ func NewInserter(repo Repository, registry map[string]sources.Source) *Inserter 
 // ErrDuplicateBoard (a collision with an existing pending/active row) or a genuine
 // persistence error come back as errors, so a caller that cares must check
 // b.Status == StatusRejected.
+//
+// The stored company is not always in.Company: a board that was retired before returns under the
+// company it was retired with (the InsertBoard query says why).
 func (i *Inserter) Insert(ctx context.Context, in InsertInput, wantStatus Status) (Board, error) {
 	// A board id never legitimately carries surrounding whitespace, and one that does is
 	// a board that 404s: the adapters paste it into a URL and the pipeline namespaces

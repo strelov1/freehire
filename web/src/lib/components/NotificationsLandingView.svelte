@@ -68,8 +68,9 @@
           All filters
           <span
             class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-brand-foreground"
-            >3</span
           >
+            3
+          </span>
         </span>
         <span class="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-secondary text-sm font-semibold">
           <Bell class="size-4" aria-hidden="true" />
@@ -197,14 +198,15 @@
         </p>
         <div class="mt-6 flex flex-wrap items-center gap-4 text-muted-foreground">
           <span class="flex items-center gap-1.5 text-sm"><Mail class="size-4" aria-hidden="true" /> Email</span>
-          <span class="flex items-center gap-1.5 text-sm"
-            ><ProviderIcon provider="telegram" class="size-4" /> Telegram</span
-          >
+          <span class="flex items-center gap-1.5 text-sm">
+            <ProviderIcon provider="telegram" class="size-4" /> Telegram
+          </span>
           <span class="flex items-center gap-1.5 text-sm"><Smartphone class="size-4" aria-hidden="true" /> Push</span>
         </div>
         <div class="mt-8">
-          <Button href={resolve('/my/notifications/settings')} variant="primary" size="lg">Notification settings</Button
-          >
+          <Button href={resolve('/my/notifications/settings')} variant="primary" size="lg">
+            Notification settings
+          </Button>
         </div>
       </div>
     </div>

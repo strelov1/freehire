@@ -333,3 +333,19 @@ func TestBuildMergesControlSeparatedTitlesBeforeFloor(t *testing.T) {
 		t.Fatalf("unexpected suggestions %+v", docs)
 	}
 }
+
+func TestSuggestionTitleControlInQuery(t *testing.T) {
+	const raw = "Data\x1fEngineer"
+	docs := Build(Input{
+		Titles:     map[string]int{raw: 5},
+		Searches:   map[string]int{Title(raw): 8},
+		TitleFloor: 5,
+	})
+	if len(docs) != 1 || docs[0].Searches != 8 {
+		t.Fatalf("lost search demand for %q, got %+v", raw, docs)
+	}
+	got := NewPhrases(docs).Parse(raw + " remote")
+	if len(got.Recognised) != 1 || got.Fragment != "remote" {
+		t.Fatalf("unrecognised title for %q, got %+v", raw, got)
+	}
+}

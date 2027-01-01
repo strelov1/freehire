@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -136,7 +137,10 @@ func addBoard(ctx context.Context, pool *pgxpool.Pool, in boardcatalog.InsertInp
 		log.Printf("add-board: rejected id=%d provider=%s board=%s: %s", b.ID, b.Provider, b.Board, b.RejectedReason)
 		return 1
 	}
-	log.Printf("add-board: added id=%d provider=%s board=%s status=%s", b.ID, b.Provider, b.Board, b.Status)
+	log.Printf("add-board: added id=%d provider=%s board=%s company=%q status=%s", b.ID, b.Provider, b.Board, b.Company, b.Status)
+	if b.Company != normalize.DecodeText(in.Company) {
+		log.Printf("add-board: the board returns under the company it was retired with, %q, not %q; --rename changes it with its postings", b.Company, in.Company)
+	}
 	return 0
 }
 
@@ -191,9 +195,11 @@ func renameBoard(ctx context.Context, pool *pgxpool.Pool, provider, board, regio
 		}
 		oldName = row.Company
 		slug, oldSlugs, err = boardcatalog.RenameBoardJobs(ctx, q,
-			// No alias for the old slug: a curator correction cannot prove the old name was a
-			// placeholder rather than a real employer, whose postings an alias would re-key.
-			boardcatalog.BoardRename{Provider: provider, Board: row.Board, OldName: row.Company, Name: company},
+			// The old page redirects only when the old name is the board's address. Any other name,
+			// a short board id ("nix") included, may be a real employer's, whose postings an alias
+			// would re-key.
+			boardcatalog.BoardRename{Provider: provider, Board: row.Board, OldName: row.Company, Name: company,
+				AliasOldSlug: strings.EqualFold(row.Company, row.Board) && strings.ContainsAny(row.Board, "./")},
 			func(ctx context.Context) (int64, error) {
 				return q.UpdateBoardCompany(ctx, db.UpdateBoardCompanyParams{Provider: provider, Board: board, Region: region, Company: company})
 			})

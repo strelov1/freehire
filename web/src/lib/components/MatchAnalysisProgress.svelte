@@ -39,15 +39,21 @@
               ? 'border-brand bg-card text-primary'
               : 'border-border bg-card text-muted-foreground'}"
         >
-          {#if st.state === 'done'}<Check class="size-4" />
-          {:else if st.state === 'active'}<Loader class="size-4 animate-spin" />
-          {:else}{st.n}{/if}
+          {#if st.state === 'done'}
+            <Check class="size-4" />
+          {:else if st.state === 'active'}
+            <Loader class="size-4 animate-spin" />
+          {:else}
+            {st.n}
+          {/if}
         </span>
         <span
           class="max-w-[7rem] text-center text-xs font-medium leading-tight sm:text-sm {st.state === 'pending'
             ? 'text-muted-foreground'
-            : 'text-foreground'}">{st.label}</span
+            : 'text-foreground'}"
         >
+          {st.label}
+        </span>
       </div>
     {/each}
   </div>

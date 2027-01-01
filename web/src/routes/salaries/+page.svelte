@@ -99,15 +99,15 @@
   </p>
 
   <div class="mt-4 flex flex-wrap items-end gap-3" role="group" aria-label="Scope">
-    <label class="flex flex-col gap-1 text-xs text-muted-foreground"
-      >Role
+    <label class="flex flex-col gap-1 text-xs text-muted-foreground">
+      Role
       <select class={selectClass} value={scope.category} onchange={(e) => setScope('category', e.currentTarget.value)}>
         <option value="">All roles</option>
         {#each categories as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
       </select>
     </label>
-    <label class="flex flex-col gap-1 text-xs text-muted-foreground"
-      >Grade
+    <label class="flex flex-col gap-1 text-xs text-muted-foreground">
+      Grade
       <select
         class={selectClass}
         value={scope.seniority}
@@ -117,16 +117,16 @@
         {#each SENIORITY_OPTIONS as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
       </select>
     </label>
-    <label class="flex flex-col gap-1 text-xs text-muted-foreground"
-      >Country
+    <label class="flex flex-col gap-1 text-xs text-muted-foreground">
+      Country
       <select class={selectClass} value={scope.country} onchange={(e) => setScope('country', e.currentTarget.value)}>
         <option value="">All countries</option>
         {#each countryOptions as c (c)}<option value={c}>{countryLabel(c)}</option>{/each}
       </select>
     </label>
     {#if units.length > 1}
-      <label class="flex flex-col gap-1 text-xs text-muted-foreground"
-        >Currency
+      <label class="flex flex-col gap-1 text-xs text-muted-foreground">
+        Currency
         <select class={selectClass} value={unit} onchange={(e) => go({ ...q, unit: e.currentTarget.value })}>
           {#each units as u (u)}<option value={u}>{u.replace('-', ' / ')}</option>{/each}
         </select>
@@ -143,8 +143,10 @@
       <!-- eslint-disable svelte/no-navigation-without-resolve -- resolve()d /jobs plus a query string -->
       <a
         href={`${resolve('/jobs')}${jobsQuery}`}
-        class="mt-1 inline-block text-xs text-muted-foreground underline hover:text-foreground">Browse them</a
+        class="mt-1 inline-block text-xs text-muted-foreground underline hover:text-foreground"
       >
+        Browse them
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     </div>
     <div class="rounded-xl border border-border bg-card p-4">
@@ -152,8 +154,8 @@
       {#if band}
         <p class="mt-1 text-2xl font-semibold tabular-nums">
           {formatSalary(band.p50, band.currency)}<span class="text-sm font-normal text-muted-foreground">
-            / {band.period}</span
-          >
+            / {band.period}
+          </span>
         </p>
         <p class="mt-1 text-xs text-muted-foreground tabular-nums">
           Middle half {formatSalary(band.p25, band.currency)} – {formatSalary(band.p75, band.currency)}
@@ -210,8 +212,10 @@
             type="button"
             class="text-muted-foreground hover:text-foreground"
             aria-label="Remove {lineName(l.category, l.country)}"
-            onclick={() => removeLine(i)}>×</button
+            onclick={() => removeLine(i)}
           >
+            ×
+          </button>
         </span>
       {/each}
       {#if q.compare.length < MAX_COMPARE}
@@ -226,8 +230,10 @@
         <button
           type="button"
           class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent"
-          onclick={addLine}>Add to compare</button
+          onclick={addLine}
         >
+          Add to compare
+        </button>
       {/if}
     </div>
 

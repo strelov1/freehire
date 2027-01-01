@@ -19,13 +19,15 @@
   variant="outline"
   size="sm"
   disabled={blockedBy !== null}
-  title={blockedBy === 'formerEmployers'
-    ? 'Turn off Hiring again to explore the map'
-    : blockedBy === 'watchlist'
-      ? 'Turn off Your watchlist to explore the map'
-      : blockedBy === 'newHiring'
-        ? 'Turn off Just started hiring to explore the map'
-        : undefined}
+  title={
+    blockedBy === 'formerEmployers'
+      ? 'Turn off Hiring again to explore the map'
+      : blockedBy === 'watchlist'
+        ? 'Turn off Your watchlist to explore the map'
+        : blockedBy === 'newHiring'
+          ? 'Turn off Just started hiring to explore the map'
+          : undefined
+  }
   aria-label="Map"
   onclick={onMap}
 >

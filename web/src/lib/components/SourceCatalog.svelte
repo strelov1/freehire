@@ -209,8 +209,10 @@
                     {#if atsPage(entry.source)}
                       <a
                         href={resolve('/sources/[source]', { source: entry.source })}
-                        class="underline-offset-4 hover:underline">{label}</a
+                        class="underline-offset-4 hover:underline"
                       >
+                        {label}
+                      </a>
                     {:else}
                       {label}
                     {/if}
@@ -257,8 +259,8 @@
                     <span class="bg-foreground/70" style="width: {share.width}%"></span>
                   </div>
                   <p class="mt-1.5 text-xs text-muted-foreground">
-                    Of {count(share.base)} postings before de-duplication:
-                    {share.matched} also found on an ATS · {share.unmatched} not matched to one
+                    Of {count(share.base)} postings before de-duplication: {share.matched} also found on an ATS ·
+                    {share.unmatched} not matched to one
                   </p>
                 </div>
               {/if}

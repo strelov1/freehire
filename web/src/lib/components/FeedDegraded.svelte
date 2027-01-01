@@ -9,6 +9,6 @@
 </script>
 
 <p class="rounded-lg border border-border bg-card px-4 py-3 text-sm">
-  Sorted by date — <a class="underline underline-offset-4" href={resolve('/my/profile/skills')}>add skills</a> to sort by
-  fit
+  Sorted by date — <a class="underline underline-offset-4" href={resolve('/my/profile/skills')}>add skills</a> to sort
+  by fit
 </p>

@@ -40,7 +40,9 @@
   }
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <h1 class="sr-only">{s.heading}</h1>
 

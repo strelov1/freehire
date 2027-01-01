@@ -230,7 +230,7 @@ Every facet below supports repeat-OR, `_mode=and`, and `_exclude` as described a
 | `work_mode` | Work format | remote, hybrid, onsite |
 | `category` | Specialization | software_engineering, backend, frontend, fullstack, mobile, devops, sre, network_engineering, system_administration, telecommunications_engineering, it_support, data_engineering, data_science, data_analytics, ml_ai, ai_engineering, qa, security, hardware, embedded, blockchain, architecture, design, creative, engineering_design, industrial_engineering, occupational_safety, product, project_management, healthcare, skilled_trades, retail, hospitality, logistics, education, personal_services, administration, social_services, science, manufacturing, public_safety, marketing, sales, support, business_analysis, solutions_engineering, developer_relations, technical_writing, recruiting, hr, finance, financial_services, legal, operations, customer_success, learning_development, instructional_design, digital_learning, learning_strategy, other. The retired value management is still accepted and answered as role_type=people_manager |
 | `ai_archetype` | AI Specialization | rag_app_builder, agent_builder, cloud_ml_platform_engineer, ml_trainer_researcher, fullstack_ai_engineer, devops_infra_engineer |
-| `seniority` | Seniority | intern, junior, middle, senior, lead, staff, principal, c_level |
+| `seniority` | Seniority | intern, junior, middle, senior, lead, staff, principal, head, director, vp, c_level |
 | `role_type` | Role type | people_manager — the title names a people-management role. One value only: carrying nothing means no management marker was found, NOT that the posting is individual-contributor work, so role_type_exclude means "no marker", not "IC" |
 | `skills` | Skills | Open vocabulary — call /jobs/facets for live values |
 | `domains` | Industry | fintech, crypto, ecommerce, gambling, gamedev, media, travel, healthcare, edtech, govtech, devtools, cybersecurity, ai, hrtech, adtech, proptech, logistics, mobility, climatetech, other |
@@ -855,10 +855,13 @@ Other open postings in the same role cluster (per-city duplicates).
 
 The per-city openings folded under one canonical card by content-dedup — each keeps its
 own `location` and `apply_url` so a seeker picks their city. The anchor job itself is
-included. `meta.total` is the whole cluster size, so it stays accurate when the list is
-a capped page. A cluster of more than 1000 openings is read only that far: the answer then
-carries `meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the
-openings that were read, ordered by location, not the first of the whole cluster.
+included while it is open. An opening folded under another duplicate that has since closed,
+the anchor too, is left out until a dedup pass moves it. `meta.total` is the whole cluster
+size on every page that holds an opening, and 0 on a page past the last one. A cluster of
+more than 1000 openings is read only that far: the answer then carries
+`meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the openings
+that were read, ordered by location, not the first of the whole cluster; the anchor job may
+not be among them.
 
 **Path parameters**
 

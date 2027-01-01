@@ -7,7 +7,10 @@
 // Titles are the vocabulary the market actually uses.
 package suggest
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // separators end the part of a title that names the job; what follows qualifies it
 // (location, gender notice, employer). The hyphen is not one ("front-end"); spaced
@@ -22,18 +25,22 @@ var spacedDashes = []string{" - ", " – ", " — "}
 // Analyst" is untouched.
 var atSeparators = []string{" at ", " @ "}
 
+// SearchDB stores each suggestion on one line with tab-separated fields.
+// Treat feed controls as word boundaries and preserve clean display names verbatim.
+func suggestionText(s string) string {
+	if strings.IndexFunc(s, unicode.IsControl) < 0 {
+		return s
+	}
+	words := strings.FieldsFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.IsSpace(r)
+	})
+	return strings.Join(words, " ")
+}
+
 // Title reduces a posting title to the lowercased phrase that names the job. The builder
 // and the query path both use it, so a typed query and the title it names share a key.
 func Title(s string) string {
-	out := strings.ToLower(s)
-
-	// Newlines and tabs are feed whitespace, not structure.
-	out = strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\r' || r == '\t' {
-			return ' '
-		}
-		return r
-	}, out)
+	out := strings.ToLower(suggestionText(s))
 
 	for _, sep := range spacedDashes {
 		if i := strings.Index(out, sep); i >= 0 {

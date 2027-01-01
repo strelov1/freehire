@@ -45,7 +45,8 @@
       <Badge variant="secondary">{theme}</Badge>
     {/each}
     <span class="ml-auto">
-      {#if event.organizer}{event.organizer} ·
+      {#if event.organizer}
+        {event.organizer} ·
       {/if}via {sourceLabel(event.source)}
     </span>
   </div>

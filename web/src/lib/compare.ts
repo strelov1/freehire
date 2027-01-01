@@ -361,18 +361,25 @@ export function searchCost(prices: PricePoint[], weeks: number): number | null {
 /** A rival's sources numbered in the order its table first cites them, so the footnote
  *  numbers rise down the page. A listed source nothing cites still gets a number rather
  *  than vanishing from the list (the tests keep that from happening). */
-export function footnotes(rival: Rival): { numbers: Record<string, number>; list: { n: number; source: Source }[] } {
+export function footnotes(rival: Rival): Footnotes {
+  return numberSources(
+    [...ROW_KEYS.map((key) => rival.cells[key].sources), ...rival.costs.map((line) => line.sources)],
+    rival.sources,
+  );
+}
+
+export type Footnotes = { numbers: Record<string, number>; list: { n: number; source: Source }[] };
+
+/** Numbers sources in the order `cited` first names them, then any left over. */
+export function numberSources(cited: (string[] | undefined)[], sources: Record<string, Source>): Footnotes {
   const order: string[] = [];
-  const cite = (keys: string[] = []) => {
-    for (const key of keys) if (key in rival.sources && !order.includes(key)) order.push(key);
-  };
-  for (const key of ROW_KEYS) cite(rival.cells[key].sources);
-  for (const line of rival.costs) cite(line.sources);
-  cite(Object.keys(rival.sources));
+  for (const key of [...cited.flatMap((keys) => keys ?? []), ...Object.keys(sources)]) {
+    if (key in sources && !order.includes(key)) order.push(key);
+  }
   return {
     numbers: Object.fromEntries(order.map((key, i) => [key, i + 1])),
     list: order.flatMap((key, i) => {
-      const source = rival.sources[key];
+      const source = sources[key];
       return source ? [{ n: i + 1, source }] : [];
     }),
   };

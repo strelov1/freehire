@@ -133,7 +133,7 @@ WITH moved AS (
     ON CONFLICT (job_id) DO UPDATE
         SET id = DEFAULT, created_at = now(), attempts = 0, last_error = '', failed_at = NULL
 )
-SELECT old_slug FROM updated
+SELECT id, old_slug FROM updated
 `
 
 type RenamePlaceholderBoardJobsParams struct {
@@ -143,6 +143,11 @@ type RenamePlaceholderBoardJobsParams struct {
 	LabelName    string `json:"label_name"`
 	Name         string `json:"name"`
 	NewSlug      string `json:"new_slug"`
+}
+
+type RenamePlaceholderBoardJobsRow struct {
+	ID      int64  `json:"id"`
+	OldSlug string `json:"old_slug"`
 }
 
 // Apply a resolved display name to every stored job of ONE board whose company is still that
@@ -156,11 +161,11 @@ type RenamePlaceholderBoardJobsParams struct {
 //
 // label_name is the neutral label the postings may show instead (sources.PlaceholderLabel), ” for none.
 //
-// Returns the company_slug each moved job carried BEFORE the write, one row per job: the rows
+// Returns each moved job with the company_slug it carried BEFORE the write: the rows
 // are matched by board and name, not by slug, and an alias the merge worker recorded may have
 // re-keyed them away from the slug the placeholder name folds to — the caller sweeps exactly
 // these for orphaned companies rows.
-func (q *Queries) RenamePlaceholderBoardJobs(ctx context.Context, arg RenamePlaceholderBoardJobsParams) ([]string, error) {
+func (q *Queries) RenamePlaceholderBoardJobs(ctx context.Context, arg RenamePlaceholderBoardJobsParams) ([]RenamePlaceholderBoardJobsRow, error) {
 	rows, err := q.db.Query(ctx, renamePlaceholderBoardJobs,
 		arg.Source,
 		arg.BoardPattern,
@@ -173,13 +178,13 @@ func (q *Queries) RenamePlaceholderBoardJobs(ctx context.Context, arg RenamePlac
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []RenamePlaceholderBoardJobsRow{}
 	for rows.Next() {
-		var old_slug string
-		if err := rows.Scan(&old_slug); err != nil {
+		var i RenamePlaceholderBoardJobsRow
+		if err := rows.Scan(&i.ID, &i.OldSlug); err != nil {
 			return nil, err
 		}
-		items = append(items, old_slug)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -187,7 +192,7 @@ func (q *Queries) RenamePlaceholderBoardJobs(ctx context.Context, arg RenamePlac
 	return items, nil
 }
 
-const renameSlugCompany = `-- name: RenameSlugCompany :execrows
+const renameSlugCompany = `-- name: RenameSlugCompany :many
 UPDATE jobs
 SET company = $1,
     company_slug = $2,
@@ -200,6 +205,7 @@ SET company = $1,
 WHERE company_slug = $3
   AND company ~ '^[a-z0-9._-]+$'
   AND source <> 'employer'
+RETURNING id
 `
 
 type RenameSlugCompanyParams struct {
@@ -212,11 +218,24 @@ type RenameSlugCompanyParams struct {
 // re-key its company_slug (computed by the caller via normalize.Slug); the caller then
 // reconciles the touched slugs through SyncCompaniesForSlugs + DeleteOrphanCompaniesForSlugs.
 // The name guard keeps a re-run from overwriting a name that is no longer a slug. A posting an
-// employer wrote stays: it belongs to the page that employer's account holds.
-func (q *Queries) RenameSlugCompany(ctx context.Context, arg RenameSlugCompanyParams) (int64, error) {
-	result, err := q.db.Exec(ctx, renameSlugCompany, arg.Name, arg.NewSlug, arg.OldSlug)
+// employer wrote stays: it belongs to the page that employer's account holds. Returns the moved
+// rows for jobdedup.RefreshFingerprints.
+func (q *Queries) RenameSlugCompany(ctx context.Context, arg RenameSlugCompanyParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, renameSlugCompany, arg.Name, arg.NewSlug, arg.OldSlug)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

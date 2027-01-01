@@ -1,12 +1,7 @@
 <script lang="ts">
   // Renders nothing: while JobView is the page it reserves the edges its sticky bars cover.
-  // `closed` (a closed posting has no apply bar); `signInPrompt` and `feedbackEl` are the
-  // phone's sign-in offer above that bar, whose height the bottom edge grows by.
-  let {
-    closed,
-    signInPrompt,
-    feedbackEl,
-  }: { closed: boolean; signInPrompt: boolean; feedbackEl: HTMLDivElement | undefined } = $props();
+  // `closed` (a closed posting has no apply bar).
+  let { closed }: { closed: boolean } = $props();
 
   // Keyboard focus must not land under a sticky bar (WCAG 2.4.11). Three of them cover the
   // page's edges here: the site header (`h-14`, every width), the pinned header (lg, see
@@ -20,26 +15,6 @@
     const root = document.documentElement;
     root.classList.add('job-scroll-pad');
     root.classList.toggle('job-scroll-pad-bar', !closed);
-    const feedback = feedbackEl;
-    if (!closed && signInPrompt && feedback) {
-      const updateFeedbackHeight = () => {
-        const parent = feedback.parentElement;
-        const gap = parent ? Number.parseFloat(getComputedStyle(parent).rowGap) || 0 : 0;
-        root.style.setProperty(
-          '--job-scroll-pad-feedback-height',
-          `${feedback.getBoundingClientRect().height + gap}px`,
-        );
-      };
-      updateFeedbackHeight();
-      const observer = new ResizeObserver(updateFeedbackHeight);
-      observer.observe(feedback);
-      return () => {
-        observer.disconnect();
-        root.classList.remove('job-scroll-pad', 'job-scroll-pad-bar');
-        root.style.removeProperty('--job-scroll-pad-feedback-height');
-      };
-    }
-    root.style.removeProperty('--job-scroll-pad-feedback-height');
     return () => root.classList.remove('job-scroll-pad', 'job-scroll-pad-bar');
   });
 </script>
@@ -54,7 +29,7 @@
   }
 
   :global(html.job-scroll-pad.job-scroll-pad-bar) {
-    scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--job-scroll-pad-feedback-height, 0px));
+    scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
 
   @media (min-width: 64rem) {

@@ -456,9 +456,9 @@
       {:else if !hasAnySource}
         <p class="py-8 text-center text-sm text-muted-foreground">
           {s.noSource.lead}
-          <button type="button" class="font-medium text-primary hover:underline" onclick={() => (tab = 'settings')}
-            >{s.noSource.link}</button
-          >.
+          <button type="button" class="font-medium text-primary hover:underline" onclick={() => (tab = 'settings')}>
+            {s.noSource.link}
+          </button>.
         </p>
       {:else}
         <InboxToolbar
@@ -484,9 +484,9 @@
           >
             {format(s.deletedToast, { subject: lastDeleted.subject || s.noSubject })}
             <span aria-hidden="true">·</span>
-            <button type="button" onclick={undoDelete} class="font-medium text-brand-strong hover:underline"
-              >{s.undo}</button
-            >
+            <button type="button" onclick={undoDelete} class="font-medium text-brand-strong hover:underline">
+              {s.undo}
+            </button>
           </div>
         {/if}
 

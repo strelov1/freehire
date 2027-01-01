@@ -49,20 +49,20 @@
 
   {#if plan.value?.tier}
     <section class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primary/40 bg-primary/5 p-4">
-      <span class="rounded-md bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground"
-        >{s.tiers[plan.value.tier]}</span
-      >
+      <span class="rounded-md bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">
+        {s.tiers[plan.value.tier]}
+      </span>
       <span class="text-sm text-muted-foreground">{untilLine(plan.value)}</span>
-      <a href={resolve('/my/plan')} class="ml-auto text-sm font-medium underline-offset-4 hover:underline"
-        >{s.manageBilling}</a
-      >
+      <a href={resolve('/my/plan')} class="ml-auto text-sm font-medium underline-offset-4 hover:underline">
+        {s.manageBilling}
+      </a>
     </section>
   {:else if plan.status === 'error'}
     <section class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border p-4" role="alert">
       <p class="text-sm text-destructive">{s.planError}</p>
-      <button type="button" class="text-sm font-medium underline-offset-4 hover:underline" onclick={loadPlan}
-        >{s.retry}</button
-      >
+      <button type="button" class="text-sm font-medium underline-offset-4 hover:underline" onclick={loadPlan}>
+        {s.retry}
+      </button>
     </section>
   {:else if plan.status === 'ready'}
     <section class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border p-4">

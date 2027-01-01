@@ -61,8 +61,9 @@
     onclick={() => copy(text)}
     aria-label={copied === text ? `Copied ${label}` : `Copy ${label}`}
     class="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
-    >{copied === text ? 'Copied' : 'Copy'}</button
   >
+    {copied === text ? 'Copied' : 'Copy'}
+  </button>
 {/snippet}
 
 <section class="pb-9 pt-10 sm:pt-14">
@@ -101,9 +102,9 @@
           <li>Save jobs and update application stages when you ask.</li>
         </ul>
         <div class="mt-7 flex flex-wrap gap-3">
-          <Button href={resolve('/my/assistant/[[id]]', { id: undefined })} variant="primary" size="lg"
-            >Open assistant</Button
-          >
+          <Button href={resolve('/my/assistant/[[id]]', { id: undefined })} variant="primary" size="lg">
+            Open assistant
+          </Button>
           <Button href={resolve('/pricing')} variant="outline" size="lg">Explore Pro</Button>
         </div>
         <p class="mt-3 text-sm text-muted-foreground">Included in Pro. Sign in to use your profile and tracked jobs.</p>
@@ -198,11 +199,13 @@
         target="_blank"
         rel="noopener noreferrer"
         variant="outline"
-        size="sm">OpenAPI schema</Button
+        size="sm"
       >
-      <Button href="https://freehire.me/llms.txt" target="_blank" rel="noopener noreferrer" variant="outline" size="sm"
-        >llms.txt</Button
-      >
+        OpenAPI schema
+      </Button>
+      <Button href="https://freehire.me/llms.txt" target="_blank" rel="noopener noreferrer" variant="outline" size="sm">
+        llms.txt
+      </Button>
       <Button href={resolve('/cli') + '#mcp'} variant="outline" size="sm">Local MCP setup</Button>
       <Button href={CLI_REPO} target="_blank" rel="noopener noreferrer" variant="ghost" size="sm">CLI source</Button>
       <Button href={MCP_REPO} target="_blank" rel="noopener noreferrer" variant="ghost" size="sm">MCP source</Button>

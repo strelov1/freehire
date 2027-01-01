@@ -210,8 +210,8 @@ WHERE j.id = sqlc.arg(job_id) AND j.closed_at IS NULL AND NOT j.is_private
 ON CONFLICT (job_id) DO UPDATE
     SET id = DEFAULT, created_at = now(), attempts = 0, last_error = '', failed_at = NULL;
 
--- name: EnqueueSearchAgeCrossings :execrows
--- Queue the open canonical postings whose search document changed in the window (since, until]
+-- name: ListSearchAgeCrossings :many
+-- The open canonical postings whose search document changed in the window (since, until]
 -- through their age alone, with no write to the row, and has to be built again to show it:
 --   * first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
 --     then depends on signals only this database has;
@@ -224,28 +224,24 @@ ON CONFLICT (job_id) DO UPDATE
 -- which needs nothing from this database, so the pass edits those documents where they are
 -- (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
 --
+-- The caller reads the whole window once, in id order, and queues it through
+-- EnqueueSearchAgeCrossings a chunk at a time. Paging this statement by id instead would read
+-- and sort the window again for every chunk.
+--
 -- Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
 -- jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
 -- posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
 -- average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 -- jobs_company_slug_idx instead.
---
--- DO NOTHING and id order, unlike the per-row writers' re-stamp: this one statement upserts
--- thousands of entries while every ingest transaction upserts its own, and the re-stamp's row
--- locks taken in scan order deadlocked against them on its first prod run (2026-11-05). An
--- entry already queued is pushed from the row as it stands when claimed. A wave already in
--- flight at the crossing misses it and deletes its entry; the caller's next run re-covers the
--- last hour of this window for exactly that case (cmd/reindex timeCrossingsOverlap).
-INSERT INTO search_outbox (job_id, job_posted_at)
-SELECT c.id, c.posted_at
+SELECT c.id::bigint AS job_id
 FROM (
-    SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
+    SELECT j.id
     FROM jobs j
     WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
       AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
       AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
     UNION
-    SELECT j.id, COALESCE(j.posted_at, j.created_at)
+    SELECT j.id
     FROM jobs j
     WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
       AND j.posted_at IS NOT NULL
@@ -253,7 +249,26 @@ FROM (
       AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
       AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
 ) c
-ORDER BY c.id
+ORDER BY c.id;
+
+-- name: EnqueueSearchAgeCrossings :execrows
+-- Queue one chunk of what ListSearchAgeCrossings returned. A writer of one of these jobs waits
+-- until the statement that queues it commits, so each chunk is its own transaction and the wait
+-- is for one chunk, not for the whole window.
+--
+-- The filters are applied again: a posting can close or fold into another one between the read
+-- and its chunk. DO NOTHING and id order, unlike the per-row writers' re-stamp: every ingest
+-- transaction upserts its own entry meanwhile, and the re-stamp's row locks taken in scan order
+-- deadlocked against them on the first prod run (2026-11-05). An entry already queued is pushed
+-- from the row as it stands when claimed. A wave already in flight at the crossing misses it and
+-- deletes its entry; the caller's next run re-covers the last hour of its window for exactly that
+-- case (cmd/reindex timeCrossingsOverlap).
+INSERT INTO search_outbox (job_id, job_posted_at)
+SELECT j.id, COALESCE(j.posted_at, j.created_at)
+FROM jobs j
+WHERE j.id = ANY(sqlc.arg(job_ids)::bigint[])
+  AND j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+ORDER BY j.id
 ON CONFLICT (job_id) DO NOTHING;
 
 -- name: EnqueueSearchUnseenCrossings :one

@@ -87,13 +87,13 @@ var polishCategoryTable = []aliasEntry{
 	{"audytor* it", "security"},
 	{"bezpieczenstw* fizyczn*", "public_safety"},
 	{"bezpieczenstw* obiekt*", "public_safety"},
-	// The bank's and the insurer's relationship desk ("Relationship Manager" is finance).
-	{"budowani* relacj*", "finance"},
-	{"relacj* z klient* zamozn*", "finance"},
-	{"relacj* z klient* firmow*", "finance"},
-	{"relacj* z klient* premium", "finance"},
-	{"relacj* z klient* korporacyjn*", "finance"},
-	{"relacji i wsparci* klient* hipoteczn*", "finance"},
+	// The bank's and the insurer's relationship desk, as "Relationship Manager" is.
+	{"budowani* relacj*", "financial_services"},
+	{"relacj* z klient* zamozn*", "financial_services"},
+	{"relacj* z klient* firmow*", "financial_services"},
+	{"relacj* z klient* premium", "financial_services"},
+	{"relacj* z klient* korporacyjn*", "financial_services"},
+	{"relacji i wsparci* klient* hipoteczn*", "financial_services"},
 	// The account keeper is sales, the gym's member desk is customer service, the
 	// medical carer is a carer.
 	{"opiekun* klient* b2b", "sales"},
@@ -110,10 +110,10 @@ var polishCategoryTable = []aliasEntry{
 	{"doradc* techniczno-handlow*", "sales"},
 	{"doradc* techniczno handlow*", "sales"},
 	{"doradc* ds ubezpieczen*", "sales"},
-	{"doradc* ds leasing*", "finance"},
-	{"doradc* leasingow*", "finance"},
-	{"doradc* klient* ds leasing*", "finance"},
-	{"doradc* kredytow*", "finance"},
+	{"doradc* ds leasing*", "financial_services"},
+	{"doradc* leasingow*", "financial_services"},
+	{"doradc* klient* ds leasing*", "financial_services"},
+	{"doradc* kredytow*", "financial_services"},
 	{"partner* biznesow* ds klient*", "sales"},
 	{"ds msp", "sales"},
 	// The implementation consultant is customer success; the ERP/SAP one is solutions
@@ -372,7 +372,7 @@ var polishCategoryTable = []aliasEntry{
 	{"kontroling*", "finance"},
 	{"windykac*", "finance"},
 	{"naleznosc*", "finance"},
-	{"kredyt*", "finance"},
+	{"kredyt*", "financial_services"},
 	{"marketing*", "marketing"},
 	{"mediow* spolecznosciow*", "marketing"},
 	{"branz* produkcyjn*", categoryNone}, // the client's sector, not the work
