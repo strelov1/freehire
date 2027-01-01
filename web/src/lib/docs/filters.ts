@@ -61,12 +61,12 @@ const OPEN_WITH_OPTIONS = new Set(['collections', 'salary_currency']);
 // from the FACETS registry, so the facet cannot be documented twice or go missing.
 const VALUES_OVERRIDE: Record<string, string> = {
   cities:
-    'Open vocabulary. Call /jobs/facets for live values. Dictionary aliases such as München and Köln resolve to canonical city names.',
+    'Open vocabulary. Call /jobs/facets for live values. Dictionary aliases such as München and Köln resolve to canonical city names',
   // The one-sided vocabulary. An integrator who reads `role_type_exclude` as a
   // positive individual-contributor filter is building on a claim the catalogue
   // cannot support, so the caveat has to ride with the row rather than be inferred.
   role_type:
-    'people_manager: the title names a people-management role. No value means no management marker was found, NOT that the job is individual-contributor, so role_type_exclude means "no marker", not "IC"',
+    'people_manager — the title names a people-management role. No value means no management marker was found, NOT that the job is individual-contributor, so role_type_exclude means "no marker", not "IC"',
   // The picker's grid runs to next year, so a sample of it would change every 1 January.
   yc_batch: 'Season and year as YC labels them (Winter, Spring, Summer or Fall), e.g. Winter 2012',
 };
@@ -110,123 +110,124 @@ export const FILTER_EXTRAS: FilterRow[] = [
     param: 'via_recruiter',
     type: 'boolean',
     label: 'Posting says a recruiter publishes it for a client',
-    values: 'true: the description says so; false: every unmarked posting, including recruiter posts that never say so',
+    values:
+      'true — the description says so; false — every unmarked posting, including recruiter posts that never say so',
   },
   {
     param: 'former_employers',
     type: 'boolean',
     label: 'Hiring again: companies you have worked at and left',
     values:
-      'true: signed in only, read from your experience bank. Names that do not resolve to exactly one company are left out. Anonymous requests get it in meta.ignored_params. `/jobs/facets` never applies it, even when signed in',
+      'true — signed in only, read from your experience bank. Names that do not resolve to exactly one company are left out. Anonymous requests get it in meta.ignored_params. `/jobs/facets` never applies it, even when signed in',
   },
   {
     param: 'watchlist',
     type: 'boolean',
     label: 'Your watchlist: companies you follow',
     values:
-      'true: signed in only; an empty watchlist matches nothing. Anonymous requests get it in meta.ignored_params. Saved searches keep it, so `watchlist=true` alerts you to new postings at followed companies. `/jobs/facets` never applies it',
+      'true — signed in only; an empty watchlist matches nothing. Anonymous requests get it in meta.ignored_params. Saved searches keep it, so `watchlist=true` alerts you to new postings at followed companies. `/jobs/facets` never applies it',
   },
   {
     param: 'new_hiring',
     type: 'boolean',
     label: 'Just started hiring: companies that began hiring this month',
     values:
-      'true: companies with nothing open for the 90 days before the last 30 that then posted. Recomputed daily; empty until the first run. Same companies as `/insights/companies?sort=new`, without its `min_open` floor. Alerts and `/jobs/facets` do not apply it',
+      'true — companies with nothing open for the 90 days before the last 30 that then posted. Recomputed daily; empty until the first run. Same companies as `/insights/companies?sort=new`, without its `min_open` floor. Alerts and `/jobs/facets` do not apply it',
   },
   {
     param: 'salary_min',
     type: 'integer',
     label: 'Minimum salary',
-    values: 'integer: minimum salary is at least this (pair with salary_currency)',
+    values: 'integer — minimum salary is at least this (pair with salary_currency)',
   },
   {
     param: 'salary_max',
     type: 'integer',
     label: 'Maximum salary',
-    values: 'integer: maximum salary is at most this (pair with salary_currency)',
+    values: 'integer — maximum salary is at most this (pair with salary_currency)',
   },
   {
     param: 'experience_years_min',
     type: 'integer',
     label: 'Minimum experience',
-    values: 'integer: jobs requiring at least this many years',
+    values: 'integer — jobs requiring at least this many years',
   },
   {
     param: 'experience_years_max',
     type: 'integer',
     label: 'Maximum experience',
     values:
-      'integer: jobs requiring at most this many years (the figure experience_years_min bounds from below). 0 means jobs stating no experience is required. Either bound excludes jobs that state no requirement, unless experience_include_unspecified is set',
+      'integer — jobs requiring at most this many years (the figure experience_years_min bounds from below). 0 means jobs stating no experience is required. Either bound excludes jobs that state no requirement, unless experience_include_unspecified is set',
   },
   {
     param: 'experience_include_unspecified',
     type: 'boolean',
     label: 'Include unstated experience',
     values:
-      'true: with either experience bound, keep jobs that state no requirement (most of the catalogue). No effect without a bound',
+      'true — with either experience bound, keep jobs that state no requirement (most of the catalogue). No effect without a bound',
   },
   {
     param: 'experience_only_seniority_unspecified',
     type: 'boolean',
     label: 'Experience only without a level',
     values:
-      'true: apply experience bounds only to jobs with no seniority level; jobs with a level pass. With seniority and seniority_include_unspecified this means "one of these levels, or no level and within the bound". No effect without a bound',
+      'true — apply experience bounds only to jobs with no seniority level; jobs with a level pass. With seniority and seniority_include_unspecified this means "one of these levels, or no level and within the bound". No effect without a bound',
   },
   {
     param: 'seniority_include_unspecified',
     type: 'boolean',
     label: 'Include unstated seniority',
     values:
-      'true: with seniority, also keep jobs with no seniority level (most of the catalogue). No effect without an included seniority',
+      'true — with seniority, also keep jobs with no seniority level (most of the catalogue). No effect without an included seniority',
   },
   {
     param: 'posted_within_days',
     type: 'integer',
     label: 'Posted within',
     values:
-      'integer: the SOURCE states a posting date in the last N days. Some boards restate it on every crawl, so a months-old job can match. Sources cannot rewrite open_within_days',
+      'integer — the SOURCE states a posting date in the last N days. Some boards restate it on every crawl, so a months-old job can match. Sources cannot rewrite open_within_days',
   },
   {
     param: 'open_within_days',
     type: 'integer',
     label: 'Open within',
     values:
-      'integer: freehire first recorded the job in the last N days, whatever date its source states. Independent of posted_within_days; set both to narrow together',
+      'integer — freehire first recorded the job in the last N days, whatever date its source states. Independent of posted_within_days; set both to narrow together',
   },
   {
     param: 'apply_questions_max',
     type: 'integer',
     label: 'Application questions',
     values:
-      'integer ≥ 0: the application form requires at most N questions beyond name, contact details and CV (3 = the "short form" filter). Excludes jobs with no form freehire could read',
+      'integer ≥ 0 — the application form requires at most N questions beyond name, contact details and CV (3 = the "short form" filter). Excludes jobs with no form freehire could read',
   },
   {
     param: 'hours_per_week_min',
     type: 'integer',
     label: 'Weekly hours, from',
     values:
-      'integer ≥ 0: stated weekly hours reach at least this many. A stated range ("10-20 hours per week", "up to 30", "20+") only has to overlap yours, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Decimals widen to whole hours ("37.5 hours" reads as 37-38, so hours_per_week_min=38 keeps it). Excludes jobs with no weekly figure; "part-time" alone is not a figure',
+      'integer ≥ 0 — stated weekly hours reach at least this many. A stated range ("10-20 hours per week", "up to 30", "20+") only has to overlap yours, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Decimals widen to whole hours ("37.5 hours" reads as 37-38, so hours_per_week_min=38 keeps it). Excludes jobs with no weekly figure; "part-time" alone is not a figure',
   },
   {
     param: 'hours_per_week_max',
     type: 'integer',
     label: 'Weekly hours, up to',
     values:
-      'integer ≥ 0: stated weekly hours start at or below this many (overlap, as hours_per_week_min). 30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. A value below hours_per_week_min matches nothing. Excludes jobs with no weekly figure',
+      'integer ≥ 0 — stated weekly hours start at or below this many (overlap, as hours_per_week_min). 30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. A value below hours_per_week_min matches nothing. Excludes jobs with no weekly figure',
   },
   {
     param: 'auto_apply_available',
     type: 'boolean',
     label: 'Auto-apply can attempt it',
     values:
-      'true: only postings on an ATS that freehire auto-apply can currently attempt. Not a guarantee the submission succeeds',
+      'true — only postings on an ATS that freehire auto-apply can currently attempt. Not a guarantee the submission succeeds',
   },
   {
     param: 'work_mode_remote_anywhere',
     type: 'boolean',
     label: 'Remote from anywhere, other modes at home',
     values:
-      'true: with `remote`, a physical work_mode and a geography facet all set, means "remote anywhere, OR hybrid/onsite within the geography". Otherwise, or with work_mode_mode=and, it changes nothing',
+      'true — with `remote`, a physical work_mode and a geography facet all set, means "remote anywhere, OR hybrid/onsite within the geography". Otherwise, or with work_mode_mode=and, it changes nothing',
   },
   {
     param: 'work_mode_remote_regions',
@@ -246,7 +247,7 @@ export const FILTER_EXTRAS: FilterRow[] = [
     type: 'boolean',
     label: 'Hide remote jobs open to many countries',
     values:
-      'true: drops postings open to more than one country unless hybrid or onsite. Worldwide remote roles listing your country among many disappear; multi-country offices stay. No effect without an included `countries` value',
+      'true — drops postings open to more than one country unless hybrid or onsite. Worldwide remote roles listing your country among many disappear; multi-country offices stay. No effect without an included `countries` value',
   },
 ];
 
@@ -280,7 +281,7 @@ export const COMPANY_FILTERS: FilterRow[] = [
 COMPANY_FILTERS.push({
   param: 'hq_country',
   label: 'Headquarters country',
-  values: 'ISO 3166-1 alpha-2 codes, any case: company headquarters. `countries` is where its open jobs are',
+  values: 'ISO 3166-1 alpha-2 codes, any case — company headquarters. `countries` is where its open jobs are',
 });
 COMPANY_FILTERS.push(
   {
@@ -288,7 +289,7 @@ COMPANY_FILTERS.push(
     type: 'integer',
     label: 'Minimum headcount',
     values:
-      'A non-negative integer, inclusive: company headcount (`company_size` is the size band on its postings). Companies with unknown headcount never match',
+      'A non-negative integer, inclusive — company headcount (`company_size` is the size band on its postings). Companies with unknown headcount never match',
   },
   {
     param: 'employee_count_max',

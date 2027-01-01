@@ -2922,7 +2922,7 @@
       "job.role_type": {
         "name": "role_type",
         "in": "query",
-        "description": "Role type: : the title names a people-management role. No value means no management marker was found, NOT that the job is individual-contributor, so role_type_exclude means \"no marker\", not \"IC\".",
+        "description": "Role type: the title names a people-management role. No value means no management marker was found, NOT that the job is individual-contributor, so role_type_exclude means \"no marker\", not \"IC\".",
         "style": "form",
         "explode": true,
         "schema": {
@@ -3164,7 +3164,7 @@
       "job.cities": {
         "name": "cities",
         "in": "query",
-        "description": "City: Open vocabulary. Call /jobs/facets for live values. Dictionary aliases such as München and Köln resolve to canonical city names..",
+        "description": "City: Open vocabulary. Call /jobs/facets for live values. Dictionary aliases such as München and Köln resolve to canonical city names.",
         "style": "form",
         "explode": true,
         "schema": {
@@ -4087,7 +4087,7 @@
       "job.via_recruiter": {
         "name": "via_recruiter",
         "in": "query",
-        "description": "Posting says a recruiter publishes it for a client: true: the description says so; false: every unmarked posting, including recruiter posts that never say so.",
+        "description": "Posting says a recruiter publishes it for a client: true — the description says so; false — every unmarked posting, including recruiter posts that never say so.",
         "schema": {
           "type": "boolean"
         }
@@ -4095,7 +4095,7 @@
       "job.former_employers": {
         "name": "former_employers",
         "in": "query",
-        "description": "Hiring again: companies you have worked at and left: true: signed in only, read from your experience bank. Names that do not resolve to exactly one company are left out. Anonymous requests get it in meta.ignored_params. `/jobs/facets` never applies it, even when signed in.",
+        "description": "Hiring again: companies you have worked at and left: true — signed in only, read from your experience bank. Names that do not resolve to exactly one company are left out. Anonymous requests get it in meta.ignored_params. `/jobs/facets` never applies it, even when signed in.",
         "schema": {
           "type": "boolean"
         }
@@ -4103,7 +4103,7 @@
       "job.watchlist": {
         "name": "watchlist",
         "in": "query",
-        "description": "Your watchlist: companies you follow: true: signed in only; an empty watchlist matches nothing. Anonymous requests get it in meta.ignored_params. Saved searches keep it, so `watchlist=true` alerts you to new postings at followed companies. `/jobs/facets` never applies it.",
+        "description": "Your watchlist: companies you follow: true — signed in only; an empty watchlist matches nothing. Anonymous requests get it in meta.ignored_params. Saved searches keep it, so `watchlist=true` alerts you to new postings at followed companies. `/jobs/facets` never applies it.",
         "schema": {
           "type": "boolean"
         }
@@ -4111,7 +4111,7 @@
       "job.new_hiring": {
         "name": "new_hiring",
         "in": "query",
-        "description": "Just started hiring: companies that began hiring this month: true: companies with nothing open for the 90 days before the last 30 that then posted. Recomputed daily; empty until the first run. Same companies as `/insights/companies?sort=new`, without its `min_open` floor. Alerts and `/jobs/facets` do not apply it.",
+        "description": "Just started hiring: companies that began hiring this month: true — companies with nothing open for the 90 days before the last 30 that then posted. Recomputed daily; empty until the first run. Same companies as `/insights/companies?sort=new`, without its `min_open` floor. Alerts and `/jobs/facets` do not apply it.",
         "schema": {
           "type": "boolean"
         }
@@ -4119,7 +4119,7 @@
       "job.salary_min": {
         "name": "salary_min",
         "in": "query",
-        "description": "Minimum salary: integer: minimum salary is at least this (pair with salary_currency).",
+        "description": "Minimum salary: integer — minimum salary is at least this (pair with salary_currency).",
         "schema": {
           "type": "integer"
         }
@@ -4127,7 +4127,7 @@
       "job.salary_max": {
         "name": "salary_max",
         "in": "query",
-        "description": "Maximum salary: integer: maximum salary is at most this (pair with salary_currency).",
+        "description": "Maximum salary: integer — maximum salary is at most this (pair with salary_currency).",
         "schema": {
           "type": "integer"
         }
@@ -4135,7 +4135,7 @@
       "job.experience_years_min": {
         "name": "experience_years_min",
         "in": "query",
-        "description": "Minimum experience: integer: jobs requiring at least this many years.",
+        "description": "Minimum experience: integer — jobs requiring at least this many years.",
         "schema": {
           "type": "integer"
         }
@@ -4143,7 +4143,7 @@
       "job.experience_years_max": {
         "name": "experience_years_max",
         "in": "query",
-        "description": "Maximum experience: integer: jobs requiring at most this many years (the figure experience_years_min bounds from below). 0 means jobs stating no experience is required. Either bound excludes jobs that state no requirement, unless experience_include_unspecified is set.",
+        "description": "Maximum experience: integer — jobs requiring at most this many years (the figure experience_years_min bounds from below). 0 means jobs stating no experience is required. Either bound excludes jobs that state no requirement, unless experience_include_unspecified is set.",
         "schema": {
           "type": "integer"
         }
@@ -4151,7 +4151,7 @@
       "job.experience_include_unspecified": {
         "name": "experience_include_unspecified",
         "in": "query",
-        "description": "Include unstated experience: true: with either experience bound, keep jobs that state no requirement (most of the catalogue). No effect without a bound.",
+        "description": "Include unstated experience: true — with either experience bound, keep jobs that state no requirement (most of the catalogue). No effect without a bound.",
         "schema": {
           "type": "boolean"
         }
@@ -4159,7 +4159,7 @@
       "job.experience_only_seniority_unspecified": {
         "name": "experience_only_seniority_unspecified",
         "in": "query",
-        "description": "Experience only without a level: true: apply experience bounds only to jobs with no seniority level; jobs with a level pass. With seniority and seniority_include_unspecified this means \"one of these levels, or no level and within the bound\". No effect without a bound.",
+        "description": "Experience only without a level: true — apply experience bounds only to jobs with no seniority level; jobs with a level pass. With seniority and seniority_include_unspecified this means \"one of these levels, or no level and within the bound\". No effect without a bound.",
         "schema": {
           "type": "boolean"
         }
@@ -4167,7 +4167,7 @@
       "job.seniority_include_unspecified": {
         "name": "seniority_include_unspecified",
         "in": "query",
-        "description": "Include unstated seniority: true: with seniority, also keep jobs with no seniority level (most of the catalogue). No effect without an included seniority.",
+        "description": "Include unstated seniority: true — with seniority, also keep jobs with no seniority level (most of the catalogue). No effect without an included seniority.",
         "schema": {
           "type": "boolean"
         }
@@ -4175,7 +4175,7 @@
       "job.posted_within_days": {
         "name": "posted_within_days",
         "in": "query",
-        "description": "Posted within: integer: the SOURCE states a posting date in the last N days. Some boards restate it on every crawl, so a months-old job can match. Sources cannot rewrite open_within_days.",
+        "description": "Posted within: integer — the SOURCE states a posting date in the last N days. Some boards restate it on every crawl, so a months-old job can match. Sources cannot rewrite open_within_days.",
         "schema": {
           "type": "integer"
         }
@@ -4183,7 +4183,7 @@
       "job.open_within_days": {
         "name": "open_within_days",
         "in": "query",
-        "description": "Open within: integer: freehire first recorded the job in the last N days, whatever date its source states. Independent of posted_within_days; set both to narrow together.",
+        "description": "Open within: integer — freehire first recorded the job in the last N days, whatever date its source states. Independent of posted_within_days; set both to narrow together.",
         "schema": {
           "type": "integer"
         }
@@ -4191,7 +4191,7 @@
       "job.apply_questions_max": {
         "name": "apply_questions_max",
         "in": "query",
-        "description": "Application questions: integer ≥ 0: the application form requires at most N questions beyond name, contact details and CV (3 = the \"short form\" filter). Excludes jobs with no form freehire could read.",
+        "description": "Application questions: integer ≥ 0 — the application form requires at most N questions beyond name, contact details and CV (3 = the \"short form\" filter). Excludes jobs with no form freehire could read.",
         "schema": {
           "type": "integer"
         }
@@ -4199,7 +4199,7 @@
       "job.hours_per_week_min": {
         "name": "hours_per_week_min",
         "in": "query",
-        "description": "Weekly hours, from: integer ≥ 0: stated weekly hours reach at least this many. A stated range (\"10-20 hours per week\", \"up to 30\", \"20+\") only has to overlap yours, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Decimals widen to whole hours (\"37.5 hours\" reads as 37-38, so hours_per_week_min=38 keeps it). Excludes jobs with no weekly figure; \"part-time\" alone is not a figure.",
+        "description": "Weekly hours, from: integer ≥ 0 — stated weekly hours reach at least this many. A stated range (\"10-20 hours per week\", \"up to 30\", \"20+\") only has to overlap yours, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Decimals widen to whole hours (\"37.5 hours\" reads as 37-38, so hours_per_week_min=38 keeps it). Excludes jobs with no weekly figure; \"part-time\" alone is not a figure.",
         "schema": {
           "type": "integer"
         }
@@ -4207,7 +4207,7 @@
       "job.hours_per_week_max": {
         "name": "hours_per_week_max",
         "in": "query",
-        "description": "Weekly hours, up to: integer ≥ 0: stated weekly hours start at or below this many (overlap, as hours_per_week_min). 30 keeps 20-hour and \"up to 40 hours\" jobs and drops 40-hour ones. A value below hours_per_week_min matches nothing. Excludes jobs with no weekly figure.",
+        "description": "Weekly hours, up to: integer ≥ 0 — stated weekly hours start at or below this many (overlap, as hours_per_week_min). 30 keeps 20-hour and \"up to 40 hours\" jobs and drops 40-hour ones. A value below hours_per_week_min matches nothing. Excludes jobs with no weekly figure.",
         "schema": {
           "type": "integer"
         }
@@ -4215,7 +4215,7 @@
       "job.auto_apply_available": {
         "name": "auto_apply_available",
         "in": "query",
-        "description": "Auto-apply can attempt it: true: only postings on an ATS that freehire auto-apply can currently attempt. Not a guarantee the submission succeeds.",
+        "description": "Auto-apply can attempt it: true — only postings on an ATS that freehire auto-apply can currently attempt. Not a guarantee the submission succeeds.",
         "schema": {
           "type": "boolean"
         }
@@ -4223,7 +4223,7 @@
       "job.work_mode_remote_anywhere": {
         "name": "work_mode_remote_anywhere",
         "in": "query",
-        "description": "Remote from anywhere, other modes at home: true: with `remote`, a physical work_mode and a geography facet all set, means \"remote anywhere, OR hybrid/onsite within the geography\". Otherwise, or with work_mode_mode=and, it changes nothing.",
+        "description": "Remote from anywhere, other modes at home: true — with `remote`, a physical work_mode and a geography facet all set, means \"remote anywhere, OR hybrid/onsite within the geography\". Otherwise, or with work_mode_mode=and, it changes nothing.",
         "schema": {
           "type": "boolean"
         }
@@ -4269,7 +4269,7 @@
       "job.countries_only": {
         "name": "countries_only",
         "in": "query",
-        "description": "Hide remote jobs open to many countries: true: drops postings open to more than one country unless hybrid or onsite. Worldwide remote roles listing your country among many disappear; multi-country offices stay. No effect without an included `countries` value.",
+        "description": "Hide remote jobs open to many countries: true — drops postings open to more than one country unless hybrid or onsite. Worldwide remote roles listing your country among many disappear; multi-country offices stay. No effect without an included `countries` value.",
         "schema": {
           "type": "boolean"
         }
@@ -4446,7 +4446,7 @@
       "company.hq_country": {
         "name": "hq_country",
         "in": "query",
-        "description": "Headquarters country: ISO 3166-1 alpha-2 codes, any case: company headquarters. `countries` is where its open jobs are.",
+        "description": "Headquarters country: ISO 3166-1 alpha-2 codes, any case — company headquarters. `countries` is where its open jobs are.",
         "style": "form",
         "explode": true,
         "schema": {
@@ -4459,7 +4459,7 @@
       "company.employee_count_min": {
         "name": "employee_count_min",
         "in": "query",
-        "description": "Minimum headcount: A non-negative integer, inclusive: company headcount (`company_size` is the size band on its postings). Companies with unknown headcount never match.",
+        "description": "Minimum headcount: A non-negative integer, inclusive — company headcount (`company_size` is the size band on its postings). Companies with unknown headcount never match.",
         "schema": {
           "type": "integer"
         }
