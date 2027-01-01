@@ -1,7 +1,7 @@
 ---
 title: Location and work format, right in the search box
 date: 2026-07-13
-summary: Narrow the jobs feed by region, country, city, or work format without opening the full filter panel.
+summary: Narrow the jobs feed by region, country, city or work format without opening the full filter panel.
 type: changelog
 tags:
   - search
@@ -9,11 +9,7 @@ tags:
 draft: false
 ---
 
-Two of the filters people reach for most — where a job is and whether it's remote — used
-to mean opening the full filter panel. Now they sit right in the search box.
-
-A new control on the left of the search bar opens location and work format together: pick
-a region, drill into a country or city, and toggle remote, hybrid, or on-site — any
-combination. The [jobs feed](/jobs) updates as you go, and your choice rides in the URL, so
-a filtered view is easy to share or bookmark. The full filter panel is still there for
-everything else.
+A new control on the left of the search bar sets location and work format together. Pick a
+region, drill into a country or city, and toggle any combination of remote, hybrid or on-site.
+The [jobs feed](/jobs) updates as you go, and your choice is in the URL, so you can share or
+bookmark the view. The full filter panel still holds everything else.

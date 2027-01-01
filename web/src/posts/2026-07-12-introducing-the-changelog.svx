@@ -1,7 +1,7 @@
 ---
 title: Introducing the freehire changelog
 date: 2026-07-12
-summary: A public home for product updates — new sources, features, and fixes as they ship.
+summary: Product updates on new sources, features and fixes as they ship.
 type: changelog
 tags:
   - product
@@ -9,13 +9,11 @@ tags:
 draft: false
 ---
 
-We now publish product updates here. Expect short notes as we ship: new job
-sources coming online, search and filtering improvements, and the occasional
-longer write-up on how freehire works under the hood.
+We now publish updates here on new job sources, search, filtering and how freehire works.
 
 ## What to expect
 
-- *Changelog notes* — the short entries, like this one, for day-to-day changes.
-- *Articles* — longer posts when a change deserves the room.
+- *Changelog notes*. Short entries, like this one, for day-to-day changes.
+- *Articles*. Longer posts when a change deserves the room.
 
-Subscribe via [RSS](/blog/rss.xml) to follow along.
+Follow along via [RSS](/blog/rss.xml).
