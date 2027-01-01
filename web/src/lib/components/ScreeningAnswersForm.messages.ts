@@ -3,8 +3,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     heading: 'Screening answers',
-    description:
-      'Answer these once and the browser extension can fill them into matching questions on real application forms.',
+    description: 'Answer once, and the browser extension can fill matching questions on application forms.',
     fields: {
       authorizedCountries: 'Authorized to work in',
       authorizedCountriesPlaceholder: 'Add a country',
@@ -38,8 +37,7 @@ export const messages = defineMessages(
   {
     ru: {
       heading: 'Ответы на вопросы анкеты',
-      description:
-        'Заполните один раз — расширение браузера подставит эти ответы в похожие вопросы на реальных формах заявки.',
+      description: 'Заполните один раз, и расширение сможет подставить ответы в похожие вопросы на формах заявки.',
       fields: {
         authorizedCountries: 'Есть разрешение на работу в',
         authorizedCountriesPlaceholder: 'Добавить страну',

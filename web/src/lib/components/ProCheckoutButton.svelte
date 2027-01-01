@@ -28,7 +28,7 @@
     try {
       await openCheckout(price.id);
     } catch {
-      error = 'Checkout is not available right now. Please try again in a moment.';
+      error = 'Checkout is not available right now. Try again in a moment.';
       busy = false;
     }
   }
