@@ -8,7 +8,7 @@
 
 <Seo
   title="Contribute a board — help freehire cover the whole market"
-  description="freehire is an open, free search engine for tech jobs — and it's only as good as its coverage. Spot a company we don't track yet? Paste its link on freehire or send it to the bot: if the board is new, we crawl all its jobs and reward you with points."
+  description="Spot a company freehire doesn't track? Paste its link on the site or send it to the bot. If the board is new, we crawl its jobs and give you points."
   {canonical}
 />
 
