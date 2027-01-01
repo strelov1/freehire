@@ -115,27 +115,32 @@ func (im *Importer) ResolveNative(ctx context.Context, row db.Job, raw, employer
 	}
 
 	verified := NativeDestination{EmployerWebsite: employerWebsite}
-	var j sources.Job
-	var found bool
+	var failures []error
 	for _, board := range boards {
 		if verified.Entry, _, err = c.Entry(ctx, source, board); err != nil {
 			return NativeDestination{}, err
 		}
-		if j, found, err = linksource.ResolveOnBoard(ctx, registry, c, source, board, c.fallback.Region, raw); err != nil {
-			return verified, err
+		if verified.Job, err = postingOnBoard(ctx, registry, c, row, source, board, raw); err == nil {
+			return verified, nil
 		}
-		if found {
-			break
-		}
+		failures = append(failures, err)
+	}
+	return verified, errors.Join(failures...)
+}
+
+// postingOnBoard reads the posting raw names from one board and refuses one that is not row's.
+func postingOnBoard(ctx context.Context, registry map[string]sources.Source, c destinationCatalog, row db.Job, source, board, raw string) (sources.Job, error) {
+	j, found, err := linksource.ResolveOnBoard(ctx, registry, c, source, board, c.fallback.Region, raw)
+	if err != nil {
+		return sources.Job{}, err
 	}
 	if !found || j.Unreadable || j.Removed || strings.TrimSpace(j.Description) == "" {
-		return verified, fmt.Errorf("native ATS did not return a readable live posting for the destination")
+		return sources.Job{}, fmt.Errorf("native ATS did not return a readable live posting for the destination")
 	}
 	if normalize.CompanySlug(j.Company) != normalize.CompanySlug(row.Company) || !sameTitle(j.Title, row.Title) {
-		return verified, fmt.Errorf("native posting's employer or title differs; refusing automatic identity transfer")
+		return sources.Job{}, fmt.Errorf("native posting's employer or title differs; refusing automatic identity transfer")
 	}
-	verified.Job = j
-	return verified, nil
+	return j, nil
 }
 
 // sameTitle compares two titles as a reader sees them. Either may still hold HTML codes: a title

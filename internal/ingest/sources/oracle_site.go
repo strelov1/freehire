@@ -104,7 +104,7 @@ func (o oracle) RepeatedOn(ctx context.Context, board string, live []string) []s
 	// The first page holds the newest postings, and those may all be one brand's.
 	if n := min(page.TotalJobsCount, oracleOffsetCap) - oraclePageLimit; n > 0 {
 		oldest, err := o.page(ctx, b, "", n)
-		if err != nil {
+		if err != nil || len(oldest.RequisitionList) == 0 {
 			return nil
 		}
 		reqs = append(reqs, oldest.RequisitionList...)

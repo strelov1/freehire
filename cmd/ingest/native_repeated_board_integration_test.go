@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -18,18 +19,24 @@ import (
 
 const (
 	otherSite    = "gist.fa.us2.oraclecloud.com/CX_1"
-	liveSite     = "gist.fa.us2.oraclecloud.com/CX_2"
+	failingSite  = "gist.fa.us2.oraclecloud.com/CX_2"
+	groupSite    = "gist.fa.us2.oraclecloud.com/CX_3"
+	liveSite     = "gist.fa.us2.oraclecloud.com/CX_4"
 	repeatedSite = "gist.fa.us2.oraclecloud.com/CX_9"
 )
 
-// repeatedSiteFixture is an Oracle tenant whose two live sites together list what CX_9 lists, and the
-// employer's careers page that leads to CX_9. The posting stands on the second live site only.
+// repeatedSiteFixture is an Oracle tenant whose live sites together list what CX_9 lists, and the
+// employer's careers page that leads to CX_9. Of the live sites the first does not hold the posting,
+// the second does not answer, and the third lists it under the parent company's name.
 type repeatedSiteFixture struct{}
 
 func (repeatedSiteFixture) Provider() string { return "oracle" }
 func (repeatedSiteFixture) Fetch(_ context.Context, e sources.CompanyEntry) ([]sources.Job, error) {
-	if e.Board == otherSite {
+	switch e.Board {
+	case otherSite:
 		return nil, nil
+	case failingSite:
+		return nil, errors.New("no answer")
 	}
 	host, site, _ := strings.Cut(e.Board, "/")
 	return []sources.Job{{ExternalID: "3735", URL: "https://" + host + "/hcmUI/CandidateExperience/en/sites/" + site + "/job/3735",
@@ -49,8 +56,12 @@ func TestLinkedInDiscoveryKeepsToTheLiveBoardARepeatedOneCopies(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx, q := context.Background(), db.New(pool)
 	catalog := boardcatalog.NewQueriesRepository(q)
-	for _, board := range []string{otherSite, liveSite, repeatedSite} {
-		if _, err := boardcatalog.NewInserter(catalog, sources.Taxonomy()).Insert(ctx, boardcatalog.InsertInput{Provider: "oracle", Board: board, Company: "Gist Limited"}, boardcatalog.StatusActive); err != nil {
+	for _, board := range []string{otherSite, failingSite, groupSite, liveSite, repeatedSite} {
+		company := "Gist Limited"
+		if board == groupSite {
+			company = "Gist Group"
+		}
+		if _, err := boardcatalog.NewInserter(catalog, sources.Taxonomy()).Insert(ctx, boardcatalog.InsertInput{Provider: "oracle", Board: board, Company: company}, boardcatalog.StatusActive); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +88,7 @@ func TestLinkedInDiscoveryKeepsToTheLiveBoardARepeatedOneCopies(t *testing.T) {
 	if err := resolver.Resolve(ctx, entry, posting); err != nil {
 		t.Fatal(err)
 	}
-	const boards = otherSite + " " + liveSite
+	const boards = otherSite + " " + failingSite + " " + groupSite + " " + liveSite
 	stored("employer's careers page", boards)
 
 	posting.ExternalApplyURL = "https://gist.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_9/job/3735"
