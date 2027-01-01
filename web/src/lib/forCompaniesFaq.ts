@@ -9,7 +9,7 @@ import type { FaqItem } from './seo';
 export const FOR_COMPANIES_FAQ: FaqItem[] = [
   {
     question: 'What does it cost to list our board?',
-    answer: 'Nothing. There is no listing fee, paywall, upsell or paid placement.',
+    answer: 'Listing is free: no listing fee and no paywall. The one paid option is a slot labelled “Sponsored”.',
   },
   {
     question: 'Which ATS platforms can we self-add?',

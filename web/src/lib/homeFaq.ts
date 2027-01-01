@@ -18,7 +18,7 @@ export const HOME_FAQ: FaqItem[] = [
     // No price here: /pricing reads it from the plans the backend sells, and a number
     // written into this answer would go stale the first time that price moved.
     answer:
-      'Finding and tracking jobs is free, including every filter, daily job alerts and the tracking board. The code is open source (MIT). Paid Pro adds CV tailoring, cover letters, recruiter contacts and an extension that fills in applications. See the pricing page. There are no sponsored listings and no résumé harvesting.',
+      'Finding and tracking jobs is free, including every filter, daily job alerts and the tracking board. The code is open source (MIT). Paid Pro adds CV tailoring, cover letters, recruiter contacts and an extension that fills in applications. See the pricing page. Sponsored jobs are labelled, and there is no résumé harvesting.',
   },
   {
     question: 'Where do the job listings come from?',
@@ -28,7 +28,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: 'How is freehire different from other job boards?',
     answer:
-      'freehire takes jobs from company career pages, not paid listings. There are no sponsored posts, and anyone can add a company or ATS source to the open-source code.',
+      'Unlike traditional job boards, freehire takes jobs from company career pages. Employers can pay for a few slots, always labelled “Sponsored”. Anyone can add a company or ATS source to the open-source code.',
   },
   {
     question: 'Can I use freehire from the command line or with AI agents?',

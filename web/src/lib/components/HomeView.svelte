@@ -259,7 +259,7 @@
   <section class="py-16 sm:py-20">
     <SectionLabel text="Mission" />
     <p class="mt-6 max-w-3xl text-2xl font-medium leading-snug tracking-tight sm:text-3xl">
-      No sponsored listings, no CV harvesting. Free to search and fork.
+      Sponsored jobs are always labelled. No CV harvesting. Free to search and fork.
     </p>
   </section>
 

@@ -45,7 +45,7 @@
   const benefits = [
     {
       title: 'Free & open-source',
-      body: 'Employers pay nothing: no fees, paywall or upsell.',
+      body: 'Listing is free: no listing fee and no paywall.',
     },
     {
       title: 'A developer audience',

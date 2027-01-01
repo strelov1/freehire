@@ -8,7 +8,7 @@
     {
       n: '01',
       title: 'For candidates, not recruiters.',
-      body: 'When interests collide, the candidate wins. No sponsored listings, no pay-to-rank, no selling your data.',
+      body: 'When interests collide, the candidate wins. Paid placements are labelled “Sponsored”, and we never sell your data.',
     },
     {
       n: '02',
