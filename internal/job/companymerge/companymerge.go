@@ -7,11 +7,14 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/job/jobdedup"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// Chunk is how many job rows one re-key statement moves; each statement is a transaction on
-// the hottest table.
+// Chunk is how many job rows one re-key moves; each chunk is a transaction on the hottest table.
 const Chunk = 500
 
 // Retire records that alias now redirects to canonical, and carries the alias's subsidiaries
@@ -44,28 +47,48 @@ func Retire(ctx context.Context, q *db.Queries, alias, canonical, foldedKey, rea
 type RekeyFunc func(ctx context.Context, alias, canonical string, chunk int) (int64, error)
 
 // Rekey is the RekeyFunc over the real queries.
-func Rekey(q *db.Queries) RekeyFunc {
+func Rekey(pool *pgxpool.Pool) RekeyFunc {
 	return func(ctx context.Context, alias, canonical string, chunk int) (int64, error) {
-		return q.RekeyCompanySlugChunk(ctx, db.RekeyCompanySlugChunkParams{
-			CanonicalSlug: canonical,
-			AliasSlug:     alias,
-			ChunkSize:     int32(chunk),
+		return moveChunk(ctx, pool, canonical, func(q *db.Queries) ([]int64, error) {
+			return q.RekeyCompanySlugChunk(ctx, db.RekeyCompanySlugChunkParams{
+				CanonicalSlug: canonical,
+				AliasSlug:     alias,
+				ChunkSize:     int32(chunk), //nolint:gosec // chunk is Chunk (500), far below MaxInt32
+			})
 		})
 	}
+}
+
+// moveChunk runs move and gives the rows it returns the role fingerprint of their new page, in one
+// transaction: a re-run selects rows by the old slug, so it never comes back to one that moved.
+func moveChunk(ctx context.Context, pool *pgxpool.Pool, canonical string, move func(*db.Queries) ([]int64, error)) (int64, error) {
+	var ids []int64
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) (err error) {
+		q := db.New(tx)
+		if ids, err = move(q); err != nil {
+			return err
+		}
+		return jobdedup.RefreshFingerprints(ctx, q, canonical, ids)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int64(len(ids)), nil
 }
 
 // RekeyRenaming is the RekeyFunc for a moderator's approval: the moved rows also take name (the
 // canon's display name) and the open, canonical, public ones are queued for search. A rule-made
 // merge (Rekey) leaves jobs.company alone and queues nothing.
-func RekeyRenaming(q *db.Queries, name string) RekeyFunc {
+func RekeyRenaming(pool *pgxpool.Pool, name string) RekeyFunc {
 	return func(ctx context.Context, alias, canonical string, chunk int) (int64, error) {
-		ids, err := q.RekeyAndRenameCompanySlugChunk(ctx, db.RekeyAndRenameCompanySlugChunkParams{
-			CanonicalSlug: canonical,
-			AliasSlug:     alias,
-			Name:          name,
-			ChunkSize:     int32(chunk), //nolint:gosec // chunk is Chunk (500), far below MaxInt32
+		return moveChunk(ctx, pool, canonical, func(q *db.Queries) ([]int64, error) {
+			return q.RekeyAndRenameCompanySlugChunk(ctx, db.RekeyAndRenameCompanySlugChunkParams{
+				CanonicalSlug: canonical,
+				AliasSlug:     alias,
+				Name:          name,
+				ChunkSize:     int32(chunk), //nolint:gosec // chunk is Chunk (500), far below MaxInt32
+			})
 		})
-		return int64(len(ids)), err
 	}
 }
 

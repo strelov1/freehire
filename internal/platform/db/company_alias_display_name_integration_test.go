@@ -224,11 +224,11 @@ func TestRekeyRenamesOnlyForAnApproval(t *testing.T) {
 		}
 	}
 	// A merge wave: slug moves, name stays, nothing queued.
-	n, err := q.RekeyCompanySlugChunk(ctx, RekeyCompanySlugChunkParams{
+	moved, err := q.RekeyCompanySlugChunk(ctx, RekeyCompanySlugChunkParams{
 		CanonicalSlug: "other", AliasSlug: "other-wrong", ChunkSize: 10,
 	})
-	if err != nil || n != 1 {
-		t.Fatalf("rekey: n=%d err=%v", n, err)
+	if err != nil || len(moved) != 1 {
+		t.Fatalf("rekey: moved %v, err=%v", moved, err)
 	}
 	var name, folded string
 	if err := pool.QueryRow(ctx, `SELECT company, company_slug_folded FROM jobs WHERE external_id = 'b-1'`).Scan(&name, &folded); err != nil {

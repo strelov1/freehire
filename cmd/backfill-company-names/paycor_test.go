@@ -99,7 +99,8 @@ func TestPaycorPlaceholderPassRenamesBoardAndJobs(t *testing.T) {
 	if _, _, err := writePlaceholderRename(context.Background(), f, renames[0]); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.calls) != 3 || !strings.HasPrefix(f.calls[0], "jobs paycor ") || !strings.HasPrefix(f.calls[1], "board paycor/") || !strings.Contains(f.calls[2], "board_name") {
-		t.Errorf("calls = %q, want jobs, board, alias", f.calls)
+	if len(f.calls) != 4 || !strings.HasPrefix(f.calls[0], "jobs paycor ") || !strings.HasPrefix(f.calls[1], "fingerprints ") ||
+		!strings.HasPrefix(f.calls[2], "board paycor/") || !strings.Contains(f.calls[3], "board_name") {
+		t.Errorf("calls = %q, want jobs, fingerprints, board, alias", f.calls)
 	}
 }

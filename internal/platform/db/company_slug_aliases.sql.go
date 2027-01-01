@@ -427,7 +427,7 @@ func (q *Queries) RekeyAndRenameCompanySlugChunk(ctx context.Context, arg RekeyA
 	return items, nil
 }
 
-const rekeyCompanySlugChunk = `-- name: RekeyCompanySlugChunk :execrows
+const rekeyCompanySlugChunk = `-- name: RekeyCompanySlugChunk :many
 UPDATE jobs
 SET company_slug = $1,
     company_slug_folded = replace($1, '-', ''),
@@ -439,6 +439,7 @@ WHERE jobs.id IN (
     ORDER BY j.id
     LIMIT $3
 )
+RETURNING id
 `
 
 type RekeyCompanySlugChunkParams struct {
@@ -454,13 +455,26 @@ type RekeyCompanySlugChunkParams struct {
 //
 // Idempotent by construction rather than by a guard: the subquery selects rows still
 // carrying the OLD slug, so an updated row leaves the set. A re-run updates zero, and
-// stopping mid-way costs nothing — the next run resumes with what is left.
-func (q *Queries) RekeyCompanySlugChunk(ctx context.Context, arg RekeyCompanySlugChunkParams) (int64, error) {
-	result, err := q.db.Exec(ctx, rekeyCompanySlugChunk, arg.CanonicalSlug, arg.AliasSlug, arg.ChunkSize)
+// stopping mid-way costs nothing — the next run resumes with what is left. Returns the moved rows
+// for jobdedup.RefreshFingerprints.
+func (q *Queries) RekeyCompanySlugChunk(ctx context.Context, arg RekeyCompanySlugChunkParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, rekeyCompanySlugChunk, arg.CanonicalSlug, arg.AliasSlug, arg.ChunkSize)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resolveCompanySlugAliases = `-- name: ResolveCompanySlugAliases :many
