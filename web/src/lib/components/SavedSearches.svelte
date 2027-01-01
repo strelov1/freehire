@@ -90,7 +90,7 @@
       await savedSearches.update(set.id, { name: trimmed });
       renamingId = null;
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not rename. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not rename. Try again.';
     } finally {
       busy = false;
     }
@@ -104,7 +104,7 @@
     try {
       await savedSearches.update(base.id, { query: current });
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not update. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not update. Try again.';
     } finally {
       busy = false;
     }
@@ -129,7 +129,7 @@
       if (baseId === set.id) baseId = null;
       if (renamingId === set.id) renamingId = null;
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not delete. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not delete. Try again.';
     } finally {
       busy = false;
     }

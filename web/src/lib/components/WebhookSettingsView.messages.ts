@@ -6,16 +6,16 @@ export const messages = defineMessages(
     signInPrompt: 'Sign in to configure a webhook.',
     heading: 'Webhook',
     description:
-      'Get an HTTP POST whenever one of your saved searches finds a new match — alongside or instead of email/Telegram. Turn it on for a saved search from its alert settings once a destination is configured here.',
+      'Get an HTTP POST when a saved search finds a new match, with or instead of email/Telegram. Add a destination here, then turn it on in the search alert settings.',
     urlLabel: 'URL',
     urlPlaceholder: 'https://example.com/freehire-hook',
     saving: 'Saving…',
     save: 'Save',
     create: 'Create webhook',
     invalidUrl: 'Enter a valid http:// or https:// URL.',
-    saveFailed: 'Could not save the webhook. Please try again.',
-    updateFailed: 'Could not update the webhook. Please try again.',
-    deleteFailed: 'Could not delete the webhook. Please try again.',
+    saveFailed: 'Could not save the webhook. Try again.',
+    updateFailed: 'Could not update the webhook. Try again.',
+    deleteFailed: 'Could not delete the webhook. Try again.',
     testFailed: 'The URL did not accept the test delivery:',
     testPassed: 'Test delivery accepted.',
     test: 'Test',
@@ -31,7 +31,7 @@ export const messages = defineMessages(
     deleteDialogTitle: 'Delete webhook?',
     deleteDialogDescription: 'Saved searches subscribed to this channel stop delivering immediately.',
     firstSaveHint:
-      'Saving sends a signed webhook.test delivery to the URL. Your endpoint does not know the secret yet, so answer that event with a 2xx without checking the signature and without acting on it, then configure the secret shown here.',
+      'Saving sends a signed webhook.test delivery to the URL. Your endpoint does not know the secret yet, so answer it with a 2xx, without checking the signature or acting on it. Then configure the secret shown here.',
     secretLabel: 'Signing secret',
     secretHint:
       'Every delivery is signed: X-Freehire-Signature is v1= plus the hex HMAC-SHA256 of the X-Freehire-Timestamp header, a dot and the raw body, keyed with this secret.',
@@ -42,7 +42,7 @@ export const messages = defineMessages(
       signInPrompt: 'Войдите, чтобы настроить вебхук.',
       heading: 'Вебхук',
       description:
-        'Получайте HTTP POST при каждом новом совпадении по сохранённому поиску — вместе с email/Telegram или вместо них. Включите его для сохранённого поиска в настройках алерта, когда здесь будет настроен адрес.',
+        'Получайте HTTP POST при новом совпадении по сохранённому поиску, вместе с email/Telegram или вместо них. Добавьте здесь адрес и включите вебхук в настройках алерта.',
       urlLabel: 'URL',
       urlPlaceholder: 'https://example.com/freehire-hook',
       saving: 'Сохраняем…',
@@ -67,7 +67,7 @@ export const messages = defineMessages(
       deleteDialogTitle: 'Удалить вебхук?',
       deleteDialogDescription: 'Сохранённые поиски, подписанные на этот канал, сразу перестанут получать уведомления.',
       firstSaveHint:
-        'При сохранении на адрес придёт подписанное событие webhook.test. Секрет вашему обработчику ещё неизвестен: ответьте на это событие 2xx без проверки подписи и ничего по нему не делайте, затем настройте секрет, который появится здесь.',
+        'При сохранении на адрес придёт подписанное событие webhook.test. Обработчик ещё не знает секрет: ответьте 2xx без проверки подписи, не обрабатывайте его, затем настройте показанный здесь секрет.',
       secretLabel: 'Секрет подписи',
       secretHint:
         'Каждая доставка подписана: X-Freehire-Signature — это v1= и hex HMAC-SHA256 от заголовка X-Freehire-Timestamp, точки и тела запроса с этим секретом.',

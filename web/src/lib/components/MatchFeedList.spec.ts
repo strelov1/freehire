@@ -288,7 +288,7 @@ describe('MatchFeedList', () => {
       setFeedSource.mockRejectedValueOnce(new Error('500'));
       render(MatchFeedList);
       await fireEvent.click(await screen.findByText('Back to matching by profile'));
-      expect(await screen.findByText("Didn't switch — try again.")).toBeTruthy();
+      expect(await screen.findByText("Didn't switch. Try again.")).toBeTruthy();
       await fireEvent.click(screen.getByText('Back to matching by profile'));
       expect(setFeedSource).toHaveBeenCalledTimes(2);
     });
@@ -296,7 +296,7 @@ describe('MatchFeedList', () => {
     it('keeps the profile empty-state for a profile reason', async () => {
       meFeed.mockResolvedValueOnce({ data: [], meta: { source: 'profile', total: 0, reason: 'no_profile' } });
       render(MatchFeedList);
-      expect(await screen.findByText('Tell us about yourself — upload a CV or fill in your profile')).toBeTruthy();
+      expect(await screen.findByText('Upload a CV or fill in your profile')).toBeTruthy();
       expect(screen.getByText('Edit profile').getAttribute('href')).toBe('/my/profile/skills');
     });
   });

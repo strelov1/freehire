@@ -128,7 +128,7 @@
                 class={['shrink-0 text-xs font-medium', weak ? 'text-warning-strong' : 'text-muted-foreground']}
                 title={
                   weak
-                    ? 'Only a bare mention in your CV — back it with a concrete result'
+                    ? 'Only mentioned in your CV. Back it with a concrete result'
                     : 'Backed by ' + r.evidence_strength + ' evidence in your CV'
                 }
               >

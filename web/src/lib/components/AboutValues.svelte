@@ -8,27 +8,27 @@
     {
       n: '01',
       title: 'For candidates, not recruiters.',
-      body: "When interests collide, the candidate wins — every time. No sponsored listings, no pay-to-rank, no selling your data to whoever pays. If a choice is good for us but bad for the person job-hunting, we don't make it.",
+      body: 'When interests collide, the candidate wins. Paid placements are labelled “Sponsored”, and we never sell your data.',
     },
     {
       n: '02',
       title: 'The whole market, not a slice.',
-      body: "We pull from as many sources as we can — company boards, ATS platforms, niche feeds — so you see the full set of options, not a hand-picked subset. Nothing is hidden because it didn't pay to be shown.",
+      body: "We pull from company boards, ATS platforms and niche feeds. Nothing is hidden because it didn't pay to be shown.",
     },
     {
       n: '03',
       title: 'From board to you, in minutes.',
-      body: "Fast everywhere it touches you — a site that responds instantly, and new postings that land in your feed while they're still fresh. We measure speed from the company's board all the way to the notification in your pocket.",
+      body: "The site responds instantly and new postings arrive while fresh. We measure speed from the company's board to your notification.",
     },
     {
       n: '04',
       title: 'Open, so you can check.',
-      body: "freehire is open source and free to fork. You don't have to take our word that there's no catch — the code is right there. Transparency is how we keep the other promises honest.",
+      body: 'freehire is open source and free to fork, so you can read the code instead of taking our word.',
     },
     {
       n: '05',
       title: 'Built to last, not to flip.',
-      body: "We're not chasing an exit or a data sale. freehire is built to keep serving candidates for years — each improvement compounds instead of being a one-off, so it gets better the longer it runs.",
+      body: "We're not chasing an exit or a data sale. freehire is built to serve candidates for years.",
     },
   ];
 </script>

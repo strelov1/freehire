@@ -78,14 +78,14 @@
     <!-- Locked while the settings save, so Google continues with exactly what was stored. -->
     <fieldset disabled={savingBooking} class="flex min-w-0 flex-col gap-4">
       <p class="text-xs text-muted-foreground">
-        Times are in {zone}. These hours are shared with your mentorship, mock interviews and booking links, and a
-        meeting in any of them blocks the same time in the others.
+        Times are in {zone}. Mentorship, mock interviews and booking links share these hours. A meeting in one blocks
+        that time in the others.
       </p>
       <MentorScheduleEditor
         bind:rules={availability.rules}
         bind:unsaved={weekUnsaved}
         {schedule}
-        emptyMessage="No hours saved yet. Until you add some, the agent offers Monday to Friday, 10:00 to 18:00."
+        emptyMessage="Until you add hours, the agent offers Monday to Friday, 10:00 to 18:00."
       />
       <div class="flex flex-wrap items-end gap-3">
         <label class="block text-sm">
@@ -109,20 +109,20 @@
           <h4 class="font-medium">What the agent does</h4>
           <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
             <li>
-              Reads your Gmail for interview invitations about jobs you applied to, and answers only those that ask for
-              a time and nothing else. Every other email stays with you.
+              Reads your Gmail for interview invitations to jobs you applied to. Answers only those that just ask for a
+              time. The rest stay with you.
             </li>
             <li>
-              Offers three times from the hours above, minus busy time in your Google Calendar and your other Freehire
-              meetings, plus your booking link.
+              Offers three free times from the hours above, checked against Google Calendar and your Freehire meetings,
+              plus your booking link.
             </li>
             <li>
-              Replies from your Gmail in short fixed wording with only the times and the link. Never your salary,
-              contacts or other details.
+              Replies from your Gmail in fixed wording with only the times and link. Never salary, contacts or other
+              details.
             </li>
             <li>When the recruiter picks a time, it adds a Google Meet event to your Calendar and invites them.</li>
             <li>If the recruiter goes quiet, it follows up at most twice.</li>
-            <li>Sends you one email a day with what it did. You can turn it off here at any time.</li>
+            <li>Emails you daily about what it did. Turn it off here anytime.</li>
           </ul>
           <label class="flex items-start gap-2">
             <input type="checkbox" bind:checked={agreed} class="mt-0.5 size-4 accent-current" />

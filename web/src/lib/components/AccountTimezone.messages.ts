@@ -5,14 +5,13 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     heading: 'Timezone',
-    description: 'Used to schedule a daily search-alert digest and quiet hours at your own local time.',
+    description: 'Sets your daily alert digest and quiet hours to local time.',
     selectPlaceholder: 'Select a timezone',
   },
   {
     ru: {
       heading: 'Часовой пояс',
-      description:
-        'Используется, чтобы присылать дайджест по поисковым алертам и учитывать тихие часы по вашему местному времени.',
+      description: 'Дайджест алертов и тихие часы идут по вашему местному времени.',
       selectPlaceholder: 'Выберите часовой пояс',
     },
   },

@@ -1,7 +1,7 @@
 ---
 title: Why we didn't fine-tune a model
 date: 2026-07-13
-summary: We set out to train a cheap model to classify companies. The experiment killed the idea — and pointed at a better fix hiding in data we already had.
+summary: We set out to train a cheap model to classify companies. The experiment killed the idea and showed a better fix in data we already had.
 type: article
 tags:
   - engineering
@@ -10,88 +10,69 @@ tags:
 draft: false
 ---
 
-Every job we ingest gets run through an LLM that fills in structured fields — seniority,
-work mode, salary, what kind of company it is. That LLM is metered: we pay per token. So
-the question came up naturally — could we replace the cheap-and-boring classification work
-with a small model we run ourselves on a CPU, for basically free?
+Every job we ingest goes through an LLM that fills in seniority, work mode, salary and
+company type. We pay per token. So we asked whether a small model on our own CPU could do
+the cheap classification work for almost nothing.
 
-It's a reasonable plan. We already have the perfect training set: every field the LLM has
-ever filled in is a labelled example. Distill the big model into a tiny one, run it locally,
-stop paying. We picked the hardest, most valuable field to test the idea on — *company
-type* (product, startup, outsource, agency, in-house, government) — because it's the one
-field a dictionary can't derive, so it's the one that would actually justify a model.
+Every field the LLM had filled in was a training example. We tested the idea on the hardest, most valuable field, *company type* (product,
+startup, outsource, agency, in-house, government). A dictionary can't derive it, so it would
+justify a model.
 
 ## The experiment
 
-We pulled \~38,000 companies with their LLM labels, and fine-tuned a small multilingual
-encoder on a laptop. Then we measured how often it agreed with the teacher on jobs it hadn't
-seen.
+We pulled \~38,000 companies with their LLM labels and fine-tuned a small multilingual
+encoder on a laptop. Then we measured how often it agreed with the teacher on unseen jobs.
 
-It plateaued at a macro-F1 of *0.42* — below the score you'd get by ignoring the input
-entirely and guessing "product" every time. The per-class picture explained why: the model
-nailed the distinctive categories (a government employer, an agency) and completely fell
-apart on the middle — product vs in-house vs outsource vs startup.
+It plateaued at a macro-F1 of *0.42*, below the score for ignoring the input and always
+guessing "product". It nailed distinctive categories (government, agency) and fell apart on
+product vs in-house vs outsource vs startup.
 
-And here's the tell: the model ran in *26 milliseconds per company* on the CPU. Speed was
-never the problem. Quality was. A faster model wouldn't help. A bigger model wouldn't help
-much either.
+It ran in *26 milliseconds per company* on the CPU, so speed was never the problem. A faster
+model wouldn't help, and a bigger one wouldn't help much.
 
 ## The problem wasn't the model — it was the question
 
-We stopped and checked something we should have checked first: is the _teacher_ even right?
+Then we checked what we should have checked first, whether the _teacher_ is right.
 
-On the clear cases, absolutely. Every single job from the US federal job system got labelled
-"government" — 100% correct, because the signal is unambiguous. But then we looked at YC
-companies, which are startups by definition. The LLM called 77% of them "product" and 22%
-"startup".
+On clear cases it is. Every job from the US federal job system was labelled "government",
+100% correct. But YC companies are startups by definition, and the LLM called 77% of them
+"product" and 22% "startup".
 
-That's not the LLM being wrong. That's the *question* being wrong. A YC company _is_ a
-product company _and_ a startup — those aren't opposites. "Company type" quietly jams two
-unrelated ideas into one field: what a company _does_ (builds a product, sells services) and
-how far along it _is_ (startup, scaleup, enterprise). Forcing a single label onto that means
-there's no correct answer — not for the LLM, not for a distilled model, not for a person.
-
-Our model didn't fail because it was small. It failed because we asked it to reproduce a
-coin flip.
+A YC company _is_ a product company _and_ a startup. "Company type"
+jams two ideas into one field, what a company _does_ (builds a product, sells services) and
+how far along it _is_ (startup, scaleup, enterprise). A single label has no correct answer
+for an LLM, a distilled model or a person. We had asked our model to reproduce a coin flip.
 
 ## The fix was in data we already had
 
-Once you separate the two axes, one of them turns out to be easy — and it needs no model at
-all.
+Split the two axes and one of them needs no model.
 
-A company's *stage* is knowable from facts we already store: whether it went through Y
-Combinator, its headcount, when it was founded, whether it hires through government job
-systems. So we compute it directly, with a handful of rules, once per company:
+A company's *stage* follows from facts we already store, such as Y Combinator, headcount,
+founding year and government job systems. We compute it with a few rules, once per company:
 
 - Hires through the federal job system, or marked a government org → *government*
-- 1,000+ people → *enterprise* (a public YC alumnus at that size is an enterprise, not a
-  startup — the historical badge doesn't override the headcount)
+- 1,000+ people → *enterprise* (a public YC alumnus that size is an enterprise, because
+  headcount overrides the badge)
 - Still an active YC company, or small and recently founded → *startup*
 - Somewhere in the middle → *scaleup*
-- Not enough signal → *nothing*, honestly left blank
+- Not enough signal → *nothing*, left blank
 
-No LLM. No per-job cost. No model to train, serve, or retrain. It runs inside a database
-refresh we already do every few hours. And when we can't tell, we say so — a company with no
-signal simply doesn't get a stage, instead of being shoved into the wrong bucket to look
-confident.
+It runs inside a database refresh we already do every few hours, with no LLM, no per-job
+cost and no model to maintain. A company with no signal gets no stage instead of a confident
+wrong one.
 
 You can [filter companies by stage](/companies) now.
 
-The other axis — product vs services — we left alone. There's no clean signal for it in our
-data (a company's listed industries are too noisy to trust), so pretending we can classify it
-would just be the original mistake in a new coat. It waits for a better signal.
+We left product vs services alone. A company's listed industries are too noisy to trust, so
+that axis waits for a better signal.
 
 ## The takeaway
 
-The instinct to reach for a model is strong, and the economics looked right. But the spike
-paid for itself by killing the plan cheaply: a day of experiments instead of a pipeline we'd
-have had to maintain forever.
+One day of experiments killed a pipeline we'd have had to maintain.
 
-Two questions are worth asking before training anything:
+Ask two questions before training anything:
 
-1. *Is this already deterministic?* If the reliable answers come from facts you already
-   store, a rule is cheaper, faster, and easier to trust than any model.
-2. *Does the question even have an answer?* If the labels are ambiguous to a human, no
-   model will fix that. Fix the question first.
-
-The cheapest model is the one you never train.
+1. *Is this already deterministic?* If facts you store give reliable answers, a rule is
+   cheaper, faster and easier to trust.
+2. *Does the question even have an answer?* If the labels are ambiguous to a human, fix the
+   question first.

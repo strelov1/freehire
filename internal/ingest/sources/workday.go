@@ -106,6 +106,20 @@ func parseWorkdayBoard(board string) (workdayBoard, error) {
 	return workdayBoard{host: host, tenant: tenant, site: rest, publicPath: rest}, nil
 }
 
+// ValidateBoard refuses an implementation tenant ("acme.impl-wd12.myworkdayjobs.com"): the
+// environment where an employer sets Workday up. It answers like a live site, but lists demo
+// postings or an old copy of the live ones, and an application there reaches nobody.
+func (workday) ValidateBoard(board string) error {
+	b, err := parseWorkdayBoard(board)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(strings.ToLower(b.host), ".impl-wd") {
+		return fmt.Errorf("workday: %s is an implementation tenant, where an application reaches nobody", b.host)
+	}
+	return nil
+}
+
 // workdayPosting is one item from the jobs listing (no description here).
 type workdayPosting struct {
 	Title         string `json:"title"`

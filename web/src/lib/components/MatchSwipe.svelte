@@ -143,10 +143,10 @@
   }
 
   const toastCopy = {
-    save: "Didn't save — try again",
-    dismiss: "Didn't skip — try again",
-    undo: "Didn't undo — try again",
-    apply: "Didn't mark as applied — try again",
+    save: "Didn't save. Try again",
+    dismiss: "Didn't skip. Try again",
+    undo: "Didn't undo. Try again",
+    apply: "Didn't mark as applied. Try again",
   };
   let toast = $state<{ message: string; id: number; action?: { label: string; onClick: () => void } } | null>(null);
   function showToast(message: string, action?: { label: string; onClick: () => void }) {
