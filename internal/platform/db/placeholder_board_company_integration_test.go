@@ -88,7 +88,7 @@ func TestRenamePlaceholderBoardJobs(t *testing.T) {
 	otherSource := seed("paylocity", board+":3", board)
 	renamed := seed("ukgready", board+":4", "Someone Else")
 
-	oldSlugs, err := q.RenamePlaceholderBoardJobs(ctx, RenamePlaceholderBoardJobsParams{
+	moved, err := q.RenamePlaceholderBoardJobs(ctx, RenamePlaceholderBoardJobsParams{
 		Name: "Oceanside Museum Of Art", NewSlug: "oceanside-museum-of-art",
 		Source: "ukgready", BoardPattern: board + ":%", OldName: board,
 	})
@@ -96,8 +96,8 @@ func TestRenamePlaceholderBoardJobs(t *testing.T) {
 		t.Fatalf("RenamePlaceholderBoardJobs: %v", err)
 	}
 	// The slug the moved row carried BEFORE the write, which the caller sweeps for orphans.
-	if len(oldSlugs) != 1 || oldSlugs[0] != "secure-saashr-com-oma" {
-		t.Errorf("old slugs = %q, want [secure-saashr-com-oma]", oldSlugs)
+	if want := (RenamePlaceholderBoardJobsRow{ID: target, OldSlug: "secure-saashr-com-oma"}); len(moved) != 1 || moved[0] != want {
+		t.Errorf("moved = %+v, want [%+v]", moved, want)
 	}
 
 	for id, want := range map[int64]string{
@@ -263,7 +263,7 @@ func TestRenamePlaceholderBoardJobsMatchesLabel(t *testing.T) {
 		t.Fatalf("without the label: %v, %v; want no rows", got, err)
 	}
 	args.LabelName = "Employer via Paycor"
-	if got, err := q.RenamePlaceholderBoardJobs(ctx, args); err != nil || len(got) != 1 || got[0] != board {
+	if got, err := q.RenamePlaceholderBoardJobs(ctx, args); err != nil || len(got) != 1 || got[0].OldSlug != board {
 		t.Fatalf("with the label: %v, %v; want [%s]", got, err, board)
 	}
 }

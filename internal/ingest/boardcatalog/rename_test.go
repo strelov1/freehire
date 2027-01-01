@@ -14,10 +14,11 @@ import (
 type fakeJobRenamer struct {
 	canonical string   // ResolveCompanySlugAliases answer, "" for none
 	asked     []string // the slugs it was asked for
-	movedFrom []string
+	movedFrom []string // the slug each job carried; the job ids count up from 1
 	jobsErr   error
 	gotJobs   db.RenamePlaceholderBoardJobsParams
 	aliases   []db.InsertCompanySlugAliasParams
+	refreshed []int64 // the jobs whose role fingerprint was computed again
 }
 
 func (f *fakeJobRenamer) ResolveCompanySlugAliases(_ context.Context, slugs []string) ([]db.ResolveCompanySlugAliasesRow, error) {
@@ -28,9 +29,26 @@ func (f *fakeJobRenamer) ResolveCompanySlugAliases(_ context.Context, slugs []st
 	return []db.ResolveCompanySlugAliasesRow{{CanonicalSlug: f.canonical}}, nil
 }
 
-func (f *fakeJobRenamer) RenamePlaceholderBoardJobs(_ context.Context, p db.RenamePlaceholderBoardJobsParams) ([]string, error) {
+func (f *fakeJobRenamer) RenamePlaceholderBoardJobs(_ context.Context, p db.RenamePlaceholderBoardJobsParams) ([]db.RenamePlaceholderBoardJobsRow, error) {
 	f.gotJobs = p
-	return f.movedFrom, f.jobsErr
+	var rows []db.RenamePlaceholderBoardJobsRow
+	for i, slug := range f.movedFrom {
+		rows = append(rows, db.RenamePlaceholderBoardJobsRow{ID: int64(i + 1), OldSlug: slug})
+	}
+	return rows, f.jobsErr
+}
+
+func (f *fakeJobRenamer) ListRoleTexts(_ context.Context, ids []int64) ([]db.ListRoleTextsRow, error) {
+	var rows []db.ListRoleTextsRow
+	for _, id := range ids {
+		rows = append(rows, db.ListRoleTextsRow{ID: id})
+	}
+	return rows, nil
+}
+
+func (f *fakeJobRenamer) SetRoleFingerprints(_ context.Context, p db.SetRoleFingerprintsParams) error {
+	f.refreshed = append(f.refreshed, p.Ids...)
+	return nil
 }
 
 func (f *fakeJobRenamer) InsertCompanySlugAlias(_ context.Context, p db.InsertCompanySlugAliasParams) (int64, error) {
@@ -45,7 +63,7 @@ func boardWrote(n int64) func(context.Context) (int64, error) {
 func TestRenameBoardJobsMovesJobsAndAliasesOnlyWhenAsked(t *testing.T) {
 	r := BoardRename{Provider: "oracle", Board: "h.example/CX_1", OldName: "h.example/CX_1", Name: "Pella"}
 	for _, alias := range []bool{false, true} {
-		f := &fakeJobRenamer{movedFrom: []string{"h-example-cx-1", "b", "h-example-cx-1"}}
+		f := &fakeJobRenamer{movedFrom: []string{"h-example-cx-1", "b", "h-example-cx-1", "pella"}}
 		r.AliasOldSlug = alias
 		slug, old, err := RenameBoardJobs(context.Background(), f, r, boardWrote(1))
 		if err != nil {
@@ -54,8 +72,11 @@ func TestRenameBoardJobsMovesJobsAndAliasesOnlyWhenAsked(t *testing.T) {
 		if slug != "pella" || f.gotJobs.NewSlug != "pella" || f.gotJobs.BoardPattern != externalid.BoardPattern(r.Board) || f.gotJobs.OldName != r.OldName {
 			t.Fatalf("alias=%t: slug %q, jobs params %+v", alias, slug, f.gotJobs)
 		}
-		if want := []string{"b", "h-example-cx-1"}; !reflect.DeepEqual(old, want) {
+		if want := []string{"b", "h-example-cx-1", "pella"}; !reflect.DeepEqual(old, want) {
 			t.Fatalf("alias=%t: old slugs %v, want sorted distinct %v", alias, old, want)
+		}
+		if want := []int64{1, 2, 3, 4}; !slices.Equal(f.refreshed, want) {
+			t.Errorf("alias=%t: role fingerprints of jobs %v written, want %v", alias, f.refreshed, want)
 		}
 		if got := len(f.aliases); (got == 1) != alias {
 			t.Fatalf("alias=%t: %d alias row(s) written", alias, got)

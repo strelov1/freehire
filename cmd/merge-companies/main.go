@@ -28,6 +28,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/job/companymerge"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -93,7 +94,7 @@ func run() int {
 		return 0
 	}
 
-	moved, err := applyMerges(ctx, &store{q: q}, plan, companymerge.Chunk)
+	moved, err := applyMerges(ctx, &store{pool: pool, q: q}, plan, companymerge.Chunk)
 	log.Printf("merge-companies: moved %d job rows across %d groups", moved, len(plan))
 	if err != nil {
 		log.Printf("merge-companies: %v", err)
@@ -240,14 +241,17 @@ func report(plan []merge) {
 }
 
 // store is the writer applyMerges drives, over the real queries.
-type store struct{ q *db.Queries }
+type store struct {
+	pool *pgxpool.Pool
+	q    *db.Queries
+}
 
 func (s *store) InsertAlias(ctx context.Context, a alias, canonical string) error {
 	return companymerge.Retire(ctx, s.q, a.Slug, canonical, a.FoldedKey, a.Reason)
 }
 
 func (s *store) RekeyChunk(ctx context.Context, aliasSlug, canonical string, chunk int) (int64, error) {
-	return companymerge.Rekey(s.q)(ctx, aliasSlug, canonical, chunk)
+	return companymerge.Rekey(s.pool)(ctx, aliasSlug, canonical, chunk)
 }
 
 // readSlugList reads one slug per line, skipping blank lines. An empty list is refused: it

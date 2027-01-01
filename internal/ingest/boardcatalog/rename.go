@@ -7,6 +7,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/job/jobdedup"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/externalid"
 )
@@ -46,7 +47,8 @@ func CompanySlug(ctx context.Context, q AliasResolver, name string) (string, err
 // JobRenamer is the slice of db.Queries RenameBoardJobs needs.
 type JobRenamer interface {
 	AliasResolver
-	RenamePlaceholderBoardJobs(context.Context, db.RenamePlaceholderBoardJobsParams) ([]string, error)
+	jobdedup.FingerprintStore
+	RenamePlaceholderBoardJobs(context.Context, db.RenamePlaceholderBoardJobsParams) ([]db.RenamePlaceholderBoardJobsRow, error)
 	InsertCompanySlugAlias(context.Context, db.InsertCompanySlugAliasParams) (int64, error)
 }
 
@@ -67,7 +69,7 @@ func RenameBoardJobs(ctx context.Context, q JobRenamer, r BoardRename, writeBoar
 	if err != nil {
 		return "", nil, err
 	}
-	oldSlugs, err := q.RenamePlaceholderBoardJobs(ctx, db.RenamePlaceholderBoardJobsParams{
+	renamed, err := q.RenamePlaceholderBoardJobs(ctx, db.RenamePlaceholderBoardJobsParams{
 		Name:         r.Name,
 		NewSlug:      slug,
 		Source:       r.Provider,
@@ -77,6 +79,13 @@ func RenameBoardJobs(ctx context.Context, q JobRenamer, r BoardRename, writeBoar
 	})
 	if err != nil {
 		return "", nil, fmt.Errorf("jobs: %w", err)
+	}
+	ids, oldSlugs := make([]int64, len(renamed)), make([]string, len(renamed))
+	for i, job := range renamed {
+		ids[i], oldSlugs[i] = job.ID, job.OldSlug
+	}
+	if err := jobdedup.RefreshFingerprints(ctx, q, slug, ids); err != nil {
+		return "", nil, err
 	}
 	boardRows, err := writeBoard(ctx)
 	if err != nil {

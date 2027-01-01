@@ -11,6 +11,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/companyname"
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/job/jobhash"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -121,24 +122,37 @@ func (f *fakeRenamer) RenameSlugBoardCompany(_ context.Context, arg db.RenameSlu
 	return 1, f.boardErr
 }
 
-func (f *fakeRenamer) RenameSlugCompany(_ context.Context, arg db.RenameSlugCompanyParams) (int64, error) {
+func (f *fakeRenamer) RenameSlugCompany(_ context.Context, arg db.RenameSlugCompanyParams) ([]int64, error) {
 	f.calls = append(f.calls, "jobs "+arg.OldSlug+"->"+arg.NewSlug)
-	return 1, nil
+	return []int64{1}, nil
 }
 
-// TestWriteRename_BoardBeforeJobs guards why the rename sticks at all. The adapter copies
+func (f *fakeRenamer) ListRoleTexts(_ context.Context, ids []int64) ([]db.ListRoleTextsRow, error) {
+	return []db.ListRoleTextsRow{{ID: ids[0]}}, nil
+}
+
+func (f *fakeRenamer) SetRoleFingerprints(_ context.Context, arg db.SetRoleFingerprintsParams) error {
+	f.calls = append(f.calls, "fingerprint "+strings.Join(arg.Fingerprints, ","))
+	return nil
+}
+
+// fingerprintOn is the call that keys fakeRenamer's job to the page slug.
+func fingerprintOn(slug string) string {
+	return "fingerprint " + jobhash.RoleFingerprint(db.UpsertJobParams{CompanySlug: slug})
+}
+
+// TestWriteRename_WritesTheBoardToo guards why the rename sticks at all. The adapter copies
 // boards.company onto every posting on each crawl, so a rename written to jobs alone was
-// undone by the next one. The board goes FIRST: if the jobs write then fails, the next
-// crawl carries the name from the board anyway.
-func TestWriteRename_BoardBeforeJobs(t *testing.T) {
+// undone by the next one.
+func TestWriteRename_WritesTheBoardToo(t *testing.T) {
 	f := &fakeRenamer{}
 	r := rename{oldSlug: "a-place-for-mom", oldName: "a-place-for-mom", name: "A Place for Mom", source: "ashby", board: "a-place-for-mom"}
 
 	if _, _, err := writeRename(context.Background(), f, r); err != nil {
 		t.Fatalf("writeRename: %v", err)
 	}
-	want := []string{"board ashby/a-place-for-mom a-place-for-mom->A Place for Mom", "jobs a-place-for-mom->a-place-for-mom"}
-	if len(f.calls) != 2 || f.calls[0] != want[0] || f.calls[1] != want[1] {
+	want := []string{"board ashby/a-place-for-mom a-place-for-mom->A Place for Mom", "jobs a-place-for-mom->a-place-for-mom", fingerprintOn("a-place-for-mom")}
+	if !slices.Equal(f.calls, want) {
 		t.Fatalf("calls = %q, want %q", f.calls, want)
 	}
 }
@@ -171,8 +185,8 @@ func TestWriteRename_LandsOnTheCrawlsPage(t *testing.T) {
 		if err != nil || slug != want || !changed {
 			t.Errorf("writeRename(%q) = %q, %v, %v; want %q, true, nil", name, slug, changed, err, want)
 		}
-		if !slices.Contains(f.calls, "jobs old->"+want) {
-			t.Errorf("writeRename(%q): calls = %q, want the jobs on %s", name, f.calls, want)
+		if !slices.Contains(f.calls, "jobs old->"+want) || !slices.Contains(f.calls, fingerprintOn(want)) {
+			t.Errorf("writeRename(%q): calls = %q, want the jobs and their role fingerprints on %s", name, f.calls, want)
 		}
 	}
 }
