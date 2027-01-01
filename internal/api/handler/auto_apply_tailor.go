@@ -93,7 +93,8 @@ type autoApplyTailorResponse struct {
 // interactive autopilot pass, and responds when it finishes. NOT a variant of
 // POST /assistant/sessions/:id/autopilot, which stays cookie-only.
 //
-// A foreign entry is 404 (never 403, like TailorCV); one already reviewed is 409.
+// A foreign entry is 404 (never 403, like TailorCV); one already reviewed is 409, except that
+// the orchestrator is answered with the tailored CV an entry already has.
 func (h *assistantHandlers) PostAutoApplyTailor(c *fiber.Ctx) error {
 	queueID, err := autoApplyQueueID(c.Params("queueId"))
 	if err != nil {
