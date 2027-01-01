@@ -46,12 +46,12 @@
         note: 'Listed as freehire account, then sign in to freehire',
       },
       steps: [
-        'The directory listing above and a custom connector are separate install options. After adding freehire account from the directory, connect it and sign in to freehire; the steps below are for a custom connector instead.',
+        'If you add freehire account from the directory listing above, connect it and sign in to freehire. The steps below are for a custom connector instead.',
         'Open Settings, then Connectors.',
         'Choose Add custom connector.',
-        'Name it freehire, paste the address, and choose Add, then sign in to freehire when asked.',
+        'Name it freehire, paste the address, choose Add and sign in to freehire when asked.',
         'Start a new chat, turn the freehire connector on, and ask a job question.',
-        'If Claude says freehire is set up as not requiring sign-in, remove the connector and add it again: connectors added before 13 November 2026 were saved without sign-in.',
+        'If Claude says freehire does not require sign-in, remove the connector and add it again. Connectors added before 13 November 2026 were saved without sign-in.',
       ],
     },
     {
@@ -66,7 +66,7 @@
         note: 'One click, then sign in to freehire',
       },
       steps: [
-        'The directory listing above and a custom connection are separate install options. Custom connections require your ChatGPT workspace to allow adding MCP servers and using the tools you need.',
+        'These steps add a custom connection instead of the directory listing. Your ChatGPT workspace must allow adding MCP servers and using their tools.',
         'Open Plugins and choose Add, then Add custom MCP server.',
         'Name it freehire and paste the address.',
         'Choose OAuth, then sign in to freehire and approve the connection.',
@@ -101,8 +101,8 @@
       logo: '/brands/codex.svg',
       mono: true,
       steps: [
-        'Run the command below in your terminal to add freehire to Codex.',
-        'Run codex mcp list to verify the server is configured, then start a new Codex session and ask a job question.',
+        'Run the command below in your terminal.',
+        'Check with codex mcp list, then start a new Codex session and ask a job question.',
       ],
       snippet: (u) => `codex mcp add freehire --url ${u}`,
     },
@@ -274,8 +274,8 @@
 
         <div class="max-w-2xl">
           <p class="mt-4 text-sm leading-relaxed text-muted-foreground">
-            One connection for search and your account: jobs, employers and market data, plus your profile, saved jobs,
-            tracking and alerts. Your assistant asks you to sign in to freehire when you add it.
+            One connection for jobs, employers, market data, your profile, saved jobs, tracking and alerts. Your
+            assistant asks you to sign in to freehire when you add it.
           </p>
 
           <div class="mt-4 flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2">
@@ -283,7 +283,7 @@
             {@render copyButton(url, 'connector address')}
           </div>
           <p class="mt-2 text-xs text-muted-foreground">
-            No API key needed. Approve account access in your browser and revoke it from Connected devices at any time.
+            No API key needed. Approve access in your browser and revoke it in Connected devices any time.
           </p>
 
           <div class="mt-5">
@@ -315,13 +315,12 @@
               {#if h.id === 'codex'}
                 Then run <code>codex mcp login freehire</code> and approve the connection in your browser.
               {:else if h.id === 'claude-code'}
-                Then use <code>/mcp</code> inside Claude Code and choose Authenticate for freehire, and approve the
-                connection in your browser.
+                Then run <code>/mcp</code> in Claude Code, choose Authenticate for freehire and approve in your browser.
               {:else if h.id === 'gemini-cli'}
-                For personal tools, open <code>/mcp</code> in Antigravity CLI, select freehire, and choose Authenticate.
+                For personal tools, open <code>/mcp</code> in Antigravity CLI, select freehire and choose Authenticate.
               {:else}
-                If your assistant does not open sign-in on its own, use its sign-in or authentication control and
-                approve the freehire connection in your browser.
+                If sign-in does not open, use your assistant's authentication control and approve the connection in your
+                browser.
               {/if}
             </p>
           </div>

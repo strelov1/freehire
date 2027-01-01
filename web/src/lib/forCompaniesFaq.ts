@@ -9,32 +9,28 @@ import type { FaqItem } from './seo';
 export const FOR_COMPANIES_FAQ: FaqItem[] = [
   {
     question: 'What does it cost to list our board?',
-    answer:
-      'Nothing. freehire does not charge employers to list their jobs: no listing fee, no paywall, no upsell, and no paid placement that would push your roles above or below anyone else.',
+    answer: 'Listing is free: no listing fee and no paywall. The one paid option is a slot labelled “Sponsored”.',
   },
   {
     question: 'Which ATS platforms can we self-add?',
     answer:
-      'The multi-tenant boards where a company maps to a single board entry: Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters, Personio, BambooHR, Workday, Teamtailor and Rippling. On those, listing your company is one line in the source file.',
+      'Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters, Personio, BambooHR, Workday, Teamtailor and Rippling. On these, listing your company takes one line in the source file.',
   },
   {
     question: 'Our ATS is not on that list — can we still be indexed?',
     answer:
-      'Yes. freehire is open source, so an adapter for another ATS can be contributed, and the crawler already covers far more providers than the self-serve subset. Open an issue or a pull request on the repository and the board can be onboarded.',
+      'Yes. The crawler covers far more providers than the self-serve list, and you can contribute an adapter for another. Open an issue or pull request on the repository.',
   },
   {
     question: 'How quickly do new roles appear?',
-    answer:
-      'Your board is polled on a schedule — roughly once a day — and a newly published role reaches the catalogue and search within a few hours of that crawl.',
+    answer: 'We poll your board roughly once a day. A new role reaches search within a few hours of that crawl.',
   },
   {
     question: 'What happens when we take a role down?',
-    answer:
-      'It closes on its own. Once a vacancy stops appearing on your board, freehire marks it closed and it drops out of search — no action needed on your side. Your ATS stays the source of truth.',
+    answer: 'It closes automatically. Once it leaves your board, freehire marks it closed and removes it from search.',
   },
   {
     question: 'Do we have to maintain a second copy of our jobs?',
-    answer:
-      'No. There is nothing to re-enter and nothing to keep in sync: freehire reads your existing ATS board, so what you publish there is exactly what gets listed, and what you remove gets closed.',
+    answer: 'No. freehire reads your ATS board: what you publish there gets listed, and what you remove gets closed.',
   },
 ];

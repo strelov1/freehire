@@ -254,7 +254,8 @@
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
         >
           your AI agent
-        </a>, or through
+        </a>
+        or
         <a
           href={resolve('/jobs-api')}
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
@@ -300,7 +301,7 @@
       {@render chipRow('Locations', places)}
     {/if}
 
-    {@render onward(resolve('/jobs'), 'See every specialization and location in the catalogue')}
+    {@render onward(resolve('/jobs'), 'All specializations and locations')}
   </div>
 </section>
 
@@ -326,7 +327,7 @@
       {/each}
     </dl>
     <div class="mt-6">
-      {@render onward(resolve('/open'), 'Every number, live, with the endpoint behind it')}
+      {@render onward(resolve('/open'), 'Every number, live, with its endpoint')}
     </div>
   </section>
 {/if}
@@ -364,8 +365,7 @@
       <div class="flex flex-col gap-3">
         <h3 class="text-2xl font-semibold tracking-tight">Apply where you already are.</h3>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          A job-application agent in Chrome's side panel, next to the posting you are reading — on any site, not just
-          the ones freehire tracks.
+          A job-application agent in Chrome's side panel that works on any job site.
         </p>
       </div>
 
