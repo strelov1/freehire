@@ -15,9 +15,8 @@ session. That is fixed.
 *Confirm your email.* New sign-ups get a six-digit code by email. Existing accounts are
 already confirmed.
 
-*Forgotten password.* Ask for a code on the sign-in screen and set a new password with it. If
-you signed up with Google, GitHub or LinkedIn, the same flow adds a password as a second way
-in.
+*Forgotten password.* Ask for a code on the sign-in screen and set a new password with it. If you signed up with Google, GitHub or LinkedIn and never had a password, the same flow adds
+one as a second way in.
 
 *Sign out everywhere.* [Account → Security](/my/security) now has a password change and a
 button that ends every session, including the current one. Your API keys keep working, so

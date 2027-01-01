@@ -8,7 +8,7 @@ tags:
   - job-seekers
 ---
 
-The Details line on a *Possibly inactive* posting links to an explanation. People arrive asking
+The Details line on a *Possibly inactive* posting links to an explanation. Most people arrived asking
 _why is this posting marked, and why is the warning not stronger_, and got two and a half
 thousand words of prose.
 
