@@ -362,7 +362,7 @@
           </h3>
           <p class="mt-1 text-xs text-muted-foreground">
             Freehire offers times and replies to recruiters from your Gmail, and books Google Meet invites in your
-            Calendar. You get one daily summary email. Pro only.
+            Calendar. You get one daily summary email. Available with Pro.
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
