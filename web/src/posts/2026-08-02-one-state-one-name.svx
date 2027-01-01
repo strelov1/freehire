@@ -32,8 +32,8 @@ outcome*. Deciding an application is over is your call. But the rule was invisib
 
 Every classified message now says what it means for the stage: `Received → Applied`, or, on
 a rejection, _does not move the stage_. When the newest message disagrees with the
-application's stage, you get a one-press offer to move it. Nothing moves on its own, and once
-you've set the stage yourself, the offer stops asking.
+application's stage, you get a one-press offer to move it. The offer changes nothing until you
+accept it, and once you've set the stage yourself, it stops asking.
 
 In the API, `GET /me/tracking/pipeline` now returns counts per stage instead of the seven
 buckets.
