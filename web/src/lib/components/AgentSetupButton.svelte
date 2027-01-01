@@ -37,7 +37,7 @@
     onclick={copy}
     class="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/40 px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
   >
-    {copied ? 'Copied — paste it into your agent' : 'Onboard your agent to freehire'}
+    {copied ? 'Copied. Paste it into your agent' : 'Onboard your agent to freehire'}
     {#if copied}<Check class="size-4" aria-hidden="true" />{:else}<Copy class="size-4" aria-hidden="true" />{/if}
   </button>
   <span class="text-sm text-muted-foreground">
