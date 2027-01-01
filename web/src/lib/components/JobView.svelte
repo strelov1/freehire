@@ -428,11 +428,11 @@
     </div>
 
     {#if job.company?.trim() && !closed && referralMessage.failed}
-      <span role="alert" class="text-sm text-destructive">Could not open the draft form. Please try again.</span>
+      <span role="alert" class="text-sm text-destructive">Could not open the draft form. Try again.</span>
     {/if}
 
     {#if reportSlug === job.public_slug && reportDialog.failed}
-      <span role="alert" class="text-sm text-destructive">Could not open the report form. Please try again.</span>
+      <span role="alert" class="text-sm text-destructive">Could not open the report form. Try again.</span>
     {/if}
 
     <JobApplyNotices
