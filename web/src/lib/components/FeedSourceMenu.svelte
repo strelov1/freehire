@@ -46,7 +46,7 @@
       (onpicked ?? focusPill)();
     } else if (!feedSession.ended) {
       failed = true;
-      announce("Didn't switch — try again", 'assertive');
+      announce("Didn't switch. Try again", 'assertive');
     }
   }
 </script>
@@ -106,7 +106,7 @@
         <a role="menuitem" class={item} href={resolve('/jobs')}>Create a saved search</a>
       {/if}
       {#if failed}
-        <p class="px-3 py-2 text-sm text-destructive">Didn't switch — try again.</p>
+        <p class="px-3 py-2 text-sm text-destructive">Didn't switch. Try again.</p>
       {/if}
     </div>
   {/if}

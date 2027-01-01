@@ -58,7 +58,7 @@
       if (tgSub) await notifications.unsubscribe(tgSub.id);
       else await notifications.subscribe(savedSearchId, 'telegram');
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not update the Telegram alert. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not update the Telegram alert. Try again.';
     } finally {
       busy = null;
     }
@@ -73,7 +73,7 @@
       if (emailSub) await notifications.unsubscribe(emailSub.id);
       else await notifications.subscribe(savedSearchId, 'email');
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not update the email alert. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not update the email alert. Try again.';
     } finally {
       busy = null;
     }
@@ -89,7 +89,7 @@
       if (pushSub) await notifications.unsubscribe(pushSub.id);
       else await notifications.subscribe(savedSearchId, 'push');
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not update the push alert. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not update the push alert. Try again.';
     } finally {
       busy = null;
     }
@@ -106,7 +106,7 @@
       if (webhookSub) await notifications.unsubscribe(webhookSub.id);
       else await notifications.subscribe(savedSearchId, 'webhook');
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not update the webhook alert. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not update the webhook alert. Try again.';
     } finally {
       busy = null;
     }
