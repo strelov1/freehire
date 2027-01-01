@@ -10,6 +10,9 @@
 -- jobs_company_role_fingerprint_closed_idx. Matched as two independent sets instead, they are a
 -- cross product: a search wave of 40,000 pairs read every index entry of each of its companies,
 -- 9 minutes of the wave (2026-12-24). A pair with no rows returns none.
+-- NOT j.is_private keeps a private pasted JD out of the per-pair counts: one user's pasted
+-- JD shares company_slug and role_fingerprint with public postings and must not inflate
+-- the repost/mass counts served for another user's live search document or card.
 SELECT p.company_slug::text AS company_slug,
        p.role_fingerprint::text AS role_fingerprint,
        c.repost_count,
@@ -23,6 +26,7 @@ CROSS JOIN LATERAL (
            COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
     FROM jobs j
     WHERE j.company_slug = p.company_slug AND j.role_fingerprint = p.role_fingerprint
+      AND NOT j.is_private
 ) c
 WHERE c.repost_count > 0;
 
