@@ -46,7 +46,7 @@
 
   const DEFAULT_TITLE = 'Tech events: hackathons, conferences, CTFs and contests · freehire';
   const DEFAULT_DESCRIPTION =
-    'Upcoming hackathons, tech conferences, CTF competitions and programming contests, with dates, prizes and registration deadlines — gathered from public event platforms.';
+    'Upcoming hackathons, tech conferences, CTF competitions and programming contests, with dates, prizes and registration deadlines, from public event platforms.';
 
   // A landing is fixed for the component's life: each one is its own route.
   // svelte-ignore state_referenced_locally
