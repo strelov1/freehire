@@ -5,7 +5,7 @@
 
   // One line under the source pill when the feed is sorted by date for lack of skills.
   // Cards keep coming; filters are never relaxed. Announced once, when it first appears.
-  onMount(() => announce('Sorted by date — add skills to sort by fit'));
+  onMount(() => announce('Sorted by date. Add skills to sort by fit'));
 </script>
 
 <p class="rounded-lg border border-border bg-card px-4 py-3 text-sm">

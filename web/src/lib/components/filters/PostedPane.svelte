@@ -87,4 +87,4 @@
      same question the slider does, and the age is most of what makes a posting read
      as evergreen. -->
 <div class="mt-6"><ChipFacet {store} param="reality" label="Posting reality" {counts} /></div>
-<p class="mt-2 text-xs text-muted-foreground">Evergreen postings sit open permanently rather than for one opening.</p>
+<p class="mt-2 text-xs text-muted-foreground">Evergreen postings stay open permanently, not for one opening.</p>
