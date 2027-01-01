@@ -3,7 +3,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     heading: 'Payment history',
-    description: 'Your 20 most recent payment attempts, newest first. Times are shown in your local time.',
+    description: 'Your last 20 payment attempts, newest first, in local time.',
     refresh: 'Refresh',
     loading: 'Loading payment history…',
     loadError: "Couldn't load payment history. Try refreshing in a moment.",
@@ -34,7 +34,7 @@ export const messages = defineMessages(
     },
     help: {
       insufficient_funds:
-        'Check your available credit limit as well as your account balance. If you recently added funds, check that the bank has made them available. Otherwise, contact your bank or use another card.',
+        'Check your credit limit and balance. If you just added funds, check they are available. Otherwise, contact your bank or use another card.',
       security_check: 'Try another payment method or contact support if the problem continues.',
       expired_card: 'Use a card with a valid expiry date.',
       incorrect_cvc: 'Check the security code when entering your card details.',

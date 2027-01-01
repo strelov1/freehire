@@ -46,7 +46,7 @@
     <div class="min-w-0 flex-1">
       <h2 class="text-sm font-semibold leading-tight">Email</h2>
       <p class="text-xs text-muted-foreground">
-        The other two kinds of email we send. Security emails — confirming your address, resetting your password — are
+        The other two kinds of email we send. Security emails, such as address confirmation and password reset, are
         always sent.
       </p>
     </div>

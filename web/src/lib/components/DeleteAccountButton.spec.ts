@@ -107,8 +107,8 @@ describe('DeleteAccountButton — guarantees that must not move', () => {
     render(DeleteAccountButton);
     await openDialog();
 
-    expect(within(dialog()).getByText(/on this website is cancelled together with your account/)).toBeTruthy();
-    expect(within(dialog()).getByText(/cancel it in your App Store settings first/)).toBeTruthy();
+    expect(within(dialog()).getByText(/paid on this website is cancelled with your account/)).toBeTruthy();
+    expect(within(dialog()).getByText(/cancel those in App Store settings first/)).toBeTruthy();
   });
 
   it('will not delete on a near-miss of the typed address', async () => {
