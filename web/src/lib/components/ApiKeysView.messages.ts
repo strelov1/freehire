@@ -14,7 +14,7 @@ export const messages = defineMessages(
       // opens with its own punctuation, so no segment needs a leading or
       // trailing space to read correctly — and the sentence's final period is a
       // literal in the markup, since it is the same character in every locale.
-      lead: 'Reach the API without a browser — search, open jobs, and track applications from a script. Use the',
+      lead: 'Search, open and track jobs from a script. Use the',
       cliLink: 'freehire CLI',
       orSendDirectly: ', or send the key directly as',
       seeThe: '. See the',
@@ -23,19 +23,19 @@ export const messages = defineMessages(
       // ending one and takes its leading space from the markup. It exists so the
       // English sentence keeps its original order — inverting the clause to avoid
       // a fourth key would have been a copy change smuggled in as a refactor.
-      apiReferenceTail: 'for every endpoint and filter.',
+      apiReferenceTail: 'for all endpoints and filters.',
     },
     reveal: {
       // "New key “<name>”" — the component supplies the quoted name.
       newKeyPrefix: 'New key',
-      copyNow: 'Copy it now — it won’t be shown again.',
+      copyNow: 'Copy it now. It won’t be shown again.',
       dismiss: 'Dismiss',
       dismissConfirm: 'Have you copied your key? You won’t see it again.',
       dismissConfirmYes: 'Yes, dismiss',
       dismissConfirmNo: 'Keep it on screen',
       copy: 'Copy',
       copied: 'Copied',
-      copyFailed: 'Couldn’t copy — select and copy it manually.',
+      copyFailed: 'Couldn’t copy. Select and copy it manually.',
       newToCli: 'New to the CLI? See the',
       commandReferenceLink: 'command reference',
     },
@@ -46,7 +46,7 @@ export const messages = defineMessages(
     },
     errors: {
       confirmFirst: 'Confirm it is you before revoking a key.',
-      revokeFailed: 'Could not revoke the key. Please try again.',
+      revokeFailed: 'Could not revoke the key. Try again.',
     },
     list: {
       loadError: "Couldn't load your API keys.",
@@ -76,7 +76,7 @@ export const messages = defineMessages(
       signedOut: 'Войдите, чтобы создавать API-ключи и управлять ими.',
       title: 'API-ключи',
       intro: {
-        lead: 'Обращайтесь к API без браузера — ищите вакансии, открывайте их и ведите отклики из скрипта. Используйте',
+        lead: 'Ищите, открывайте и отслеживайте вакансии из скрипта. Используйте',
         cliLink: 'freehire CLI',
         orSendDirectly: ' или передавайте ключ напрямую как',
         seeThe: '. Смотрите',
@@ -92,7 +92,7 @@ export const messages = defineMessages(
         dismissConfirmNo: 'Оставить на экране',
         copy: 'Скопировать',
         copied: 'Скопировано',
-        copyFailed: 'Не удалось скопировать — выделите ключ и скопируйте вручную.',
+        copyFailed: 'Не удалось скопировать. Выделите ключ и скопируйте вручную.',
         newToCli: 'Впервые работаете с CLI? Откройте',
         commandReferenceLink: 'справочник команд',
       },

@@ -17,22 +17,22 @@
   const steps = [
     {
       title: 'Find job-related mail',
-      body: 'Searches for recruiting messages and replies about your applications, so you spend less time digging through Gmail.',
+      body: 'Searches Gmail for recruiting messages and replies about your applications.',
       icon: Search,
     },
     {
       title: 'Connect it to your application',
-      body: 'Uses the company in the sender or subject to match a reply to an application you track, keeping the conversation together.',
+      body: 'Matches a reply to a tracked application by the company in the sender or subject.',
       icon: Link,
     },
     {
       title: 'Recognize the update',
-      body: 'AI reads the message and labels it — from an application received to an interview, offer or rejection — so you can see what changed.',
+      body: 'AI reads the message and labels it: application received, interview, offer or rejection.',
       icon: Tags,
     },
     {
       title: 'Keep your pipeline current',
-      body: 'Files the email under the application. A confident interview or offer update moves its stage forward, never backward.',
+      body: 'Files the email under the application. A confident interview or offer update moves its stage forward, never back.',
       icon: TrendingUp,
     },
   ];
@@ -41,7 +41,7 @@
 <Dialog
   bind:open
   title="Connect Gmail"
-  description="Turn recruiting emails into application updates, without sorting them by hand."
+  description="Turn recruiting emails into application updates."
   class="sm:max-w-xl"
 >
   <ol>
@@ -77,7 +77,7 @@
       </span>
     </div>
     <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-      The reply and its status live with the application, so your next step is easy to find.
+      The reply and its status stay with the application.
     </p>
   </figure>
 
@@ -86,8 +86,8 @@
     <div>
       <p class="font-medium text-foreground">Read-only access. You stay in control.</p>
       <p class="mt-1">
-        Google grants read access to Gmail; freehire uses job-related searches to find relevant mail. It cannot send,
-        edit or delete messages. Your connection token is stored encrypted.
+        freehire gets read access to Gmail and searches it for job mail. It cannot send, edit or delete messages. Your
+        connection token is stored encrypted.
       </p>
     </div>
   </div>

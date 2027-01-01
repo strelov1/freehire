@@ -13,7 +13,7 @@ export const messages = defineMessages(
     scopeLabel: 'Scope',
     scopeFull: 'Full access',
     scopeEmbed: 'Embed only (volunteer embedding)',
-    scopeHint: 'Embed-only keys can only lease and submit volunteer embedding tasks — nothing else on your account.',
+    scopeHint: 'Embed-only keys can only lease and submit volunteer embedding tasks, nothing else.',
     // The `prompt` handed to ConfirmIdentity: why THIS action is worth confirming. A key is
     // a bearer credential with no session behind it, which is a different danger from the
     // one account deletion carries, so the sentence lives with the action.
@@ -23,7 +23,7 @@ export const messages = defineMessages(
     creating: 'Creating…',
     errors: {
       nameRequired: 'Give the key a name.',
-      createFailed: 'Could not create the key. Please try again.',
+      createFailed: 'Could not create the key. Try again.',
     },
   },
   {
@@ -40,7 +40,7 @@ export const messages = defineMessages(
       scopeFull: 'Полный доступ',
       scopeEmbed: 'Только эмбеддинг (волонтёрский)',
       scopeHint:
-        'Ключи с доступом «только эмбеддинг» могут только брать и сдавать волонтёрские задачи эмбеддинга — больше ничего на вашем аккаунте.',
+        'Ключи с доступом «только эмбеддинг» могут только брать и сдавать волонтёрские задачи эмбеддинга, больше ничего.',
       confirmPrompt: 'API-ключ — это постоянный доступ к аккаунту, поэтому мы проверяем, что это вы.',
       cancel: 'Отмена',
       create: 'Создать ключ',

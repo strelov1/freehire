@@ -178,9 +178,7 @@
       {/if}
     </div>
   {:else}
-    <p class="text-sm text-muted-foreground">
-      We couldn't check your fit for this role — add a CV to your profile to see it next time.
-    </p>
+    <p class="text-sm text-muted-foreground">Couldn't check your fit. Add a CV to your profile to see it next time.</p>
   {/if}
 
   <!-- Only with two or more bases: with one there is nothing to choose and the picker renders
@@ -199,14 +197,14 @@
          started today and the reset leaves it at zero, so the reset time is the one fact
          here that cannot help them. -->
     <p class="mt-4 text-sm font-medium">Your plan doesn't include CV editing sessions.</p>
-    <p class="text-xs text-muted-foreground">Upgrade to rewrite your CV against this role, line by line.</p>
+    <p class="text-xs text-muted-foreground">Upgrade to rewrite your CV for this role.</p>
     {#if offer}
       <div class="mt-2 flex flex-col items-start gap-1.5">
         <Button variant="cta" size="sm" disabled={buying} onclick={buy}>
           Upgrade to Pro — {priceLabel(offer)}/month
         </Button>
         <p class="text-xs text-muted-foreground">
-          Monthly subscription, renews until you cancel. You come back here to continue — nothing starts on its own.
+          Monthly subscription, renews until you cancel. You return here, and nothing starts on its own.
           <a class="underline underline-offset-2" href={resolve('/pricing')} target="_blank" rel="noopener noreferrer">
             Yearly plans
           </a>
@@ -217,7 +215,7 @@
         </p>
         {#if buyError}
           <p class="text-xs text-destructive" role="alert">
-            Checkout is not available right now. Please try again in a moment.
+            Checkout is not available right now. Try again in a moment.
           </p>
         {/if}
       </div>
@@ -226,14 +224,12 @@
     {/if}
   {:else if refused}
     <p class="mt-4 text-sm font-medium">You've used today's CV editing sessions.</p>
-    <p class="text-xs text-muted-foreground">
-      More at {resetsAtLabel(allowance)}. Sessions you've already started stay open.
-    </p>
+    <p class="text-xs text-muted-foreground">More at {resetsAtLabel(allowance)}. Started sessions stay open.</p>
     <div class="mt-1"><PlanLimitLink /></div>
     <!-- Zero left without a refusal is the shadow run: the count is spent, the session
          still starts. Saying "0 left" beside a button that works would be the one sentence
          on this dialog the candidate could prove wrong, so it says nothing instead. -->
   {:else if left}
-    <p class="mt-4 text-xs text-muted-foreground">Starts one of today's CV editing sessions — {left} left.</p>
+    <p class="mt-4 text-xs text-muted-foreground">Starts one of today's CV editing sessions. {left} left.</p>
   {/if}
 </ConfirmDialog>
