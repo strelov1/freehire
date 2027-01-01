@@ -203,8 +203,7 @@
     <div class="min-w-0 flex-1">
       <h2 class="text-sm font-semibold leading-tight">Notifications</h2>
       <p class="text-xs text-muted-foreground">
-        Come back to a saved job before it goes stale, follow up when an application goes quiet, prepare before an
-        interview, and hear about it if a listing you're tracking closes.
+        Reminders to apply, follow up and prepare for interviews, plus a note when a tracked listing closes.
       </p>
     </div>
 
@@ -278,7 +277,7 @@
         {/if}
         {#if channels.includes('telegram')}
           <p class="text-xs text-muted-foreground">
-            Telegram notifications need the bot connected on the
+            Telegram needs the bot connected on the
             <a
               class="font-medium text-foreground underline underline-offset-2 hover:opacity-80"
               href={resolve('/my/integrations')}
@@ -295,7 +294,7 @@
         <dl class="flex flex-col gap-3 text-xs text-muted-foreground">
           <div class="flex flex-col gap-0.5">
             <dt class="font-medium text-foreground">Apply reminder</dt>
-            <dd>3 days after you save a job you haven't applied to yet.</dd>
+            <dd>3 days after saving a job you haven't applied to.</dd>
           </div>
           <div class="flex flex-col gap-0.5">
             <dt class="font-medium text-foreground">Follow-up</dt>
@@ -306,13 +305,11 @@
           </div>
           <div class="flex flex-col gap-0.5">
             <dt class="font-medium text-foreground">Interview prep</dt>
-            <dd>Right when you move a card to Interview.</dd>
+            <dd>When you move a card to Interview.</dd>
           </div>
           <div class="flex flex-col gap-0.5">
             <dt class="font-medium text-foreground">Listing closed</dt>
-            <dd>
-              Right when a job you're still actively tracking closes — the card also moves to Expired on your board.
-            </dd>
+            <dd>When a job you're actively tracking closes. Its card moves to Expired on your board.</dd>
           </div>
         </dl>
       </div>
@@ -369,9 +366,7 @@
     {/if}
     <p class="mt-2 text-xs text-muted-foreground">{footnote}</p>
     {#if !enabled || !channels.includes('email')}
-      <p class="mt-2 text-xs text-muted-foreground">
-        Enable notifications and select Email above to receive the {noun}.
-      </p>
+      <p class="mt-2 text-xs text-muted-foreground">Turn on notifications and Email above to get the {noun}.</p>
     {/if}
   </section>
 {/snippet}
@@ -387,21 +382,19 @@
     title: 'Daily inbox summary',
     plansLabel: 'Pro feature, view plans',
     blurb:
-      'New recruiter messages, requests and application updates in one email, grouped by conversation. Empty days send nothing.',
+      'One email with new recruiter messages, requests and application updates, grouped by conversation. None on empty days.',
     on: inboxDigestEnabled,
     set: (on) => (inboxDigestEnabled = on),
-    footnote:
-      'Uses the daily digest time below and your account timezone. Starts with messages received after you turn it on.',
+    footnote: 'Sent at the digest time below in your timezone. Covers messages received after you turn it on.',
     noun: 'inbox summary',
   })}
   {@render digestSection({
     title: 'Weekly application summary',
     plansLabel: 'Weekly application summary Pro feature, view plans',
-    blurb: 'Your applications grouped by status, with overdue follow-ups to help you decide what to do next.',
+    blurb: 'Your applications by status, with overdue follow-ups.',
     on: applicationDigestEnabled,
     set: (on) => (applicationDigestEnabled = on),
-    footnote:
-      'Every Monday at the digest time below in your account timezone. This weekly email is separate from the daily inbox summary.',
+    footnote: 'Mondays at the digest time, in your timezone. Separate from the daily inbox summary.',
     noun: 'application summary',
   })}
   <section class="mt-4 rounded-xl border border-border bg-card p-4">
@@ -461,21 +454,19 @@
       </div>
       {#if fasterAlerts}
         <p class="text-xs text-muted-foreground">
-          Instant sends new matches when the next check finds them (checks run every few minutes, outside quiet hours);
-          Batched collects them into one message at most that often. Frequency applies only to saved-search alerts. The
-          inbox and weekly application summaries share the chosen time; reminders and application nudges above deliver
-          as they happen.
+          Instant sends matches at the next check (every few minutes, outside quiet hours). Batched groups them into one
+          message at most that often. Frequency applies only to saved-search alerts. The inbox and weekly summaries use
+          the chosen time. Reminders and nudges above arrive as they happen.
         </p>
       {:else}
         <p class="text-xs text-muted-foreground">
-          Free accounts get new matches in one daily digest at the time you choose. Search stays free; Instant and
-          Batched alerts come with Pro.
+          Free accounts get one daily digest at the time you choose. Search stays free. Instant and Batched alerts need
+          Pro.
           <a href={resolve('/pricing')} class="font-medium text-brand-strong hover:underline">View plans</a>
           {#if digestFrequency !== 'daily'}
             Your saved {digestFrequency === 'instant' ? 'Instant' : 'Batched'} choice returns if you subscribe again.
           {/if}
-          The inbox and weekly application summaries share this time; reminders and application nudges above deliver as
-          they happen.
+          The inbox and weekly summaries use this time too. Reminders and nudges above arrive as they happen.
         </p>
       {/if}
       {#if (effectiveFrequency === 'daily' || inboxDigestEnabled || applicationDigestEnabled) && !hasTimezone}
@@ -485,7 +476,7 @@
           <a class="font-medium text-foreground underline underline-offset-2 hover:opacity-80" href={timezoneHref}>
             timezone
           </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
-          so the digest time means your own local time — until then it's read as UTC.
+          so the digest time means your own local time. Until then it's read as UTC.
         </p>
       {/if}
     </div>
@@ -498,8 +489,7 @@
         <div class="min-w-0 flex-1">
           <span class={sectionLabel}>Quiet hours</span>
           <p class="text-xs text-muted-foreground">
-            Delay reminders, nudges, and instant search alerts until this window ends. A daily digest still arrives at
-            its own time.
+            Delays reminders, nudges and instant alerts until quiet hours end. The daily digest keeps its time.
           </p>
         </div>
         <ToggleSwitch on={quietHoursOn} label="Enable quiet hours" onToggle={toggleQuietHours} />
@@ -529,7 +519,7 @@
             <a class="font-medium text-foreground underline underline-offset-2 hover:opacity-80" href={timezoneHref}>
               timezone
             </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
-            so this means your own local time — until then it's read as UTC.
+            so this means your own local time. Until then it's read as UTC.
           </p>
         {/if}
       {/if}
