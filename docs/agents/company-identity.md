@@ -236,6 +236,12 @@ registry is indistinguishable from a catalogue with no merges. A posting under a
 share (`sources.PlaceholderLabel`) is keyed by its board's id, read from `external_id`; until
 2026-12-31 a re-derive put 65 unnamed Paycor employers on one page.
 
+**A writer that changes `company_slug` calls `jobdedup.RefreshFingerprints` for the rows it moved, in
+the same transaction.** The slug is hashed into `role_fingerprint` and SQL cannot compute it. Until
+2026-12-31 the renames and merges left the old value, so the exact duplicate pass kept a moved posting
+apart from its copy on the employer's other board: naming 313 boards left 41,549 postings on the site
+twice. A crawl repairs only the postings it writes in full, not the ones it touches.
+
 **The merge worker plans from `jobs`, never from `companies.job_count`.** That column counts the
 postings the SEARCH INDEX holds, not the rows the worker rewrites, and the two diverge exactly
 where it hurts: a slug a merge has already retired drops to 0 in the index while its unmoved

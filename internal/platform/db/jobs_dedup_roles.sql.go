@@ -371,6 +371,37 @@ func (q *Queries) ListJobCopies(ctx context.Context, arg ListJobCopiesParams) ([
 	return items, nil
 }
 
+const listRoleTexts = `-- name: ListRoleTexts :many
+SELECT id, title, description FROM jobs WHERE id = ANY($1::bigint[])
+`
+
+type ListRoleTextsRow struct {
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// What role_fingerprint is hashed from besides the company page (jobdedup.RefreshFingerprints).
+func (q *Queries) ListRoleTexts(ctx context.Context, ids []int64) ([]ListRoleTextsRow, error) {
+	rows, err := q.db.Query(ctx, listRoleTexts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRoleTextsRow{}
+	for rows.Next() {
+		var i ListRoleTextsRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Description); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markJobDuplicateOfRole = `-- name: MarkJobDuplicateOfRole :one
 WITH before AS (
     SELECT b.id, b.duplicate_of AS was_duplicate_of FROM jobs b WHERE b.id = $1
@@ -583,4 +614,21 @@ func (q *Queries) RoleClusterCountsAll(ctx context.Context) ([]RoleClusterCounts
 		return nil, err
 	}
 	return items, nil
+}
+
+const setRoleFingerprints = `-- name: SetRoleFingerprints :exec
+UPDATE jobs SET role_fingerprint = v.fingerprint
+FROM (SELECT unnest($1::bigint[]) AS id, unnest($2::text[]) AS fingerprint) v
+WHERE jobs.id = v.id
+`
+
+type SetRoleFingerprintsParams struct {
+	Ids          []int64  `json:"ids"`
+	Fingerprints []string `json:"fingerprints"`
+}
+
+// The two arrays run in parallel. updated_at stays: the statement that moved the rows has set it.
+func (q *Queries) SetRoleFingerprints(ctx context.Context, arg SetRoleFingerprintsParams) error {
+	_, err := q.db.Exec(ctx, setRoleFingerprints, arg.Ids, arg.Fingerprints)
+	return err
 }
