@@ -362,7 +362,7 @@
     <p class="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
       <Bell class="size-3.5 shrink-0" aria-hidden="true" />
       <span>
-        Want new jobs for this search via Email/Telegram?
+        Want alerts by email or Telegram?
         <button
           type="button"
           onclick={() => jumpTo('saved')}
@@ -501,7 +501,7 @@
     {/if}
     {#if entry.key === 'skills'}{@render recognizeLink('skill', '?tab=skill')}{/if}
     {#if entry.key === 'perks'}
-      <p class="mt-2 text-xs text-muted-foreground">Based on job descriptions — not every employer lists every perk.</p>
+      <p class="mt-2 text-xs text-muted-foreground">From job descriptions. Not every employer lists all perks.</p>
     {/if}
   {:else if entry.kind === 'salary'}
     <SalaryPane store={staged} counts={c} />

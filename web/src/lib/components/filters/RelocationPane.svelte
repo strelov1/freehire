@@ -50,7 +50,7 @@
   />
   <span>Auto-apply available</span>
 </label>
-<p class="mt-1 text-xs text-muted-foreground">Best-effort — successful submission isn't guaranteed.</p>
+<p class="mt-1 text-xs text-muted-foreground">Best effort. Submission isn't guaranteed.</p>
 <!-- Checked for ANY bound, not only the toggle's own: a link carrying
      apply_questions_max=5 still narrows the list, and a box reading unchecked over
      it would lie. Unchecking clears whichever bound it was. -->
@@ -76,7 +76,7 @@
 <ChipFacet {store} param="clearance_levels" label="Clearance level" {counts} />
 <p class="mt-2 text-xs text-muted-foreground">
   {#if clearancePicked === 0}
-    Showing every level — select one or more to narrow.
+    Showing every level. Select to narrow.
   {/if}
   Other covers non-US vetting (UK SC/DV, AU NV1, NATO) and clearances stated without a level.
 </p>
