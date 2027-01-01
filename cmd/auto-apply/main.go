@@ -151,6 +151,15 @@ func run() int {
 		log.Printf("auto-apply: %d attempt(s) had no tailoring progress for %s; marked tailor_failed", n, time.Duration(staleTailoringSeconds)*time.Second)
 	}
 
+	// Announced here, not by the request that failed: its retries are over only once the
+	// entry has been quiet for a while. Best-effort, like the sweep above.
+	if _, err := queries.NotifyAutoApplyTailoringFailed(ctx, db.NotifyAutoApplyTailoringFailedParams{
+		QuietSeconds:  tailorFailureQuietSeconds,
+		MaxAgeSeconds: tailorFailureMaxAgeSeconds,
+	}); err != nil {
+		log.Printf("auto-apply: announcing failed tailoring: %v", err)
+	}
+
 	// Withdraw undecided attempts on jobs closed for three days: nobody can act on them.
 	// Best-effort, like the sweep above.
 	if n, err := queries.CancelAutoApplyEntriesForClosedJobs(ctx, int64((72 * time.Hour).Seconds())); err != nil {
@@ -211,3 +220,11 @@ func run() int {
 // internal/application/autoapplyorchestrate) plus Inngest's step retries, so only an abandoned
 // attempt crosses it.
 const staleTailoringSeconds = 6 * 60 * 60
+
+// tailorFailureQuietSeconds is how long a failed tailoring must stay failed before the
+// candidate is told: above one run's budget plus the orchestrator's retry backoff.
+// tailorFailureMaxAgeSeconds is how late that news may still be sent.
+const (
+	tailorFailureQuietSeconds  = 30 * 60
+	tailorFailureMaxAgeSeconds = 24 * 60 * 60
+)

@@ -103,31 +103,18 @@ func (q *Queries) GetAutoApplyQueueEntryForReview(ctx context.Context, arg GetAu
 	return i, err
 }
 
-const markAutoApplyTailorFailed = `-- name: MarkAutoApplyTailorFailed :one
-WITH updated AS (
-    UPDATE auto_apply_queue q
-    SET tailor_failed_at = now(),
-        last_error       = $1
-    WHERE q.id = $2
-      AND q.review_decision IS NULL
-      AND q.tailored_cv_id IS NULL
-    RETURNING q.job_id, q.user_id
-)
-SELECT j.public_slug, j.title, j.company, u.user_id
-FROM jobs j
-JOIN updated u ON u.job_id = j.id
+const markAutoApplyTailorFailed = `-- name: MarkAutoApplyTailorFailed :exec
+UPDATE auto_apply_queue
+SET tailor_failed_at = now(),
+    last_error       = $1
+WHERE id = $2
+  AND review_decision IS NULL
+  AND tailored_cv_id IS NULL
 `
 
 type MarkAutoApplyTailorFailedParams struct {
 	LastError string `json:"last_error"`
 	ID        int64  `json:"id"`
-}
-
-type MarkAutoApplyTailorFailedRow struct {
-	PublicSlug string `json:"public_slug"`
-	Title      string `json:"title"`
-	Company    string `json:"company"`
-	UserID     int64  `json:"user_id"`
 }
 
 // Records that a tailoring run gave up without producing a CV (migration 0154), so the
@@ -139,21 +126,10 @@ type MarkAutoApplyTailorFailedRow struct {
 // worse than saying nothing. DeriveStatus ranks the same way and does not depend on this
 // guard having fired.
 //
-// Returns the job's title/company/slug for the caller's own notification, the same shape and
-// for the same reason SetAutoApplyResolvedPreview already returns them: this statement
-// already holds the job_id its own WHERE resolved, and a second round trip for exactly what
-// this write just touched would be a query with no reason to exist. pgx.ErrNoRows means a
-// guard fired, which the caller treats as "nothing to say", never as an error.
-func (q *Queries) MarkAutoApplyTailorFailed(ctx context.Context, arg MarkAutoApplyTailorFailedParams) (MarkAutoApplyTailorFailedRow, error) {
-	row := q.db.QueryRow(ctx, markAutoApplyTailorFailed, arg.LastError, arg.ID)
-	var i MarkAutoApplyTailorFailedRow
-	err := row.Scan(
-		&i.PublicSlug,
-		&i.Title,
-		&i.Company,
-		&i.UserID,
-	)
-	return i, err
+// Zero rows means a guard fired: nothing to say, never an error.
+func (q *Queries) MarkAutoApplyTailorFailed(ctx context.Context, arg MarkAutoApplyTailorFailedParams) error {
+	_, err := q.db.Exec(ctx, markAutoApplyTailorFailed, arg.LastError, arg.ID)
+	return err
 }
 
 const markStaleAutoApplyTailoringFailed = `-- name: MarkStaleAutoApplyTailoringFailed :execrows
@@ -182,6 +158,39 @@ WHERE q.tailored_cv_id IS NULL
 // again before the new run could finish. COALESCE covers entries older than the history.
 func (q *Queries) MarkStaleAutoApplyTailoringFailed(ctx context.Context, staleSeconds int64) (int64, error) {
 	result, err := q.db.Exec(ctx, markStaleAutoApplyTailoringFailed, staleSeconds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const notifyAutoApplyTailoringFailed = `-- name: NotifyAutoApplyTailoringFailed :execrows
+INSERT INTO user_notifications (user_id, kind, title, body, public_slug, dedup_key)
+SELECT q.user_id, 'auto_apply_tailoring_failed', 'We couldn''t prepare your application',
+       format('Tailoring your CV for %s at %s didn''t finish. Nothing was sent, and the job is still on your board.',
+              j.title, j.company),
+       j.public_slug,
+       format('auto_apply_tailor_failed:%s:%s', q.id, floor(extract(epoch FROM q.tailor_failed_at))::bigint)
+FROM auto_apply_queue q
+JOIN jobs j ON j.id = q.job_id
+WHERE q.tailored_cv_id IS NULL
+  AND q.review_decision IS NULL
+  AND q.tailor_failed_at < now() - make_interval(secs => $1::bigint)
+  AND q.tailor_failed_at > now() - make_interval(secs => $2::bigint)
+ON CONFLICT (user_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
+`
+
+type NotifyAutoApplyTailoringFailedParams struct {
+	QuietSeconds  int64 `json:"quiet_seconds"`
+	MaxAgeSeconds int64 `json:"max_age_seconds"`
+}
+
+// Tells candidates about tailoring that stayed failed. One failed request is not that: the
+// orchestrator retries, and each failure moves tailor_failed_at, so only an entry quiet for
+// quiet_seconds has been given up on. max_age_seconds keeps a first run from announcing old
+// failures. The key names the failure, so a retry that fails again is announced again.
+func (q *Queries) NotifyAutoApplyTailoringFailed(ctx context.Context, arg NotifyAutoApplyTailoringFailedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, notifyAutoApplyTailoringFailed, arg.QuietSeconds, arg.MaxAgeSeconds)
 	if err != nil {
 		return 0, err
 	}

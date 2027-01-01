@@ -402,12 +402,49 @@ func TestPostAutoApplyTailor_AFailedRunIsRecordedAndNotified(t *testing.T) {
 		t.Error("last_error is empty — nothing records why the run gave up")
 	}
 
-	var notifKind string
+	// The orchestrator may still retry, so one failed request announces nothing.
+	if n := tailorFailureNotices(t, pool, userID); n != 0 {
+		t.Errorf("notifications right after the failure = %d, want 0", n)
+	}
+
+	announce := func() {
+		t.Helper()
+		if _, err := db.New(pool).NotifyAutoApplyTailoringFailed(context.Background(),
+			db.NotifyAutoApplyTailoringFailedParams{QuietSeconds: 1800, MaxAgeSeconds: 86400}); err != nil {
+			t.Fatalf("announce: %v", err)
+		}
+	}
+	age := func(ago string) {
+		t.Helper()
+		if _, err := pool.Exec(context.Background(),
+			"UPDATE auto_apply_queue SET tailor_failed_at = now() - $2::interval WHERE id = $1", queueID, ago); err != nil {
+			t.Fatalf("age the failure: %v", err)
+		}
+	}
+
+	announce() // still fresh
+	age("48 hours")
+	announce() // too old to be news
+	if n := tailorFailureNotices(t, pool, userID); n != 0 {
+		t.Errorf("notifications for a fresh and an old failure = %d, want 0", n)
+	}
+
+	age("1 hour")
+	announce()
+	announce()
+	if n := tailorFailureNotices(t, pool, userID); n != 1 {
+		t.Errorf("notifications for a settled failure announced twice = %d, want 1", n)
+	}
+
+}
+
+func tailorFailureNotices(t *testing.T, pool *pgxpool.Pool, userID int64) int {
+	t.Helper()
+	var n int
 	if err := pool.QueryRow(context.Background(),
-		"SELECT kind FROM user_notifications WHERE user_id = $1", userID).Scan(&notifKind); err != nil {
-		t.Fatalf("the candidate was told nothing: %v", err)
+		"SELECT count(*) FROM user_notifications WHERE user_id = $1 AND kind = 'auto_apply_tailoring_failed'",
+		userID).Scan(&n); err != nil {
+		t.Fatalf("count notifications: %v", err)
 	}
-	if notifKind != autoApplyTailorFailedNotification {
-		t.Errorf("notification kind = %q, want %q", notifKind, autoApplyTailorFailedNotification)
-	}
+	return n
 }
