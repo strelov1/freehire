@@ -1,7 +1,7 @@
 ---
 title: 6 million job postings, now on Hugging Face
 date: 2026-08-07
-summary: We exported freehire's job catalogue — raw postings plus the facets our pipeline derives from them — to an open dataset on Hugging Face.
+summary: We exported freehire's job catalogue, raw postings plus derived facets, to an open dataset on Hugging Face.
 type: article
 tags:
   - data
@@ -10,71 +10,54 @@ tags:
 draft: false
 ---
 
-freehire ingests postings from dozens of ATS platforms, normalizes them into
-one shape, and runs each one through a facet pipeline — some of it a plain
-dictionary lookup, some of it an LLM call. The original plan for this export
-was narrower: pull the raw postings, train a small classifier on top of them,
-see if we could get seniority and category tagging cheaper than an LLM call
-per job. What we found instead is that the dictionary-plus-LLM pipeline
-already in production beats what a from-scratch classifier gets you, by
-enough of a margin that the classifier isn't worth finishing right now. So
+freehire ingests postings from dozens of ATS platforms, normalizes them into one shape and
+runs each through a facet pipeline, partly a dictionary lookup and partly an LLM call. I
+originally planned to train a small classifier on the raw postings, to tag seniority and
+category cheaper than an LLM call per job. The dictionary-plus-LLM pipeline in production
+beats a from-scratch classifier by enough that it isn't worth finishing right now. So
 instead of a model, here's the data: *[freehire jobs on Hugging
-Face](https://huggingface.co/datasets/istrelov/freehire-jobs)*, 6,041,471
-postings, open to poke at.
+Face](https://huggingface.co/datasets/istrelov/freehire-jobs)*, 6,041,471 postings.
 
 ## What's in a row
 
-Each row is one JSON object: the raw posting — title, company, location,
-description, URL, source, `posted_at` — plus every facet the pipeline
-derives from it. The facets aren't all derived the same way, and which
-method produced a given field says something about how much you should
+Each row is one JSON object: the raw posting (title, company, location, description, URL,
+source, `posted_at`) plus every derived facet. How a field was derived says how much to
 trust it:
 
 - *Dictionary-only, deterministic*: `skills`, `seniority`, `category`,
   `work_mode`, `posting_language`, `employment_type`, `education_level`,
   `english_level`, `experience_years_min`. These come from alias tables and
-  title/description pattern matching — no LLM in the loop, no hallucination
-  risk, but also nothing outside the dictionary's vocabulary. An unlisted
-  skill or an unusual title just doesn't get tagged; it never gets a guessed
-  tag either.
+  title/description pattern matching, with no LLM and no hallucination risk. An unlisted
+  skill or an unusual title doesn't get tagged, and never gets a guessed tag.
 - *Dictionary-first, LLM-filled*: `countries`, `regions`, `cities`. The
-  location dictionary pins what it recognizes; an LLM only fills in the
-  remainder the dictionary couldn't place (mostly ambiguous or informally
-  written locations). The dictionary always wins where it has an answer.
+  location dictionary pins what it recognizes; an LLM fills in only the rest
+  (mostly ambiguous or informally written locations). The dictionary always wins.
 - *LLM-only*: `salary_min`, `salary_max`, `salary_currency`,
-  `salary_period`. Postings state pay in every format imaginable — ranges,
-  single figures, hourly vs. annual, a dozen currencies — and there's no
-  dictionary for that. This is the one facet group where you're trusting the
-  model's read of the text, not a lookup table.
+  `salary_period`. Pay comes in every format: ranges, single figures, hourly or
+  annual, a dozen currencies. No dictionary covers that, so here you're trusting the
+  model's read of the text.
 
-Company rows carry their own facets — `industries`, `hq_country`, size and
-type buckets, known domains, YC batch/status/stage where applicable — joined
-in from freehire's company catalogue rather than re-derived per posting.
+Company rows carry their own facets (`industries`, `hq_country`, size and type buckets,
+known domains, YC batch/status/stage where applicable), joined in from freehire's company
+catalogue.
 
 ## What's not in it
 
-Postings that never went public — pasted CVs, one-off JD text someone ran
-through freehire's tailoring tool — are excluded outright; they were never
-postings in the first place. Separately, one row got dropped for a reason
-that has nothing to do with data quality: a single job's description had
-gone physically missing from Postgres storage (a TOAST chunk the database
-couldn't retrieve), so that one posting couldn't be read at all. Six million
-rows, one casualty, unrelated to anything about the pipeline.
+Postings that never went public, such as pasted CVs or one-off JD text someone ran through
+freehire's tailoring tool, are excluded. One more row was dropped because its description
+had gone missing from Postgres storage (a TOAST chunk the database couldn't retrieve).
 
 ## Format
 
-20 gzip-compressed JSONL shards, split by internal row range rather than
-bundled into one file — easier to stream, easier to retry a chunk if
-something interrupts you partway through.
+20 gzip-compressed JSONL shards, split by internal row range, so they are easier to stream
+and to retry.
 
 ## Try it
 
-If you want to train something on real job-market text, check how a
-different classification approach compares to ours, or just look at what six
-million postings actually say — the dataset's right there:
+You can train on real job-market text, compare another classification approach to ours, or
+read what six million postings say:
 [huggingface.co/datasets/istrelov/freehire-jobs](https://huggingface.co/datasets/istrelov/freehire-jobs).
-The pipeline that produced it is open source too, at
-[github.com/strelov1/freehire](https://github.com/strelov1/freehire). Found
-something interesting, or built something with it? I'd like to hear about it
-— [LinkedIn](https://www.linkedin.com/in/istrelov/) is the fastest way to
-reach me.
+The pipeline that produced it is open source at
+[github.com/strelov1/freehire](https://github.com/strelov1/freehire). If you build
+something with it, I'd like to hear about it.
+[LinkedIn](https://www.linkedin.com/in/istrelov/) is the fastest way to reach me.
