@@ -220,9 +220,7 @@
   <section class="flex flex-col gap-3 border-t border-border p-5" aria-labelledby="{uid}-exceptions">
     <div class="flex flex-col gap-0.5">
       <h2 id="{uid}-exceptions" class="text-base font-semibold">Date exceptions</h2>
-      <p class="text-sm text-muted-foreground">
-        A date here replaces your weekly hours for that day entirely — it does not add to them.
-      </p>
+      <p class="text-sm text-muted-foreground">A date here replaces that day's weekly hours. It doesn't add to them.</p>
     </div>
 
     {#if split.dated.length > 0}

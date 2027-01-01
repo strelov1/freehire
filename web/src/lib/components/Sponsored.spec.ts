@@ -83,7 +83,7 @@ describe('PromoteJobForm', () => {
     render(PromoteJobForm, { slug: 'acme-job' });
     await fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     await waitFor(() => expect(api.topupSponsoredCampaign).toHaveBeenCalledWith(5, 2900));
-    expect((await screen.findByRole('alert')).textContent).toContain('campaign was created');
+    expect((await screen.findByRole('alert')).textContent).toContain('Campaign created');
   });
 
   it('refuses a closed job', async () => {
