@@ -93,7 +93,8 @@ Part of [notifications](../notifications.md): what makes matching idempotent, ho
   limits are deliberate. A posting that comes back after its rows went, or while the
   statement deleting them runs (a reopen, or a duplicate released when its owner closes),
   can be recorded and announced once more, but only if the matcher still reaches it: it was
-  created after the subscription's `start_at` and is either among the `MatchLimit` newest
+  created after the subscription's `start_at`, no more than `maxMatchAge` before its previous
+  search, and is either among the `MatchLimit` newest
   hits of its search or inside the paging back to the previous search. And a posting that
   left before `job_changes` began, and never changed since, has no `closed` entry, so its
   rows stay. Two readers do not depend on the swept rows. The same statement keeps the

@@ -25,6 +25,12 @@ import (
 // last search's instant would miss it.
 const matchLag = time.Hour
 
+// maxMatchAge is how long before a subscription's previous search a posting may have been
+// created and still be announced to it. Without it the first page, which has no cutoff of
+// its own, mails a posting weeks old as new whenever a dictionary fix gives it a level or a
+// category the alert asks for.
+const maxMatchAge = 7 * 24 * time.Hour
+
 // maxMatchHits bounds how far one query pages back in a pass; it only cuts a query
 // that matches most of the catalogue.
 const maxMatchHits = 10_000
@@ -361,7 +367,7 @@ func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListA
 	// A group with a never-searched subscription reads one page.
 	since := oldestSearch(subs)
 	pageBackTo := since.Add(-matchLag)
-	var notBefore time.Time // the first page is recorded whole
+	var notBefore time.Time // no cutoff of the group's own on the first page
 	vals, _ := url.ParseQuery(key.query)
 	minMatch := minSkillMatch(vals)
 	prefix, _ := strconv.ParseBool(vals.Get("q_prefix"))
@@ -430,6 +436,10 @@ func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs
 		for _, s := range subs {
 			// Only jobs that became matchable at/after the subscription's cutoff.
 			if created.Before(s.StartAt.Time) {
+				continue
+			}
+			// A subscription already searched takes no long-past posting for a new one.
+			if s.LastSearchedAt.Valid && created.Before(s.LastSearchedAt.Time.Add(-maxMatchAge)) {
 				continue
 			}
 			// Skip a job carrying a skill the subscriber currently avoids, checked per
