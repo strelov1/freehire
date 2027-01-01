@@ -100,7 +100,8 @@
       <h2 class="text-xl font-semibold tracking-tight">How your posting got here</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
         freehire shows publicly available job postings. Users add many of them by saving vacancies they find, tracking
-        applications and sharing them. Every posting links to its original source, where candidates apply.
+        applications and sharing them. Most postings link to their original source, where candidates apply. Some
+        employers publish here and take applications on freehire.
       </p>
     </section>
 
