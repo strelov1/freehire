@@ -320,7 +320,7 @@
         class="fit-reveal rounded-lg border border-dashed border-warning/40 bg-warning/5 px-4 py-2.5 text-xs text-warning-strong"
         style="--i:2"
       >
-        Your CV or this role changed since this ran — recompute for an up-to-date read.
+        Your CV or this role has changed. Recompute to update.
       </p>
     {/if}
 
@@ -338,14 +338,10 @@
       >
         {#if notInPlan(allowance)}
           <p class="text-sm font-medium">Your plan doesn't include job analyses.</p>
-          <p class="text-xs text-muted-foreground">
-            Upgrade to read this role against your CV — the gaps, the verdict and what to fix.
-          </p>
+          <p class="text-xs text-muted-foreground">Upgrade to see your gaps, the verdict and what to fix.</p>
         {:else}
           <p class="text-sm font-medium">You've used today's job analyses.</p>
-          <p class="text-xs text-muted-foreground">
-            More at {resetsAtLabel(allowance)}. Analyses you've already run stay available.
-          </p>
+          <p class="text-xs text-muted-foreground">More at {resetsAtLabel(allowance)}. Past analyses stay available.</p>
         {/if}
         <PlanLimitLink />
       </div>
@@ -362,7 +358,7 @@
         class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
       >
         <p class="text-sm text-muted-foreground">
-          Run the three-stage match analysis — Extract &amp; Match, Recruiter verdict, then Adversarial audit.
+          Run the match analysis: Extract &amp; Match, Recruiter verdict, Adversarial audit.
         </p>
         <Button variant="primary" size="sm" onclick={start} disabled={streaming || recovering}>
           <RefreshCw class="size-3.5" /> Run analysis
