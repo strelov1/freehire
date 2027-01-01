@@ -4420,7 +4420,7 @@
       "company.yc_batch": {
         "name": "yc_batch",
         "in": "query",
-        "description": "YC batch: e.g. Winter 2027, Spring 2027, Summer 2027, Fall 2027, Winter 2026.",
+        "description": "YC batch: Season and year as YC labels them (Winter, Spring, Summer or Fall), e.g. Winter 2012.",
         "style": "form",
         "explode": true,
         "schema": {
