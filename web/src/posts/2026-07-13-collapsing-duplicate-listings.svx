@@ -50,7 +50,8 @@ the grades differ. So the word-subset pass never merges when the only extra word
 
 ## What we tried and dropped
 
-On real data, fuzzy string similarity found the same duplicates as word-subset matching, with no threshold to
+Fuzzy string similarity would catch reworded titles the subset pass misses. On real data,
+though, plain word-subset matching already caught the same duplicates, with no threshold to
 tune and less risk of merging the wrong roles.
 
 We also checked whether we could mine the real hiring-system link from the aggregators' pages,
