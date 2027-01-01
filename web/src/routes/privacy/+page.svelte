@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import Seo from '#lib/components/Seo.svelte';
+  import GoogleDataSection from './GoogleDataSection.svelte';
 
   const repoUrl = 'https://github.com/strelov1/freehire';
   const telegramUrl = 'https://t.me/freehiredev';
@@ -14,7 +15,7 @@
 
   // Static effective date — freehire has no Date.now-driven content, and a hard
   // date is what a privacy policy needs. Bump this whenever the policy changes.
-  const lastUpdated = 'December 30, 2026';
+  const lastUpdated = 'January 1, 2027';
 </script>
 
 <Seo
@@ -48,18 +49,21 @@
         <li>
           <span class="font-medium text-foreground">Account data.</span> When you register, we store your email address.
           With password sign-in we also store a salted bcrypt hash of your password, never the plaintext. With Google,
-          GitHub or LinkedIn sign-in we store your verified email and a provider identifier, not the provider's access
-          tokens. Connecting Gmail or Google Calendar is a separate opt-in that does store a token (see “Gmail and
-          Google Calendar”).
+          GitHub, LinkedIn or Apple sign-in we store your verified email and a provider identifier. We do not keep the
+          provider's tokens, with one exception: Sign in with Apple in our iOS app stores an encrypted Apple token,
+          which we use to revoke the sign-in when you delete your account. Connecting Gmail or Google Calendar is a
+          separate opt-in that does store a token (see “Gmail and Google Calendar”).
         </li>
         <li>
           <span class="font-medium text-foreground">Job activity.</span> When you save, view, apply to or track a job,
           we store the job, timestamps, application stage and your notes to show your pipeline.
         </li>
         <li>
-          <span class="font-medium text-foreground">CV / résumé.</span> If you upload a CV for skill matching or AI
-          match analysis, we store the file and its extracted text. An AI match analysis sends the relevant parts of
-          your CV and the job posting to our language-model provider (see “Third-party services”).
+          <span class="font-medium text-foreground">CV / résumé.</span> If you upload a CV, we store the file and its
+          extracted text. On upload we send the whole text, including your contact details, to our language-model
+          provider to read your skills and experience from it. AI features you use, such as match analysis, CV
+          tailoring, cover letters and the assistant, send relevant parts of your CV and job text to the provider too
+          (see “Third-party services”).
         </li>
         <li>
           <span class="font-medium text-foreground">API keys.</span> We store only a SHA-256 hash of your personal API
@@ -121,6 +125,11 @@
         you cannot send it twice and it shows in your tracking. We also remember your answers to prefill your next
         application, and delete them on request (see Your rights below).
       </p>
+      <p class="text-sm leading-relaxed text-muted-foreground">
+        Background auto-apply (Pro) is different: once you start it, we fill in and submit the employer's own form for
+        you. It sends without another check if the form has no question only you can answer. You can require your
+        approval for every application instead. The employer receives your CV, contact details and answers.
+      </p>
     </section>
 
     <section class="flex flex-col gap-3">
@@ -162,9 +171,10 @@
       <ul class="flex flex-col gap-2 text-sm leading-relaxed text-muted-foreground">
         <li>
           <span class="font-medium text-foreground">A language-model provider.</span>
-          It turns CV and job text into AI match analysis, only when you request it. If you connected Gmail, it also
-          classifies hiring mail that our keyword vocabulary and TypeSafe could not place (see “Gmail and Google
-          Calendar”). It processes the text to answer that one request and is contractually barred from training on it.
+          It reads your CV when you upload it, and CV and job text when you use an AI feature. If you connected Gmail,
+          it also classifies hiring mail that our keyword vocabulary and TypeSafe could not place, and reads interview
+          invitations if you turned on interview scheduling (see “Gmail and Google Calendar”). It processes the text to
+          answer that one request and is contractually barred from training on it.
         </li>
         <li>
           <span class="font-medium text-foreground">TypeSafe (Jev).</span>
@@ -174,12 +184,17 @@
           fine-tune its models on our requests.
         </li>
         <li>
+          <span class="font-medium text-foreground">Browser Use.</span>
+          It runs the browser that background auto-apply uses. It receives your CV, contact details and answers, and any
+          security code the form emails you.
+        </li>
+        <li>
           <span class="font-medium text-foreground">Product analytics (Google Analytics, PostHog).</span>
           These measure aggregate usage to improve the product. They load only with your consent where required (see
           “Cookies”). PostHog runs on its EU instance.
         </li>
         <li>
-          <span class="font-medium text-foreground">OAuth providers (Google, GitHub, LinkedIn).</span>
+          <span class="font-medium text-foreground">OAuth providers (Google, GitHub, LinkedIn, Apple).</span>
           They verify your identity and email, only if you sign in with them.
         </li>
         <li>
@@ -216,9 +231,10 @@
         </li>
         <li>
           <span class="font-medium text-foreground">Usage analytics.</span> The extension sends anonymous events to
-          Google Analytics: panel opened, sign-in, chat message sent, Autofill run, plan limit reached. They carry a
-          random id minted for this browser profile, not your freehire account. No event includes a page address, page
-          content, message or profile field.
+          Google Analytics: panel opened, sign-in, chat message sent, Autofill run, answers saved, job marked as
+          applied, plan limit reached, upgrade link clicked. Some add a detail, such as the feature name or a count.
+          They carry a random id minted for this browser profile, not your freehire account. No event includes a page
+          address, page content, message or profile field.
         </li>
       </ul>
       <p class="text-sm leading-relaxed text-muted-foreground">
@@ -227,59 +243,7 @@
       </p>
     </section>
 
-    <section class="flex flex-col gap-3">
-      <h2 class="text-xl font-semibold tracking-tight">Gmail and Google Calendar</h2>
-      <p class="text-sm leading-relaxed text-muted-foreground">
-        This applies only if you connect a Google account to the Inbox feature. It is off by default and separate from
-        signing in with Google. You can disconnect at any time in your account settings, or revoke the grant in your
-        <a
-          href="https://myaccount.google.com/permissions"
-          class="font-medium text-foreground underline-offset-4 hover:underline"
-        >
-          Google account permissions
-        </a>.
-      </p>
-      <ul class="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
-        <li>
-          <span class="font-medium text-foreground">What we read</span> (<code class="font-mono text-foreground">
-            gmail.readonly
-          </code>). We do not read your whole mailbox. Each sync searches only for hiring mail: messages from recognised
-          applicant-tracking systems or with application and interview wording. It skips mail you sent yourself. We
-          store the matching messages (sender, subject, date, body) to run your application inbox and pipeline stages.
-          We fetch nothing else from your mailbox, and we never send mail on your behalf.
-        </li>
-        <li>
-          <span class="font-medium text-foreground">Your calendar</span> (<code class="font-mono text-foreground">
-            calendar.readonly
-          </code>, and <code class="font-mono text-foreground">calendar.events</code> only if you are a mentor taking
-          bookings). Read access shows your interviews next to your applications. The mentor write scope creates the
-          event and Meet link for a session booked with you. We create nothing else and delete nothing.
-        </li>
-        <li>
-          <span class="font-medium text-foreground">Automated processing.</span> To match a message to an application
-          and stage, we first try a fixed keyword vocabulary that runs only on our own servers. Only when it cannot
-          decide do we send the sender, subject and first 4,000 characters of the body to TypeSafe, and, if TypeSafe
-          cannot answer, to our language-model provider (see “Third-party services”). No human at freehire reads your
-          mail unless you ask us to look at a specific message for support, or we are legally required to.
-        </li>
-        <li>
-          <span class="font-medium text-foreground">Your Google token.</span> The refresh token that lets us sync is
-          encrypted at rest with AES-256 and never shown to you or anyone else. Disconnecting revokes it with Google and
-          deletes the messages synced from that account.
-        </li>
-      </ul>
-      <p class="text-sm leading-relaxed text-muted-foreground">
-        freehire's use and transfer to any other app of information received from Google APIs will adhere to the
-        <a
-          href="https://developers.google.com/terms/api-services-user-data-policy"
-          class="font-medium text-foreground underline-offset-4 hover:underline"
-        >
-          Google API Services User Data Policy
-        </a>, including the Limited Use requirements. We do not sell this data, use it for advertising or to build
-        advertising profiles, or use it to train or improve any generalised machine-learning model. We transfer it only
-        to the processors named in this policy, only to provide the Inbox feature you asked for.
-      </p>
-    </section>
+    <GoogleDataSection />
 
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">CV link tracking</h2>
