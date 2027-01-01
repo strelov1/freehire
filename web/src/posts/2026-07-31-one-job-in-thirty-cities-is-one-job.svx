@@ -1,7 +1,7 @@
 ---
 title: One job in thirty cities is one job
 date: 2026-07-31
-summary: A saved-search alert went out listing the same vacancy thirty times, once per city the company had posted it in — reposts are now collapsed the moment they are crawled, not hours later.
+summary: A saved-search alert listed the same vacancy thirty times, once per city. Reposts are now collapsed as soon as they are crawled.
 type: changelog
 tags:
   - subscriptions
@@ -9,18 +9,15 @@ tags:
 draft: false
 ---
 
-Some companies post one opening once per city. Same title, same description, thirty separate
-listings — one for Bogotá, one for São Paulo, one for Querétaro, and so on. To their applicant
-tracking system those are thirty vacancies. To anyone reading them they are obviously one.
+Some companies post one opening once per city, with the same title and description, one for
+Bogotá, one for São Paulo, one for Querétaro and so on. To their applicant tracking system those are thirty vacancies.
 
-We already collapse those into a single card, with the cities listed on it. What we got wrong was
-the timing: the collapse ran on a schedule every few hours, while new jobs reach search within
-minutes of being crawled. In the gap between the two, every copy was its own vacancy.
+We already collapse those into a single card listing the cities, but the collapse ran every
+few hours while new jobs reach search within minutes. In that gap every copy was its own
+vacancy, and this morning a saved-search alert listed the same job thirty times. If you got
+that email, the alert worked correctly and the catalogue underneath did not. Sorry about the
+noise.
 
-That gap is how a saved-search alert went out this morning listing the same job thirty times. If
-you got that email, the alert was working correctly and the catalogue underneath it was not.
-Sorry about the noise.
-
-Reposts are now recognised as they are written, so a per-city fan-out collapses before it can reach
-your [saved searches](/my/searches), the job list, or a company's opening count. The scheduled
-pass still runs behind it and still catches the cases the fast path deliberately skips.
+Reposts are now recognised as they are written, so they collapse before reaching your
+[saved searches](/my/searches), the job list or a company's opening count. The scheduled pass
+still catches the cases the fast path deliberately skips.
