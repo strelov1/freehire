@@ -1,33 +1,28 @@
 ---
 title: See whether your CV was opened
 date: 2026-07-31
-summary: Turn on link tracking for a single CV and the links in its PDF report back when someone opens them — off by default, and honest about what a number like that can and cannot tell you.
+summary: Turn on link tracking for a single CV and the links in its PDF report when someone opens them. It is off by default, and an open doesn't prove a person read it.
 type: changelog
 tags:
   - cv
   - job-seekers
 ---
 
-An application goes quiet and you learn nothing. Was the CV read and passed over, or did it
-never reach a person? Those are different situations and they call for different responses,
-but silence looks identical either way.
+When an application goes quiet, you can't tell whether your CV was read and passed over or
+never reached a person.
 
-You can now turn on *link tracking* for one CV. When it is on, the links in that CV's PDF —
-your GitHub, your portfolio, your projects — go through freehire on their way to the real
-destination, and the CV's settings panel shows how often each was opened, by how many
-different people, and when the last one was. Applications on your tracking board pick up a
-"CV opened 2d ago" note beside their silence badge.
+Now you can turn on *link tracking* for a CV. The links in that CV's PDF (your GitHub,
+portfolio, projects) then go through freehire to their destination. The CV's settings panel
+shows opens, unique people and the last open per link. Your tracking
+board shows a "CV opened 2d ago" note beside the silence badge.
 
-Three things worth knowing before you switch it on:
+Before you switch it on:
 
-- *It is off for every CV until you turn it on, one CV at a time.* A CV going to a
-  government body or a university can simply not have it.
-- *What a recruiter sees does not change.* Your links still read `github.com/yourname`;
-  only where the click goes is different.
+- *It is off for every CV until you turn it on, one CV at a time.* A CV going to a government body or university can go without it.
+- *What a recruiter sees does not change.* Links still read `github.com/yourname`.
 - *An open is a hint, not proof.* Company mail systems follow links automatically to check
-  them, and they look like ordinary browsers when they do. A CV showing opens was fetched;
-  whether a person read it is a further step the number cannot take.
+  them, and they look like ordinary browsers. A CV showing opens was fetched, but it may not
+  have been read.
 
-Your own clicks do not count — checking that your links work is not somebody reading your CV.
-Records are deleted after 180 days, and immediately if you delete the CV. What gets stored is
-in the [privacy policy](/privacy).
+Your own clicks do not count. Records are deleted after 180 days, and immediately if you
+delete the CV. The [privacy policy](/privacy) lists what gets stored.
