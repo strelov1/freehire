@@ -106,7 +106,8 @@ func TestJobsWrites(t *testing.T) {
 		{"after a comparison with FROM", "update jobs set reopened = title is distinct from $1, company_slug = $2", [][]string{{"reopened", "company_slug"}}},
 		{"after quoted text", "update jobs set closed_reason = 'moved from (', company_slug = $1 where id = $2", [][]string{{"closed_reason", "company_slug"}}},
 		{"both writes of an upsert", "insert into jobs (title, company_slug) values ($1, $2) on conflict (id) do update set title = excluded.title", [][]string{{"title", "company_slug"}, {"title"}}},
-		{"a read is not a write", "update jobs set title = (select title from x where company_slug = $1) where role_fingerprint = $2 returning company_slug", [][]string{{"title"}}},
+		// UpdateJobDerived reads role_fingerprint like this, which once passed for writing it.
+		{"a read is not a write", "update jobs set company_slug = (select slug from x where title = $1), updated_at = case when role_fingerprint is distinct from $2 then now() end where company_slug_folded = $3 returning title", [][]string{{"company_slug", "updated_at"}}},
 		{"another table", "with moved as (update jobs set title = $1) insert into companies (slug) values ($2) on conflict (slug) do update set company_slug = $2", [][]string{{"title"}}},
 		{"no write at all", "select company_slug = $1 from jobs for update", nil},
 	} {
