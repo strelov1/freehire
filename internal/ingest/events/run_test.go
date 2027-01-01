@@ -79,6 +79,20 @@ func TestRunSkipsAFailedSourceWithoutClosingIt(t *testing.T) {
 	}
 }
 
+func TestRunKeepsTheListingOfASourceThatReturnsNothing(t *testing.T) {
+	store := &fakeStore{}
+	rep, err := Run(context.Background(), store, []Source{fakeSource{name: "reshaped"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(rep.Failed, []string{"reshaped"}) {
+		t.Errorf("failed = %v, want the empty source", rep.Failed)
+	}
+	if len(store.closedFor) != 0 {
+		t.Errorf("unseen close ran for %v; an empty answer must keep the listing", store.closedFor)
+	}
+}
+
 func TestRunWritesARepeatedThemeOnce(t *testing.T) {
 	store := &fakeStore{}
 	_, err := Run(context.Background(), store, []Source{
