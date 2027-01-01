@@ -34,6 +34,17 @@ type Report struct {
 	Linked   int64
 }
 
+// Fetch reads one source and counts an empty answer as a failure: a source that returns
+// nothing has most likely changed shape, and sweeping after it would close its whole
+// listing.
+func Fetch(ctx context.Context, src Source) ([]Event, error) {
+	evs, err := src.Fetch(ctx)
+	if err == nil && len(evs) == 0 {
+		err = errors.New("no events")
+	}
+	return evs, err
+}
+
 // Run crawls every source and writes what it found. A failing source is logged and
 // skipped, and its listing is left alone (nothing of it is closed as unseen); the run
 // carries on with the rest and reports the failure. The date close and the duplicate
@@ -42,12 +53,7 @@ func Run(ctx context.Context, store Store, sources []Source) (Report, error) {
 	var rep Report
 	for _, src := range sources {
 		started := time.Now()
-		evs, err := src.Fetch(ctx)
-		// A source that answers with nothing has most likely changed shape, and sweeping
-		// after it would close its whole listing.
-		if err == nil && len(evs) == 0 {
-			err = errors.New("no events")
-		}
+		evs, err := Fetch(ctx, src)
 		if err != nil {
 			log.Printf("events: %s: fetch: %v", src.Provider(), err)
 			rep.Failed = append(rep.Failed, src.Provider())
