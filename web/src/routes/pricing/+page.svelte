@@ -42,7 +42,7 @@
   // The search result's snippet quotes the price checkout charges, like the headline, or
   // none at all when the plans could not be read.
   const description = $derived(
-    `For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the AI agent in the browser extension and background auto-apply${monthly ? ` for ${money(monthly)} a month` : ''}. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price.`,
+    `Search, alerts, tracking, inbox and MCP access are free. Pro adds CV tailoring, the AI assistant, the extension's AI agent and auto-apply${monthly ? ` for ${money(monthly)} a month` : ''}. The Jobs API licenses the catalogue at a flat monthly price.`,
   );
 
   // What one tier's allowance reads as. `unlimited` makes the number a fair-use guard rather
@@ -98,12 +98,12 @@
     { text: 'Every job, every filter, and AI search', href: resolve('/features/advanced-search') },
     { text: 'Daily saved-search alerts by email, Telegram and push', href: resolve('/features/notifications') },
     { text: 'Application tracking board', href: resolve('/features/tracking') },
-    { text: 'Inbox that sorts employer replies into your applications', href: resolve('/features/inbox') },
+    { text: 'Inbox that matches employer replies to applications', href: resolve('/features/inbox') },
     {
-      text: 'Every posting checked, with a ghost-job warning when it looks stale or reposted',
+      text: 'Ghost-job warnings on stale or reposted postings',
       href: resolve('/features/ghost-jobs'),
     },
-    { text: 'Search from ChatGPT, Claude or any agent over MCP, and the CLI', href: resolve('/mcp') },
+    { text: 'Search from ChatGPT, Claude or any MCP agent, and the CLI', href: resolve('/mcp') },
     { text: 'Browser extension with match scores and basic autofill', href: resolve('/features/extension') },
     { text: 'Anonymous employee referrals', href: resolve('/features/referrals') },
   ];
@@ -158,7 +158,6 @@
       busy = false;
     }
   }
-
   async function buy() {
     const price = chosen;
     if (!price || busy) return;
@@ -185,7 +184,7 @@
         // note into a dead end.
         const holdsCode = alreadyHeld(e);
         codeError = holdsCode
-          ? 'You have already used a promo code — your existing discount still applies.'
+          ? 'You have already used a promo code. Your existing discount still applies.'
           : 'That code is not available. Clear it to continue at the usual price.';
         if (!holdsCode) {
           busy = false;
@@ -213,8 +212,8 @@
       Free to find a job. {monthly ? `${money(monthly)} a month` : 'Pro'} for the AI that applies with you.
     </h1>
     <p class="max-w-2xl text-balance text-muted-foreground">
-      Finding and tracking jobs is free, for good — on the site, in your AI agent and from the CLI. Pro adds the AI that
-      does the applying with you; the Jobs API is for building on the catalogue.
+      Finding and tracking jobs is free for good, on the site, in your AI agent and in the CLI. The Jobs API is for
+      builders.
     </p>
   </header>
 
@@ -269,7 +268,7 @@
       <div class="flex flex-col gap-1">
         <h2 class="text-lg font-semibold">Free</h2>
         <p class="text-3xl font-semibold tracking-tight">$0</p>
-        <p class="text-sm text-muted-foreground">Everything you need to find and track a job.</p>
+        <p class="text-sm text-muted-foreground">Find and track jobs.</p>
       </div>
       {@render perkList(FREE_FEATURES)}
       {#if freeRows.length > 0}
@@ -330,9 +329,7 @@
               </button>
             </div>
             {#if checked !== null}
-              <p class="text-sm text-muted-foreground">
-                {checked}% off your first payment. It is applied when you continue.
-              </p>
+              <p class="text-sm text-muted-foreground">{checked}% off your first payment, applied when you continue.</p>
             {/if}
             {#if codeError}
               <p class="text-sm text-destructive">{codeError}</p>
@@ -410,13 +407,11 @@
   <!-- Said plainly rather than buried: what a subscription does and does not commit anyone
        to is the question people actually hesitate on. -->
   <p class="text-center text-sm text-muted-foreground">
-    Cancel any time — you keep your plan until the end of the period you have paid for. Nothing you have created is ever
-    withdrawn when a plan lapses. Bought on the web and not what you expected? Email us within 14 days and we'll refund
-    it, no questions asked.
+    Cancel any time and keep your plan until the paid period ends. Nothing you created is removed when it lapses. For
+    web purchases, email us within 14 days for a refund, no questions asked.
   </p>
   <p class="text-center text-sm text-muted-foreground">
-    Pro in the iPhone app is sold through the App Store at its own price, which the App Store shows in your currency
-    before you buy. The prices on this page are for the web. App Store subscriptions are managed and refunded through
-    Apple.
+    Pro in the iPhone app is sold through the App Store at its own price, shown in your currency before you buy. These
+    prices are for the web. Apple manages and refunds App Store subscriptions.
   </p>
 </div>

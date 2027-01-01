@@ -18,7 +18,7 @@
   const people = $derived(data.maintainers.length + data.contributors.length);
 
   const description = $derived(
-    `The ${people} people who build freehire — every merged pull request and every issue opened, straight from the repository.`,
+    `The ${people} people who build freehire: merged pull requests and opened issues from the repository.`,
   );
 
   const jsonLd = $derived(
@@ -58,8 +58,7 @@
     <SectionLabel text="Contributors" />
     <h1 class="mt-4 text-4xl font-semibold tracking-tighter sm:text-5xl">{people} people build freehire.</h1>
     <p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-      Everyone below has merged code or opened an issue against the repository. The list comes straight from GitHub —
-      nobody is added by hand, and nobody is left out by forgetting.
+      Everyone below has merged code or opened an issue. The list comes from GitHub, not edited by hand.
     </p>
   </header>
 
@@ -77,10 +76,7 @@
   <section class="mb-14">
     <SectionLabel text="Contributed by" />
     <h2 class="mt-3 text-xl font-semibold tracking-tight">Most recent first</h2>
-    <p class="mb-6 mt-1 text-sm text-muted-foreground">
-      Ordered by when someone last contributed, not by how much — so the newest arrival is at the top, where they should
-      be.
-    </p>
+    <p class="mb-6 mt-1 text-sm text-muted-foreground">Ordered by latest contribution, not volume.</p>
 
     <div class="grid gap-3 sm:grid-cols-2">
       {#each data.contributors as entry (entry.login)}
@@ -92,8 +88,7 @@
   <section class="rounded-xl border border-border bg-muted/30 p-6 sm:p-8">
     <h2 class="text-xl font-semibold tracking-tight">Your name goes here next.</h2>
     <p class="mt-2 max-w-2xl text-muted-foreground">
-      An opened issue counts as much as merged code. Pick something that annoys you about freehire and tell us, or fix
-      it.
+      An issue counts as much as merged code. Report what annoys you about freehire, or fix it.
     </p>
     <div class="mt-5 flex flex-wrap gap-3">
       <a
