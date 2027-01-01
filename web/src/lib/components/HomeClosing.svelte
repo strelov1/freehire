@@ -13,14 +13,11 @@
   <SectionLabel text="For agents" />
   <div class="mt-6 grid gap-10 lg:grid-cols-2 lg:items-center">
     <div>
-      <h2 class="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-        Use it from the terminal. Built for agents.
-      </h2>
+      <h2 class="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Built for the terminal and agents.</h2>
       <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-        freehire is also a CLI, so an AI agent or a script can search, open and track jobs over the same API — no
-        browser. Create an API key and it lives in
+        With the CLI, an agent or script can search, open and track jobs. Your API key lives in
         <code class="font-mono text-foreground">~/.freehire/creds.json</code>; add
-        <code class="font-mono text-foreground">--json</code> for machine-readable output.
+        <code class="font-mono text-foreground">--json</code> for JSON output.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
         <Button href={resolve('/cli')} variant="primary" size="lg">Explore the CLI</Button>
@@ -34,7 +31,7 @@
         terminal
       </figcaption>
       <pre class="overflow-x-auto p-4 leading-relaxed"><span class="text-muted-foreground"
-          ># install — no Go needed</span
+          ># install, no Go needed</span
         >
 curl -fsSL <span class="text-foreground">https://freehire.me/install.sh</span> | sh
 
@@ -52,8 +49,8 @@ freehire save <span class="text-foreground">&lt;slug&gt;</span></pre>
   <div class="mt-6">
     <h2 class="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Built in the open. Add your own source.</h2>
     <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-      Missing a company or source? Open an issue and we'll add it. A new ATS platform is one adapter. The backend is Go,
-      the frontend is Svelte, the license is MIT — issues and pull requests welcome.
+      Missing a company or source? Open an issue and we'll add it. A new ATS platform is one adapter. Go backend, Svelte
+      frontend, MIT license. Issues and pull requests welcome.
     </p>
     <div class="mt-8 flex flex-wrap gap-3">
       <Button href={ISSUES} target="_blank" rel="noopener noreferrer" variant="primary" size="lg">

@@ -126,7 +126,7 @@
   const isRecovery = $derived(mode === 'forgot' || mode === 'reset');
 
   function subtitleFor(m: Mode): string {
-    if (m === 'register') return 'Free. Your CV, matches and alerts in one place.';
+    if (m === 'register') return 'Free. CV, matches and alerts in one place.';
     if (m === 'login') return 'Welcome back.';
     if (m === 'reset') return notice ?? 'Enter the code we sent and a new password.';
     return "We'll email you a code to reset your password.";
@@ -135,8 +135,8 @@
 
   function messageFor(e: unknown): string {
     if (e instanceof ApiError) {
-      if (mode === 'register' && e.status === 409) return 'That email is already registered — sign in instead.';
-      if (e.status === 429) return 'A code was just sent — check your inbox.';
+      if (mode === 'register' && e.status === 409) return 'That email is already registered. Sign in instead.';
+      if (e.status === 429) return 'A code was just sent. Check your inbox.';
       if (e.status === 503) return 'Email delivery is unavailable right now.';
       if (isRecovery && e.status === 400) return 'That code is not valid or has expired, or the password is too short.';
       // The server refuses any sign-in that names another site in Origin/Referer — or
@@ -145,7 +145,7 @@
       // on a foreign origin or a blocked privacy extension, so say where to sign in
       // from instead of apologizing for a fault.
       if (isCrossSiteRefusal(e))
-        return 'For safety, authentication requests from other sites are refused. Open freehire in its own tab and try again.';
+        return 'Sign-in from other sites is refused. Open freehire in its own tab and try again.';
     }
     return credentialErrorMessage(e) ?? 'Something went wrong. Please try again.';
   }
@@ -277,8 +277,7 @@
 
       {#if cookiesBlocked}
         <Alert variant="destructive">
-          Your browser blocks cookies, and signing in does not work without them. Allow cookies for this site, then
-          reload the page.
+          Your browser blocks cookies, which sign-in needs. Allow them for this site, then reload.
         </Alert>
       {/if}
 
