@@ -3,11 +3,15 @@ package jobdedup
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/job/jobhash"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
+
+func roleTitle(id int64) string { return fmt.Sprint("Welder ", id) }
 
 type fakeFingerprints struct {
 	batches  []int
@@ -18,9 +22,9 @@ type fakeFingerprints struct {
 func (f *fakeFingerprints) ListRoleTexts(_ context.Context, ids []int64) ([]db.ListRoleTextsRow, error) {
 	f.batches = append(f.batches, len(ids))
 	var rows []db.ListRoleTextsRow
-	for _, id := range ids {
+	for _, id := range slices.Backward(ids) { // in no order the ids promise
 		if id != 3 { // deleted meanwhile
-			rows = append(rows, db.ListRoleTextsRow{ID: id, Title: "Welder", Description: "Welds pipes"})
+			rows = append(rows, db.ListRoleTextsRow{ID: id, Title: roleTitle(id), Description: "Welds pipes"})
 		}
 	}
 	return rows, nil
@@ -45,9 +49,13 @@ func TestRefreshFingerprints(t *testing.T) {
 	if len(f.batches) != 3 || f.batches[0] != fingerprintBatch || f.batches[2] != 1 {
 		t.Errorf("batches = %v, want %d, %d and 1", f.batches, fingerprintBatch, fingerprintBatch)
 	}
-	want := jobhash.RoleFingerprint(db.UpsertJobParams{CompanySlug: "acme", Title: "Welder", Description: "Welds pipes"})
-	if len(f.written) != len(ids)-1 || f.written[1] != want || f.written[ids[len(ids)-1]] != want {
-		t.Errorf("%d postings written, the first with %q; want %d with %q", len(f.written), f.written[1], len(ids)-1, want)
+	if len(f.written) != len(ids)-1 {
+		t.Errorf("%d postings written, want all but the deleted one, %d", len(f.written), len(ids)-1)
+	}
+	for id, got := range f.written {
+		if want := jobhash.RoleFingerprint(db.UpsertJobParams{CompanySlug: "acme", Title: roleTitle(id), Description: "Welds pipes"}); got != want {
+			t.Fatalf("posting %d has the fingerprint %q, want its own, %q", id, got, want)
+		}
 	}
 	f.writeErr = errors.New("boom")
 	if err := RefreshFingerprints(t.Context(), f, "acme", ids); !errors.Is(err, f.writeErr) {
