@@ -1,7 +1,7 @@
 # internal/ingest/events
 
 Tech events (hackathons, conferences, CTFs, programming contests) crawled from public event
-platforms into the `events` table (migration 0333) by `cmd/ingest-events`, served by
+platforms into the `events` table (migration 0340) by `cmd/ingest-events`, served by
 `/api/v1/events` (`typespec/events.tsp`, `internal/api/handler/events.go`) and the `/events`
 pages.
 
@@ -18,8 +18,8 @@ pages.
   folded row's page still answers. Give a richer source (prizes, deadlines) the lower rank.
 - **Closing:** `CloseEndedEvents` closes by date (a day after the end, or the start when there
   is no end). `CloseUnseenEvents` closes a source's events unseen for three days, and only runs
-  for a source whose fetch succeeded, so an outage never empties a listing. A re-sighting
-  reopens. Run skips events already over, so whole-year sources do not churn.
+  for a source whose fetch succeeded, so an outage never empties a listing. A fetch that
+  returns no events counts as failed for the same reason. A re-sighting reopens. Run skips events already over, so whole-year sources do not churn.
 - **Geography is dictionary-only**, like jobs: `Place` and `Country` go through
   `internal/dict/location`; an unresolved country stays `""`.
 - **Personal data:** Devfolio returns participants' profiles with each hackathon. Never map them.
