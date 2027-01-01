@@ -180,9 +180,9 @@ describe('MatchSwipe', () => {
       const dlg = await open();
       dismissJob.mockRejectedValue(new ApiError(500, 'boom'));
       await fireEvent.keyDown(dlg, { key: 'ArrowLeft' });
-      expect(await screen.findByText("Didn't skip — try again")).toBeTruthy();
+      expect(await screen.findByText("Didn't skip. Try again")).toBeTruthy();
       await shown('A Job');
-      expect(announce).toHaveBeenCalledWith("Didn't skip — try again", 'assertive');
+      expect(announce).toHaveBeenCalledWith("Didn't skip. Try again", 'assertive');
     });
 
     it('a 404 on save drops the card without a toast and disables Undo', async () => {
@@ -200,7 +200,7 @@ describe('MatchSwipe', () => {
       await shown('B Job');
       unsaveJob.mockRejectedValue(new ApiError(500, 'boom'));
       await fireEvent.keyDown(dlg, { key: 'u' });
-      expect(await screen.findByText("Didn't undo — try again")).toBeTruthy();
+      expect(await screen.findByText("Didn't undo. Try again")).toBeTruthy();
       await shown('B Job');
       expect(undoBtn().disabled).toBe(false);
     });
@@ -389,9 +389,9 @@ describe('MatchSwipe', () => {
       await open();
       markJobApplied.mockRejectedValue(new ApiError(500, 'boom'));
       await fireEvent.click(applyLink());
-      expect(await screen.findByText("Didn't mark as applied — try again")).toBeTruthy();
+      expect(await screen.findByText("Didn't mark as applied. Try again")).toBeTruthy();
       await shown('A Job');
-      expect(announce).toHaveBeenCalledWith("Didn't mark as applied — try again", 'assertive');
+      expect(announce).toHaveBeenCalledWith("Didn't mark as applied. Try again", 'assertive');
     });
 
     it('a 404 on apply drops the card silently and disables Undo', async () => {

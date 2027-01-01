@@ -8,7 +8,7 @@ export const messages = defineMessages(
     closeDialog: 'Close dialog',
     close: 'Close',
     describeHeading: "Describe what you're looking for",
-    describeLead: 'The agent turns it into a search plan you can check before it runs.',
+    describeLead: 'The agent drafts a search plan. Check it before it runs.',
     describeAria: 'Describe the jobs you want',
     describePlaceholder:
       'Senior backend roles in Go or Rust, remote in Europe or on-site in Berlin. 7 years of experience, €90k+, a product company rather than an agency…',
@@ -30,11 +30,11 @@ export const messages = defineMessages(
     cvFallback: 'Find jobs that fit my CV',
     searchLabel: 'Search',
     keepChattingPrompt:
-      'Sure — what should I change? For example: "remote only", "only startups", "add Python", "posted this week" or "not in the US".',
+      'What should I change? For example: "remote only", "only startups", "add Python", "posted this week" or "not in the US".',
     emptyPlan:
-      'I couldn\'t turn that into a search. Try naming a role, a skill or a place — for example "senior backend, Go, remote in Europe".',
+      'I couldn\'t make a search from that. Name a role, skill or place, for example "senior backend, Go, remote in Europe".',
     startOver: 'Start over',
-    planRefused: 'Describing a search in words is an AI feature, part of a paid plan.',
+    planRefused: 'Searching by description is a paid AI feature.',
     guestLimit: "You've used this hour's free AI searches. Sign in to keep going.",
     signIn: 'Sign in',
     interpretFailed: "Sorry, I couldn't build a search from that.",
@@ -53,7 +53,7 @@ export const messages = defineMessages(
       closeDialog: 'Закрыть окно',
       close: 'Закрыть',
       describeHeading: 'Опишите, что вы ищете',
-      describeLead: 'Агент превратит описание в план поиска, который можно проверить до запуска.',
+      describeLead: 'Агент составит план поиска. Проверьте его до запуска.',
       describeAria: 'Опишите вакансии, которые вам нужны',
       describePlaceholder:
         'Senior-бэкенд на Go или Rust, удалённо в Европе или в офисе в Берлине. 7 лет опыта, от €90k, продуктовая компания, а не аутсорс…',
@@ -82,7 +82,7 @@ export const messages = defineMessages(
       keepChattingPrompt:
         'Хорошо — что поменять? Например: «только удалённо», «только стартапы», «добавь Python», «за эту неделю» или «не в США».',
       emptyPlan:
-        'Не получилось составить из этого поиск. Назовите роль, навык или место — например, «senior backend, Go, удалённо в Европе».',
+        'Не получилось составить из этого поиск. Назовите роль, навык или место, например «senior backend, Go, удалённо в Европе».',
       startOver: 'Начать заново',
       planRefused: 'Поиск по описанию — AI-функция платного тарифа.',
       guestLimit: 'Бесплатные AI-поиски на этот час закончились. Войдите, чтобы продолжить.',

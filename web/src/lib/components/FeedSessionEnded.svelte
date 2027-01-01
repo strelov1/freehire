@@ -16,7 +16,7 @@
       await signInAgainForFeed();
     } catch {
       refused = true;
-      announce("Couldn't open sign-in — try again", 'assertive');
+      announce("Couldn't open sign-in. Try again", 'assertive');
     }
   }
 
