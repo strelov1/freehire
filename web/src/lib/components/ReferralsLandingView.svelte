@@ -28,17 +28,17 @@
     {
       n: '01',
       title: 'You ask',
-      body: 'Pick the company, attach your CV or a tailored one, and leave a contact — Telegram, email, or both. That is the whole request.',
+      body: 'Pick the company, attach your CV or a tailored one, and leave a Telegram or email contact.',
     },
     {
       n: '02',
       title: 'An insider picks it up',
-      body: 'Your request lands with employees there who offered to refer. They see your CV and note — never your identity — and put your name forward internally.',
+      body: 'Employees who offered to refer see your CV and note, not your identity, and refer you internally.',
     },
     {
       n: '03',
       title: 'They reach out',
-      body: 'If a referrer takes it on, they contact you directly over the channel you chose. No inbox to check here, no bot in the middle.',
+      body: 'A referrer who takes it on contacts you directly on your chosen channel.',
     },
   ];
 
@@ -47,32 +47,32 @@
   const trust = [
     {
       n: '01',
-      title: 'Referrers are never on the hook',
-      body: 'A referrer stays anonymous and only surfaces if they choose to reach out — so turning a request down is silent and awkward-free. No name on the line, no burned bridge, no guilt.',
+      title: 'Referrers stay anonymous',
+      body: 'A referrer appears only by reaching out, so declining is silent.',
     },
     {
       n: '02',
       title: 'Real employees only',
-      body: 'Every offer to refer is backed by proof of employment that a moderator reviews before the company becomes referral-eligible.',
+      body: 'A moderator reviews proof of employment before a company becomes referral-eligible.',
     },
     {
       n: '03',
       title: 'No spraying',
-      body: 'A rolling daily cap keeps requests deliberate — this is a warm introduction, not a mass-apply button.',
+      body: 'A rolling daily cap keeps requests deliberate.',
     },
   ];
 
   const seekerPoints = [
     'Browse companies and open one with a referrer',
-    'Attach your CV — uploaded or tailored',
+    'Attach an uploaded or tailored CV',
     'Leave a contact and a short note',
-    'Wait for a warm reply',
+    'Wait for a reply',
   ];
   const referrerPoints = [
     'Offer to refer for your company',
-    'Upload proof of employment once — reviewed by a moderator',
+    'Upload proof of employment once for moderator review',
     'Receive matching requests, stay anonymous',
-    'Reach out to the ones worth it',
+    'Contact the ones worth it',
   ];
 </script>
 
@@ -92,9 +92,8 @@
         </h1>
 
         <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground" style="--d:160ms">
-          Everyone knows a referral is the fastest way in. The hard part is finding someone inside who'll make it.
-          freehire surfaces the companies that already have a willing insider — and connects you to them, so you can
-          stop cold-DMing strangers.
+          A referral is the fastest way in, if you find someone inside. freehire shows companies with a willing insider
+          and connects you.
         </p>
 
         <!-- signature glyph: the path in one line, drawn in the muted mono register -->
@@ -185,8 +184,7 @@
   <section class="border-t border-border py-16 sm:py-20">
     <p class="font-mono text-xs text-muted-foreground">// the pitch</p>
     <p class="mt-6 max-w-3xl text-2xl font-medium leading-snug tracking-tight sm:text-3xl">
-      One warm intro beats a hundred cold applications. Referrals are how most roles are actually filled — this is your
-      side door in.
+      One warm intro beats a hundred cold applications. Referrals are how most roles are filled.
     </p>
   </section>
 
@@ -199,9 +197,7 @@
         <p class="font-mono text-xs text-muted-foreground">for seekers</p>
         <h3 class="mt-4 text-xl font-semibold tracking-tight">No one on the inside? Solved.</h3>
         <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
-          The hardest part of a referral is finding someone willing to give it. freehire shows you which companies
-          already have a referrer — attach your CV and ask, and if they see a fit they reach out directly. No cold DMs,
-          no application black hole.
+          See which companies have a referrer, attach your CV and ask. If they see a fit, they contact you directly.
         </p>
         <ul class="mt-5 flex flex-col divide-y divide-border border-y border-border">
           {#each seekerPoints as point (point)}
@@ -218,9 +214,8 @@
         <p class="font-mono text-xs text-muted-foreground">for insiders</p>
         <h3 class="mt-4 text-xl font-semibold tracking-tight">Refer without the awkward "no"</h3>
         <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Referring usually means putting your name on the line — and squirming when you have to turn someone down. Here
-          you stay invisible until you decide someone's worth it. Pass on anyone, no explanation, and it's never tied
-          back to you.
+          You stay invisible until you decide to reach out. Pass on anyone without explaining, and it is never tied to
+          you.
         </p>
         <ul class="mt-5 flex flex-col divide-y divide-border border-y border-border">
           {#each referrerPoints as point (point)}
@@ -270,7 +265,7 @@
       Ask an insider to put your name forward.
     </h2>
     <p class="mt-5 max-w-xl leading-relaxed text-muted-foreground">
-      Get referred, or open the door for someone else. Either way it takes a couple of minutes and stays anonymous.
+      Get referred or refer someone. It takes a couple of minutes and stays anonymous.
     </p>
     <div class="mt-8 flex flex-wrap gap-3">
       <Button href={askCta} variant="primary" size="lg">Ask for a referral</Button>

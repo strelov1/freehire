@@ -12,21 +12,21 @@
   const facts = ['Free for everyone', 'Anonymous handle', 'Members only, no crawlers', 'You choose what shows'];
 
   const steps = [
-    { n: '01', title: 'Join', body: 'One click. You get a random handle like amber-heron-42 — no name, no photo.' },
+    { n: '01', title: 'Join', body: 'One click. You get a random handle like amber-heron-42, with no name or photo.' },
     {
       n: '02',
       title: 'Meet people like you',
-      body: 'Members ranked by the same category, the same country and region, and the companies you both applied to in the last 90 days.',
+      body: 'Members are ranked by shared category, country, region and companies applied to in the last 90 days.',
     },
     {
       n: '03',
       title: 'Follow their progress',
-      body: 'A feed of who applied where and who reached the interview or the offer, by day.',
+      body: 'A daily feed of who applied where and reached interview or offer.',
     },
     {
       n: '04',
       title: "Ask the one who's been there",
-      body: 'Invite a member to chat with a first message of up to 500 characters. Declining is silent.',
+      body: 'Invite a member with a first message of up to 500 characters. Declining is silent.',
     },
   ];
 
@@ -59,22 +59,22 @@
   const reasons = [
     {
       title: 'Rarely the same seat',
-      body: 'Even at one company, people apply to different openings, at different levels, on different timelines — and companies often hire more than one.',
+      body: 'People apply to different openings, levels and timelines, and companies often hire more than one.',
     },
     {
       title: 'Shared after the loop',
-      body: "Most of what's worth telling comes once your own interview is over. Whichever way it went, you lose nothing by passing it on.",
+      body: 'Most useful news comes after your interview, when sharing it costs you nothing.',
     },
     {
       title: 'It runs both ways',
-      body: "You apply to dozens of companies. Tell one person about one loop, and you get others' notes on many — plus someone to run mock interviews with.",
+      body: "Share one loop and get others' notes on many, plus someone for mock interviews.",
     },
   ];
 
   const controls = [
     { title: 'Block', body: 'Ends the conversation for good and hides you from each other everywhere.' },
     { title: 'Report', body: 'Sends the conversation to our moderators.' },
-    { title: 'Leave', body: 'Hides you and closes your chats. Come back any time with the same handle.' },
+    { title: 'Leave', body: 'Hides you and closes your chats. Return any time with the same handle.' },
   ];
 </script>
 
@@ -105,8 +105,8 @@
         Find people interviewing where you are.
       </h1>
       <p class="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg">
-        Join anonymously, see who's applying to the same companies and how far they got, and message the one who just
-        had the interview you're preparing for.
+        Join anonymously, see who applies to the same companies and how far they got, and message whoever just had your
+        interview.
       </p>
       <div class="mt-7 flex flex-wrap items-center gap-3">
         {@render join('buddies-consent-hero')}
@@ -151,8 +151,7 @@
       {/each}
     </div>
     <p class="mt-6 max-w-3xl text-sm text-muted-foreground text-pretty">
-      In the final for the same seat right now? You don't have to share anything — who you talk to is always your
-      choice.
+      Competing for the same seat? You choose who to talk to and what to share.
     </p>
   </section>
 
@@ -175,8 +174,7 @@
       {/each}
     </div>
     <p class="mt-6 max-w-3xl text-sm text-muted-foreground text-pretty">
-      Applications you made before joining show too. Hide any single application from the feed with one switch on the
-      job in your tracker.
+      Applications from before you joined show too. Hide any one with a switch on the job in your tracker.
     </p>
   </section>
 
