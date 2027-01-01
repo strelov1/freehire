@@ -67,7 +67,9 @@ postings; where the boards carried different company names, the copies stood sid
 boards, and when all are there `Insert` returns `ErrRepeatedBoard` and stores nothing. To put
 brand sites in place of a parent's site, retire the parent first. The check needs the
 catalogue and a request, so a dry run of `cmd/add-board` does not make it, nor does the
-public contribution flow, which recognises a link without asking the platform.
+public contribution flow, which recognises a link without asking the platform. LinkedIn
+discovery files a posting that applies on such a board under the live board that lists it
+(`linkimport.ResolveNative`), and adds nothing when an employer's careers page leads to one.
 
 ## Structure
 - `catalog.go` — `Status`, `InsertInput`, `Board`, and `Validate` (the registry check,

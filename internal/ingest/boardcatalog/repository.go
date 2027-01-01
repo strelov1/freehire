@@ -137,10 +137,12 @@ func (i *Inserter) Insert(ctx context.Context, in InsertInput, wantStatus Status
 	if err := Validate(in, i.registry); err != nil {
 		return i.repo.InsertRow(ctx, in, StatusRejected, err.Error())
 	}
-	if r, ok := i.registry[in.Provider].(sources.BoardRepeater); ok {
-		if on := r.RepeatedOn(ctx, in.Board, slices.Sorted(maps.Values(live))); len(on) > 0 {
-			return Board{}, fmt.Errorf("%w: %s", ErrRepeatedBoard, strings.Join(on, ", "))
-		}
+	on, err := i.RepeatedOn(ctx, sources.CompanyEntry{Provider: in.Provider, Board: in.Board, Region: in.Region})
+	if err != nil {
+		return Board{}, err
+	}
+	if len(on) > 0 {
+		return Board{}, fmt.Errorf("%w: %s", ErrRepeatedBoard, strings.Join(on, ", "))
 	}
 
 	b, err := i.repo.InsertRow(ctx, in, wantStatus, "")
@@ -151,6 +153,23 @@ func (i *Inserter) Insert(ctx context.Context, in InsertInput, wantStatus Status
 		live[key] = in.Board
 	}
 	return b, nil
+}
+
+// RepeatedOn returns the live boards that together already list what e's board lists, and none when
+// that board is live itself or its platform keeps no such copies (sources.BoardRepeater).
+func (i *Inserter) RepeatedOn(ctx context.Context, e sources.CompanyEntry) ([]string, error) {
+	r, ok := i.registry[e.Provider].(sources.BoardRepeater)
+	if !ok {
+		return nil, nil
+	}
+	live, err := i.liveBoards(ctx, e.Provider)
+	if err != nil {
+		return nil, err
+	}
+	if key, ok := sources.BoardDedupeKey(e); ok && live[key] != "" {
+		return nil, nil
+	}
+	return r.RepeatedOn(ctx, e.Board, slices.Sorted(maps.Values(live))), nil
 }
 
 // liveBoards returns the provider's live boards by their folded key, reading the catalog the
