@@ -291,7 +291,7 @@
               <ActivityYear
                 {grid}
                 heading="Their last year"
-                caption="Applications and interview or offer moves this member shares in the feed."
+                caption="Applications, interviews and offers this member shares."
                 onselect={(day) => showDay(day.key, day.count)}
               >
                 {#snippet panel(selected)}
@@ -310,7 +310,7 @@
                     {#if !dayView.complete}
                       <p class="text-sm text-muted-foreground">
                         {dayView.entries.length > 0
-                          ? 'Not every entry of this day can be listed here.'
+                          ? 'Some entries from this day can’t be listed.'
                           : 'This day is too far back to list here.'}
                       </p>
                     {/if}
@@ -335,7 +335,7 @@
         {:else}
           <!-- The roles are cards of their own; a frame around them would nest them. -->
           <section class="px-1">
-            <CandidateCardSections card={profile.card} emptyMessage="This member has not added a profile card yet." />
+            <CandidateCardSections card={profile.card} emptyMessage="This member has no profile card yet." />
           </section>
         {/if}
       </div>

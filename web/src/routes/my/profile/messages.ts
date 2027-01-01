@@ -6,7 +6,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     title: 'Profile',
-    description: 'Your CV, skills and role — measured against live market demand.',
+    description: 'Your CV, skills and role against live market demand.',
     loadError: "Couldn't load your profile.",
     completeness: {
       incomplete: 'not filled in',
@@ -25,7 +25,7 @@ export const messages = defineMessages(
   {
     ru: {
       title: 'Профиль',
-      description: 'Ваше резюме, навыки и роль — в сравнении с живым спросом рынка.',
+      description: 'Резюме, навыки и роль в сравнении с живым спросом рынка.',
       loadError: 'Не удалось загрузить профиль.',
       completeness: {
         incomplete: 'не заполнено',
