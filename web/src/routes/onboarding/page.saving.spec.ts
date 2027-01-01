@@ -306,7 +306,7 @@ describe('/onboarding: saving and drafts', () => {
     render(Page);
     await dropCv();
     await results();
-    await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
+    await fireEvent.click(screen.getByRole('link', { name: /Browse jobs/ }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/jobs'));
   });
 
@@ -317,7 +317,7 @@ describe('/onboarding: saving and drafts', () => {
     await results();
     h.draft.save.mockReturnValue(new Promise((r) => (finish = r)));
     await fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign up' }));
-    await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
+    await fireEvent.click(screen.getByRole('link', { name: /Browse jobs/ }));
     finish(undefined);
     await new Promise((r) => setTimeout(r, 20));
     expect(h.gotoPath.mock.calls.map((c) => c[0])).toEqual(['/jobs']);

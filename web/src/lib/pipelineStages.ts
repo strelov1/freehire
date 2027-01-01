@@ -18,36 +18,35 @@ export const PIPELINE_STAGES: Stage[] = [
   {
     key: 'ingest',
     title: 'Ingest',
-    blurb: 'Crawled straight from the source, several times a day.',
+    blurb: 'Crawled from the source several times a day.',
     detail:
-      "Most of the catalogue comes straight from an employer's own ATS or careers page, not from a copy of a copy. Each source runs on its own schedule so one slow platform never holds up the rest, and a board that keeps failing backs off instead of being hammered every run.",
+      "Most jobs come from the employer's own ATS or careers page. Each source has its own schedule, so a slow one doesn't delay the rest. A failing board backs off.",
   },
   {
     key: 'derive',
     title: 'Derive',
-    blurb: 'Tagged by a fixed dictionary — never guessed.',
+    blurb: 'Tagged by a fixed dictionary, never guessed.',
     detail:
-      "This step never invents a value: it looks a term up in a closed dictionary and tags the posting if it finds a match, and emits nothing for anything it doesn't recognize. That is deliberate — a facet built on a guess degrades quietly, and quietly is the one way a filter is allowed to fail here.",
+      'A closed dictionary tags the terms it recognizes and skips the rest. A filter built on guesses would degrade unnoticed.',
   },
   {
     key: 'enrich',
     title: 'Enrich',
     blurb: "An LLM reads what a dictionary can't tag.",
     detail:
-      'This runs from a queue, not inline with the crawl, so a slow model call never holds up ingest. Every result is validated against a fixed schema before it reaches you; one that fails validation is dropped rather than shown half-formed.',
+      "It runs from a queue, so slow model calls don't hold up ingest. Results that fail a fixed schema are dropped.",
   },
   {
     key: 'deduplicate',
     title: 'Deduplicate',
     blurb: 'Three boards, one listing.',
     detail:
-      "This actually runs twice. Ingest itself never stores the same posting from the same source twice; separately, a later pass clusters near-duplicate postings by role and company across different boards and collapses them into one — including the aggregator's copy of a job we already have straight from the source. You see one listing; where it's actually posted is still there for you to check.",
+      "Ingest never stores a source's posting twice. A later pass merges near-duplicates by role and company across boards, including aggregator copies. You see one listing and where it's posted.",
   },
   {
     key: 'reindex',
     title: 'Reindex',
-    blurb: 'Rebuilt and swapped in — search never goes down.',
-    detail:
-      'The index is rebuilt from scratch and swapped in atomically, so a search you run mid-rebuild reads the old, complete index or the new one — never a half-written one in between.',
+    blurb: 'Rebuilt and swapped in. Search stays up.',
+    detail: 'The index is rebuilt from scratch and swapped in atomically. A search never reads a half-written one.',
   },
 ];
