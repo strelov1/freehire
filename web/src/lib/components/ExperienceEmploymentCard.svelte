@@ -265,9 +265,9 @@
       {#if employment.atoms.length === 0}
         <p class="text-sm text-muted-foreground">
           {#if employment.kind === 'project'}
-            Nothing recorded for this project yet — the assistant can help you fill it in.
+            Nothing recorded for this project yet. The assistant can help.
           {:else}
-            Nothing recorded for this role yet — the assistant can help you fill it in.
+            Nothing recorded for this role yet. The assistant can help.
           {/if}
         </p>
       {:else}
