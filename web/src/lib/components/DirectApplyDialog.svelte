@@ -53,7 +53,7 @@
       answers = { ...f.prefill };
       if (f.applied) done = true;
     } catch {
-      loadError = "Couldn't load the application form. Please try again.";
+      loadError = "Couldn't load the application form. Try again.";
     }
   });
 
@@ -76,8 +76,7 @@
       form = fresh;
       cv = 'resume';
     } catch (err) {
-      uploadError =
-        err instanceof ApiError && err.status === 413 ? err.message : "Couldn't upload your CV. Please try again.";
+      uploadError = err instanceof ApiError && err.status === 413 ? err.message : "Couldn't upload your CV. Try again.";
       announce(uploadError, 'assertive');
     } finally {
       uploading = false;
@@ -87,14 +86,14 @@
   function messageFor(e: unknown): string {
     if (e instanceof ApiError) {
       if (e.status === 400) return e.message;
-      if (e.status === 401) return 'Please sign in to apply.';
+      if (e.status === 401) return 'Sign in to apply.';
       if (e.status === 403) return 'Confirm your email address before applying.';
       if (e.status === 404) return 'That CV is no longer available. Upload your CV or tailor one again.';
       if (e.status === 410) return 'This vacancy no longer takes applications.';
       if (e.status === 429) return "You've reached today's limit of applications.";
-      if (e.status === 502) return "The application couldn't be delivered. Please try again.";
+      if (e.status === 502) return "The application couldn't be delivered. Try again.";
     }
-    return 'Something went wrong. Please try again.';
+    return 'Something went wrong. Try again.';
   }
 
   async function submit(e: SubmitEvent) {
@@ -269,7 +268,7 @@
       </FormField>
 
       <p class="text-xs text-muted-foreground">
-        {form.company_name} receives your CV, your answers and your email address, and replies to you directly.
+        {form.company_name} gets your CV, answers and email address, and replies to you directly.
       </p>
       {#if error}
         <p class="text-sm text-destructive">{error}</p>
