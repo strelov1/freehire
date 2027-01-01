@@ -58,6 +58,20 @@ the LITERAL board string, so two spellings store the same postings twice under o
 so a run that refreshes one spelling closes the other's still-live rows. A false-close, not
 a duplicate.
 
+## A board that only repeats live ones is refused
+An Oracle tenant may publish one list on a site per brand, country or audience. Each is an
+active site with its own id, so neither check above sees the repeat, and every posting is
+stored once per site. On 2027-01-01 the catalogue held 748 such boards with 296,000 open
+postings; where the boards carried different company names, the copies stood side by side.
+`sources.BoardRepeater` looks a sample of the candidate's postings up on the tenant's live
+boards, and when all are there `Insert` returns `ErrRepeatedBoard` and stores nothing. To put
+brand sites in place of a parent's site, retire the parent first. The check needs the
+catalogue and a request, so a dry run of `cmd/add-board` does not make it, nor does the
+public contribution flow, which recognises a link without asking the platform. LinkedIn
+discovery files a posting that applies on such a board under the live board that lists it
+(`linkimport.ResolveNative`; the employer's names must agree, as for any known board), and
+adds nothing when an employer's careers page leads to one.
+
 ## Structure
 - `catalog.go` — `Status`, `InsertInput`, `Board`, and `Validate` (the registry check,
   shared with what `Config.Validate` runs).
@@ -71,8 +85,8 @@ a duplicate.
 ## Gotchas
 - **`Insert` never returns a validation error.** An invalid candidate is PERSISTED at
   `status='rejected'` with the reason, so the submitter is told why instead of the row
-  silently not existing. Only `ErrDuplicateBoard` and genuine persistence failures come
-  back as errors — check `b.Status == StatusRejected` if you care.
+  silently not existing. Only `ErrDuplicateBoard`, `ErrRepeatedBoard` and genuine persistence
+  failures come back as errors — check `b.Status == StatusRejected` if you care.
 - **`Insert` costs one extra query.** The FORM-fold check lists the provider's live boards.
   That is fine on every current caller (a curator addition, one submission, a harvest that
   already listed them) and would not be on a hot path.

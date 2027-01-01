@@ -256,6 +256,11 @@ func (workdayProber) probe(ctx context.Context, c httpClient, boardID string) (s
 	if n == 0 {
 		n = len(resp.JobPostings)
 	}
+	// An implementation tenant answers like a live one, and addBoards stops on the first board the
+	// catalogue refuses.
+	if sources.NewWorkday(nil).(interface{ ValidateBoard(string) error }).ValidateBoard(boardID) != nil {
+		n = 0
+	}
 	return "", n, nil
 }
 
