@@ -22,12 +22,13 @@ WHERE closed_at IS NULL
   AND company ~ '^[a-z0-9._-]+$'
 ORDER BY company_slug, created_at DESC;
 
--- name: RenameSlugCompany :execrows
+-- name: RenameSlugCompany :many
 -- Apply a resolved display name to every job under a slug-like company and
 -- re-key its company_slug (computed by the caller via normalize.Slug); the caller then
 -- reconciles the touched slugs through SyncCompaniesForSlugs + DeleteOrphanCompaniesForSlugs.
 -- The name guard keeps a re-run from overwriting a name that is no longer a slug. A posting an
--- employer wrote stays: it belongs to the page that employer's account holds.
+-- employer wrote stays: it belongs to the page that employer's account holds. Returns the moved
+-- rows for jobdedup.RefreshFingerprints.
 UPDATE jobs
 SET company = @name,
     company_slug = @new_slug,
@@ -39,7 +40,8 @@ SET company = @name,
     updated_at = now()
 WHERE company_slug = @old_slug
   AND company ~ '^[a-z0-9._-]+$'
-  AND source <> 'employer';
+  AND source <> 'employer'
+RETURNING id;
 
 -- name: RenamePlaceholderBoardJobs :many
 -- Apply a resolved display name to every stored job of ONE board whose company is still that
@@ -53,7 +55,7 @@ WHERE company_slug = @old_slug
 --
 -- label_name is the neutral label the postings may show instead (sources.PlaceholderLabel), '' for none.
 --
--- Returns the company_slug each moved job carried BEFORE the write, one row per job: the rows
+-- Returns each moved job with the company_slug it carried BEFORE the write: the rows
 -- are matched by board and name, not by slug, and an alias the merge worker recorded may have
 -- re-keyed them away from the slug the placeholder name folds to — the caller sweeps exactly
 -- these for orphaned companies rows.
@@ -83,7 +85,7 @@ WITH moved AS (
     ON CONFLICT (job_id) DO UPDATE
         SET id = DEFAULT, created_at = now(), attempts = 0, last_error = '', failed_at = NULL
 )
-SELECT old_slug FROM updated;
+SELECT id, old_slug FROM updated;
 
 -- name: ListPlaceholderBoardDescriptions :many
 -- A few of one board's stored posting bodies, open ones first, for a placeholder whose ATS
