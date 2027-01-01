@@ -82,6 +82,10 @@ func (d *nativeDiscovery) discoverCompanyBoard(ctx context.Context, slug string,
 	qtx := d.q.WithTx(tx)
 	b, err := boardcatalog.NewInserter(boardcatalog.NewQueriesRepository(qtx), d.registry).Insert(ctx,
 		boardcatalog.InsertInput{Provider: source, Board: board, Region: atsboard.Region(canonical), Company: discovered.Company}, boardcatalog.StatusPending)
+	if errors.Is(err, boardcatalog.ErrRepeatedBoard) {
+		log.Printf("ingest: native board %s/%s of LinkedIn employer %s not added: %v", strconv.Quote(source), strconv.Quote(board), strconv.Quote(slug), err)
+		return true, nil
+	}
 	if err != nil && !errors.Is(err, boardcatalog.ErrDuplicateBoard) {
 		return false, err
 	}
