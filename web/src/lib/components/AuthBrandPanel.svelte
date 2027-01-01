@@ -23,7 +23,7 @@
   // resolve without a non-null assertion.
   const SLIDES: readonly [Slide, Slide] = [
     {
-      headline: 'Every tech job in one place — deduplicated, enriched, and searchable in seconds.',
+      headline: 'Every tech job in one place, deduplicated, enriched and searchable.',
       bullets: [
         'Advanced search across every source',
         "CV tailoring for the role you're applying to",
@@ -33,9 +33,9 @@
     {
       headline: 'Track every application on your board.',
       bullets: [
-        'Save a search, get notified the moment a match appears',
+        'Saved-search alerts when a match appears',
         'CV tailored to the role before you apply',
-        'One board for every stage, from applied to offer',
+        'One board from applied to offer',
       ],
     },
   ];
@@ -172,7 +172,7 @@
        underline for hover affordance instead of a color fade — this pair has no
        contrast headroom left to dim. -->
   <div class="flex items-center gap-3 text-xs text-brand-foreground">
-    <span>Open source —</span>
+    <span>Open source:</span>
     <!-- The repeated `hover:text-brand-foreground` below is load-bearing, not a typo:
          GithubStars' own base class has `hover:text-accent-foreground`, and cn()'s
          twMerge only drops that when this className supplies a same-group replacement. -->

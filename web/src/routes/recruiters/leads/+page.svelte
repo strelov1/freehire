@@ -59,34 +59,32 @@
   ];
 
   const checks = [
-    { title: 'Direct employer', body: 'We leave out staffing agencies, outsourcing companies, and government.' },
+    { title: 'Direct employer', body: 'No staffing agencies, outsourcing companies or government.' },
     {
       title: 'A size you can sell to',
-      body: 'We look for small and mid-size companies and leave out large enterprises.',
+      body: 'Small and mid-size companies, no large enterprises.',
     },
-    { title: 'Still open', body: 'We check the role on the employer’s own site on the day we send the list.' },
+    { title: 'Still open', body: 'We check the employer’s site on the day we send the list.' },
   ];
 
   const questions = [
     {
       question: 'Do I get contacts?',
       answer:
-        'Where we find one, yes: the name, job title, and work email of a person who recruits at that company. Where we find nobody, the contact is left empty and you still get the company and the role.',
+        'Where we find one: a recruiter’s name, job title and work email. Otherwise you get the company and role only.',
     },
     {
       question: 'Where does the data come from?',
       answer:
-        'Roles come from employers’ own hiring systems. freehire keeps the history of each role, so we can see how long it has been open and when it was posted again. Contacts come from a provider of business contact data, which we name in the email with your leads.',
+        'Roles come from employers’ hiring systems. freehire keeps each role’s history, including how long it has been open and reposts. Contacts come from a business contact data provider, named in the email with your leads.',
     },
     {
       question: 'What happens after I email?',
-      answer:
-        'We reply with 10 leads from the current list. If they are useful, we agree by email when your weekly list starts.',
+      answer: 'We reply with 10 leads from the current list. If they help, we agree a start date by email.',
     },
     {
       question: 'What if a lead is wrong?',
-      answer:
-        'Tell us if a role turns out to be closed, or if an agency or a large enterprise slips in. We replace that lead.',
+      answer: 'Tell us about a closed role, agency or large enterprise, and we replace the lead.',
     },
   ];
 
@@ -149,9 +147,8 @@
           50 new client prospects for your agency, every Monday
         </h1>
         <p class="max-w-xl text-lg leading-relaxed text-muted-foreground">
-          US companies hiring software engineers right now, taken from their own career pages. You see how long each
-          role has been open and whether it was posted again, so you know who to call first. Where we find one, you also
-          get the work email of a person who recruits there.
+          US companies hiring software engineers, from their own career pages. See how long each role has been open and
+          whether it was reposted. Where we find one, you get a recruiter’s work email.
         </p>
       </div>
 
@@ -162,8 +159,7 @@
       >
         <h2 id="free-leads-title" class="text-2xl font-semibold tracking-tight">Get 10 leads free</h2>
         <p id="leads-email-hint" class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Both buttons open a draft with these details. Review it and send it. If the first one opens nothing, use
-          Gmail.
+          Both buttons open a draft to review and send. If the first does nothing, use Gmail.
         </p>
         <form
           class="mt-6 flex flex-col items-start gap-5"
@@ -270,8 +266,7 @@
         {/each}
       </Table>
       <p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Your spreadsheet also has a link to each role and, where we find one, a contact. We leave contacts out of this
-        public sample.
+        Your spreadsheet adds a link to each role and, where found, a contact. This public sample omits contacts.
       </p>
     </section>
 
@@ -296,8 +291,7 @@
       <div>
         <h2 id="price-heading" class="text-2xl font-semibold tracking-tight">$99 a month</h2>
         <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
-          50 leads every Monday in a spreadsheet, with no company repeated within three months. Month to month, with no
-          setup fee.
+          50 leads every Monday in a spreadsheet, no company repeated within three months. Month to month, no setup fee.
         </p>
       </div>
       <Button href="#free-leads" size="lg">Start with 10 free leads</Button>

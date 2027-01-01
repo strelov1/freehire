@@ -9,15 +9,15 @@
   const steps = [
     {
       title: 'Verify your company',
-      body: 'Sign in and confirm your work email. Once the company is verified, you can manage its profile and vacancies.',
+      body: 'Confirm your work email, then manage the verified company’s profile and vacancies.',
     },
     {
       title: 'Publish your vacancy',
-      body: 'Add the role, location, and skills. Send applicants to your existing ATS or accept applications on freehire.',
+      body: 'Add role, location and skills. Send applicants to your ATS or accept them on freehire.',
     },
     {
       title: 'Review applications as a team',
-      body: 'For applications submitted on freehire, open the vacancy inbox and invite recruiters to work with you.',
+      body: 'Review freehire applications in the vacancy inbox and invite recruiters.',
     },
   ];
 </script>
@@ -29,8 +29,7 @@
         Post tech jobs. Manage applicants.
       </h1>
       <p class="max-w-md text-lg leading-relaxed text-muted-foreground">
-        Publish your vacancy for free. Accept applications on freehire to review résumés, track hiring stages, and email
-        candidates from one shared workspace.
+        Publish for free. Review résumés, track stages and email candidates in one shared workspace.
       </p>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
         <Button href={vacancies} variant="primary" size="lg">
@@ -63,26 +62,25 @@
       A shared inbox for your hiring team
     </h2>
     <p class="mt-3 max-w-2xl leading-relaxed text-muted-foreground">
-      Choose on-site applications to give your hiring team a single place to review candidates and follow up.
+      With on-site applications, your team reviews and follows up in one place.
     </p>
     <dl class="mt-7 grid gap-x-8 gap-y-6 sm:grid-cols-3">
       <div class="border-t border-border pt-4">
         <dt class="font-semibold">Review candidates</dt>
         <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Search and filter applications, read screening answers, download submitted résumés, and update hiring stages.
+          Search, filter, read screening answers, download résumés and update stages.
         </dd>
       </div>
       <div class="border-t border-border pt-4">
         <dt class="font-semibold">Work as a team</dt>
         <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Invite recruiters, leave private notes, and see changes in your company’s activity log.
+          Invite recruiters, leave private notes and check the activity log.
         </dd>
       </div>
       <div class="border-t border-border pt-4">
         <dt class="font-semibold">Keep the conversation together</dt>
         <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Email candidates from the application. Their replies appear in the same thread, with a badge for new
-          responses.
+          Email candidates from the application. Replies join the thread with a new-response badge.
         </dd>
       </div>
     </dl>
@@ -94,8 +92,7 @@
         See how each vacancy performs
       </h2>
       <p class="mt-3 max-w-xl leading-relaxed text-muted-foreground">
-        See daily unique views, clicks on Apply, and applications delivered through freehire over the last 30 completed
-        days. The report also shows clicks per view.
+        Daily unique views, Apply clicks, clicks per view and applications via freehire for the last 30 completed days.
       </p>
     </div>
     <figure class="min-w-0 rounded-xl bg-muted p-3 sm:p-5 lg:col-span-3">
@@ -125,8 +122,7 @@
       class="mt-8 flex flex-col items-start gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <p class="max-w-xl text-sm leading-relaxed text-muted-foreground">
-        Already have an external job link? Submit it for moderation, or browse the catalogue to see how listed jobs
-        look.
+        Have an external job link? Submit it for moderation, or browse listed jobs.
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <Button href={resolve('/submit')} variant="outline">Submit an existing job</Button>
@@ -143,7 +139,7 @@
       <div>
         <h2 id="promotion-pilot-heading" class="text-xl font-semibold tracking-tight">Job promotion pilot</h2>
         <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Have an open role that needs more visibility? Tell us about it.
+          Need more visibility for an open role? Tell us.
         </p>
       </div>
       <Button href={resolve('/recruiters/job-promotion')} variant="outline">
@@ -157,7 +153,7 @@
       <div>
         <h2 id="client-leads-heading" class="text-xl font-semibold tracking-tight">Client leads for agencies</h2>
         <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Run a recruiting agency? Every Monday, get 50 US companies that are hiring software engineers.
+          Recruiting agencies get 50 US companies hiring software engineers every Monday.
         </p>
       </div>
       <Button href={resolve('/recruiters/leads')} variant="outline">
