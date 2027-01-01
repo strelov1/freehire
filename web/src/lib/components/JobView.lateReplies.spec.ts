@@ -387,7 +387,7 @@ describe('per-job replies that land late', () => {
     const { reply } = await startAutoApply();
     await land(reply, { status: 'queued' });
 
-    expect(screen.getByText(/preparing a tailored CV/)).not.toBeNull();
+    expect(screen.getByText(/Preparing your tailored CV/)).not.toBeNull();
   });
 
   it('does not queue the next job on a late auto-apply reply', async () => {
@@ -395,7 +395,7 @@ describe('per-job replies that land late', () => {
     await moveOn();
     await land(reply, { status: 'queued' });
 
-    expect(screen.queryByText(/preparing a tailored CV/)).toBeNull();
+    expect(screen.queryByText(/Preparing your tailored CV/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Track progress →' })).toBeNull();
     expect(screen.queryByRole('button', { name: /queued/i })).toBeNull();
   });
@@ -410,6 +410,6 @@ describe('per-job replies that land late', () => {
     await reply.promise.catch(() => {});
     await tick();
 
-    expect(screen.queryAllByText('Something went wrong — please try again.')).toHaveLength(shown);
+    expect(screen.queryAllByText('Something went wrong. Try again.')).toHaveLength(shown);
   });
 });

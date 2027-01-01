@@ -109,7 +109,7 @@ describe('AiFilterDialog', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Keep chatting' }));
 
-    expect(screen.getByText(/what should I change/)).toBeTruthy();
+    expect(screen.getByText(/What should I change/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run search' })).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message to the assistant' })),
@@ -138,7 +138,7 @@ describe('AiFilterDialog', () => {
 
     await describeSearch('test');
 
-    await screen.findByText(/couldn't turn that into a search/);
+    await screen.findByText(/couldn't make a search from that/);
     expect(screen.queryByRole('button', { name: 'Run search' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
     expect(screen.getByRole('textbox', { name: 'Describe the jobs you want' })).toBeTruthy();
@@ -292,7 +292,7 @@ describe('AiFilterDialog', () => {
     const field = screen.getByRole('textbox', { name: 'Message to the assistant' });
     await fireEvent.input(field, { target: { value: 'xyz' } });
     await fireEvent.keyDown(field, { key: 'Enter' });
-    await screen.findByText(/couldn't turn that into a search/);
+    await screen.findByText(/couldn't make a search from that/);
 
     let counted!: (r: FacetCounts) => void;
     interpretSearch.mockResolvedValueOnce({ ...BRAZIL, summary: 'Remote product designer roles in Brazil.' });
@@ -314,7 +314,7 @@ describe('AiFilterDialog', () => {
     interpretSearch.mockResolvedValueOnce(EMPTY);
     render(AiFilterDialog, { store: store(), onclose: vi.fn() });
     await describeSearch('test');
-    await screen.findByText(/couldn't turn that into a search/);
+    await screen.findByText(/couldn't make a search from that/);
 
     let answer!: (r: Interpretation) => void;
     interpretSearch.mockReturnValueOnce(new Promise((r) => (answer = r)));
