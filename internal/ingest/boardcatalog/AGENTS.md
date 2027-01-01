@@ -22,6 +22,12 @@ absorbed the recognized half of `internal/ingest/contribution`'s lifecycle.
   place, and does not occupy the identity — so re-adding a board that was retired by
   mistake is never blocked by its own retirement. Same for `rejected`: a corrected
   resubmission after a validation failure is never blocked by the earlier typo.
+- **A returning board keeps the company it was retired under** (`InsertBoard`), whatever name
+  the writer brings, unless the old name is only the board's address. Its stored postings carry
+  that name and a crawl does not rewrite them, so a second name splits one employer over two
+  pages. Harvests and link imports take the name from one posting of an aggregator, which may
+  name a brand or a staffing agency. `cmd/add-board --rename` changes the board and its postings
+  together.
 - **Retiring a board closes its open postings** (`closed_reason = 'board_retired'`), because
   nothing else ever will: no crawl runs for it, `Retire` deletes its `board_health` row
   (the only evidence `cmd/close-chronic-boards` closes from), and its source is still a

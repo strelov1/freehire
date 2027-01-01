@@ -4,9 +4,17 @@
 -- for both status='pending' and status='rejected'. A collision with an existing
 -- 'pending'/'active' row on (provider, lower(board), region) — boards_identity_key — returns no row without aborting the caller's
 -- transaction; the repository maps that to a duplicate-board error.
+-- A board that returns after retirement keeps the company it was retired under, unless that is
+-- only its own address: its stored postings carry that name and a crawl does not rewrite them, so
+-- a second name would split the employer over two pages.
 INSERT INTO boards (provider, board, region, company, hub, tenants, url, status,
                      submitted_by, surface, rejected_reason, activated_at)
-VALUES (sqlc.arg(provider), sqlc.arg(board), sqlc.arg(region), sqlc.arg(company),
+VALUES (sqlc.arg(provider), sqlc.arg(board), sqlc.arg(region),
+        COALESCE((SELECT r.company FROM boards r
+                  WHERE r.provider = sqlc.arg(provider) AND lower(r.board) = lower(sqlc.arg(board))
+                    AND r.region = sqlc.arg(region) AND r.status = 'retired'
+                    AND lower(r.company) <> lower(r.board)
+                  ORDER BY r.id DESC LIMIT 1), sqlc.arg(company)::text),
         sqlc.arg(hub), sqlc.arg(tenants), sqlc.arg(url), sqlc.arg(status),
         sqlc.arg(submitted_by), sqlc.arg(surface), sqlc.arg(rejected_reason),
         sqlc.arg(activated_at))

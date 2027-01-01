@@ -141,7 +141,12 @@ func (q *Queries) GetRetiredBoardName(ctx context.Context, arg GetRetiredBoardNa
 const insertBoard = `-- name: InsertBoard :one
 INSERT INTO boards (provider, board, region, company, hub, tenants, url, status,
                      submitted_by, surface, rejected_reason, activated_at)
-VALUES ($1, $2, $3, $4,
+VALUES ($1, $2, $3,
+        COALESCE((SELECT r.company FROM boards r
+                  WHERE r.provider = $1 AND lower(r.board) = lower($2)
+                    AND r.region = $3 AND r.status = 'retired'
+                    AND lower(r.company) <> lower(r.board)
+                  ORDER BY r.id DESC LIMIT 1), $4::text),
         $5, $6, $7, $8,
         $9, $10, $11,
         $12)
@@ -169,6 +174,9 @@ type InsertBoardParams struct {
 // for both status='pending' and status='rejected'. A collision with an existing
 // 'pending'/'active' row on (provider, lower(board), region) — boards_identity_key — returns no row without aborting the caller's
 // transaction; the repository maps that to a duplicate-board error.
+// A board that returns after retirement keeps the company it was retired under, unless that is
+// only its own address: its stored postings carry that name and a crawl does not rewrite them, so
+// a second name would split the employer over two pages.
 func (q *Queries) InsertBoard(ctx context.Context, arg InsertBoardParams) (Board, error) {
 	row := q.db.QueryRow(ctx, insertBoard,
 		arg.Provider,

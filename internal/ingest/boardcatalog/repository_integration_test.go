@@ -201,6 +201,52 @@ func TestInsertAcceptsResubmissionAfterRetirement(t *testing.T) {
 	}
 }
 
+// A board's stored postings keep the name it was retired under, so a board that returns under
+// another name would show one employer on two pages.
+func TestInsertKeepsTheCompanyABoardWasRetiredUnder(t *testing.T) {
+	for name, tc := range map[string]struct {
+		retired InsertInput
+		again   InsertInput
+		want    string
+	}{
+		"the earlier name wins": {
+			retired: InsertInput{Provider: "lever", Board: "Harbor", Company: "Harbor Hotels"},
+			again:   InsertInput{Provider: "lever", Board: "harbor", Company: "Harbor Spa"},
+			want:    "Harbor Hotels",
+		},
+		"an address is no name": {
+			retired: InsertInput{Provider: "lever", Board: "harbor", Company: "Harbor"},
+			again:   InsertInput{Provider: "lever", Board: "harbor", Company: "Harbor Hotels"},
+			want:    "Harbor Hotels",
+		},
+		"another region is another board": {
+			retired: InsertInput{Provider: "lever", Board: "harbor", Region: "eu", Company: "Harbor Hotels"},
+			again:   InsertInput{Provider: "lever", Board: "harbor", Company: "Harbor Spa"},
+			want:    "Harbor Spa",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := newRepo(t)
+			ctx := context.Background()
+			old, err := NewInserter(repo, sources.Taxonomy()).Insert(ctx, tc.retired, StatusActive)
+			if err != nil {
+				t.Fatalf("first Insert: %v", err)
+			}
+			if got, err := repo.Retire(ctx, old.Provider, old.Board, old.Region); err != nil || !got.Retired {
+				t.Fatalf("Retire = %+v,%v, want retired", got, err)
+			}
+
+			got, err := NewInserter(repo, sources.Taxonomy()).Insert(ctx, tc.again, StatusPending)
+			if err != nil {
+				t.Fatalf("Insert after retirement: %v", err)
+			}
+			if got.Company != tc.want {
+				t.Errorf("company = %q, want %q", got.Company, tc.want)
+			}
+		})
+	}
+}
+
 // A retired board is never crawled again, so its board_health row could never clear the
 // normal way (a successful crawl) — Retire must delete it, or the provider shows as
 // permanently unhealthy on the public /status page forever.
