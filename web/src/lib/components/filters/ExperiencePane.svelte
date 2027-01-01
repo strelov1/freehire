@@ -117,6 +117,6 @@
     <span>Apply the limit only to postings with no level stated</span>
   </label>
   <p class="mt-1 text-xs text-muted-foreground">
-    Most postings don't state an experience requirement. A limit hides them unless this is ticked.
+    Most postings state no experience requirement. A limit hides them unless this is ticked.
   </p>
 </div>
