@@ -13,6 +13,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -195,37 +196,87 @@ func TestListJobCopies_StopsAtTheMemberCap(t *testing.T) {
 	truncate(t, pool)
 
 	mustUpsert(t, q, withFingerprint("acme:1", "Staff Engineer", "role-cap"))
+	setLocation(t, pool, "acme:1", "Toronto")
 	anchorID, _ := dupOf(t, pool, "acme:1")
-	for _, ext := range []string{"acme:2", "acme:3", "acme:4", "acme:5"} {
+	for ext, city := range map[string]string{"acme:2": "Rome", "acme:3": "Oslo", "acme:4": "Lima", "acme:5": "Cairo"} {
 		mustUpsert(t, q, withFingerprint(ext, "Staff Engineer", "role-cap"))
+		setLocation(t, pool, ext, city)
 		id, _ := dupOf(t, pool, ext)
 		markDuplicate(t, pool, id, anchorID)
 	}
 
 	for _, tc := range []struct {
-		cap, offset int32
-		rows        int
-		total       int64
-		capped      bool
+		cap    int32
+		total  int
+		capped bool
 	}{
-		{cap: 3, rows: 2, total: 3, capped: true},
-		{cap: 3, offset: 2, rows: 1, total: 3, capped: true},
-		{cap: 3, offset: 3, rows: 0},
-		{cap: 5, rows: 2, total: 5, capped: false},
+		{cap: 3, total: 3, capped: true},
+		{cap: 5, total: 5, capped: false},
 	} {
-		rows, err := q.ListJobCopies(context.Background(), ListJobCopiesParams{
-			JobID: anchorID, MemberCap: tc.cap, RowLimit: 2, RowOffset: tc.offset,
-		})
-		if err != nil {
-			t.Fatalf("cap %d offset %d: %v", tc.cap, tc.offset, err)
+		var cities []string
+		const pageSize = 2
+		for offset := int32(0); len(cities) <= tc.total; offset += pageSize {
+			rows, err := q.ListJobCopies(context.Background(), ListJobCopiesParams{
+				JobID: anchorID, MemberCap: tc.cap, RowLimit: pageSize, RowOffset: offset,
+			})
+			if err != nil {
+				t.Fatalf("cap %d offset %d: %v", tc.cap, offset, err)
+			}
+			if len(rows) == 0 {
+				break
+			}
+			if rows[0].Total != int64(tc.total) || rows[0].Capped != tc.capped {
+				t.Errorf("cap %d offset %d: total %d capped %t, want %d %t",
+					tc.cap, offset, rows[0].Total, rows[0].Capped, tc.total, tc.capped)
+			}
+			for _, row := range rows {
+				cities = append(cities, row.Location)
+			}
 		}
-		if len(rows) != tc.rows {
-			t.Fatalf("cap %d offset %d: %d rows, want %d", tc.cap, tc.offset, len(rows), tc.rows)
+		// The pages neither repeat an opening nor skip one, and run by location.
+		if len(cities) != tc.total || !slices.IsSorted(cities) || len(slices.Compact(slices.Clone(cities))) != tc.total {
+			t.Errorf("cap %d: the pages list %v, want %d different cities in order", tc.cap, cities, tc.total)
 		}
-		if len(rows) > 0 && (rows[0].Total != tc.total || rows[0].Capped != tc.capped) {
-			t.Errorf("cap %d offset %d: total %d capped %t, want %d %t",
-				tc.cap, tc.offset, rows[0].Total, rows[0].Capped, tc.total, tc.capped)
-		}
+	}
+}
+
+// A closed posting keeps its marker, so a group can hold thousands of closed members and few open
+// ones, or none. Reading each closed member's row to drop it took ~12 s for a group of nine
+// thousand on prod (2026-12-24); jobs_open_duplicate_of_idx (0357) keeps them out of the walk. The
+// test counts the rows the generated statement reads, never time, and sets no planner setting.
+func TestListJobCopies_DoesNotReadClosedMembers(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	// Job 0 owns jobs 1 to `members`, all but the first `open` of them closed. The rest are open
+	// pairs, which make the open rows and the marked rows as plentiful as on prod: without them the
+	// planner finds the few open rows through an index that has nothing to do with the group.
+	const members, open, others = 4000, 5, 12000
+	if _, err := pool.Exec(ctx, `INSERT INTO jobs (source, external_id, url, title, public_slug, company, company_slug, description)
+		SELECT 'greenhouse', 'acme:' || g, 'https://example.test/' || g, 'Store Clerk', 'slug-' || g, 'Acme', 'acme', 'Body'
+		FROM generate_series(0, $1::int) g`, members+others); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	ownerID, _ := dupOf(t, pool, "acme:0")
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET
+			duplicate_of_role = CASE WHEN id <= $1::bigint + $2 THEN $1 ELSE id - 1 END,
+			closed_at = CASE WHEN id > $1 + $3 AND id <= $1 + $2 THEN now() END
+		WHERE id > $1 AND (id <= $1 + $2 OR (id - $1) % 2 = 0)`, ownerID, members, open); err != nil {
+		t.Fatalf("mark and close the members: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `ANALYZE jobs`); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := len(copiesOf(t, New(pool), ownerID)); got != open+1 {
+		t.Fatalf("listed %d openings, want the owner and its %d open members", got, open)
+	}
+	// Each listed opening is read a few times: by the walk up, the walk down and the final join.
+	read, shape := explainRowsRead(t, pool, "jobs", listJobCopies, int32(1000), int32(0), int32(50), ownerID)
+	if bound := float64(10 * (open + 1)); read > bound {
+		t.Errorf("listing %d openings read %.0f jobs rows, want at most %.0f: the walk reads the closed members. Plan: %s",
+			open+1, read, bound, shape)
 	}
 }
 

@@ -307,8 +307,10 @@ type ListJobCopiesRow struct {
 // row, total is the cap (a lower bound), and the pages cover the openings read, ordered by
 // location, not the first locations of the whole group; that is the one way this list omits a
 // city the closure below claims in search. Only a `listed` member takes a place under the cap,
-// so a closed owner or a private member changes neither the total nor `capped`. Passing over
-// one still costs its heap read.
+// so a closed owner or a private member changes neither the total nor `capped`. A closed member
+// is not even read: jobs_open_duplicate_of_idx (0357) lists the open ones only. So an open
+// member folded under a closed one other than the owner, the anchor included, is missing until a
+// role pass repoints it.
 //
 // Membership is the DUPLICATE CLOSURE, not a shared role_fingerprint, and it is deliberately
 // the same closure DuplicateClosureGeoAll unions geography over. The two must not disagree: a
