@@ -62,6 +62,10 @@ a harvest that never resolved the tenant's name. Measured 2026-10-23: ~2,200 com
   SuccessFactors hub boards are excluded because their root page names the hub, not the tenants.
   CATS One's portal behind `/careers` titles itself `Careers | {Name}` (2026-12-31: 387 of 394
   unnamed boards read; five portals answered 404, one title said "Recruitment", one name holds a pipe).
+  Phenom reads the home page's `og:site_name` through `ExtractPhenomSiteName` (2026-12-31: 220 of
+  230 unnamed boards; the rest refused us or carry no usable tag), gr8people the `/jobs` title
+  `Search Careers at {Name}` (31 of 41; eight tenants answered 404, one refused us, one is the
+  vendor's own site).
   Workday was tried and is absent on purpose; ADP is not in this registry either, because it
   states the employer nowhere but in the posting text — see below;
   the constructor's comment says why for each.
@@ -74,10 +78,11 @@ a harvest that never resolved the tenant's name. Measured 2026-10-23: ~2,200 com
   look who holds it. It runs daily, so a new resolver starts writing with its release: before the
   merge, compare the new names with the pages they would join, and name a board by hand
   (`cmd/add-board --rename`) where the page is another employer's. CATS One had about 20 such
-  boards among 214 names already on the site.
+  boards among 214 names already on the site; `merck.gr8people.com` says "Merck" and is the German one.
 - **`AcceptPlaceholder`** — no confidence match: the lookup is by the exact board id, so there
   is no slug to compare against and nothing an unrelated page could slip through (join's
-  argument in `Accept`). It refuses only what is no improvement — empty, junk, the placeholder.
+  argument in `Accept`). It refuses only what is no improvement — empty, junk, a site's own label
+  ("Careers", "Phenom"), the placeholder.
 
 - **`GroundedName`** — the guard for the one resolver that uses a model. ADP's career center
   names the client nowhere (checked 2026-10-25 in a headless browser, all six configuration

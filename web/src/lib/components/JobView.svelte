@@ -21,7 +21,7 @@
   import JobFactsCard from './JobFactsCard.svelte';
   import JobPinnedHeader from './JobPinnedHeader.svelte';
   import JobApplyNotices from './JobApplyNotices.svelte';
-  import JobSignInGate from './JobSignInGate.svelte';
+  import ApplyGate from './ApplyGate.svelte';
   import { JobTailor } from '#lib/jobTailor.svelte.js';
   import { LazyDialog } from '#lib/lazyDialog.svelte.js';
   import { JobAutoApply } from './jobAutoApply.svelte';
@@ -59,7 +59,6 @@
   const tracking = new JobInteraction(() => job);
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
-  let mobileSignInFeedback: HTMLDivElement | undefined = $state();
   let reportSlug = $state<string | null>(null);
   const reportDialog = new LazyDialog(() => import('./ReportDialog.svelte'));
   // The application form of a vacancy its employer publishes here (job.direct_apply). The
@@ -145,8 +144,8 @@
   // The Apply link opens the external posting; once the user has gone to apply,
   // offer the "Did you apply?" choice (only when signed in and not already applied).
   // Signed-out visitors are gated first: the click is intercepted (the link does
-  // not open) and a sign-in offer is shown instead — the posting opens only via
-  // "View without signing in" below.
+  // not open) and a sign-in offer opens instead (ApplyGate) — the posting opens only via
+  // its "Continue to employer".
   function onApplyClick(event: MouseEvent) {
     // Apply-intent — fired regardless of auth (the CTA click is the funnel step).
     trackApplyClick();
@@ -284,16 +283,6 @@
       {external.label}
       <ArrowRight class="size-4" />
     </Button>
-  {/if}
-{/snippet}
-
-{#snippet signInFeedback()}
-  {#if showSignInPrompt}
-    <JobSignInGate
-      directApply={!!job.direct_apply}
-      url={job.apply_url || job.url}
-      onclose={() => (showSignInPrompt = false)}
-    />
   {/if}
 {/snippet}
 
@@ -469,10 +458,6 @@
       />
     {/if}
 
-    <!-- `contents`, not `block`: an empty wrapper still took a slot in the column's gap and
-         doubled the space between the tab row and the description. -->
-    <div class="hidden lg:contents">{@render signInFeedback()}</div>
-
     <JobTabPanels {panelId} {tabs} {job} lang={contentLang} {applyForm} />
   </div>
 
@@ -497,9 +482,6 @@
     <div
       class="pointer-events-none sticky bottom-0 z-30 -mx-5 flex flex-col gap-2 border-t border-border bg-background px-5 pb-safe pt-3 shadow-lg sm:-mx-4 sm:px-4 lg:hidden"
     >
-      <div class="pointer-events-auto lg:hidden" bind:this={mobileSignInFeedback}>
-        {@render signInFeedback()}
-      </div>
       <div class="pointer-events-auto flex gap-2">
         {@render tailorCta('lg', 'flex-1 rounded-xl font-semibold shadow-lg')}
         {#if cta.autoApply?.leads || cta.autoApply?.chat}
@@ -520,4 +502,12 @@
   <referralMessage.component slug={job.public_slug} company={job.company} onClose={referralMessage.close} />
 {/if}
 
-<JobScrollPadding {closed} signInPrompt={showSignInPrompt} feedbackEl={mobileSignInFeedback} />
+<JobScrollPadding {closed} />
+
+<ApplyGate
+  show={showSignInPrompt}
+  company={job.company}
+  directApply={!!job.direct_apply}
+  url={job.apply_url || job.url}
+  onclose={() => (showSignInPrompt = false)}
+/>
