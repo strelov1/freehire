@@ -27,13 +27,13 @@
 
   function messageFor(e: unknown): string {
     if (isCrossSiteRefusal(e))
-      return 'For safety, sign-in requests from other sites are refused. Open freehire in its own tab and try again.';
+      return 'Sign-in from other sites is blocked. Open freehire in its own tab and try again.';
     if (e instanceof ApiError) {
       if (e.status === 400) return sentTo ? 'That code is wrong or has expired.' : 'Enter a valid email address.';
       if (e.status === 403) return 'This account is suspended.';
       if (e.status === 503) return 'Email delivery is unavailable right now. Try again later.';
     }
-    return 'Something went wrong. Please try again.';
+    return 'Something went wrong. Try again.';
   }
 
   async function send(address: string) {
