@@ -17,38 +17,44 @@
     <li>
       <span class="font-medium text-foreground">What we read</span> (<code class="font-mono text-foreground">
         gmail.readonly
-      </code>). We do not read your whole mailbox. Each sync searches only for hiring mail: messages from recognised
-      applicant-tracking systems or with application and interview wording. It skips mail you sent yourself. We store
-      the matching messages (sender, subject, date, body) to run your application inbox and pipeline stages. For
-      background auto-apply we also read the security code that Greenhouse emails you. We send mail from your account
-      only if you turn on interview scheduling (see below).
+      </code>). We do not read your whole mailbox. Each sync searches for messages from known applicant-tracking systems
+      and job boards, or with common hiring phrases such as “next steps”, so some unrelated mail can match. When a
+      message matches, we store its conversation, including your own replies (sender, recipients, subject, date, body),
+      to run your application inbox and pipeline stages. To find those replies we list your sent messages and open only
+      the ones in a hiring conversation. For background auto-apply we also read the security code that Greenhouse emails
+      you and pass it to Browser Use. We send mail from your account only if you turn on interview scheduling (see
+      below).
     </li>
     <li>
       <span class="font-medium text-foreground">Your calendar</span> (<code class="font-mono text-foreground">
         calendar.readonly
       </code>
-      and <code class="font-mono text-foreground">calendar.events</code>). Read access shows your interviews next to
-      your applications. We write only events and Meet links for mentoring sessions and interviews booked through
+      and <code class="font-mono text-foreground">calendar.events</code>). Google asks for both together. We read your
+      calendar to show interviews next to your applications, and to check when you are busy, so recruiters and mentees
+      see only free times. We write only events and Meet links for mentoring sessions and interviews booked through
       freehire, and remove them if cancelled.
     </li>
     <li>
       <span class="font-medium text-foreground">Interview scheduling</span> (<code class="font-mono text-foreground">
         gmail.send
-      </code>). A limited pilot, off unless you turn it on. The agent finds an interview invitation, offers times from
-      your calendar in the same email thread and books the slot the recruiter picks. It sends the message text to our
-      language-model provider to do this.
+      </code>). A limited pilot, off unless you turn it on. The agent replies from your address without asking you each
+      time: it offers free times in the invitation's thread, sends up to two follow-ups, books the time the recruiter
+      picks or proposes, and confirms it. It sends the message text to our language-model provider to do this. Turning
+      it off stops this. The Google permission itself ends when you disconnect.
     </li>
     <li>
       <span class="font-medium text-foreground">Automated processing.</span> To match a message to an application and
-      stage, we first try a fixed keyword vocabulary that runs only on our own servers. Only when it cannot decide do we
-      send the sender, subject and first 4,000 characters of the body to TypeSafe, and, if TypeSafe cannot answer, to
-      our language-model provider (see “Third-party services”). No human at freehire reads your mail unless you ask us
-      to look at a specific message for support, or we are legally required to.
+      stage, we first try a fixed keyword vocabulary that runs only on our own servers. When it cannot decide, we send
+      the sender, subject, first 4,000 characters of the body and the company names of your tracked applications to
+      TypeSafe, and, if TypeSafe cannot answer, to our language-model provider. Message text also goes to that provider
+      when you ask us to find an application's mail, draft a reply or ask the assistant about your inbox (see
+      “Third-party services”). No human at freehire reads your mail unless you ask us to look at a specific message for
+      support, or we are legally required to.
     </li>
     <li>
       <span class="font-medium text-foreground">Your Google token.</span> The refresh token that lets us sync is
       encrypted at rest with AES-256 and never shown to you or anyone else. Disconnecting revokes it with Google and
-      deletes the messages synced from that account.
+      deletes the messages synced from that account. Interviews already added to your applications stay with them.
     </li>
   </ul>
   <p class="text-sm leading-relaxed text-muted-foreground">

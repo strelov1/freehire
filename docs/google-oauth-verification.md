@@ -40,7 +40,7 @@ The privacy policy must be **live** before submitting — a reviewer opens the p
 not the repo. Ship it, then submit.
 
 1. Deploy the privacy policy covering Gmail (the "Gmail and Google Calendar" section of
-   `web/src/routes/privacy/+page.svelte`, added in freehire#2888). It has to carry the
+   `web/src/routes/privacy/GoogleDataSection.svelte`, added in freehire#2888). It has to carry the
    verbatim Limited Use sentence and describe each scope, or the submission is refused
    before anyone looks at the product.
 2. Verify domain ownership of `freehire.me` with Google. `dig +short TXT freehire.me`
@@ -97,11 +97,12 @@ rejection.
 > point of the feature: without it the candidate re-types into our tracker what their
 > mailbox already knows.
 >
-> We do not read the mailbox. Every sync issues a Gmail search restricted to
-> hiring-shaped mail: messages from a curated list of applicant-tracking-system sender
-> domains, or messages carrying recognised application and interview phrasing, excluding
-> anything the connected address itself sent. Messages outside that query are never
-> fetched.
+> We do not read the whole mailbox. Every sync issues a Gmail search restricted to
+> hiring-shaped mail: messages from a curated list of applicant-tracking-system and job-board
+> sender domains, or messages carrying common hiring phrases. When a message matches, we
+> store its conversation, including the candidate's own replies; to find those replies we
+> list sent messages and open only the ones in a hiring conversation. When the candidate
+> asks us to find the mail of one application, we also search for that employer's name.
 >
 > A narrower scope cannot do this. `gmail.metadata` returns headers only, and the subject
 > line does not distinguish a rejection from an interview invitation — both commonly read
@@ -111,12 +112,13 @@ rejection.
 > delete, or send anything, and read-only is the least privilege that delivers the
 > feature.
 >
-> Classification runs on our own servers against a fixed keyword vocabulary first. Only a
-> message that vocabulary cannot place is sent to our language-model provider, and then
-> only the sender, the subject, and the first 4,000 characters of the body. That provider
-> processes the text to answer the single request and is contractually barred from
-> training on it. No freehire employee reads user mail except where a user explicitly asks
-> us to look at a specific message for support.
+> Classification runs on our own servers against a fixed keyword vocabulary first. For a
+> message it cannot place, we send the sender, the subject, the first 4,000 characters of the
+> body and the company names of the tracked applications to TypeSafe, and, if TypeSafe cannot
+> answer, to our language-model provider. Message text also goes to that provider when the
+> candidate asks us to find an application's mail, draft a reply or ask about the inbox. No
+> freehire employee reads user mail except where a user explicitly asks us to look at a
+> specific message for support.
 >
 > Disconnecting revokes the refresh token with Google and deletes every message we synced
 > from that account. The token is encrypted at rest with AES-256.

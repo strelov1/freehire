@@ -49,10 +49,11 @@
         <li>
           <span class="font-medium text-foreground">Account data.</span> When you register, we store your email address.
           With password sign-in we also store a salted bcrypt hash of your password, never the plaintext. With Google,
-          GitHub, LinkedIn or Apple sign-in we store your verified email and a provider identifier. We do not keep the
-          provider's tokens, with one exception: Sign in with Apple in our iOS app stores an encrypted Apple token,
-          which we use to revoke the sign-in when you delete your account. Connecting Gmail or Google Calendar is a
-          separate opt-in that does store a token (see “Gmail and Google Calendar”).
+          GitHub, LinkedIn or Apple sign-in we store your verified email, a provider identifier and, if you have no
+          photo yet, your profile picture. We do not keep the provider's tokens, with one exception: Sign in with Apple
+          in our iOS app stores an encrypted Apple token, which we use to revoke the sign-in when you delete your
+          account. Connecting Gmail or Google Calendar is a separate opt-in that does store a token (see “Gmail and
+          Google Calendar”).
         </li>
         <li>
           <span class="font-medium text-foreground">Job activity.</span> When you save, view, apply to or track a job,
@@ -126,9 +127,11 @@
         application, and delete them on request (see Your rights below).
       </p>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        Background auto-apply (Pro) is different: once you start it, we fill in and submit the employer's own form for
-        you. It sends without another check if the form has no question only you can answer. You can require your
-        approval for every application instead. The employer receives your CV, contact details and answers.
+        Background auto-apply (paid plans) is different. Once you start it, AI tailors your CV to the job and drafts
+        answers to open questions from your profile, and we submit the employer's form for you. If no question needs
+        your own answer, it is sent without you seeing that CV or those answers first. You can require your approval for
+        every application. Applications started by a connected AI agent always wait for your approval. The employer
+        receives your CV, contact details and answers.
       </p>
     </section>
 
@@ -171,22 +174,35 @@
       <ul class="flex flex-col gap-2 text-sm leading-relaxed text-muted-foreground">
         <li>
           <span class="font-medium text-foreground">A language-model provider.</span>
-          It reads your CV when you upload it, and CV and job text when you use an AI feature. If you connected Gmail,
-          it also classifies hiring mail that our keyword vocabulary and TypeSafe could not place, and reads interview
-          invitations if you turned on interview scheduling (see “Gmail and Google Calendar”). It processes the text to
-          answer that one request and is contractually barred from training on it.
+          It reads your CV when you upload it, CV and job text when you use an AI feature, and audio you record for
+          dictation or voice mode. If you connected Gmail, it also reads mail as described under “Gmail and Google
+          Calendar”. It processes the text to answer that one request and is contractually barred from training on it.
         </li>
         <li>
           <span class="font-medium text-foreground">TypeSafe (Jev).</span>
-          If you connected Gmail, it classifies hiring mail our keyword vocabulary could not place, before any language
-          model. It receives the sender, subject, first 4,000 characters of the body and the company names of your
-          tracked applications, and processes them in the United States. Under its published terms, it does not train or
-          fine-tune its models on our requests.
+          It answers narrow multiple-choice questions for us. It sorts hiring mail in your inbox that our rules could
+          not place, receiving the sender, subject, first 4,000 characters of the body and the company names of your
+          tracked applications. For Autofill in the extension, it receives your profile fields, including name, email,
+          phone and screening answers. For auto-apply, it receives facts from your experience. It processes all this in
+          the United States. Under its published terms, it does not train or fine-tune its models on our requests.
         </li>
         <li>
           <span class="font-medium text-foreground">Browser Use.</span>
-          It runs the browser that background auto-apply uses. It receives your CV, contact details and answers, and any
-          security code the form emails you.
+          It runs the browser that background auto-apply uses. It receives your CV, contact details and answers, and, if
+          you connected Gmail, the security code Greenhouse emails you.
+        </li>
+        <li>
+          <span class="font-medium text-foreground">Stripe, Apple and RevenueCat.</span>
+          They process payments. We never see your card number.
+        </li>
+        <li>
+          <span class="font-medium text-foreground">Hetzner, Cloudflare and Amazon Web Services.</span>
+          Hetzner hosts our servers and stores CV files, traffic to freehire.me passes through Cloudflare, and Amazon
+          sends our email.
+        </li>
+        <li>
+          <span class="font-medium text-foreground">Telegram and Expo.</span>
+          They deliver the notifications you turn on.
         </li>
         <li>
           <span class="font-medium text-foreground">Product analytics (Google Analytics, PostHog).</span>
@@ -208,21 +224,22 @@
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">Browser extension</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        The freehire Chrome extension adds a job-application agent in a side panel next to any page. It does nothing
-        until you sign in from the panel.
+        The freehire Chrome extension adds a job-application agent in a side panel next to any page. Before you sign in,
+        it only records that the panel was opened.
       </p>
       <ul class="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
         <li>
           <span class="font-medium text-foreground">Session token.</span> Signing in stores your freehire session token
           in <code class="font-mono text-foreground">chrome.storage.local</code>, scoped to your browser profile,
-          alongside the random analytics id described below. Nothing else is stored there.
+          alongside the random analytics id described below and a reference to your current conversation and its page.
         </li>
         <li>
           <span class="font-medium text-foreground">Page content.</span> While the panel is open, and only to do what
           you asked, it can read the page's URL, title and visible text (up to 5,000 characters), or the fields of a
-          job-application form you asked it to fill. This goes to freehire.me and nowhere else. It stays in that
-          conversation's transcript, which you can read and delete from your account. The panel always names a read.
-          Browser-internal pages, other extensions' pages and local files are never read.
+          job-application form you asked it to fill. The extension sends this only to freehire.me. To answer you, we
+          pass it to our language-model provider and, for Autofill, to TypeSafe. It stays in that conversation's
+          transcript, which you can read and delete from your account. The panel always names a read. Browser-internal
+          pages, other extensions' pages and local files are never read.
         </li>
         <li>
           <span class="font-medium text-foreground">Profile data for Autofill.</span> Autofill sends the relevant fields
