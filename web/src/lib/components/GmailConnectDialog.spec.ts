@@ -22,9 +22,7 @@ describe('GmailConnectDialog', () => {
     expect((dialog() as HTMLDialogElement).open).toBe(true);
     expect(within(dialog()).getByRole('heading', { level: 2, name: 'Connect Gmail' })).toBeTruthy();
     const describedBy = must(dialog().getAttribute('aria-describedby'), 'aria-describedby');
-    expect(document.getElementById(describedBy)?.textContent).toBe(
-      'Turn recruiting emails into application updates, without sorting them by hand.',
-    );
+    expect(document.getElementById(describedBy)?.textContent).toBe('Turn recruiting emails into application updates.');
   });
 
   it('reports the close button, Cancel and Escape through onClose, without connecting', async () => {
