@@ -112,8 +112,8 @@
         </p>
         <p>
           <span class="text-foreground">The apply button opens someone else's site.</span> That is the employer's own
-          application form. With Pro, background auto-apply can fill it in and submit it for you. Some employers publish
-          on freehire and take applications here.
+          application form. With Pro, background auto-apply can fill in and submit the form on some application systems.
+          Some employers publish on freehire and take applications here.
         </p>
       </div>
     </section>
