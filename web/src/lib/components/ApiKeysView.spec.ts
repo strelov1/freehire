@@ -256,7 +256,7 @@ describe('ApiKeysView — the one-time secret', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
-    expect(await screen.findByText('Couldn’t copy — select and copy it manually.')).toBeTruthy();
+    expect(await screen.findByText('Couldn’t copy. Select and copy it manually.')).toBeTruthy();
     expect(window.getSelection()?.toString()).toBe('plaintext-token-shown-once');
   });
 
