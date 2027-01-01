@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"slices"
@@ -42,6 +43,11 @@ func Run(ctx context.Context, store Store, sources []Source) (Report, error) {
 	for _, src := range sources {
 		started := time.Now()
 		evs, err := src.Fetch(ctx)
+		// A source that answers with nothing has most likely changed shape, and sweeping
+		// after it would close its whole listing.
+		if err == nil && len(evs) == 0 {
+			err = errors.New("no events")
+		}
 		if err != nil {
 			log.Printf("events: %s: fetch: %v", src.Provider(), err)
 			rep.Failed = append(rep.Failed, src.Provider())
