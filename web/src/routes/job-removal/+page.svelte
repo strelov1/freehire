@@ -38,7 +38,7 @@
 
 <Seo
   title="Remove a Job Posting — freehire"
-  description={`Remove a job posting from freehire for good: paste its link and pay ${price} once. It is taken down automatically as soon as the payment goes through.`}
+  description={`Remove a job posting from freehire for good. Paste its link, pay ${price} once and it comes down automatically.`}
   {canonical}
 />
 
@@ -48,15 +48,15 @@
       <p class="font-mono text-xs text-muted-foreground">// legal</p>
       <h1 class="text-4xl font-semibold leading-none tracking-tighter sm:text-5xl">Remove a job posting</h1>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        Paste the link to a posting on freehire and pay {price} once. As soon as the payment goes through, the posting
-        is taken down automatically: its page answers "not found", it leaves search, and it does not come back even if
-        the original site lists it again. No email back and forth.
+        Paste a freehire posting link and pay {price} once. When the payment goes through, the posting comes down
+        automatically. Its page answers "not found", it leaves search, and it stays removed even if the original site
+        lists it again.
       </p>
     </header>
 
     {#if returned === 'success'}
       <p role="status" class="rounded-lg border border-border p-4 text-sm">
-        Thank you. Once Stripe confirms the payment, the posting is removed within a few minutes, and Stripe emails the
+        Thank you. Once Stripe confirms the payment, we remove the posting within a few minutes, and Stripe emails the
         receipt.
       </p>
     {:else if returned === 'cancel'}
@@ -92,37 +92,35 @@
         </Button>
       </div>
       <p class="text-xs text-muted-foreground">
-        One payment removes one posting. Payment is handled by Stripe; you will see the posting's title on the payment
-        page before you confirm.
+        One payment removes one posting. Stripe handles payment and shows the posting's title before you confirm.
       </p>
     </form>
 
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">How your posting got here</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        freehire shows publicly available job postings. Many of them are added by our users, who save the vacancies they
-        find, track their applications, and share them with each other. Every posting links back to its original source,
-        where candidates apply.
+        freehire shows publicly available job postings. Users add many of them by saving vacancies they find, tracking
+        applications and sharing them. Every posting links to its original source, where candidates apply.
       </p>
     </section>
 
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">Free: postings close on their own</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        freehire updates postings automatically. When a vacancy is taken down at its source, we detect it and mark it as
-        closed here too. If you only want your posting to stop appearing as open, unpublish it at the source — it drops
-        out of freehire's listings within a short time. A closed posting stays visible as closed, with its history,
-        which is how we flag <a href={resolve('/features/ghost-jobs')} class={link}>ghost jobs</a>.
+        When a vacancy is taken down at its source, we detect that and mark it closed here. To stop your posting
+        appearing as open, unpublish it at the source. It soon drops out of freehire's listings. It stays visible as
+        closed, with its history, which is how we flag
+        <a href={resolve('/features/ghost-jobs')} class={link}>ghost jobs</a>.
       </p>
     </section>
 
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">Free: personal data and fake postings</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        If a posting shows personal data — someone's contact details, for example — or is a fake posted in your
-        company's name, you do not need to pay. Email us at
+        You do not need to pay if a posting shows personal data, such as contact details, or is a fake posted in your
+        company's name. Email us at
         <a href="mailto:{contactEmail}" class={link}>{contactEmail}</a>
-        with a link to the posting and what is wrong, and we will fix or remove it.
+        with the posting link and what is wrong, and we will fix or remove it.
       </p>
     </section>
   </div>
