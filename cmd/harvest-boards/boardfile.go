@@ -5,6 +5,8 @@ package main
 type entry struct {
 	Company string
 	Board   string
+	// Jobs is how many postings the probe saw.
+	Jobs int
 }
 
 // mapSeeds converts raw seed tokens into canonical board ids using the prober's seedMapper,
