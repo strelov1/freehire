@@ -3,11 +3,10 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     active: '{tier} is active on your account',
-    pickUp:
-      "Pick up where you left off: the same role and the same CV. Continuing starts one of today's CV editing sessions.",
+    pickUp: "Same role, same CV. Continuing starts one of today's CV editing sessions.",
     continue: 'Continue tailoring',
     notNow: 'Not now',
-    workspaceFailed: "Couldn't open the workspace. Your task is saved — try again.",
+    workspaceFailed: "Couldn't open the workspace. Your task is saved. Try again.",
     checkingTitle: 'Checking your plan…',
     checkingBody: 'This can take a minute after you pay. Your tailoring task is saved.',
     savedTitle: 'Your tailoring task is saved',
@@ -17,16 +16,15 @@ export const messages = defineMessages(
     tryAgain: 'Try Pro again',
     backToRole: 'Back to the role',
     dismiss: 'Dismiss',
-    checkoutFailed: 'Checkout is not available right now. Please try again in a moment.',
+    checkoutFailed: 'Checkout is not available right now. Try again in a moment.',
   },
   {
     ru: {
       active: 'Тариф {tier} подключён',
-      pickUp:
-        'Продолжите с того же места: та же вакансия и то же CV. Продолжение запустит одну из сегодняшних сессий редактирования CV.',
+      pickUp: 'Та же вакансия и то же CV. Продолжение запустит одну из сегодняшних сессий редактирования CV.',
       continue: 'Продолжить адаптацию',
       notNow: 'Не сейчас',
-      workspaceFailed: 'Не удалось открыть редактор. Задача сохранена — попробуйте ещё раз.',
+      workspaceFailed: 'Не удалось открыть редактор. Задача сохранена. Попробуйте ещё раз.',
       checkingTitle: 'Проверяем ваш тариф…',
       checkingBody: 'После оплаты это может занять минуту. Задача по адаптации CV сохранена.',
       savedTitle: 'Задача по адаптации CV сохранена',
