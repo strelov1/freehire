@@ -229,7 +229,7 @@
       await apply();
       onClose();
     } catch (e) {
-      applyError = errorMessage(e, 'Something went wrong. Please try again.');
+      applyError = errorMessage(e, 'Something went wrong. Try again.');
     } finally {
       applyBusy = false;
     }

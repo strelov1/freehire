@@ -7,7 +7,7 @@
   // The profile has nothing to match on (no CV, no usable fields, e.g. the tour was skipped).
   let { focus = true }: { focus?: boolean } = $props();
   let heading = $state<HTMLElement | null>(null);
-  const title = 'Tell us about yourself — upload a CV or fill in your profile';
+  const title = 'Upload a CV or fill in your profile';
 
   onMount(() => {
     if (!focus) return;
