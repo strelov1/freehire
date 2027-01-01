@@ -244,7 +244,7 @@
 
   <!-- Sourced-from marquee: the real adapters, scrolling. Honest list only. -->
   <section class="flex items-center gap-6 overflow-hidden border-y border-border py-4">
-    <span class="shrink-0 font-mono text-xs text-muted-foreground"> sourced from </span>
+    <span class="shrink-0 font-mono text-xs text-muted-foreground">sourced from</span>
     <div class={['marquee-viewport flex-1 overflow-hidden', paused && 'is-paused']}>
       <div class="marquee-track flex items-center gap-8 whitespace-nowrap">
         {#each sourcesMarquee as src, i (i)}
@@ -281,9 +281,9 @@
         Save the openings worth a second look, mark the ones you applied to, and drag each card through its stages —
         Preparing → Applied → Interview → Offer — on your
         <code class="font-mono text-foreground">My jobs</code> board. See the board and how it works on the
-        <a href={resolve('/features/tracking')} class="font-medium text-foreground underline-offset-4 hover:underline"
-          >Tracking</a
-        >
+        <a href={resolve('/features/tracking')} class="font-medium text-foreground underline-offset-4 hover:underline">
+          Tracking
+        </a>
         page.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
@@ -352,20 +352,24 @@
         freehire sends it to you on Telegram as a tidy digest. No inbox clutter, no checking back: connect once from
         <a
           href={resolve('/my/notifications/searches')}
-          class="font-medium text-foreground underline-offset-4 hover:underline">Saved searches &amp; alerts</a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
         >
+          Saved searches &amp; alerts
+        </a>
         and the openings come to you. Email and push work the same way — see how on the
         <a
           href={resolve('/features/notifications')}
-          class="font-medium text-foreground underline-offset-4 hover:underline">Notifications</a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
         >
+          Notifications
+        </a>
         page.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Find &amp; save a filter</Button>
-        <Button href={resolve('/my/notifications/searches')} variant="ghost" size="lg"
-          >Saved searches &amp; alerts</Button
-        >
+        <Button href={resolve('/my/notifications/searches')} variant="ghost" size="lg">
+          Saved searches &amp; alerts
+        </Button>
       </div>
     </div>
   </section>

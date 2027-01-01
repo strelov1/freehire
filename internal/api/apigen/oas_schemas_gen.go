@@ -2080,19 +2080,20 @@ func (s *AutoApplyListItem) SetLastActivityAt(val time.Time) {
 	s.LastActivityAt = val
 }
 
-// A live attempt status, or a confirmed submission whose queue entry was retired.
+// A live attempt status, or how an attempt whose queue entry was retired ended.
 // Ref: #/components/schemas/AutoApplyListStatus
 type AutoApplyListStatus string
 
 const (
-	AutoApplyListStatusTailoring     AutoApplyListStatus = "tailoring"
-	AutoApplyListStatusPendingReview AutoApplyListStatus = "pending_review"
-	AutoApplyListStatusApproved      AutoApplyListStatus = "approved"
-	AutoApplyListStatusBlocked       AutoApplyListStatus = "blocked"
-	AutoApplyListStatusDeclined      AutoApplyListStatus = "declined"
-	AutoApplyListStatusFailed        AutoApplyListStatus = "failed"
-	AutoApplyListStatusTailorFailed  AutoApplyListStatus = "tailor_failed"
-	AutoApplyListStatusSubmitted     AutoApplyListStatus = "submitted"
+	AutoApplyListStatusTailoring      AutoApplyListStatus = "tailoring"
+	AutoApplyListStatusPendingReview  AutoApplyListStatus = "pending_review"
+	AutoApplyListStatusApproved       AutoApplyListStatus = "approved"
+	AutoApplyListStatusBlocked        AutoApplyListStatus = "blocked"
+	AutoApplyListStatusDeclined       AutoApplyListStatus = "declined"
+	AutoApplyListStatusFailed         AutoApplyListStatus = "failed"
+	AutoApplyListStatusTailorFailed   AutoApplyListStatus = "tailor_failed"
+	AutoApplyListStatusSubmitted      AutoApplyListStatus = "submitted"
+	AutoApplyListStatusAlreadyApplied AutoApplyListStatus = "already_applied"
 )
 
 // AllValues returns all AutoApplyListStatus values.
@@ -2106,6 +2107,7 @@ func (AutoApplyListStatus) AllValues() []AutoApplyListStatus {
 		AutoApplyListStatusFailed,
 		AutoApplyListStatusTailorFailed,
 		AutoApplyListStatusSubmitted,
+		AutoApplyListStatusAlreadyApplied,
 	}
 }
 
@@ -2127,6 +2129,8 @@ func (s AutoApplyListStatus) MarshalText() ([]byte, error) {
 	case AutoApplyListStatusTailorFailed:
 		return []byte(s), nil
 	case AutoApplyListStatusSubmitted:
+		return []byte(s), nil
+	case AutoApplyListStatusAlreadyApplied:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2159,6 +2163,9 @@ func (s *AutoApplyListStatus) UnmarshalText(data []byte) error {
 		return nil
 	case AutoApplyListStatusSubmitted:
 		*s = AutoApplyListStatusSubmitted
+		return nil
+	case AutoApplyListStatusAlreadyApplied:
+		*s = AutoApplyListStatusAlreadyApplied
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

@@ -10,6 +10,15 @@ import (
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
+// Link imports always enqueue the job in PostgreSQL. Leave indexing to the
+// active drain when the API reads a separate SearchDB catalogue.
+func (cfg *Config) importIndex() *search.Client {
+	if search.SearchDBEnabled() {
+		return nil
+	}
+	return cfg.Search
+}
+
 func searchDBFacetAuth(optional fiber.Handler) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		if minSkillMatchPercent(queryValues(c)) == 0 {

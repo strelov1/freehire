@@ -51,8 +51,10 @@
   const FACES = 4;
 </script>
 
-{#if status === 'loading'}<States state="loading" />
-{:else if status === 'error'}<States
+{#if status === 'loading'}
+  <States state="loading" />
+{:else if status === 'error'}
+  <States
     state="error"
     message="Could not load your network."
     onRetry={() => {
@@ -60,7 +62,8 @@
       void load();
     }}
   />
-{:else if members.length === 0}<States
+{:else if members.length === 0}
+  <States
     state="empty"
     message="No similar members yet. As more people join, the ones searching like you show up here."
   />
@@ -133,17 +136,19 @@
                 class="group flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted"
               >
                 <BuddyCompanyLogo name={group.company.name} size="md" />
-                <span class="min-w-0 flex-1 truncate font-semibold group-hover:underline group-hover:underline-offset-2"
-                  >{group.company.name}</span
+                <span
+                  class="min-w-0 flex-1 truncate font-semibold group-hover:underline group-hover:underline-offset-2"
                 >
+                  {group.company.name}
+                </span>
                 <span class="flex" aria-hidden="true">
                   {#each group.members.slice(0, FACES) as m, i (m.handle)}
                     <BuddyAvatar handle={m.handle} size="sm" class={cn('ring-2 ring-card', i > 0 && '-ml-1.5')} />
                   {/each}
                 </span>
-                <span class="w-20 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
-                  >{group.members.length === 1 ? '1 member' : `${group.members.length} members`}</span
-                >
+                <span class="w-20 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                  {group.members.length === 1 ? '1 member' : `${group.members.length} members`}
+                </span>
               </a>
             </li>
           {/each}

@@ -131,8 +131,7 @@
                     <span class="font-medium text-foreground">{s.underReview}</span>
                     · {s.notCreditedYet} · {timeAgo(c.created_at, locale())}{surfaceLabel(c.surface)}
                   {:else}
-                    {c.source} · {s.contributedPrefix}
-                    {timeAgo(c.created_at, locale())}{surfaceLabel(c.surface)}
+                    {c.source} · {s.contributedPrefix} {timeAgo(c.created_at, locale())}{surfaceLabel(c.surface)}
                   {/if}
                 </span>
               </div>

@@ -72,11 +72,13 @@
     {companyName}
     {jobSlug}
     onClose={() => (open = false)}
-    onTailor={onTailor
-      ? () => {
-          open = false;
-          onTailor();
-        }
-      : undefined}
+    onTailor={
+      onTailor
+        ? () => {
+            open = false;
+            onTailor();
+          }
+        : undefined
+    }
   />
 {/if}

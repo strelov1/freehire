@@ -43,7 +43,9 @@
   });
 </script>
 
-<svelte:head><title>Mock interviews · Interview buddies</title></svelte:head>
+<svelte:head>
+  <title>Mock interviews · Interview buddies</title>
+</svelte:head>
 
 <div class="flex max-w-4xl flex-col gap-4">
   <header class="flex flex-col gap-1">
@@ -56,8 +58,10 @@
 
   <BuddyMockHosts hostingAnchor="#hosting" hosting={!!settings && !settings.paused} />
 
-  {#if view === 'loading'}<States state="loading" rows={3} />
-  {:else if view === 'error'}<States state="error" message="Could not load your mock interviews." />
+  {#if view === 'loading'}
+    <States state="loading" rows={3} />
+  {:else if view === 'error'}
+    <States state="error" message="Could not load your mock interviews." />
   {:else}
     <section class="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
       <h2 class="text-base font-semibold">Your upcoming mocks</h2>

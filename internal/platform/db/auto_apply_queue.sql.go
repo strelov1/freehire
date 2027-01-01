@@ -325,6 +325,47 @@ func (q *Queries) GetAutoApplyQueueEntryForJob(ctx context.Context, arg GetAutoA
 	return i, err
 }
 
+const holdAutoApplyForPerson = `-- name: HoldAutoApplyForPerson :execrows
+UPDATE auto_apply_queue
+SET person_review_required = true,
+    review_decision        = NULL,
+    reviewed_at            = NULL,
+    review_cycle           = review_cycle + CASE WHEN review_decision IS NOT NULL THEN 1 ELSE 0 END,
+    preview_version        = -1,
+    claimed_at             = NULL
+WHERE id = $1 AND user_id = $2
+  AND review_decision IS DISTINCT FROM 'declined' AND submit_uncertain_at IS NULL
+  AND NOT (review_decision IS NOT DISTINCT FROM 'approved'
+           AND blocked_at IS NULL
+           AND failed_at IS NULL
+           AND claimed_at IS NOT NULL
+           AND claimed_at > now() - make_interval(secs => $3::bigint))
+`
+
+type HoldAutoApplyForPersonParams struct {
+	ID           int64 `json:"id"`
+	UserID       int64 `json:"user_id"`
+	LeaseSeconds int64 `json:"lease_seconds"`
+}
+
+// A connected agent saved an answer this attempt will send, and the preview pass picks such an
+// answer up by itself: only the person may let it go now, as after an agent's retry
+// (RetryAutoApplyEntry), with nothing re-armed. An approval given before the answer does not
+// cover it, and neither does the preview on screen: preview_version -1 marks it stale, so the
+// preview pass reads the form again and it cannot be approved until then (ApproveAutoApplyReview).
+// Releasing the claim (claimed_at) keeps a preview being computed from the earlier answers out.
+//
+// Run it in one transaction with the answer's write, so no pass reads between the two. Zero
+// rows refuses the save: the submit pass holds the row (the window CancelAutoApplyEntry
+// refuses too), or the attempt was declined or may already have reached the employer.
+func (q *Queries) HoldAutoApplyForPerson(ctx context.Context, arg HoldAutoApplyForPersonParams) (int64, error) {
+	result, err := q.db.Exec(ctx, holdAutoApplyForPerson, arg.ID, arg.UserID, arg.LeaseSeconds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listAutoApplyEntries = `-- name: ListAutoApplyEntries :many
 SELECT q.id, j.public_slug, j.title, j.company, q.review_decision, q.failed_at, q.blocked_at,
        q.tailored_cv_id, (q.resolved_preview IS NOT NULL)::boolean AS has_preview,
@@ -498,11 +539,11 @@ func (q *Queries) ListAutoApplyEventsAfter(ctx context.Context, arg ListAutoAppl
 }
 
 const listRecentAutoApplySubmissions = `-- name: ListRecentAutoApplySubmissions :many
-SELECT DISTINCT ON (e.job_id) e.job_id, j.public_slug, j.title, j.company, e.created_at
+SELECT DISTINCT ON (e.job_id) e.job_id, e.kind, j.public_slug, j.title, j.company, e.created_at
 FROM auto_apply_events e
 JOIN jobs j ON j.id = e.job_id
 WHERE e.user_id = $1
-  AND e.kind = 'submitted'
+  AND e.kind IN ('submitted', 'already_applied')
   AND e.created_at > now() - interval '30 days'
   AND NOT EXISTS (SELECT 1 FROM auto_apply_queue q WHERE q.user_id = e.user_id AND q.job_id = e.job_id)
 ORDER BY e.job_id, e.created_at DESC
@@ -510,15 +551,16 @@ ORDER BY e.job_id, e.created_at DESC
 
 type ListRecentAutoApplySubmissionsRow struct {
 	JobID      int64              `json:"job_id"`
+	Kind       string             `json:"kind"`
 	PublicSlug string             `json:"public_slug"`
 	Title      string             `json:"title"`
 	Company    string             `json:"company"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
-// The caller's attempts that submitted within the last 30 days. A submission deletes its
-// queue row, so without this the list an agent reads would lose every success the moment it
-// happened.
+// The caller's attempts that ended with the employer holding an application, within the last 30
+// days: sent by us (`submitted`) or found there already (`already_applied`). Both delete the
+// queue row, so without this the list would lose them the moment they happened.
 func (q *Queries) ListRecentAutoApplySubmissions(ctx context.Context, userID int64) ([]ListRecentAutoApplySubmissionsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentAutoApplySubmissions, userID)
 	if err != nil {
@@ -530,6 +572,7 @@ func (q *Queries) ListRecentAutoApplySubmissions(ctx context.Context, userID int
 		var i ListRecentAutoApplySubmissionsRow
 		if err := rows.Scan(
 			&i.JobID,
+			&i.Kind,
 			&i.PublicSlug,
 			&i.Title,
 			&i.Company,

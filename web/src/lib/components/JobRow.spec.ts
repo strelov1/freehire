@@ -5,6 +5,7 @@ import type { Job } from '#lib/types.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import { viewedJobs } from '#lib/viewedJobs.svelte.js';
 import JobRow from './JobRow.svelte';
+import './ApplyGateDialog.svelte';
 
 const session = vi.hoisted(() => ({ signedIn: true }));
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
@@ -23,7 +24,12 @@ vi.mock('#lib/auth.svelte.js', () => ({
 vi.mock('#lib/analytics.js', () => ({ track }));
 vi.mock('#lib/api.js', () => ({
   ApiError: class extends Error {},
-  api: { listSavedSlugs: async () => [], listAppliedCompanySlugs: async () => [], getProfile: async () => null },
+  api: {
+    listSavedSlugs: async () => [],
+    listAppliedCompanySlugs: async () => [],
+    getProfile: async () => null,
+    catalogScale: async () => ({ exact: false }),
+  },
 }));
 
 const job: Job = {
@@ -141,21 +147,14 @@ describe('JobRow Apply shortcut', () => {
     expect(apply()?.getAttribute('aria-label')).toBe("Apply to Engineer on the employer's site (opens in a new tab)");
   });
 
-  // Signed out, the button opens a choice rather than sending the visitor straight out. The
-  // live region is mounted before anything is said into it, so the choice gets announced.
-  it('offers a signed-out reader the choices and announces them', async () => {
+  // Signed out, the button opens a choice rather than sending the visitor straight out
+  // (ApplyGate.spec.ts covers what the choice holds).
+  it('offers a signed-out reader the choices', async () => {
     session.signedIn = false;
-    const { container } = render(JobRow, { job });
-    const region = container.querySelector('[aria-live="polite"][aria-atomic="true"]');
-    expect(region?.classList.contains('sr-only')).toBe(true);
-    expect(region?.textContent?.trim()).toBe('');
-
+    render(JobRow, { job });
     await fireEvent.click(screen.getByRole('button', { name: 'Choose how to apply to Engineer' }));
-
-    expect(region?.isConnected).toBe(true);
-    expect(region?.textContent?.trim()).toBe(
-      'Choose how to apply to Engineer: sign in, sign up, or continue without signing in.',
-    );
+    expect(await screen.findByRole('button', { name: 'Continue to employer' })).toBeTruthy();
+    expect(track).toHaveBeenCalledWith('signin_gate_view');
   });
 });
 

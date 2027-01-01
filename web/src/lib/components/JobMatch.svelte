@@ -251,9 +251,7 @@
   {@const label = skillLabel(skill)}
   <div bind:this={claimRowElement} class="flex flex-wrap items-center gap-1.5">
     <div class="flex w-full items-center justify-between gap-1.5">
-      <span class="flex items-center gap-1 text-xs font-medium text-foreground">
-        <SkillIcon slug={skill} />{label}
-      </span>
+      <span class="flex items-center gap-1 text-xs font-medium text-foreground"><SkillIcon slug={skill} />{label}</span>
       <Button
         variant="ghost"
         size="icon"
@@ -327,8 +325,10 @@
         <Button
           variant="outline"
           size="sm"
-          href={signinUrl({ returnTo: page.url.pathname + page.url.search, mode: 'login' })}>Sign in</Button
+          href={signinUrl({ returnTo: page.url.pathname + page.url.search, mode: 'login' })}
         >
+          Sign in
+        </Button>
       {:else}
         <span class="flex items-center gap-1.5 text-xs text-muted-foreground">
           <FileText class="size-3.5 shrink-0" />Add your skills or upload a CV
@@ -342,7 +342,8 @@
       <span class="text-2xl font-bold tabular-nums leading-none">{view.coverage_percent}%</span>
       <span class="text-xs text-muted-foreground">
         {view.exact_count} of {view.total} skills{#if view.adjacent_count}
-          · {view.adjacent_count} close{/if}
+          · {view.adjacent_count} close
+        {/if}
       </span>
     </div>
     <div class="flex h-2 overflow-hidden rounded bg-secondary">
@@ -356,9 +357,9 @@
           <span class="size-1.5 rounded-full bg-brand"></span>You have
         </span>
         <div class="flex flex-wrap gap-1.5">
-          {#each view.matched as skill (skill)}<span class={haveChip}
-              ><SkillIcon slug={skill} />{skillLabel(skill)}</span
-            >{/each}
+          {#each view.matched as skill (skill)}
+            <span class={haveChip}><SkillIcon slug={skill} />{skillLabel(skill)}</span>
+          {/each}
         </div>
       </div>
     {/if}
@@ -436,8 +437,10 @@
           type="button"
           class="font-medium underline underline-offset-2 hover:text-foreground disabled:opacity-60"
           disabled={pending}
-          onclick={undoLast}>Undo</button
+          onclick={undoLast}
         >
+          Undo
+        </button>
       </p>
     {/if}
 

@@ -305,9 +305,9 @@
 <div class="flex flex-col gap-6">
   <header class="flex items-center gap-2 border-b border-border pb-4">
     <Building2 class="size-5 text-muted-foreground" />
-    <AccountPageHeading class="min-w-0 flex-1"
-      >{format(s.dashboardTitle, { company: company.company_name })}</AccountPageHeading
-    >
+    <AccountPageHeading class="min-w-0 flex-1">
+      {format(s.dashboardTitle, { company: company.company_name })}
+    </AccountPageHeading>
   </header>
 
   {#if tab === 'profile'}
@@ -409,7 +409,12 @@
               {#if !editingSlug}
                 <fieldset class="flex flex-col gap-2">
                   <legend class="text-sm font-medium">{s.applyModeLabel}</legend>
-                  {#each [['freehire', s.applyModeFreehire, s.applyModeFreehireHint], ['external', s.applyModeExternal, s.applyModeExternalHint]] as [mode, label, hint] (mode)}
+                  {#each
+                    [
+                      ['freehire', s.applyModeFreehire, s.applyModeFreehireHint],
+                      ['external', s.applyModeExternal, s.applyModeExternalHint],
+                    ] as [mode, label, hint] (mode)
+                  }
                     <label class="flex items-start gap-2 text-sm">
                       <input
                         type="radio"

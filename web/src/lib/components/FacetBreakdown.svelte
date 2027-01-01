@@ -53,9 +53,11 @@
               style:width={`${max > 0 ? (count / max) * 100 : 0}%`}
             ></span>
             <span class="relative flex min-w-0 items-center gap-1.5">
-              {#if flag(value)}<span aria-hidden="true" class="shrink-0"
-                  ><CountryFlag code={flag(value) ?? ''} label={label(value)} /></span
-                >{/if}
+              {#if flag(value)}
+                <span aria-hidden="true" class="shrink-0">
+                  <CountryFlag code={flag(value) ?? ''} label={label(value)} />
+                </span>
+              {/if}
               <span class="truncate">{label(value)}</span>
             </span>
             <span class="relative shrink-0 font-medium tabular-nums text-muted-foreground">

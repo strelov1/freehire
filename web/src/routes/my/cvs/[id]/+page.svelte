@@ -33,6 +33,8 @@
   });
 </script>
 
-<svelte:head><title>{s.headTitle}</title></svelte:head>
+<svelte:head>
+  <title>{s.headTitle}</title>
+</svelte:head>
 
 <p class="text-muted-foreground">{s.opening}</p>

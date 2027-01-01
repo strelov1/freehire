@@ -11,7 +11,7 @@
 //	harvest-ats extract <company-slugs.txt>       # collection datasets → unmatched {name,website} JSON (stdout)
 //	harvest-ats universities <company-slugs.txt>  # world-universities directory → unmatched {name,website} JSON (stdout)
 //	harvest-ats eustartups <company-slugs.txt> <state.jsonl>  # eu-startups.com directory → unmatched {name,website} JSON (stdout), resumable
-//	harvest-ats resolve <unmatched.json>          # → <provider>.seed.json per provider
+//	harvest-ats resolve <unmatched.json>          # → <provider>[-<region>].seed.json per board region
 package main
 
 import (
@@ -26,6 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/collections"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -158,7 +159,7 @@ func runResolve(inputFile string) int {
 
 	var (
 		mu     sync.Mutex
-		byProv = map[string]map[string]seedEntry{} // provider -> board -> entry (first wins)
+		bySeed = map[string]map[string]seedEntry{} // seed file -> board -> entry (first wins)
 		done   atomic.Int64
 		jobs   = make(chan companySite)
 		wg     sync.WaitGroup
@@ -166,11 +167,12 @@ func runResolve(inputFile string) int {
 	record := func(h hit) {
 		mu.Lock()
 		defer mu.Unlock()
-		if byProv[h.provider] == nil {
-			byProv[h.provider] = map[string]seedEntry{}
+		seed := atsboard.SeedKey(h.provider, h.region)
+		if bySeed[seed] == nil {
+			bySeed[seed] = map[string]seedEntry{}
 		}
-		if _, seen := byProv[h.provider][h.slug]; !seen {
-			byProv[h.provider][h.slug] = seedEntry{Board: h.slug, Company: h.company, ExpectID: h.expectID}
+		if _, seen := bySeed[seed][h.slug]; !seen {
+			bySeed[seed][h.slug] = seedEntry{Board: h.slug, Company: h.company, ExpectID: h.expectID}
 		}
 	}
 	for i := 0; i < resolveWorkers; i++ {
@@ -178,8 +180,9 @@ func runResolve(inputFile string) int {
 		go func() {
 			defer wg.Done()
 			for site := range jobs {
-				if p, s, ok := resolve(site.Website, fetch); ok {
-					record(hit{provider: p, slug: s, company: site.Name})
+				if h, ok := resolve(site.Website, fetch); ok {
+					h.company = site.Name
+					record(h)
 				} else {
 					for _, h := range guessedCandidates(site) {
 						record(h)
@@ -198,17 +201,17 @@ func runResolve(inputFile string) int {
 	wg.Wait()
 
 	total := 0
-	for prov, byBoard := range byProv {
+	for seed, byBoard := range bySeed {
 		out := toSeedEntries(byBoard)
-		name := prov + ".seed.json"
+		name := seed + ".seed.json"
 		if err := writeJSON(name, out); err != nil {
 			log.Printf("harvest-ats: write %s: %v", name, err)
 			return 1
 		}
-		log.Printf("harvest-ats: %s: %d boards -> %s", prov, len(out), name)
+		log.Printf("harvest-ats: %s: %d boards -> %s", seed, len(out), name)
 		total += len(out)
 	}
-	log.Printf("harvest-ats done: %d boards across %d providers; run `harvest-boards <provider> <provider>.seed.json` to validate", total, len(byProv))
+	log.Printf("harvest-ats done: %d boards in %d seed files; run `harvest-boards <provider> <file>` to validate (a <provider>-<region> file needs -region <region> before the provider)", total, len(bySeed))
 	return 0
 }
 

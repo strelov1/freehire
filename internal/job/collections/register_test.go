@@ -304,7 +304,7 @@ func TestMembers_MatchesALocalSubsidiaryToItsParentByTheRegistersCountry(t *test
 		// Only the register's OWN country is stripped.
 		{Name: "Stantec Ireland Limited"},
 	}
-	got, _ := uk.Members(records, companies)
+	got, _ := uk.Members(records, companies, nil)
 	if want := []string{"google", "hitachi-energy", "tjx"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Members = %v, want %v", got, want)
 	}
@@ -313,7 +313,7 @@ func TestMembers_MatchesALocalSubsidiaryToItsParentByTheRegistersCountry(t *test
 func TestMembers_StrippedSubsidiaryStillNeedsJobsInTheCountry(t *testing.T) {
 	dk := Collection{Slug: "dk", Kind: KindCredential, Country: "DK", Gate: RequireCountry("DK")}
 	companies := map[string]Company{"google": {Slug: "google", Countries: []string{"US"}, HQCountry: "US"}}
-	got, stat := dk.Members([]Record{{Name: "Google Denmark ApS"}}, companies)
+	got, stat := dk.Members([]Record{{Name: "Google Denmark ApS"}}, companies, nil)
 	if len(got) != 0 || stat.Gated != 1 {
 		t.Errorf("Members = %v (gated %d), want nothing matched and 1 gated", got, stat.Gated)
 	}
@@ -322,7 +322,7 @@ func TestMembers_StrippedSubsidiaryStillNeedsJobsInTheCountry(t *testing.T) {
 func TestMembers_WithoutACountryNothingIsStripped(t *testing.T) {
 	editorial := Collection{Slug: "e", Kind: KindEditorial}
 	companies := map[string]Company{"google": {Slug: "google"}}
-	if got, _ := editorial.Members([]Record{{Name: "Google UK"}}, companies); len(got) != 0 {
+	if got, _ := editorial.Members([]Record{{Name: "Google UK"}}, companies, nil); len(got) != 0 {
 		t.Errorf("Members = %v, want nothing — only a register's own country is stripped", got)
 	}
 }

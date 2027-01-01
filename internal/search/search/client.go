@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -49,16 +50,17 @@ const (
 
 // rawClient serves raw Meilisearch calls that bypass the SDK (swap-indexes).
 // http.DefaultClient has no timeout, so a hung engine would block a reindex.
-var rawClient = &http.Client{Timeout: 30 * time.Second}
+var rawClient = &http.Client{Timeout: 30 * time.Second, Transport: rolloutTransport{http.DefaultTransport}}
 
 // Client wraps the Meilisearch service scoped to the facet job index. url/key are kept
 // for the raw swap-indexes call the SDK cannot make (see swapIndexes).
 type Client struct {
-	manager meilisearch.ServiceManager
-	native  *nativeClient
-	facet   meilisearch.IndexManager
-	url     string
-	key     string
+	confirmWrites bool
+	manager       meilisearch.ServiceManager
+	native        *nativeClient
+	facet         meilisearch.IndexManager
+	url           string
+	key           string
 	// embedURL is the TEI /embed endpoint for jobs and CVs. Defaults to embedderURL; it must
 	// serve the same e5 model.
 	embedURL string
@@ -106,23 +108,52 @@ func WithEmbedConcurrency(n int) Option {
 // WithEmbed* options override it. With FREEHIRE_SEARCHDB=1 and FREEHIRE_NATIVE_ADDR
 // set, searches use the binary listener. Index management and writes stay on HTTP.
 func NewClient(url, key string, opts ...Option) *Client {
+	return newClient(url, key, false, opts...)
+}
+
+// newConfirmedWriter is an HTTP-only jobs writer for the dual-write drain.
+func newConfirmedWriter(url, key string) *Client {
+	return newClient(url, key, true)
+}
+
+func newClient(url, key string, confirm bool, opts ...Option) *Client {
+	// The SDK would ask for //indexes, which no engine serves.
+	url = strings.TrimRight(url, "/")
+	httpClient := newEngineHTTPClient()
+	httpClient.Transport = rolloutTransport{httpClient.Transport}
+	if confirm || SearchDBEnabled() {
+		// Never take the key or a wave of documents to an address the operator did not name.
+		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	// Keep retries in idempotentRetryTransport, which retries bodyless requests.
 	// A failed POST surfaces its status for the caller to retry or requeue.
-	m := meilisearch.New(url, meilisearch.WithAPIKey(key), meilisearch.WithCustomClient(newEngineHTTPClient()), meilisearch.DisableRetries(),
+	m := meilisearch.New(url, meilisearch.WithAPIKey(key), meilisearch.WithCustomClient(httpClient), meilisearch.DisableRetries(),
 		meilisearch.WithCustomJsonMarshaler(json.Marshal), meilisearch.WithCustomJsonUnmarshaler(json.Unmarshal))
 	c := &Client{
 		manager:          m,
-		native:           newNativeClient(key),
+		confirmWrites:    confirm,
 		facet:            m.Index(facetIndexUID),
 		url:              url,
 		key:              key,
 		embedURL:         embedderURL,
 		embedConcurrency: 1,
 	}
+	if !confirm {
+		c.native = newNativeClient(key)
+	}
 	for _, opt := range opts {
 		opt(c)
 	}
 	return c
+}
+
+// WithJobsIndex points job writes and single-index reads at another index with
+// the same shape. A federated (OR) query still names the live one.
+func WithJobsIndex(uid string) Option {
+	return func(c *Client) {
+		c.facet = c.manager.Index(uid)
+		c.native = nil // the native listener reads only the live index
+	}
 }
 
 // EnsureIndex creates the jobs index and applies its settings, including the skill
@@ -162,9 +193,9 @@ func (c *Client) ensure(ctx context.Context, idx meilisearch.IndexManager, uid, 
 		return fmt.Errorf("search: update facet search on %s: %w", uid, err)
 	}
 	return errors.Join(
-		c.awaitTask(ctx, idx, reset.TaskUID),
-		c.awaitTask(ctx, idx, st.TaskUID),
-		c.awaitTask(ctx, idx, fs.TaskUID),
+		c.awaitIndexTask(ctx, idx, reset.TaskUID, uid),
+		c.awaitIndexTask(ctx, idx, st.TaskUID, uid),
+		c.awaitIndexTask(ctx, idx, fs.TaskUID, uid),
 	)
 }
 
@@ -182,6 +213,9 @@ func (c *Client) createIndex(ctx context.Context, idx meilisearch.IndexManager, 
 	if err != nil {
 		return fmt.Errorf("search: await create index: %w", err)
 	}
+	if c.confirmWrites && !indexReceipt(created, create.TaskUID, uid, "index_already_exists") {
+		return fmt.Errorf("search: creation of %s not confirmed", uid)
+	}
 	if created.Status == meilisearch.TaskStatusFailed && created.Error.Code != "index_already_exists" {
 		return fmt.Errorf("search: create index failed: %s", created.Error.Message)
 	}
@@ -198,6 +232,9 @@ func (c *Client) dropIndex(ctx context.Context, uid string) error {
 	t, err := c.manager.WaitForTask(ctx, task.TaskUID, taskPollInterval)
 	if err != nil {
 		return fmt.Errorf("search: await delete index %s: %w", uid, err)
+	}
+	if c.confirmWrites && !indexReceipt(t, task.TaskUID, uid, "index_not_found") {
+		return fmt.Errorf("search: deletion of %s not confirmed", uid)
 	}
 	if t.Status == meilisearch.TaskStatusFailed && t.Error.Code != "index_not_found" {
 		return fmt.Errorf("search: delete index %s failed: %s", uid, t.Error.Message)
@@ -222,7 +259,7 @@ func (c *Client) liveSkillDimensions(ctx context.Context, cached bool) (int, err
 	}
 	embedders, err := c.facet.GetEmbedders(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("search: read skill embedder: %w", err)
+		return 0, engineErr(ctx, "search: read skill embedder", err)
 	}
 	dimensions := embedders[SkillEmbedder].Dimensions
 	if dimensions != skillvec.LegacyDimensions && dimensions != skillvec.Dimensions {
@@ -341,70 +378,6 @@ type SearchResult struct {
 	TotalIsLowerBound bool
 }
 
-// ErrBadQuery marks a request Meilisearch rejected as malformed (400, e.g. an unparseable
-// filter value from client input). A client mistake, not an engine fault: handlers map it
-// to 400 without reporting it (see handler.classify). Match with errors.Is.
-var ErrBadQuery = errors.New("bad query")
-
-// ErrBusy marks a query Meilisearch turned away because its search queue was full (503,
-// "Too many search requests running at the same time") or timed it out in that queue (408,
-// with an empty body): the engine is overloaded or briefly stalled, e.g. while an index
-// compaction or the last batches of a full rebuild finish. Handlers answer 503 with
-// Retry-After and do not report it as a fault (see handler.classify). Match with errors.Is.
-var ErrBusy = errors.New("search engine busy")
-
-// BusyRetryAfter is how long Meilisearch asks a turned-away caller to wait.
-const BusyRetryAfter = 10 * time.Second
-
-func isBusy(err error) bool {
-	var me *meilisearch.Error
-	return errors.As(err, &me) &&
-		(me.StatusCode == http.StatusServiceUnavailable || me.StatusCode == http.StatusRequestTimeout)
-}
-
-// IsUnavailable reports whether err says the engine could not be reached or could not answer
-// (connection refused, a timeout, exhausted retries, or a 502/503/504 from a proxy or an
-// overloaded engine) rather than that it rejected the request. Such a failure is not the fault
-// of the documents in the call, so a queue worker must not charge them an attempt for it. A
-// per-document rejection ("task N failed", a 4xx) is not unavailability.
-func IsUnavailable(err error) bool {
-	var me *meilisearch.Error
-	if !errors.As(err, &me) {
-		return false
-	}
-	if me.ErrCode == meilisearch.CommunicationError || me.ErrCode == meilisearch.TimeoutError ||
-		me.ErrCode == meilisearch.MaxRetriesExceeded {
-		return true
-	}
-	return me.StatusCode == http.StatusBadGateway || me.StatusCode == http.StatusServiceUnavailable ||
-		me.StatusCode == http.StatusGatewayTimeout
-}
-
-// isBadRequest reports whether err is a Meilisearch API rejection with a 400
-// status — the engine refusing a malformed query or filter — as opposed to a
-// transport/engine failure. Such rejections are caused by the request itself.
-func isBadRequest(err error) bool {
-	var me *meilisearch.Error
-	return errors.As(err, &me) && me.StatusCode == http.StatusBadRequest
-}
-
-// queryErr reports a query failure under the caller's op prefix. Cancellation and
-// deadlines take priority over engine errors so a disconnected client does not
-// read as a fault. A 400 is tagged ErrBadQuery and a 503 or 408 ErrBusy.
-// A free function because disjunctiveFacetCounts is one and has no client in scope.
-func queryErr(ctx context.Context, op string, err error) error {
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return fmt.Errorf("%s: %w", op, ctxErr)
-	}
-	if isBadRequest(err) {
-		return fmt.Errorf("%s: %w: %v", op, ErrBadQuery, err)
-	}
-	if isBusy(err) {
-		return fmt.Errorf("%s: %w: %w", op, ErrBusy, err)
-	}
-	return fmt.Errorf("%s: %w", op, err)
-}
-
 // buildSearchRequest translates SearchParams into the SDK request. Split out so the
 // vector/embedder pairing is testable: a Vector without an embedder name is a 400.
 func buildSearchRequest(p SearchParams) *meilisearch.SearchRequest {
@@ -441,8 +414,13 @@ func (c *Client) Search(ctx context.Context, p SearchParams) (SearchResult, erro
 	if !errors.Is(err, ErrBadQuery) {
 		return result, err
 	}
-	// A cached width can be stale immediately after a swap.
-	if next, readErr := c.liveSkillDimensions(ctx, false); readErr == nil && next != width {
+	// A cached width can be stale immediately after a swap. Unless the engine says so, there is
+	// no telling whether the client's query was at fault.
+	next, readErr := c.liveSkillDimensions(ctx, false)
+	if readErr != nil {
+		return SearchResult{}, readErr
+	}
+	if next != width {
 		return c.searchWithSkillWidth(ctx, p, next)
 	}
 	return result, err
@@ -459,7 +437,7 @@ func (c *Client) searchWithSkillWidth(ctx context.Context, p SearchParams, width
 }
 
 func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, error) {
-	p.Filter = withOpenJobs(p.Filter)
+	p.Filter = withSearchDBSkills(withOpenJobs(p.Filter), p.Vector)
 	alts := []Alternative{{Text: literalSearchText(p.Query)}}
 	if !p.LiteralQuery {
 		var err error
@@ -518,7 +496,18 @@ func CurrentEmbedderModel() string { return embedderModel }
 // awaitTask blocks until a Meilisearch task settles and reports a failed task as
 // an error.
 func (c *Client) awaitTask(ctx context.Context, idx meilisearch.IndexManager, taskUID int64) error {
+	return c.awaitIndexTask(ctx, idx, taskUID, facetIndexUID)
+}
+
+func (c *Client) awaitIndexTask(ctx context.Context, idx meilisearch.IndexManager, taskUID int64, index string) error {
 	t, err := idx.WaitForTask(ctx, taskUID, taskPollInterval)
+	if c.confirmWrites && (err != nil || t == nil || taskUID <= 0 || t.UID != taskUID || t.IndexUID != index || t.Status != meilisearch.TaskStatusSucceeded) {
+		// Preserve the run budget signal without logging the engine response.
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return fmt.Errorf("search: %s task %d not confirmed: %w", index, taskUID, ctx.Err())
+		}
+		return fmt.Errorf("search: %s task %d not confirmed", index, taskUID)
+	}
 	if err != nil {
 		return fmt.Errorf("search: await task %d: %w", taskUID, err)
 	}
@@ -532,6 +521,9 @@ func (c *Client) awaitTask(ctx context.Context, idx meilisearch.IndexManager, ta
 // index, e.g. swap-indexes) by polling the global task endpoint.
 func (c *Client) awaitManagerTask(ctx context.Context, taskUID int64) error {
 	t, err := c.manager.WaitForTask(ctx, taskUID, taskPollInterval)
+	if c.confirmWrites && (taskUID <= 0 || err != nil || t == nil || t.UID != taskUID || t.Status != meilisearch.TaskStatusSucceeded) {
+		return fmt.Errorf("search: swap task %d not confirmed", taskUID)
+	}
 	if err != nil {
 		return fmt.Errorf("search: await task %d: %w", taskUID, err)
 	}

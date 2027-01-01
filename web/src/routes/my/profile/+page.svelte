@@ -52,9 +52,7 @@
        accountCompleteness.ts). -->
   <section id="account-location" class="mt-8 flex scroll-mt-20 flex-col gap-4 border-t border-border pt-6">
     <div class="flex items-baseline justify-between gap-3">
-      <h2 class="flex items-center gap-2 text-base font-semibold">
-        <MapPin class="size-4.5" />{s.headings.location}
-      </h2>
+      <h2 class="flex items-center gap-2 text-base font-semibold"><MapPin class="size-4.5" />{s.headings.location}</h2>
       <SaveStatusLine status={locationStatus} />
     </div>
     <LocationCard {profile} status={locationStatus} onProfileChanged={handleSaved} />

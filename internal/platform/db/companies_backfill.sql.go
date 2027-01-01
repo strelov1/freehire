@@ -199,6 +199,7 @@ SET company = $1,
     updated_at = now()
 WHERE company_slug = $3
   AND company ~ '^[a-z0-9._-]+$'
+  AND source <> 'employer'
 `
 
 type RenameSlugCompanyParams struct {
@@ -210,7 +211,8 @@ type RenameSlugCompanyParams struct {
 // Apply a resolved display name to every job under a slug-like company and
 // re-key its company_slug (computed by the caller via normalize.Slug); the caller then
 // reconciles the touched slugs through SyncCompaniesForSlugs + DeleteOrphanCompaniesForSlugs.
-// The name guard keeps a re-run from overwriting a name that is no longer a slug.
+// The name guard keeps a re-run from overwriting a name that is no longer a slug. A posting an
+// employer wrote stays: it belongs to the page that employer's account holds.
 func (q *Queries) RenameSlugCompany(ctx context.Context, arg RenameSlugCompanyParams) (int64, error) {
 	result, err := q.db.Exec(ctx, renameSlugCompany, arg.Name, arg.NewSlug, arg.OldSlug)
 	if err != nil {

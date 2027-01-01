@@ -80,22 +80,28 @@
 </script>
 
 <svelte:window
-  onkeydown={visible
-    ? (e) => {
-        if (e.key === 'Escape') hide();
-      }
-    : undefined}
+  onkeydown={
+    visible
+      ? (e) => {
+          if (e.key === 'Escape') hide();
+        }
+      : undefined
+  }
   onresize={visible ? hide : undefined}
-  onpointerup={pointerPressed
-    ? () => {
-        pointerPressed = false;
-      }
-    : undefined}
-  onpointercancel={pointerPressed
-    ? () => {
-        pointerPressed = false;
-      }
-    : undefined}
+  onpointerup={
+    pointerPressed
+      ? () => {
+          pointerPressed = false;
+        }
+      : undefined
+  }
+  onpointercancel={
+    pointerPressed
+      ? () => {
+          pointerPressed = false;
+        }
+      : undefined
+  }
 />
 
 <!-- The wrapper delegates hover and keyboard focus to its interactive child. -->

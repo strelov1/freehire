@@ -198,7 +198,7 @@ func (n *nativeClient) jobHits(ctx context.Context, op byte, req any) (SearchRes
 
 // Keep the SDK's response shape for counts and sitemap projections.
 func (c *Client) searchIndex(ctx context.Context, q string, req *meilisearch.SearchRequest) (*meilisearch.SearchResponse, error) {
-	if c.native == nil {
+	if c.native == nil || pinned(ctx) {
 		return c.facet.Search(ctx, q, req)
 	}
 	req.Query = q
@@ -211,7 +211,7 @@ func (c *Client) searchIndex(ctx context.Context, q string, req *meilisearch.Sea
 }
 
 func (c *Client) searchFederation(ctx context.Context, req *meilisearch.MultiSearchRequest) (*meilisearch.MultiSearchResponse, error) {
-	if c.native == nil {
+	if c.native == nil || pinned(ctx) {
 		return c.manager.MultiSearch(ctx, req)
 	}
 	var resp meilisearch.MultiSearchResponse

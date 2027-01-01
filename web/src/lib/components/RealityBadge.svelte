@@ -39,12 +39,14 @@
   <span class="inline-flex items-center gap-1.5">
     <span
       title={badge.tooltip}
-      class={plain && badge.tone === 'muted'
-        ? 'text-xs font-medium text-muted-foreground'
-        : cn(
-            'inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium',
-            toneClass[badge.tone],
-          )}
+      class={
+        plain && badge.tone === 'muted'
+          ? 'text-xs font-medium text-muted-foreground'
+          : cn(
+              'inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium',
+              toneClass[badge.tone],
+            )
+      }
     >
       {badge.label}
     </span>

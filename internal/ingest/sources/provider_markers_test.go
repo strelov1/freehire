@@ -157,6 +157,7 @@ crelate aggregator
 crossover boardless aggregator
 cryptocurrencyjobs boardless aggregator
 cryptojobslist boardless aggregator hydrating
+curately fullBoardListing emptyBoardListing hydrating
 cutshort boardless aggregator fullBoardListing
 cvbankas boardless aggregator hydrating
 cvonline boardValidator aggregator hydrating sweepGrace=48h0m0s

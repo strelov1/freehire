@@ -151,7 +151,7 @@ everything above them — which is the reason there are two rather than one with
 | Bound by | a published conformance suite (9/9) | OpenAI's app review |
 
 The OJCP projection drops 34 of `jobview.Job`'s fields, and 18.1% of open postings carry a
-seniority (`intern`/`staff`/`principal`) its vocabulary cannot name. Widening the OJCP
+seniority (`intern`/`staff`/`principal`, now `head`/`vp` too) its vocabulary cannot name. Widening the OJCP
 surface to please ChatGPT would put a conformance-tested surface at risk for an audience it
 was not built for; narrowing this one into OJCP's schema would publish less than the website
 shows. Neither is a trade worth making.

@@ -378,8 +378,10 @@
                       class={[
                         'shrink-0 rounded-full px-1.5 text-xs font-semibold',
                         shownKey === e.key ? 'bg-brand text-brand-foreground' : 'bg-secondary text-muted-foreground',
-                      ]}><span aria-hidden="true">{n}</span><span class="sr-only">, {n} selected</span></span
+                      ]}
                     >
+                      <span aria-hidden="true">{n}</span><span class="sr-only">, {n} selected</span>
+                    </span>
                   {/if}
                 </button>
               {/each}
@@ -423,8 +425,9 @@
             type="button"
             onclick={clearAll}
             class="-ml-3 inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            ><X class="size-3.5" aria-hidden="true" />Clear all</button
           >
+            <X class="size-3.5" aria-hidden="true" />Clear all
+          </button>
           <button
             type="button"
             onclick={runApply}
@@ -435,8 +438,10 @@
               {applyBusy ? 'Saving…' : applyLabel}
               {#if !applyBusy}<ArrowRight class="size-4" aria-hidden="true" />{/if}
             {:else if loading}
-              Show <LoaderCircle class="size-4 animate-spin" aria-hidden="true" /><span class="sr-only">(counting)</span
-              > jobs
+              Show <LoaderCircle class="size-4 animate-spin" aria-hidden="true" /><span class="sr-only">
+                (counting)
+              </span>
+              jobs
             {:else}
               {showLabel}
               <ArrowRight class="size-4" aria-hidden="true" />

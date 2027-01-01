@@ -100,7 +100,9 @@
   }
 </script>
 
-<svelte:head><title>{s.title} · freehire</title></svelte:head>
+<svelte:head>
+  <title>{s.title} · freehire</title>
+</svelte:head>
 
 {#snippet meetingList(items: ScheduledInterview[], preset: 'interview' | 'debrief' | null)}
   {#if items.length}
@@ -117,19 +119,28 @@
             <p class="break-words text-sm font-medium">{meeting.role_title || meeting.title || s.interview}</p>
             <p class="break-words text-sm text-muted-foreground">
               {meeting.company_slug}{#if meeting.role_title && meeting.title}
-                · {meeting.title}{/if}{#if meeting.status === 'suggested'}
-                · {s.unconfirmed}{/if}
+                · {meeting.title}
+              {/if}{#if meeting.status === 'suggested'}
+                · {s.unconfirmed}
+              {/if}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             {#if boardRef}
               <a
                 class="px-2 py-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
-                href={resolve('/my/tracking/[id]', { id: boardRef })}>{s.application}</a
+                href={resolve('/my/tracking/[id]', { id: boardRef })}
               >
+                {s.application}
+              </a>
             {/if}
             <!-- Only a booking that has not begun: the server refuses a meeting in progress. -->
-            {#if preset === 'interview' && meeting.source === 'booking_link' && meeting.status === 'confirmed' && Date.parse(meeting.starts_at) > now}
+            {#if
+              preset === 'interview' &&
+              meeting.source === 'booking_link' &&
+              meeting.status === 'confirmed' &&
+              Date.parse(meeting.starts_at) > now
+            }
               <CancelInterviewButton interviewId={meeting.id} oncancelled={loadMeetings} />
             {/if}
             {#if preset && meeting.job_slug}

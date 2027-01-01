@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/api/candidateprofile"
+	"github.com/strelov1/freehire/internal/application/autoapply"
+	"github.com/strelov1/freehire/internal/dict/answertopic"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
@@ -78,6 +80,140 @@ func TestPrivacyConsent_LeavesOptInsAndDisclosuresAlone(t *testing.T) {
 		if isPrivacyConsentField(MergedField{ID: "q", Label: label, Kind: "select", Required: true}) {
 			t.Errorf("isPrivacyConsentField(%q) = true, want false", label)
 		}
+	}
+}
+
+// A survey consent, keeping the data for other vacancies and a page box that also accepts
+// terms of use are the candidate's own to give, whatever privacy wording sits beside them.
+func TestPrivacyConsent_LeavesSurveysAndTermsToTheCandidate(t *testing.T) {
+	for _, f := range []MergedField{
+		{ID: "gdpr_demographic_data_consent_given", Label: "I consent to Acme processing my answers as described in the Privacy Policy."},
+		{ID: "q", Label: "I consent to the processing of my personal data in the candidate experience survey."},
+		{ID: "q", Label: "Ich willige ein, dass meine personenbezogenen Daten aus der demografischen Befragung verarbeitet werden."},
+		{ID: "q", Label: "J'accepte le traitement des données personnelles de l'étude démographique."},
+		{ID: "q", Label: "I consent to Acme storing my personal data for two years to offer me other vacancies."},
+		{ID: "candidate.agreements.0.consent", Label: "I accept the Terms of Use. See also our privacy statement."},
+		{ID: "gdpr_consent_given", Label: "I agree to the Terms and Conditions and the privacy policy."},
+		// What no list of openings and talent pools keeps up with, on a box only the page draws.
+		{ID: "candidate.agreements.0.consent", Label: "Keep my personal data to consider me for other suitable vacancies."},
+		{ID: "candidate.agreements.0.consent", Label: "Ik ga akkoord met het bewaren van mijn persoonsgegevens voor andere vacatures."},
+		{ID: "candidate.agreements.0.consent", Label: "I agree to Acme's Terms and Privacy Policy."},
+		{ID: "candidate.agreements.0.consent", Label: "J'accepte les conditions générales d'utilisation et la politique de confidentialité."},
+		{ID: "candidate.agreements.0.consent", Label: "Ich akzeptiere die AGB und die Datenschutzerklärung."},
+	} {
+		f.Kind, f.Required = "checkbox_group", true
+		if isPrivacyConsentField(f) {
+			t.Errorf("isPrivacyConsentField(%q) = true, want false", f.Label)
+		}
+	}
+}
+
+// A platform's own combined box, the most common one on captured forms, stays as it was.
+func TestPrivacyConsent_KeepsAPlatformsCombinedBox(t *testing.T) {
+	f := MergedField{ID: "terms_and_condition", Kind: "checkbox_group", Required: true,
+		Label: "I agree to the terms and conditions & privacy policy"}
+	if !isPrivacyConsentField(f) {
+		t.Errorf("isPrivacyConsentField(%q) = false, want true", f.Label)
+	}
+}
+
+// A consent box is none of the standard questions, whatever its legal text mentions, so what
+// the candidate answered for this application is used instead of being asked again forever. Its
+// words are the employer's and another employer may use the same ones, so a yes given anywhere
+// else ticks nothing.
+func TestResolve_AConsentBoxTakesOnlyThisApplicationsYes(t *testing.T) {
+	for _, label := range []string{
+		"I agree to Acme processing my personal data. Questions go to our Data Protection Officer.",
+		"I consent to Acme processing my survey answers on race, ethnicity and gender.",
+		"J'accepte les termes et conditions.",
+	} {
+		box := MergedField{ID: "gdpr_demographic_data_consent_given", Kind: "checkbox_group", Required: true, Label: label}
+		shared, ok := answertopic.Of(label)
+		if !ok {
+			t.Fatalf("no topic for %q", label)
+		}
+		elsewhere := map[string]string{
+			bankAnswerKeyPrefix + shared:  "yes",
+			postingAnswerKey(t, 8, label): "Yes",
+		}
+		if plan := Resolve([]MergedField{box}, elsewhere, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+			t.Errorf("plan for %q = %+v, want the box asked about this application", label, plan)
+		}
+		plan := Resolve([]MergedField{box}, map[string]string{postingAnswerKey(t, 7, label): "Yes"}, false, Facts{JobID: 7})
+		if len(plan.Fields) != 1 || plan.Fields[0].Value != "Yes" {
+			t.Errorf("plan for %q = %+v, want this application's yes", label, plan)
+		}
+	}
+}
+
+// Their no for this application is not overruled by the standing consent.
+func TestResolve_AConsentBoxTheyRefusedStaysUnticked(t *testing.T) {
+	const label = "I agree to Acme processing my personal data."
+	box := MergedField{ID: "candidate.agreements.0.consent", Kind: "checkbox_group", Required: true, Label: label}
+	answers := map[string]string{privacyConsentKey: "yes", postingAnswerKey(t, 7, label): "No"}
+	if plan := Resolve([]MergedField{box}, answers, false, Facts{JobID: 7}); len(plan.Fields) != 0 {
+		t.Errorf("plan = %+v, want the refused box left unticked", plan)
+	}
+}
+
+// The question carries what a saved answer cannot do for it, for the chat to act on.
+func TestPreviewAnswers_MarksConsentBoxesAndUploads(t *testing.T) {
+	preview := PreviewAnswers([]MergedField{
+		{ID: "gdpr_consent_given", Kind: "checkbox_group", Required: true, Label: "I agree to the terms."},
+		{ID: "cover_letter", Kind: "file", Required: true, Label: "Cover letter"},
+	}, map[string]string{}, true, Facts{JobID: 7})
+	want := []autoapply.AnswerLimits{{ThisApplicationOnly: true}, {NeedsFile: true}}
+	if len(preview.Pending) != len(want) {
+		t.Fatalf("pending = %+v, want %d questions", preview.Pending, len(want))
+	}
+	for i, q := range preview.Pending {
+		if q.AnswerLimits != want[i] {
+			t.Errorf("%q: limits = %+v, want %+v", q.Label, q.AnswerLimits, want[i])
+		}
+	}
+}
+
+// Nothing but the candidate's own answer fills a consent box, whatever fact a word of its
+// legal text points at.
+func TestResolve_AConsentBoxTakesNoFact(t *testing.T) {
+	box := MergedField{ID: "candidate.agreements.0.consent", Kind: "checkbox_group", Required: true,
+		Label: "Acme is based in Lisbon. I agree to its processing of my personal data."}
+	plan := Resolve([]MergedField{box}, map[string]string{"location": "Porto, Portugal"}, false)
+	if len(plan.Fields) != 0 || len(plan.Unmapped) != 1 {
+		t.Errorf("plan = %+v, want the box left to the candidate", plan)
+	}
+}
+
+// Only a yes ticks a consent box, and only one the candidate gave to text they could read: a
+// box with no label is keyed by its id, which every employer shares.
+func TestResolve_AConsentBoxTakesOnlyAReadableYes(t *testing.T) {
+	const label = "I agree to Acme processing my personal data."
+	topic, _ := answertopic.Of(label)
+	for _, c := range []struct {
+		name    string
+		box     MergedField
+		answers map[string]string
+	}{
+		{"a banked no", MergedField{ID: "gdpr_consent_given", Label: label},
+			map[string]string{bankAnswerKeyPrefix + topic: "No"}},
+		{"no label", MergedField{ID: "gdpr_consent_given", Options: []applyform.Option{{Label: "1", Value: "1"}}},
+			map[string]string{"topic:gdpr consent given": "yes"}},
+	} {
+		c.box.Kind, c.box.Required = "checkbox_group", true
+		if plan := Resolve([]MergedField{c.box}, c.answers, false); len(plan.Fields) != 0 {
+			t.Errorf("%s: plan = %+v, want the box left to the candidate", c.name, plan)
+		}
+	}
+}
+
+// Wording the bank never recalls everywhere ("authorise") is answered for the one posting.
+func TestResolve_AConsentBoxTakesTheAnswerForThisPosting(t *testing.T) {
+	box := MergedField{ID: "gdpr_consent_given", Kind: "checkbox_group", Required: true,
+		Label: "I authorise Acme to process my personal data."}
+	topic, _ := answertopic.ForPosting(7, box.Label)
+	plan := Resolve([]MergedField{box}, map[string]string{bankAnswerKeyPrefix + topic: "Yes"}, false, Facts{JobID: 7})
+	if len(plan.Fields) != 1 || plan.Fields[0].Value != "Yes" {
+		t.Errorf("plan = %+v, want the box ticked from this posting's answer", plan)
 	}
 }
 

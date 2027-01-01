@@ -7,13 +7,20 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/answerbank"
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // answerBankHandlers serves the candidate's own bank of screening answers.
-type answerBankHandlers struct{ bank *answerbank.Store }
+type answerBankHandlers struct {
+	bank *answerbank.Store
+	// pool and queries are what deleting an application's answer needs (deleteBankedAnswer).
+	pool    *pgxpool.Pool
+	queries *db.Queries
+}
 
 // register mounts the bank's three routes with mw.key, since the CLI reaches them with an
 // API key.
@@ -79,8 +86,8 @@ func bankSaveError(err error) error {
 	return err
 }
 
-// DeleteBankedAnswer removes one of the caller's own answers. Nothing else ever removes from the
-// bank.
+// DeleteBankedAnswer removes one of the caller's own answers, as answer_bank_delete does
+// (deleteBankedAnswer). Nothing else ever removes from the bank.
 func (h *answerBankHandlers) DeleteBankedAnswer(ctx context.Context, params apigen.DeleteBankedAnswerParams) (*apigen.DeleteBankedAnswerOK, error) {
 	userID, err := requireUserIDFromContext(ctx)
 	if err != nil {
@@ -90,7 +97,7 @@ func (h *answerBankHandlers) DeleteBankedAnswer(ctx context.Context, params apig
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "invalid answer id")
 	}
-	if err := h.bank.Delete(ctx, userID, id); err != nil {
+	if err := deleteBankedAnswer(ctx, h.pool, h.queries, userID, id); err != nil {
 		if errors.Is(err, answerbank.ErrNotFound) {
 			return nil, fiber.NewError(fiber.StatusNotFound, "no such answer")
 		}

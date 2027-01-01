@@ -87,6 +87,12 @@ describe('columnOf', () => {
     expect(columnOf(job({ saved_at: '2026-07-12T00:00:00Z' }))).toBe('unstaged');
   });
 
+  // Nothing is left to start on once the posting stops accepting applications.
+  it('files a saved-only row whose vacancy closed under Closed', () => {
+    const closed = { closed_at: '2026-07-20T00:00:00Z' } as MyJob['job'];
+    expect(columnOf(job({ saved_at: '2026-07-12T00:00:00Z', job: closed }))).toBe('closed');
+  });
+
   it('keeps an explicit stage ahead of the saved mark', () => {
     expect(columnOf(job({ saved_at: '2026-07-12T00:00:00Z', stage: 'interview' }))).toBe('interview');
   });

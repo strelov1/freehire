@@ -20,8 +20,7 @@ func matchPortugueseCategory(lower string) string {
 // ladder the coordinator sits above the specialist and below the manager. "Supervisor"
 // is left alone — it is spelled the same in Spanish and English, whose tables state no
 // grade for it, and this table also reads their titles. "Gerente" states no grade, as
-// "manager" states none, and a plain "diretor" none, as a plain "director" none; only
-// the general, executive and financial directors are the board.
+// "manager" states none. The directors here are the board; directorWord reads a plain "diretor".
 var portugueseSeniorityTable = []aliasEntry{
 	{"diretor geral", "c_level"},
 	{"diretora geral", "c_level"},

@@ -335,6 +335,18 @@ func FoldSlug(slug string) string {
 	return strings.ReplaceAll(slug, "-", "")
 }
 
+// MergedInto is the slug the company behind slug was merged into, false when it was not. registry
+// holds every spelling the merge registry answers for (db.ListCompanySlugAliases): retired slugs,
+// which have a hyphen, and folded keys, which have none. The slug is looked up as it is before its
+// fold, because "pep-co" and "pepco" fold alike and may be two companies.
+func MergedInto(registry map[string]string, slug string) (string, bool) {
+	if canonical, ok := registry[slug]; ok {
+		return canonical, true
+	}
+	canonical, ok := registry[FoldSlug(slug)]
+	return canonical, ok
+}
+
 // SameCompany reports whether two company names denote the same employer.
 //
 // The comparison is deliberately mild — case, punctuation, script and a trailing corporate

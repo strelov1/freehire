@@ -16,7 +16,7 @@ admirals
 adtech-holding
 affirm
 affise
-agileengine
+agile-engine
 ahrefs
 ai-digital
 aip-tech
@@ -114,7 +114,7 @@ fluently
 formel-skin
 formlabs
 fortis
-freedom24
+freedom-24
 funcorp
 fundraise-up
 fxpro
@@ -268,8 +268,8 @@ skelar
 skylum
 smartcat
 social-discovery-group
+soft-serve
 softr
-softserve
 softswiss
 solidgate
 space307

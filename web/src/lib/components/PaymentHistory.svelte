@@ -69,12 +69,12 @@
           {#each attempts as attempt (attempt.id)}
             <li class="flex flex-col gap-2 px-4 py-3">
               <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <span class="text-sm font-medium tabular-nums"
-                  >{formatMinorUnits(attempt.amount_cents, attempt.currency, locale())}</span
-                >
-                <span class="text-sm {attempt.status === 'failed' ? 'text-destructive' : 'text-foreground'}"
-                  >{label(s.status, attempt.status, s.status.unknown)}</span
-                >
+                <span class="text-sm font-medium tabular-nums">
+                  {formatMinorUnits(attempt.amount_cents, attempt.currency, locale())}
+                </span>
+                <span class="text-sm {attempt.status === 'failed' ? 'text-destructive' : 'text-foreground'}">
+                  {label(s.status, attempt.status, s.status.unknown)}
+                </span>
               </div>
               <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <time datetime={attempt.date}>{dateTime(attempt.date)}</time>

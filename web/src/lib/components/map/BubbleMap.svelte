@@ -116,9 +116,7 @@
       style="left:{tip.left}px; top:{tip.top - 4}px"
     >
       <p class="font-medium">{tip.place.label}</p>
-      <p class="text-muted-foreground">
-        {jobs(tip.place.count)} · {s.clickToFilter}
-      </p>
+      <p class="text-muted-foreground">{jobs(tip.place.count)} · {s.clickToFilter}</p>
     </div>
   {/if}
 </div>

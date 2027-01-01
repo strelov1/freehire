@@ -232,7 +232,7 @@
              pass it, which reaches a moderator looking like evidence. -->
       <label class="flex flex-col gap-1.5 text-sm">
         <span class="font-medium">Tell us more</span>
-        <span class="text-xs text-muted-foreground"> Optional — a line or two helps us review it faster. </span>
+        <span class="text-xs text-muted-foreground">Optional — a line or two helps us review it faster.</span>
         <textarea
           bind:value={details}
           rows="4"

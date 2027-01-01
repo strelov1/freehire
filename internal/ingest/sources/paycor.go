@@ -196,3 +196,7 @@ func PlaceholderLabel(provider, company string) string {
 	}
 	return ""
 }
+
+// SharedLabel reports whether a display name is a PlaceholderLabel: many boards show it, so two
+// companies under it are not one.
+func SharedLabel(company string) bool { return company == paycorNeutralLabel }

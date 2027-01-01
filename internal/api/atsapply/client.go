@@ -106,6 +106,10 @@ type Client struct {
 	// a provider with no live fetcher (today: Recruitee), which is also the schema its cloud-agent
 	// submission is resolved from. Nil is the unconfigured deployment.
 	forms StoredFormReader
+	// pages is NewClient's transport, kept to read a posting's own page: whether it is still
+	// there before a stored form stands in for a live one (checkPostingPage), and what it asks
+	// that the form does not state (withPageFields).
+	pages applyform.Transport
 	// entitlement answers whether the candidate is still on a paid plan before a draft call
 	// spends for them. Required, not optional like the dependencies above: a nil one means
 	// nobody can tell, and drafting then refuses rather than spending (resolve).
@@ -163,6 +167,7 @@ func NewClient(transport applyform.Transport, llmClient *llm.Client, llmKeys *ll
 		cvs:            cvs,
 		renderer:       renderer,
 		entitlement:    entitlement,
+		pages:          transport,
 	}
 }
 
@@ -177,8 +182,8 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 		if errors.Is(err, errNoSchemaFetcher) {
 			return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: reasonSubmissionNotImplemented}, nil
 		}
-		// The platform answered 404 for the posting and no stored form stands in for it: the
-		// same closed posting renderedHTML recognises from Greenhouse's redirect.
+		// The platform says the posting is gone: the same closed posting renderedHTML
+		// recognises from Greenhouse's redirect.
 		if errors.Is(err, applyform.ErrPostingGone) {
 			return autoapply.SidecarResult{Status: autoapply.StatusJobClosed, Reason: autoapply.ReasonJobClosed}, nil
 		}
@@ -308,7 +313,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 // on a draft Submit would discard.
 func (c *Client) resolve(ctx context.Context, claimed autoapply.Claimed, merged []MergedField, answers map[string]string) (Plan, error) {
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
-	facts := Facts{JobCountries: claimed.JobCountries}
+	facts := Facts{JobCountries: claimed.JobCountries, JobID: claimed.JobID}
 	// A nil c.atoms disables ResolveWithDrafting entirely, including cover-letter reuse even when
 	// c.letters IS configured: atoms and letters are not independent switches. Not reachable
 	// today (cmd/auto-apply/main.go wires both), so a plain deterministic Resolve.

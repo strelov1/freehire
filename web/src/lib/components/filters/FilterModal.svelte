@@ -384,8 +384,10 @@
     <!-- eslint-disable svelte/no-navigation-without-resolve -- resolve()d /dictionary plus a query string -->
     <a
       href={`${resolve('/dictionary')}?${new URLSearchParams({ [param]: term })}`}
-      class="font-medium text-foreground underline underline-offset-4">Help us recognize it</a
-    ><!-- eslint-enable svelte/no-navigation-without-resolve -->
+      class="font-medium text-foreground underline underline-offset-4"
+    >
+      Help us recognize it
+    </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
   </p>
 {/snippet}
 {#snippet unrecognizedRole(term: string)}{@render unrecognized('specialization', 'specialization', term)}{/snippet}
@@ -467,9 +469,9 @@
            other ordering it narrows the fetched page in memory, so the footer's count does not move. -->
       <div class="mb-2 flex items-center justify-between">
         <h3 class="text-sm font-semibold tracking-tight">Minimum skill match</h3>
-        <span class="text-xs font-medium text-muted-foreground"
-          >{staged.value.minSkillMatch != null ? `${staged.value.minSkillMatch}%+` : 'Any'}</span
-        >
+        <span class="text-xs font-medium text-muted-foreground">
+          {staged.value.minSkillMatch != null ? `${staged.value.minSkillMatch}%+` : 'Any'}
+        </span>
       </div>
       <input
         type="range"
@@ -488,13 +490,15 @@
            is one pill here, where it would be a hundred source exclusions below. -->
       <div class="mb-6"><ChipFacet store={staged} param="source_type" label="Source type" counts={c} /></div>
     {/if}
-    {#if def}<FacetSection
+    {#if def}
+      <FacetSection
         {def}
         store={staged}
         counts={c}
         expand
         empty={entry.key === 'skills' ? unrecognizedSkill : undefined}
-      />{/if}
+      />
+    {/if}
     {#if entry.key === 'skills'}{@render recognizeLink('skill', '?tab=skill')}{/if}
     {#if entry.key === 'perks'}
       <p class="mt-2 text-xs text-muted-foreground">Based on job descriptions — not every employer lists every perk.</p>

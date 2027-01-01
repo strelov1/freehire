@@ -83,10 +83,10 @@ var dutchCategoryTable = []aliasEntry{
 	{"-testengineer", "qa"},
 	{"-testconsultant", "qa"},
 	{"financieel analist", "finance"},
-	{"-risicoanalist", "finance"},
-	{"-risico-analist", "finance"},
-	{"-kredietanalist", "finance"},
-	{"-beleggingsanalist", "finance"},
+	{"-risicoanalist", "financial_services"},
+	{"-risico-analist", "financial_services"},
+	{"-kredietanalist", "financial_services"},
+	{"-beleggingsanalist", "financial_services"},
 	{"chemisch analist", "science"},
 	{"-laboratoriumanalist", "science"},
 	{"netwerk engineer", "network_engineering"},
@@ -290,8 +290,8 @@ var dutchCategoryTable = []aliasEntry{
 	{"-salarisadministrateur", "finance"}, // the main table files payroll here
 	{"-boekhouder", "finance"},
 	{"-belastingadviseur", "finance"},
-	{"-hypotheekadviseur", "finance"},
-	{"-pensioenadviseur", "finance"},
+	{"-hypotheekadviseur", "financial_services"},
+	{"-pensioenadviseur", "financial_services"},
 	{"-fiscalist", "finance"},
 	{"-crediteurenmedewerker", "finance"},
 	{"-debiteurenmedewerker", "finance"},
@@ -397,10 +397,7 @@ var dutchSeniorityTable = []aliasEntry{
 	{"stage i", categoryNone}, // a broker's licensing tier: "Financial Solutions Advisor Stage I"
 	{"stage ii", categoryNone},
 	{"data stage", categoryNone}, // IBM InfoSphere DataStage
-	// The board and the statutory director. A plain "directeur" is left alone, as the
-	// main table leaves the English "director": a Vestigingsdirecteur runs a branch.
-	{"adjunct-directeur", "lead"},
-	{"adjunct directeur", "lead"},
+	// The board and the statutory director. A plain "directeur" is read by directorWord.
 	{"algemeen directeur", "c_level"},
 	{"algemeen directrice", "c_level"},
 	{"directeur-bestuurder", "c_level"},
@@ -431,8 +428,9 @@ var dutchSeniorityTable = []aliasEntry{
 	{"leerling", "intern"}, // "Leerling Kok", "(Leerling) Allround timmerman"
 	{"medior", "middle"},
 	{"leidinggevende", "lead"},
-	{"hoofd", "lead"},
-	{"-hoofd", "lead"}, // Teamhoofd, Afdelingshoofd
+	{"hoofd", "head"}, // "Hoofd Financiën" is the Head of Finance
+	{"-afdelingshoofd", "head"},
+	{"-hoofd", "lead"}, // Teamhoofd
 	{"-leider", "lead"},
 	{"-leidster", "lead"},
 	{"-teamlead", "lead"},

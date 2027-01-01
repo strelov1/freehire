@@ -194,8 +194,8 @@ func run() int {
 
 	// withdrawn is printed apart from blocked: a retired closed posting must not look like a
 	// park, nor vanish from the run's only per-run record.
-	log.Printf("auto-apply done: applied=%d blocked=%d withdrawn=%d failed=%d deferred=%d dead_lettered=%d; previews resolved=%d parked=%d withdrawn=%d failed=%d dead_lettered=%d",
-		stats.Applied, stats.Blocked, stats.Withdrawn, stats.Failed, stats.Deferred, stats.DeadLettered,
+	log.Printf("auto-apply done: applied=%d blocked=%d withdrawn=%d already_applied=%d failed=%d deferred=%d dead_lettered=%d; previews resolved=%d parked=%d withdrawn=%d failed=%d dead_lettered=%d",
+		stats.Applied, stats.Blocked, stats.Withdrawn, stats.AlreadyApplied, stats.Failed, stats.Deferred, stats.DeadLettered,
 		previewStats.Resolved, previewStats.Parked, previewStats.Withdrawn, previewStats.Failed, previewStats.DeadLettered)
 	// Deliberately not worker.ExitCode: a parked attempt is not a fault to alert on (see
 	// autoapply.RunStats.Degraded and PreviewStats.Degraded). A deferred attempt IS: the paid

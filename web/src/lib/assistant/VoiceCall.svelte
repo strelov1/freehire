@@ -273,10 +273,10 @@
     {/if}
     <div class="flex min-h-16 w-full flex-col gap-1 text-sm" aria-live="polite">
       {#if agentLine}
-        <p class="text-foreground"><span class="text-muted-foreground">{s.interviewer} </span>{agentLine}</p>
+        <p class="text-foreground"><span class="text-muted-foreground">{s.interviewer}</span>{agentLine}</p>
       {/if}
       {#if userLine}
-        <p class="text-brand"><span class="text-muted-foreground">{s.you} </span>{userLine}</p>
+        <p class="text-brand"><span class="text-muted-foreground">{s.you}</span>{userLine}</p>
       {/if}
     </div>
     <button

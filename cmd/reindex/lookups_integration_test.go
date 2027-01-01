@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/testdb"
+	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
 // Both catalogue lookups against a real Postgres, each under the setting run() gives it: a name
@@ -31,7 +32,7 @@ func TestLookups_AnswerUnderTheirSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reality, err := withLocal(ctx, pool, readInHeapOrder, buildRealityLookup)
+	reality, err := worker.WithLocal(ctx, pool, readInHeapOrder, buildRealityLookup)
 	if err != nil {
 		t.Fatalf("reality lookup: %v", err)
 	}
@@ -42,7 +43,7 @@ func TestLookups_AnswerUnderTheirSettings(t *testing.T) {
 		t.Errorf("a role posted once counts = (%d, %d), want (1, 1)", repost, mass)
 	}
 
-	geo, err := withLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
+	geo, err := worker.WithLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
 	if err != nil {
 		t.Fatalf("closure geo lookup: %v", err)
 	}

@@ -293,9 +293,7 @@
       </div>
 
       <label class="flex flex-col gap-1.5 text-sm">
-        <span class="font-medium">
-          Note <span class="text-xs font-normal text-muted-foreground">(optional)</span>
-        </span>
+        <span class="font-medium">Note <span class="text-xs font-normal text-muted-foreground">(optional)</span></span>
         <textarea
           bind:value={note}
           rows="3"

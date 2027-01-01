@@ -243,7 +243,7 @@ var coreCategoryTable14 = []aliasEntry{
 	{"svetovalec za prodajo", "sales"},
 	{"svetovalni delavec", "social_services"},
 	{"svetovalec v trgovini", "retail"},
-	{"višji kreditni", "finance"},
+	{"višji kreditni", "financial_services"},
 	// The test, network and database engineers and administrators, ahead of the bare
 	// "інженер" and "адміністратор" below.
 	{"тест інженер", "qa"},

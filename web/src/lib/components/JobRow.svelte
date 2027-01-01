@@ -21,7 +21,7 @@
   import { credentialBadges } from '#lib/credentials.js';
   import { directApplyTooltip } from './DirectApplyBadge.svelte';
   import { appliedCompanyTooltip } from './AppliedCompanyBadge.svelte';
-  import JobRowApplyGate from './JobRowApplyGate.svelte';
+  import ApplyGate from './ApplyGate.svelte';
   import { JobCardActions } from './jobCardActions.svelte';
   import JobRowCornerActions from './JobRowCornerActions.svelte';
   import JobShareButton from './JobShareButton.svelte';
@@ -343,7 +343,21 @@
     <!-- ai_interview_reports belongs in this guard on its own: a card can carry the
        label while having no reality verdict, no freshness, no tags, no countries and no
        credentials, and the row would then be suppressed with the badge inside it. -->
-    {#if sponsoredUrl || reality || freshness.length > 0 || metaFacts.length > 0 || credentials.length > 0 || job.ai_interview_reports || directApply || appliedToCompany || equity || questions || salary || (hideCompany && (posted || views > 0 || isViewed || job.application_deadline)) || touchPosted}
+    {#if
+      sponsoredUrl ||
+      reality ||
+      freshness.length > 0 ||
+      metaFacts.length > 0 ||
+      credentials.length > 0 ||
+      job.ai_interview_reports ||
+      directApply ||
+      appliedToCompany ||
+      equity ||
+      questions ||
+      salary ||
+      (hideCompany && (posted || views > 0 || isViewed || job.application_deadline)) ||
+      touchPosted
+    }
       <div class="mt-2 flex flex-wrap items-center gap-1.5">
         <JobRowBadges {job} sponsored={!!sponsoredUrl} {directApply} {appliedToCompany} {ghost} {reality} {freshness} />
         <!-- The role's facets, then the pay and the cost of applying, as one line of quiet
@@ -467,9 +481,9 @@
     <JobRowSavedNote slug={job.public_slug} />
   {/if}
 
-  <JobRowApplyGate
+  <ApplyGate
     show={showApplyGate && !!applyJob}
-    title={job.title}
+    company={job.company}
     url={sponsoredUrl ?? (applyJob?.apply_url || applyJob?.url) ?? ''}
     onclose={() => (showApplyGate = false)}
   />

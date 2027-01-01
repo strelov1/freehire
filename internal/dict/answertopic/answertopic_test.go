@@ -126,3 +126,19 @@ func TestOf_IsStableForANonLatinQuestion(t *testing.T) {
 		t.Errorf("Of is not stable for a non-Latin question: %q vs %q", first, again)
 	}
 }
+
+// A consent's legal text speaks of notices, periods and dates without asking about any. Keyed
+// by those words, the "yes" it gets would overwrite what the candidate said about theirs.
+func TestOf_AConsentStatementKeepsItsOwnTopic(t *testing.T) {
+	for _, question := range []string{
+		"I have read the Privacy Notice and agree that my data is kept for a period of 12 months.",
+		"I agree that Acme processes my candidate data before the hiring process starts.",
+		"By checking this box, I allow Acme to keep my application from its start date.",
+		"I hereby declare that I will relocate my files.",
+		"Ich stimme zu, dass meine personenbezogenen Daten ab dem Start gespeichert werden.",
+	} {
+		if got, ok := Of(question); !ok || got != fold(question) {
+			t.Errorf("Of(%q) = %q, %v, want its own words", question, got, ok)
+		}
+	}
+}

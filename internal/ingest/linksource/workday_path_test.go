@@ -20,7 +20,7 @@ func TestResolveOnBoardHydratesWorkdayPathIdentity(t *testing.T) {
 				{ExternalID: "/job/Edinburgh/Back-End-Engineer_R65884", URL: host + "/en-US/Careers/job/Edinburgh/Back-End-Engineer_R65884", Description: "Different requisition"},
 			}}
 			reg := map[string]sources.Source{"workday": board}
-			job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "workday", "acme", host+prefix+target+"?source=LinkedIn")
+			job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "workday", "acme", "", host+prefix+target+"?source=LinkedIn")
 			if err != nil || !ok || job.Description != "Build cloud video services." || job.ExternalID != "acme:"+target {
 				t.Fatalf("resolved posting = %+v, found=%v, err=%v", job, ok, err)
 			}

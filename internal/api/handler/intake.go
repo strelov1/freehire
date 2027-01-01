@@ -73,6 +73,7 @@ func (s *intakeService) Resolve(ctx context.Context, userID int64, pageURL, surf
 	res, imported, err := s.imports.Import(ctx, pageURL, linkimport.Board{
 		Source: intake.Source,
 		Board:  intake.Board,
+		Region: intake.Region,
 	})
 	if err != nil {
 		// A transient fetch or parse failure, not a verdict on the page.

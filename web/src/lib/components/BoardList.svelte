@@ -140,9 +140,9 @@
             </span>
           {/if}
           {#if item.last_activity_at}
-            <span class="ml-auto shrink-0 text-xs text-muted-foreground sm:ml-0 sm:w-24 sm:text-right"
-              >{timeAgo(item.last_activity_at, locale())}</span
-            >
+            <span class="ml-auto shrink-0 text-xs text-muted-foreground sm:ml-0 sm:w-24 sm:text-right">
+              {timeAgo(item.last_activity_at, locale())}
+            </span>
           {/if}
         </div>
       </li>

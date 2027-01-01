@@ -28,9 +28,9 @@
     </header>
 
     <p class="text-base leading-relaxed text-muted-foreground">
-      freehire (<a href="https://freehire.me" class="font-medium text-foreground underline-offset-4 hover:underline"
-        >freehire.me</a
-      >), including our mobile app, is a free, open-source IT job aggregator. By using it, you agree to these terms.
+      freehire (<a href="https://freehire.me" class="font-medium text-foreground underline-offset-4 hover:underline">
+        freehire.me
+      </a>), including our mobile app, is a free, open-source IT job aggregator. By using it, you agree to these terms.
     </p>
 
     <p class="text-sm leading-relaxed text-muted-foreground">
@@ -51,10 +51,11 @@
       <h2 class="text-xl font-semibold tracking-tight">Your account</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
         You're responsible for the activity on your account and for keeping your credentials secure. You can delete your
-        account at any time from account settings, or from the app — see <a
-          href={resolve('/delete-account')}
-          class="font-medium text-foreground underline-offset-4 hover:underline">Account Deletion</a
-        > for how.
+        account at any time from account settings, or from the app — see
+        <a href={resolve('/delete-account')} class="font-medium text-foreground underline-offset-4 hover:underline">
+          Account Deletion
+        </a>
+        for how.
       </p>
     </section>
 
@@ -85,15 +86,15 @@
       <p class="text-sm leading-relaxed text-muted-foreground">
         While your account holds an
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() is applied; the rule cannot see through the appended section anchor -->
-        <a href={resolve('/pricing') + '#api'} class="font-medium text-foreground underline-offset-4 hover:underline"
-          >API plan</a
-        >, you may store the data you read through our API and show it in your own product, including a commercial one.
-        You may also keep a history of it for analysis over time and use it to build, train and evaluate statistical or
-        machine-learning models. You may not resell or redistribute the raw data — as a download, a dataset, or an API
-        or feed whose purpose is to hand the postings on to other services. When the plan ends, stop showing the
-        postings in your product; you may keep what you stored for your own internal analysis. What you derived from the
-        data — aggregated figures, trends, indicators and the models you trained — stays yours, and you may keep using
-        it, commercially too, as long as it does not reproduce the postings themselves.
+        <a href={resolve('/pricing') + '#api'} class="font-medium text-foreground underline-offset-4 hover:underline">
+          API plan
+        </a>, you may store the data you read through our API and show it in your own product, including a commercial
+        one. You may also keep a history of it for analysis over time and use it to build, train and evaluate
+        statistical or machine-learning models. You may not resell or redistribute the raw data — as a download, a
+        dataset, or an API or feed whose purpose is to hand the postings on to other services. When the plan ends, stop
+        showing the postings in your product; you may keep what you stored for your own internal analysis. What you
+        derived from the data — aggregated figures, trends, indicators and the models you trained — stays yours, and you
+        may keep using it, commercially too, as long as it does not reproduce the postings themselves.
       </p>
       <p class="text-sm leading-relaxed text-muted-foreground">
         Without a plan, the API is for personal and non-commercial use — your own job search, research, or a tool you
@@ -131,12 +132,11 @@
       <h2 class="text-xl font-semibold tracking-tight">Contact</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
         Questions about these terms? Reach us at
-        <a href="mailto:{contactEmail}" class="font-medium text-foreground underline-offset-4 hover:underline"
-          >{contactEmail}</a
-        >, on
+        <a href="mailto:{contactEmail}" class="font-medium text-foreground underline-offset-4 hover:underline">
+          {contactEmail}
+        </a>, on
         <a href={telegramUrl} class="font-medium text-foreground underline-offset-4 hover:underline">Telegram</a>, or
-        via
-        <a href={repoUrl} class="font-medium text-foreground underline-offset-4 hover:underline">GitHub</a>.
+        via <a href={repoUrl} class="font-medium text-foreground underline-offset-4 hover:underline">GitHub</a>.
       </p>
     </section>
   </div>

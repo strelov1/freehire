@@ -212,9 +212,9 @@
     {#if saveState === 'saving'}
       <span class="text-xs text-muted-foreground">Saving…</span>
     {:else if saveState === 'saved'}
-      <span class="flex items-center gap-1 text-xs text-brand-strong"
-        ><Check class="size-3.5" aria-hidden="true" /> Saved</span
-      >
+      <span class="flex items-center gap-1 text-xs text-brand-strong">
+        <Check class="size-3.5" aria-hidden="true" /> Saved
+      </span>
     {:else if saveState === 'error'}
       <span class="text-xs text-destructive">{saveError}</span>
     {/if}
@@ -278,10 +278,14 @@
         {/if}
         {#if channels.includes('telegram')}
           <p class="text-xs text-muted-foreground">
-            Telegram notifications need the bot connected on the <a
+            Telegram notifications need the bot connected on the
+            <a
               class="font-medium text-foreground underline underline-offset-2 hover:opacity-80"
-              href={resolve('/my/integrations')}>Integrations</a
-            > tab.
+              href={resolve('/my/integrations')}
+            >
+              Integrations
+            </a>
+            tab.
           </p>
         {/if}
       </div>
@@ -359,10 +363,8 @@
     </div>
     {#if !digestPaid}
       <p class="mt-2 text-xs text-muted-foreground">
-        Available with Pro. Delivery pauses when your subscription ends. <a
-          href={resolve('/pricing')}
-          class="font-medium text-brand-strong hover:underline">View plans</a
-        >
+        Available with Pro. Delivery pauses when your subscription ends.
+        <a href={resolve('/pricing')} class="font-medium text-brand-strong hover:underline">View plans</a>
       </p>
     {/if}
     <p class="mt-2 text-xs text-muted-foreground">{footnote}</p>
@@ -467,25 +469,23 @@
       {:else}
         <p class="text-xs text-muted-foreground">
           Free accounts get new matches in one daily digest at the time you choose. Search stays free; Instant and
-          Batched alerts come with Pro. <a
-            href={resolve('/pricing')}
-            class="font-medium text-brand-strong hover:underline">View plans</a
-          >
+          Batched alerts come with Pro.
+          <a href={resolve('/pricing')} class="font-medium text-brand-strong hover:underline">View plans</a>
           {#if digestFrequency !== 'daily'}
             Your saved {digestFrequency === 'instant' ? 'Instant' : 'Batched'} choice returns if you subscribe again.
           {/if}
-          The inbox and weekly application summaries share this time; reminders and application nudges above deliver as they
-          happen.
+          The inbox and weekly application summaries share this time; reminders and application nudges above deliver as
+          they happen.
         </p>
       {/if}
       {#if (effectiveFrequency === 'daily' || inboxDigestEnabled || applicationDigestEnabled) && !hasTimezone}
         <p class="text-xs text-muted-foreground">
           <!-- eslint-disable svelte/no-navigation-without-resolve -- timezoneHref wraps resolve(); the rule can't see through the appended #anchor -->
           Set your
-          <a class="font-medium text-foreground underline underline-offset-2 hover:opacity-80" href={timezoneHref}
-            >timezone</a
-          ><!-- eslint-enable svelte/no-navigation-without-resolve --> so the digest time means your own local time — until
-          then it's read as UTC.
+          <a class="font-medium text-foreground underline underline-offset-2 hover:opacity-80" href={timezoneHref}>
+            timezone
+          </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+          so the digest time means your own local time — until then it's read as UTC.
         </p>
       {/if}
     </div>
@@ -526,10 +526,10 @@
           <p class="pl-12 text-xs text-muted-foreground">
             <!-- eslint-disable svelte/no-navigation-without-resolve -- timezoneHref wraps resolve(); the rule can't see through the appended #anchor -->
             Set your
-            <a class="font-medium text-foreground underline underline-offset-2 hover:opacity-80" href={timezoneHref}
-              >timezone</a
-            ><!-- eslint-enable svelte/no-navigation-without-resolve --> so this means your own local time — until then it's
-            read as UTC.
+            <a class="font-medium text-foreground underline underline-offset-2 hover:opacity-80" href={timezoneHref}>
+              timezone
+            </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+            so this means your own local time — until then it's read as UTC.
           </p>
         {/if}
       {/if}

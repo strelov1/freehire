@@ -37,8 +37,10 @@
       <span
         class="truncate font-semibold text-foreground {size === 'md' ? 'text-base' : 'text-sm'} {link
           ? 'group-hover:underline'
-          : ''}">{heading}</span
+          : ''}"
       >
+        {heading}
+      </span>
       {#if summary.country}
         <CountryFlag code={summary.country} label={countryLabel(summary.country)} class="text-xs" />
       {/if}

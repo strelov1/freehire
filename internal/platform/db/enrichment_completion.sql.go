@@ -30,17 +30,3 @@ func (q *Queries) HasEnrichmentCompletionClaim(ctx context.Context, arg HasEnric
 	err := row.Scan(&exists)
 	return exists, err
 }
-
-const lockJobForEnrichmentCompletion = `-- name: LockJobForEnrichmentCompletion :one
-SELECT id FROM jobs WHERE id = $1 FOR NO KEY UPDATE
-`
-
-// Lock the posting before checking the claim in a SECOND statement. If an
-// ownership transfer completed while waiting, that second READ COMMITTED snapshot
-// must see its invalidated queue entry rather than a pre-lock snapshot.
-func (q *Queries) LockJobForEnrichmentCompletion(ctx context.Context, id int64) (int64, error) {
-	row := q.db.QueryRow(ctx, lockJobForEnrichmentCompletion, id)
-	var id_2 int64
-	err := row.Scan(&id_2)
-	return id_2, err
-}

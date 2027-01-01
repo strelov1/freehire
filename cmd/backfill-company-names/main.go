@@ -8,8 +8,9 @@
 // It touches only slug-like companies that have open jobs, resolves a candidate name per board
 // (bounded-concurrent HTTP), and applies it only when it passes the confidence gate, never
 // guessing from the slug. Each name is written to its board before its jobs (see writeRename),
-// or the next crawl puts the slug back. Renames re-key company_slug via normalize.Slug; the
-// companies catalogue reconciles for exactly the touched slugs (reconcileRenamedSlugs).
+// or the next crawl puts the slug back. Renames re-key company_slug to the slug a crawl of the new
+// name writes (boardcatalog.CompanySlug); the companies catalogue reconciles for exactly the
+// touched slugs (reconcileRenamedSlugs).
 // Idempotent. Follow with `make reindex` so corrected names reach search.
 //
 // A second pass fixes boards whose company is the board id itself (a bare host, a
@@ -33,7 +34,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/strelov1/freehire/internal/dict/companyname"
-	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/config"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -164,9 +165,9 @@ func run() int {
 	// The slugs the renames moved jobs onto and away from, for the companies reconcile below.
 	var movedTo, movedFrom []string
 	applied, failed := applyRenames(ctx, renames, func(ctx context.Context, r rename) (bool, error) {
-		changed, err := writeRename(ctx, queries, r)
+		slug, changed, err := writeRename(ctx, queries, r)
 		if changed {
-			movedTo = append(movedTo, normalize.Slug(r.name))
+			movedTo = append(movedTo, slug)
 			movedFrom = append(movedFrom, r.oldSlug)
 		}
 		return changed, err
@@ -250,33 +251,38 @@ type rename struct {
 // renamer is the slice of db.Queries writeRename needs, narrowed so a test can record
 // the order of the two writes.
 type renamer interface {
+	boardcatalog.AliasResolver
 	RenameSlugBoardCompany(context.Context, db.RenameSlugBoardCompanyParams) (int64, error)
 	RenameSlugCompany(context.Context, db.RenameSlugCompanyParams) (int64, error)
 }
 
-// writeRename applies one resolved name to the board and then to its jobs, reporting whether
-// any job changed.
+// writeRename applies one resolved name to the board and then to its jobs, reporting the slug the
+// jobs moved onto and whether any job changed.
 //
 // The board goes FIRST: the adapter copies boards.company onto every posting, so a rename
 // written to jobs alone is undone by the next crawl. Renamed jobs no longer look slug-like, so
 // if the board write failed after them nothing would notice. In this order a failed jobs write
 // heals itself (the crawl carries the board's name) and a failed board write leaves the
 // company listed for the next run.
-func writeRename(ctx context.Context, q renamer, r rename) (bool, error) {
+func writeRename(ctx context.Context, q renamer, r rename) (string, bool, error) {
+	slug, err := boardcatalog.CompanySlug(ctx, q, r.name)
+	if err != nil {
+		return "", false, err
+	}
 	if _, err := q.RenameSlugBoardCompany(ctx, db.RenameSlugBoardCompanyParams{
 		Name:     r.name,
 		Provider: r.source,
 		Board:    r.board,
 		OldName:  r.oldName,
 	}); err != nil {
-		return false, fmt.Errorf("board: %w", err)
+		return "", false, fmt.Errorf("board: %w", err)
 	}
 	n, err := q.RenameSlugCompany(ctx, db.RenameSlugCompanyParams{
 		Name:    r.name,
-		NewSlug: normalize.Slug(r.name),
+		NewSlug: slug,
 		OldSlug: r.oldSlug,
 	})
-	return n > 0, err
+	return slug, n > 0, err
 }
 
 // applyRenames writes each rename via write, counting rows changed (applied) and errors

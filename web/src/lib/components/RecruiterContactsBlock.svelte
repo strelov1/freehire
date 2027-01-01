@@ -62,9 +62,9 @@
     <div class="min-w-0 flex-1 basis-56">
       <h3 class="text-sm font-semibold">
         {s.heading}
-        {#if !paid}<span class="ml-1 rounded-sm bg-brand-muted px-1.5 py-0.5 text-xs font-medium text-brand-strong"
-            >Pro</span
-          >{/if}
+        {#if !paid}
+          <span class="ml-1 rounded-sm bg-brand-muted px-1.5 py-0.5 text-xs font-medium text-brand-strong">Pro</span>
+        {/if}
       </h3>
       {#if contacts === null}
         <p class="text-xs text-muted-foreground">{format(s.pitch, { company: companyName })}</p>
@@ -86,9 +86,9 @@
   {#if !paid}
     <p class="text-xs text-muted-foreground">
       {s.paidOnly}
-      <a href={resolve('/features/recruiter-contacts')} class="font-medium text-foreground hover:underline"
-        >{s.learnMore}</a
-      >
+      <a href={resolve('/features/recruiter-contacts')} class="font-medium text-foreground hover:underline">
+        {s.learnMore}
+      </a>
     </p>
   {/if}
 
@@ -111,8 +111,10 @@
               <span
                 class="ml-1 rounded-sm px-1.5 py-0.5 text-xs font-normal {c.confidence === 'high'
                   ? 'bg-brand-muted text-brand-strong'
-                  : 'bg-muted text-muted-foreground'}">{s[c.confidence]}</span
+                  : 'bg-muted text-muted-foreground'}"
               >
+                {s[c.confidence]}
+              </span>
             </p>
             <p class="truncate text-xs text-muted-foreground">{c.title}</p>
             <a href="mailto:{c.email}" class="text-sm text-brand-strong hover:underline">{c.email}</a>

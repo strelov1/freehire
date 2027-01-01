@@ -145,8 +145,14 @@ func TestParse_VietnameseSeniority(t *testing.T) {
 		{"CVCC Quản Lý Dự Án Thu Hồi Nợ", "senior"},
 		{"Nhân Viên Kinh Doanh Fresher - Mới Tốt Nghiệp", "junior"},
 		{"Senior Nhân Viên Kinh Doanh", "senior"},
-		// Director and manager state no grade, as in English; "cao cấp" alone is "premium".
-		{"Giám Đốc Kinh Doanh", ""},
+		{"Tổng Giám Đốc", "c_level"},
+		{"Giám Đốc Điều Hành", "c_level"},
+		{"Giám Đốc Kinh Doanh", "director"},
+		// A director's assistant and a manager state no grade; "cao cấp" alone is "premium".
+		{"Trợ Lý Tổng Giám Đốc", ""},
+		{"Thư Ký Giám Đốc", ""},
+		{"Trưởng Nhóm Trợ Lý", "lead"},
+		{"Trợ Lý Trưởng Nhóm", ""},
 		{"Trưởng Phòng Kế Toán", ""},
 		{"Nhân Viên Bán Hàng Mỹ Phẩm Cao Cấp", ""},
 	}

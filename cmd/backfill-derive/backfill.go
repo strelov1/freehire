@@ -44,7 +44,7 @@ func backfillPass(ctx context.Context, store deriveStore, concurrency int64, win
 	})
 }
 
-// loadAliasRegistry reads company_slug_aliases into a folded-key lookup.
+// loadAliasRegistry reads company_slug_aliases into the map normalize.MergedInto looks names up in.
 //
 // A backfill that could not read it must FAIL rather than proceed: an empty registry looks like
 // a catalogue with no merges, and proceeding would rewrite every merged posting back to its
@@ -56,11 +56,9 @@ func loadAliasRegistry(ctx context.Context, store deriveStore) (map[string]strin
 	}
 	canon := make(map[string]string, len(rows))
 	for _, r := range rows {
-		if _, seen := canon[r.FoldedKey]; !seen {
-			canon[r.FoldedKey] = r.CanonicalSlug
-		}
+		canon[r.Spelling] = r.CanonicalSlug
 	}
-	log.Printf("backfill-derive: company alias registry loaded (%d folded keys)", len(canon))
+	log.Printf("backfill-derive: company alias registry loaded (%d spellings)", len(canon))
 	return canon, nil
 }
 
@@ -142,13 +140,15 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 				if left <= 0 {
 					// Budget spent. If it landed exactly on the last row the table IS fully
 					// derived, and reporting otherwise sends an operator back for an empty
-					// pass; one indexed row settles which it was.
-					rest, _, _, e := worker.ResilientPage(ctx, reader, afterID, 1)
+					// pass; one indexed row settles which it was. The cursor answers, not the
+					// rows: a corrupted next row comes back as none, with more behind it.
+					_, next, _, e := worker.ResilientPage(ctx, reader, afterID, 1)
 					if e != nil {
+						stoppedAt = afterID
 						fail(e)
 						return
 					}
-					if len(rest) > 0 {
+					if next != afterID {
 						stoppedAt = afterID
 					}
 					return
@@ -204,13 +204,23 @@ func backfillWindow(ctx context.Context, store deriveStore, concurrency int64, w
 					pending.done(j.ID)
 					continue
 				}
-				if e := store.UpdateJobDerived(ctx, params); e != nil {
+				var e error
+				if win.search != nil {
+					changed, e = updateAndQueue(ctx, win.search, j.ID)
+					slugMoved = false // this mode keeps the stored slug
+				} else {
+					e = store.UpdateJobDerived(ctx, params)
+				}
+				if e != nil {
 					// Deliberately NOT marked done: this row is why the run is stopping, so
 					// the resume point must land before it.
 					fail(e)
 					return
 				}
 				pending.done(j.ID)
+				if !changed {
+					continue
+				}
 				atomic.AddInt64(&updatedN, 1)
 				if slugMoved {
 					atomic.AddInt64(&slugsN, 1)

@@ -32,9 +32,11 @@
        so this is somewhere to leave rather than a dead end. -->
   <States
     state="empty"
-    message={minMatch === null || serverMatch
-      ? 'Every job on this page is one you hid.'
-      : 'Every job on this page is hidden or below your match threshold.'}
+    message={
+      minMatch === null || serverMatch
+        ? 'Every job on this page is one you hid.'
+        : 'Every job on this page is hidden or below your match threshold.'
+    }
   />
 {:else}
   <!-- Busy while held-over rows stand in for a reload underneath them (see

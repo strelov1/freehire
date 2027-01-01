@@ -27916,9 +27916,10 @@
           "declined",
           "failed",
           "tailor_failed",
-          "submitted"
+          "submitted",
+          "already_applied"
         ],
-        "description": "A live attempt status, or a confirmed submission whose queue entry was retired."
+        "description": "A live attempt status, or how an attempt whose queue entry was retired ended."
       },
       "AutoApplyPreviewField": {
         "type": "object",

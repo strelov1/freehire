@@ -343,6 +343,53 @@ describe('JobBoard — quick triage', () => {
     expect(screen.queryByText('Your board is empty')).toBeNull();
   });
 
+  // Saved and never staged: the case no server settlement touches.
+  const savedOnly = { ...posting, stage: null, applied_at: null };
+
+  it('keeps a saved job whose vacancy closed in Closed, not in No stage', () => {
+    render(JobBoard, { initial: [savedOnly] });
+    const column = (name: string) => within(screen.getByRole('region', { name }));
+    expect(column('Closed').getByText('Backend Engineer')).toBeTruthy();
+    expect(column('No stage').queryByText('Backend Engineer')).toBeNull();
+  });
+
+  // The library reports both columns in one tick: neither drop is awaited before the other.
+  async function dragIntoInbox(item: object, from: string) {
+    const drop = (name: string, items: object[], trigger: string) => {
+      const zone = screen.getByRole('region', { name }).querySelector('.overflow-y-auto') as HTMLElement;
+      return fireEvent(zone, new CustomEvent('finalize', { detail: { items, info: { trigger } } }));
+    };
+    await Promise.all([drop('No stage', [item], 'droppedIntoZone'), drop(from, [], 'droppedIntoAnother')]);
+  }
+
+  const expectOnlyInClosed = () =>
+    waitFor(() => {
+      const column = (name: string) => within(screen.getByRole('region', { name }));
+      expect(column('No stage').queryByText('Backend Engineer')).toBeNull();
+      expect(column('Closed').getByText('Backend Engineer')).toBeTruthy();
+    });
+
+  it('puts a saved-only closed vacancy back in Closed after a drop into No stage, writing nothing', async () => {
+    render(JobBoard, { initial: [savedOnly] });
+
+    await dragIntoInbox(savedOnly, 'Closed');
+
+    await expectOnlyInClosed();
+    expect(clearApplicationStage).not.toHaveBeenCalled();
+    expect(saveJob).not.toHaveBeenCalled();
+    expect(listMyJobs).not.toHaveBeenCalled();
+  });
+
+  it('clears the stage of a closed vacancy dropped into No stage and keeps it in Closed', async () => {
+    saveJob.mockResolvedValue(undefined);
+    render(JobBoard, { initial: [posting] });
+
+    await dragIntoInbox(posting, 'Applied');
+
+    await expectOnlyInClosed();
+    expect(clearApplicationStage).toHaveBeenCalledWith('closed-role');
+  });
+
   it.each(['board', 'list'] as const)('removes directly from the %s without opening the drawer', async (view) => {
     render(JobBoard, { initial: [posting], view });
     await fireEvent.click(screen.getByRole('button', { name: 'Remove Backend Engineer from board' }));

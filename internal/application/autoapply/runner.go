@@ -51,10 +51,14 @@ type Claimed struct {
 // UnmappedField is one required question on the job's form that no known answer covers —
 // the reason a sidecar attempt parked rather than submitting.
 type UnmappedField struct {
+	AnswerLimits
 	ID       string `json:"id"`
 	Label    string `json:"label"`
 	Required bool   `json:"required"`
 	Reason   string `json:"reason"`
+	// Options are the form's own choices, listed for every question that takes one of them
+	// (internal/api/atsapply's optionsToPick).
+	Options []string `json:"options,omitempty"`
 }
 
 // SubmitStatus is the sidecar's verdict for one attempt.
@@ -82,6 +86,11 @@ const (
 	// act as a cancel — instead of parking it for data nobody can supply or retrying a
 	// posting that will not come back.
 	StatusJobClosed SubmitStatus = "job_closed"
+	// StatusAlreadyApplied means the employer's form answered that an application for this job
+	// is already there. Whether this attempt's own press put it there or the candidate applied
+	// before is not knowable, so it is recorded as applied, never as sent by us, and never sent
+	// again.
+	StatusAlreadyApplied SubmitStatus = "already_applied"
 )
 
 // captchaMaxAttempts is the retry budget for StatusCaptchaRefused, far more generous than
@@ -134,6 +143,9 @@ type Store interface {
 	// jobtracking's application write with the queue delete under one transaction/lock so a
 	// double-claim cannot double-write.
 	Submit(ctx context.Context, c Claimed) error
+	// AlreadyApplied records that the employer already holds the candidate's application and
+	// retires the queue entry, atomically. Not Submit: this attempt cannot claim it sent it.
+	AlreadyApplied(ctx context.Context, c Claimed) error
 	// Park records an attempt no known answer could complete, without retrying it — it
 	// needs new data, not another try.
 	Park(ctx context.Context, queueID int64, unmapped []UnmappedField, reason string) error
@@ -181,6 +193,9 @@ type RunStats struct {
 	// Withdrawn counts attempts retired because the board reported the posting closed.
 	// Healthy, like a park: the employer closed the job, nothing here is at fault.
 	Withdrawn int
+	// AlreadyApplied counts attempts the employer's form turned away as a duplicate, recorded
+	// as applied and retired. Healthy, for the same reason.
+	AlreadyApplied int
 }
 
 // Degraded reports whether a run deserves an alert. A parked attempt is the system
@@ -188,11 +203,11 @@ type RunStats struct {
 // whose local record was lost), a run that failed everything it touched, or one that had to
 // defer work because a dependency is down does — the balance will not top itself up.
 func (s RunStats) Degraded() bool {
-	// Withdrawn counts as a healthy outcome in the total-failure test: the board closed the
-	// posting and the attempt was retired, which is the run doing its job. Dead letters and
-	// deferrals stay unconditional.
+	// Withdrawn and AlreadyApplied count as healthy outcomes in the total-failure test: the
+	// attempt was retired because nothing is left to send, which is the run doing its job. Dead
+	// letters and deferrals stay unconditional.
 	return s.Deferred > 0 || s.DeadLettered > 0 ||
-		(s.Applied == 0 && s.Blocked == 0 && s.Withdrawn == 0 && s.Failed > 0)
+		(s.Applied == 0 && s.Blocked == 0 && s.Withdrawn == 0 && s.AlreadyApplied == 0 && s.Failed > 0)
 }
 
 // Run drains the queue and returns. Claim a wave, resolve each attempt against the
@@ -215,13 +230,15 @@ func Run(ctx context.Context, s Store, answers AnswerSource, sidecar SidecarClie
 		Concurrency:  opts.Concurrency,
 		MaxPerRun:    opts.MaxPerRun,
 	}, rn.process)
+	withdrawn, alreadyApplied := int(rn.withdrawn.Load()), int(rn.alreadyApplied.Load())
 	stats := RunStats{
-		Applied:      result.Succeeded,
-		Blocked:      result.Discarded - int(rn.withdrawn.Load()),
-		Failed:       result.Failed,
-		Deferred:     result.Deferred,
-		DeadLettered: result.DeadLettered,
-		Withdrawn:    int(rn.withdrawn.Load()),
+		Applied:        result.Succeeded,
+		Blocked:        result.Discarded - withdrawn - alreadyApplied,
+		Failed:         result.Failed,
+		Deferred:       result.Deferred,
+		DeadLettered:   result.DeadLettered,
+		Withdrawn:      withdrawn,
+		AlreadyApplied: alreadyApplied,
 	}
 	if err != nil {
 		return stats, fmt.Errorf("claim auto-apply attempts: %w", err)
@@ -240,9 +257,10 @@ type run struct {
 	// firing asks again, which is the backoff. Guarded because RunPool processes a wave
 	// concurrently.
 	unavailable atomic.Bool
-	// withdrawn counts the attempts retired as closed postings, which outbox tallies as
-	// Discarded along with parks; RunStats keeps the two apart.
-	withdrawn atomic.Int64
+	// withdrawn and alreadyApplied count the attempts retired as closed postings and as
+	// duplicates, which outbox tallies as Discarded along with parks; RunStats keeps them apart.
+	withdrawn      atomic.Int64
+	alreadyApplied atomic.Int64
 }
 
 // process resolves one attempt end to end; outbox.RunPool tallies the result. Blocked
@@ -294,6 +312,8 @@ func (rn *run) process(ctx context.Context, c Claimed) outbox.Outcome {
 		return outbox.Discarded
 	case StatusJobClosed:
 		return rn.withdraw(ctx, c, result.Reason)
+	case StatusAlreadyApplied:
+		return rn.recordAlreadyApplied(ctx, c)
 	case StatusUnconfirmed:
 		return rn.deadLetterImmediately(ctx, c, "submission unconfirmed: neither a confirmation nor a refusal was seen")
 	case StatusCaptchaRefused:
@@ -342,9 +362,24 @@ func (rn *run) recordApplied(ctx context.Context, c Claimed) outbox.Outcome {
 	return rn.deadLetterImmediately(ctx, c, fmt.Sprintf("submitted but failed to record: %v", err))
 }
 
+// recordAlreadyApplied retires an attempt the employer's form turned away as a duplicate. As
+// in recordApplied, a press of submit may be behind it, so the write outlives a stop signal and
+// a failed one dead-letters instead of re-arming the row.
+func (rn *run) recordAlreadyApplied(ctx context.Context, c Claimed) outbox.Outcome {
+	writeCtx, cancel := finalWriteContext(ctx)
+	defer cancel()
+	if err := rn.store.AlreadyApplied(writeCtx, c); err != nil {
+		log.Printf("auto-apply: CRITICAL could not record the existing application for queue entry %d (user %d, job %d): %v", c.QueueID, c.UserID, c.JobID, err)
+		return rn.deadLetterImmediately(ctx, c, fmt.Sprintf("already applied but failed to record: %v", err))
+	}
+	rn.alreadyApplied.Add(1)
+	return outbox.Discarded
+}
+
 // deadLetterImmediately forces a dead-letter rather than spending the retry budget: the
-// shared ending where retrying risks a second real submission (a lost post-submit record, an
-// unconfirmed submission). The row never becomes reclaimable; a human must look at it.
+// shared ending where retrying risks a second real submission (a lost record of an application
+// the employer holds, an unconfirmed submission). The row never becomes reclaimable; a human
+// must look at it.
 func (rn *run) deadLetterImmediately(ctx context.Context, c Claimed, reason string) outbox.Outcome {
 	writeCtx, cancel := finalWriteContext(ctx)
 	defer cancel()

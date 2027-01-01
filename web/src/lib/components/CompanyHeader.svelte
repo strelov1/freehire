@@ -164,8 +164,10 @@
               class="min-w-0 break-all text-sm font-medium text-primary hover:underline"
               href={websiteHref}
               target="_blank"
-              rel="noopener noreferrer">{websiteLabel} ↗</a
+              rel="noopener noreferrer"
             >
+              {websiteLabel} ↗
+            </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
           {/if}
           {#if linkedin}
@@ -174,8 +176,10 @@
               class="text-sm font-medium text-primary hover:underline"
               href={linkedin}
               target="_blank"
-              rel="noopener noreferrer">LinkedIn ↗</a
+              rel="noopener noreferrer"
             >
+              LinkedIn ↗
+            </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
           {/if}
         </div>

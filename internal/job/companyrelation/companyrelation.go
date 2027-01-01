@@ -275,9 +275,9 @@ func checkSame(ctx context.Context, q *db.Queries, alias, aliasName, canon strin
 		return err
 	}
 	// So would a canon whose own spelling the registry files under another company. Ingest and
-	// cmd/backfill-derive resolve a slug by its fold, so a moved job that takes the canon's name
-	// would be re-derived onto that other company.
-	own, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(canon)})
+	// cmd/backfill-derive also resolve a slug by its fold, so a moved job that takes the canon's
+	// name would be re-derived onto that other company.
+	own, err := q.ResolveCompanySlugAliases(ctx, []string{canon})
 	if err != nil {
 		return err
 	}

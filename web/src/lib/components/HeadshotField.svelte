@@ -102,9 +102,9 @@
     <span class="text-base font-semibold">{s.photo}</span>
     {#if loadFailed}
       <p class="text-sm text-muted-foreground" role="status">{s.photoLoadError}</p>
-      <button type="button" onclick={() => void load()} class="self-start text-sm underline underline-offset-4"
-        >{s.retry}</button
-      >
+      <button type="button" onclick={() => void load()} class="self-start text-sm underline underline-offset-4">
+        {s.retry}
+      </button>
     {:else}
       <p class="text-xs text-muted-foreground" role="status">{s.working}</p>
     {/if}

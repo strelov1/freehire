@@ -252,7 +252,7 @@ func TestJobPostingFromTranslatesWorkModeIntoTheStandardsVocabulary(t *testing.T
 }
 
 func TestJobPostingFromTranslatesOnlyTheExactSeniorityMatches(t *testing.T) {
-	// The standard names six levels; we hold eight. Where a word means exactly the same
+	// The standard names six levels; we hold eleven. Where a word means exactly the same
 	// thing it is translated; where the standard has no word for a level, ours is emitted
 	// verbatim (the schema allows it), because collapsing principal into senior would make
 	// an agent's search for one return the other.
@@ -265,6 +265,9 @@ func TestJobPostingFromTranslatesOnlyTheExactSeniorityMatches(t *testing.T) {
 		{"junior", "junior"},
 		{"staff", "staff"},
 		{"principal", "principal"},
+		{"head", "head"},
+		{"director", "director"},
+		{"vp", "vp"},
 		{"", ""},
 	} {
 		t.Run(tc.ours, func(t *testing.T) {

@@ -60,7 +60,8 @@
       rows="3"
       maxlength="1000"
       class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
-      placeholder="A sentence is plenty — it helps them prepare."></textarea>
+      placeholder="A sentence is plenty — it helps them prepare."
+    ></textarea>
   </label>
 
   <Button class="mt-3" disabled={booking} onclick={book}>

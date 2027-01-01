@@ -45,7 +45,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/llm"
 	"github.com/strelov1/freehire/internal/platform/observability"
 	"github.com/strelov1/freehire/internal/search/embedprogress"
-	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/suggest"
 
 	"github.com/redis/go-redis/v9"
@@ -160,19 +159,15 @@ func runServer(cfg config.Settings) error {
 		Format: "${time} | ${status} | ${latency} | ${ip} | ${method} | ${path} | ${error} | request_id=${locals:diagnostics.request_id}\n",
 	}))
 
-	// Search is optional: without a Meilisearch key the client stays nil and the search endpoint
-	// reports 503. No WithEmbed* options: this server only runs plain keyword/facet queries.
-	var searchClient *search.Client
+	searchClient, err := apiSearchClient(ctx, redisClient, cfg.MeiliURL, cfg.MeiliKey)
+	if err != nil {
+		return fmt.Errorf("search: %w", err)
+	}
 	// suggestSvc answers the search box's completions. It carries an in-process
 	// recognition set — the phrases a visitor may have already typed — which is why it
 	// is a long-lived object here rather than something built per request.
 	var suggestSvc *suggest.Service
-	if cfg.MeiliKey != "" {
-		facetOpts, err := facetEngineOptions(ctx, redisClient)
-		if err != nil {
-			return err
-		}
-		searchClient = search.NewClient(cfg.MeiliURL, cfg.MeiliKey, facetOpts...)
+	if searchClient != nil {
 		suggestSvc = suggest.New(suggest.NewIndex(searchClient))
 		startSuggestRefresh(ctx, suggestSvc)
 	}
@@ -319,7 +314,7 @@ func runServer(cfg config.Settings) error {
 	// than inline in the handler registration.
 	planConfig := plan.ConfigFromEnv()
 
-	// The homepage's live recently-added feed: an in-process poller drains recent_feed_outbox
+	// The homepage's live recently-added feed: an in-process poller reads recent_feed_outbox
 	// (filled by cmd/ingest) into a Broadcaster the SSE handler subscribes to. Always on; it needs
 	// no external credential.
 	recentFeedBroadcaster := recentfeed.NewBroadcaster(recentFeedRingBufferSize)
@@ -509,11 +504,11 @@ func runServer(cfg config.Settings) error {
 // replays, so it never starts on a visibly empty feed.
 const recentFeedRingBufferSize = 15
 
-// recentFeedPollInterval is how often the poller drains recent_feed_outbox. A few seconds of
+// recentFeedPollInterval is how often the poller reads recent_feed_outbox. A few seconds of
 // latency is accepted over Postgres LISTEN/NOTIFY or Redis pub/sub.
 const recentFeedPollInterval = 10 * time.Second
 
-// recentFeedBatchSize caps one poll tick's claim, so a burst (e.g. INGEST_REFETCH_ALL=1) leaves
+// recentFeedBatchSize caps what one poll tick reads, so a burst (e.g. INGEST_REFETCH_ALL=1) leaves
 // the feed a tick behind instead of doing unbounded work.
 const recentFeedBatchSize = 500
 

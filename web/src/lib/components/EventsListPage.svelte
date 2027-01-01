@@ -172,9 +172,11 @@
       {#if data.events.length === 0}
         <EmptyState
           title={filtered ? 'No events match these filters.' : 'No upcoming events right now.'}
-          description={filtered
-            ? 'Try another format or country, or clear the search.'
-            : 'New events are added several times a day.'}
+          description={
+            filtered
+              ? 'Try another format or country, or clear the search.'
+              : 'New events are added several times a day.'
+          }
         >
           {#snippet icon()}<CalendarX class="size-6" aria-hidden="true" />{/snippet}
           {#snippet action()}

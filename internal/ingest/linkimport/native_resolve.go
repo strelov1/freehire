@@ -107,7 +107,7 @@ func (im *Importer) ResolveNative(ctx context.Context, row db.Job, raw, employer
 		return NativeDestination{}, err
 	}
 	verified := NativeDestination{Entry: e, EmployerWebsite: employerWebsite}
-	j, found, err := linksource.ResolveOnBoard(ctx, registry, c, source, board, raw)
+	j, found, err := linksource.ResolveOnBoard(ctx, registry, c, source, board, c.fallback.Region, raw)
 	if err != nil {
 		return verified, err
 	}

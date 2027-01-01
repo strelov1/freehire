@@ -40,6 +40,18 @@ func TestListAppliedCompanySlugs(t *testing.T) {
 		t.Fatalf("seed alias: %v", err)
 	}
 
+	// A board id redirects to a subsidiary, and the group of the same name has a page of its own.
+	group := seedResponseJob(t, q, "applied-co-group", "veolia")
+	if _, err := q.MarkJobApplied(ctx, MarkJobAppliedParams{UserID: user, JobID: group, EventSource: "user"}); err != nil {
+		t.Fatalf("MarkJobApplied group: %v", err)
+	}
+	insertCompany(t, pool, "veolia", "Veolia")
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
+		 VALUES ('veolia', 'veolia-peru', 'veolia', 'board_name')`); err != nil {
+		t.Fatalf("seed board alias: %v", err)
+	}
+
 	// Tracked but never applied (the tailor's "preparing" placement): not an application.
 	preparing := seedResponseJob(t, q, "applied-co-preparing", "initech")
 	if _, err := pool.Exec(ctx,
@@ -61,7 +73,7 @@ func TestListAppliedCompanySlugs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAppliedCompanySlugs: %v", err)
 	}
-	want := []string{"acme", "dollar-tree"} // newest application first
+	want := []string{"veolia", "acme", "dollar-tree"} // newest application first
 	if !slices.Equal(got, want) {
 		t.Errorf("slugs = %v, want %v", got, want)
 	}
@@ -71,7 +83,7 @@ func TestListAppliedCompanySlugs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAppliedCompanySlugs capped: %v", err)
 	}
-	if !slices.Equal(got, []string{"acme"}) {
-		t.Errorf("capped slugs = %v, want [acme]", got)
+	if !slices.Equal(got, []string{"veolia"}) {
+		t.Errorf("capped slugs = %v, want [veolia]", got)
 	}
 }

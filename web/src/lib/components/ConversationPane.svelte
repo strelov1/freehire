@@ -266,8 +266,10 @@
             size="sm"
             aria-expanded={reportOpen}
             aria-controls="{uid}-report"
-            onclick={toggleReport}>Report</Button
+            onclick={toggleReport}
           >
+            Report
+          </Button>
           <Button variant="ghost" size="sm" onclick={() => (confirmBlockOpen = true)}>Block</Button>
         </div>
       {/if}
@@ -276,7 +278,8 @@
   <div class="flex min-h-0 flex-1 flex-col {compact ? 'px-3' : ''}">
     {#if error}<p role="alert" class="py-2 text-sm text-destructive">{error}</p>{/if}
     {#if reportSuccess}<p role="status" class="py-2 text-sm text-muted-foreground">Report sent.</p>{/if}
-    {#if reportOpen && live}<form
+    {#if reportOpen && live}
+      <form
         id="{uid}-report"
         aria-label="Report {name}"
         class="mt-2 flex flex-col gap-2 rounded-md border border-border p-3"
@@ -285,32 +288,38 @@
           void report();
         }}
       >
-        <label class="text-sm"
-          >Reason<select
+        <label class="text-sm">
+          Reason<select
             bind:this={reasonSelect}
             bind:value={reportReason}
             class="mt-1 block w-full rounded-md border border-border bg-background p-2"
-            ><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="scam"
-              >Scam</option
-            ><option value="other">Other</option></select
-          ></label
-        >
-        <label class="text-sm"
-          >Optional note<textarea
+          >
+            <option value="spam">Spam</option>
+            <option value="harassment">Harassment</option>
+            <option value="scam">Scam</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label class="text-sm">
+          Optional note<textarea
             bind:value={reportNote}
             maxlength="1000"
             rows="3"
-            class="mt-1 block w-full rounded-md border border-border bg-background p-2"></textarea></label
-        >
+            class="mt-1 block w-full rounded-md border border-border bg-background p-2"
+          ></textarea>
+        </label>
         <span class="text-right text-xs text-muted-foreground">{reportNote.length}/1000</span>
         <div class="flex justify-end gap-2">
           <Button variant="outline" type="button" onclick={() => (reportOpen = false)}>Cancel</Button><Button
             variant="primary"
             type="submit"
-            disabled={actionBusy || reportNote.length > 1000}>Send report</Button
+            disabled={actionBusy || reportNote.length > 1000}
           >
+            Send report
+          </Button>
         </div>
-      </form>{/if}
+      </form>
+    {/if}
     <!-- Above the scroller, not in it: following new messages would scroll it away. -->
     {#if intro}<div class="flex justify-center pt-3">{@render intro()}</div>{/if}
     <div
@@ -345,34 +354,38 @@
                     ? 'rounded-br-md bg-brand text-brand-foreground'
                     : 'rounded-bl-md bg-muted'}"
                 >
-                  <span class="sr-only">{message.mine ? 'You' : name}: </span>{message.body}
+                  <span class="sr-only">{message.mine ? 'You' : name}:</span>{message.body}
                   {#each messageJobSlugs(message.body) as slug (slug)}<ChatJobPreview {slug} />{/each}
                 </div>
                 <time
                   datetime={message.created_at}
                   title={new Date(message.created_at).toLocaleString()}
-                  class="mx-2 mt-0.5 text-xs text-muted-foreground">{clock(message.created_at)}</time
+                  class="mx-2 mt-0.5 text-xs text-muted-foreground"
                 >
+                  {clock(message.created_at)}
+                </time>
               </li>
             {/each}
           {/each}
         </ol>
       </div>
     </div>
-    {#if status === 'incoming' && live}<div class="flex gap-2 border-t border-border py-3">
+    {#if status === 'incoming' && live}
+      <div class="flex gap-2 border-t border-border py-3">
         <Button variant="primary" disabled={actionBusy} onclick={() => void invitation('accept')}>Accept</Button><Button
           variant="outline"
           disabled={actionBusy}
-          onclick={() => void invitation('decline')}>Decline</Button
+          onclick={() => void invitation('decline')}
         >
+          Decline
+        </Button>
       </div>
-    {:else if status === 'outgoing' && live}<p
-        role="status"
-        class="border-t border-border py-3 text-sm text-muted-foreground"
-      >
+    {:else if status === 'outgoing' && live}
+      <p role="status" class="border-t border-border py-3 text-sm text-muted-foreground">
         Sent. You can keep chatting once they accept.
       </p>
-    {:else if status === 'open' && live}<form
+    {:else if status === 'open' && live}
+      <form
         class="flex flex-col gap-2 border-t border-border py-3"
         onsubmit={(e) => {
           e.preventDefault();
@@ -387,23 +400,30 @@
           aria-label="Message to {name}"
           aria-describedby="{uid}-composer-hint"
           placeholder="Write a message"
-          onkeydown={onComposerKeydown}></textarea>
+          onkeydown={onComposerKeydown}
+        ></textarea>
         <div class="flex items-center justify-between gap-2">
-          <span id="{uid}-composer-hint" class="text-xs text-muted-foreground"
-            >{body.length}/4000 · {sendKey}+Enter sends</span
-          ><Button variant="primary" size={compact ? 'sm' : 'md'} type="submit" disabled={actionBusy || !body.trim()}
-            >Send</Button
+          <span id="{uid}-composer-hint" class="text-xs text-muted-foreground">
+            {body.length}/4000 · {sendKey}+Enter sends
+          </span><Button
+            variant="primary"
+            size={compact ? 'sm' : 'md'}
+            type="submit"
+            disabled={actionBusy || !body.trim()}
           >
+            Send
+          </Button>
         </div>
       </form>
     {:else}
       <div class="flex flex-col items-start gap-2 border-t border-border py-3 text-sm text-muted-foreground">
         <p>{live ? copy.closed : copy.gone}</p>
-        {#if reinviteHandle}{@const handle = reinviteHandle}<Button
-            variant="primary"
-            size={compact ? 'sm' : 'md'}
-            onclick={() => oninvite?.(handle)}>Message {name} again</Button
-          >{/if}
+        {#if reinviteHandle}
+          {@const handle = reinviteHandle}
+          <Button variant="primary" size={compact ? 'sm' : 'md'} onclick={() => oninvite?.(handle)}>
+            Message {name} again
+          </Button>
+        {/if}
       </div>
     {/if}
   </div>

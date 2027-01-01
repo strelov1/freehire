@@ -63,7 +63,7 @@
           ? `Talk to someone at ${companyName}`
           : `Talk to one of ${mentors.length} people at ${companyName}`}
       </span>
-      <span class="text-muted-foreground block"> Book half an hour before you apply. </span>
+      <span class="text-muted-foreground block">Book half an hour before you apply.</span>
     </span>
   </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/if}

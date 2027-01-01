@@ -37,9 +37,7 @@
 {#if currentUser()?.tier === 'pro' || currentUser()?.tier === 'ultra'}
   <Button href={resolve('/my/plan')} variant="outline" size="lg">Manage your plan</Button>
 {:else if price}
-  <Button variant="primary" size="lg" disabled={busy} onclick={checkout}>
-    Get Pro — {priceLabel(price)}/mo
-  </Button>
+  <Button variant="primary" size="lg" disabled={busy} onclick={checkout}>Get Pro — {priceLabel(price)}/mo</Button>
   {#if error}<p class="w-full text-sm text-destructive" role="alert">{error}</p>{/if}
 {:else}
   <Button href={resolve('/pricing')} variant="primary" size="lg">See Pro plans</Button>

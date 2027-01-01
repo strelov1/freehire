@@ -27,9 +27,9 @@
 <ChipFacet {store} param="salary_currency" label="Currency" {counts} />
 <div class="mb-2 mt-6 flex items-center justify-between">
   <h3 class="text-sm font-semibold tracking-tight">Salary range</h3>
-  <span class="text-xs font-medium text-muted-foreground"
-    >{salaryLabel(store.value.salaryMin, store.value.salaryMax)}</span
-  >
+  <span class="text-xs font-medium text-muted-foreground">
+    {salaryLabel(store.value.salaryMin, store.value.salaryMax)}
+  </span>
 </div>
 <!-- Each end of the track is "no bound", so a thumb parked there writes nothing. -->
 <RangeSlider

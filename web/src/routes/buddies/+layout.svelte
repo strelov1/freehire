@@ -62,8 +62,10 @@
 </svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-4 lg:py-6">
-  {#if status.status === 'loading'}<States state="loading" />
-  {:else if status.status === 'error'}<States state="error" onRetry={() => void status.run(() => api.buddyStatus())} />
+  {#if status.status === 'loading'}
+    <States state="loading" />
+  {:else if status.status === 'error'}
+    <States state="error" onRetry={() => void status.run(() => api.buddyStatus())} />
   {:else if !status.value?.member}
     <BuddiesLandingView onJoin={join} />
   {:else}
@@ -92,7 +94,7 @@
                 <span
                   class="ml-auto rounded-full bg-brand px-1.5 text-xs font-semibold tabular-nums text-brand-foreground"
                 >
-                  {item.badge}<span class="sr-only"> unread</span>
+                  {item.badge}<span class="sr-only">unread</span>
                 </span>
               {/if}
             </a>

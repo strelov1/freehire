@@ -80,6 +80,10 @@
       each one suits best. Some of them do something better than freehire, and the pages say what.
     </p>
     <div class="mt-6"><CompareDisclosure subject="the other products" /></div>
+    <p class="mt-4 text-sm text-muted-foreground">
+      Looking for job data, not a job?
+      <a href={resolve('/compare/job-apis')} class="underline">Compare job posting APIs</a>.
+    </p>
   </section>
 
   <!-- The short version: a need, the tool that serves it best, and the page that argues it. -->
@@ -93,9 +97,9 @@
           <span class="flex shrink-0 items-baseline gap-3">
             <span class="font-semibold">{pick.pick}</span>
             {#if pick.slug}
-              <a href={resolve('/compare/[slug]', { slug: pick.slug })} class="text-sm text-muted-foreground underline"
-                >freehire vs {rivalBySlug(pick.slug)?.name}</a
-              >
+              <a href={resolve('/compare/[slug]', { slug: pick.slug })} class="text-sm text-muted-foreground underline">
+                freehire vs {rivalBySlug(pick.slug)?.name}
+              </a>
             {/if}
           </span>
         </li>
@@ -123,9 +127,9 @@
       {#each RIVALS as rival (rival.slug)}
         <li class="flex flex-col gap-2 rounded-xl border border-border p-6">
           <h3 class="font-semibold tracking-tight">
-            <a href={resolve('/compare/[slug]', { slug: rival.slug })} class="hover:underline"
-              >freehire vs {rival.name}</a
-            >
+            <a href={resolve('/compare/[slug]', { slug: rival.slug })} class="hover:underline">
+              freehire vs {rival.name}
+            </a>
           </h3>
           <p class="text-sm leading-relaxed text-muted-foreground">{rival.summary}</p>
         </li>
