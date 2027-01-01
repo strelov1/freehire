@@ -27,6 +27,22 @@ func TestWorkdayEmploymentType(t *testing.T) {
 	}
 }
 
+// An implementation tenant lists demo postings or an old copy of the live ones.
+func TestWorkdayValidateBoardRefusesImplementationTenants(t *testing.T) {
+	for board, ok := range map[string]bool{
+		"acme.wd12.myworkdayjobs.com/Careers":        true,
+		"wd1.myworkdaysite.com/snapchat/snap":        true,
+		"impl.wd5.myworkdayjobs.com/Careers":         true,
+		"acme5.impl-wd108.myworkdayjobs.com/careers": false,
+		"Acme.Impl-WD12.myworkdayjobs.com/careers":   false,
+		"acme.wd12.myworkdayjobs.com":                false,
+	} {
+		if err := (workday{}).ValidateBoard(board); (err == nil) != ok {
+			t.Errorf("ValidateBoard(%q) = %v, want ok=%v", board, err, ok)
+		}
+	}
+}
+
 func TestWorkdayFetchListsAndFetchesDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/Careers/jobs", `{"total": 2, "jobPostings": [

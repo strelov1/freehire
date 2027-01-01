@@ -10,6 +10,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/atsboard"
+	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 	"github.com/strelov1/freehire/internal/ingest/linksource"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -95,6 +96,17 @@ func (im *Importer) ResolveNative(ctx context.Context, row db.Job, raw, employer
 	if known {
 		board = stored.Board
 	}
+	// Live boards of the tenant may already list what this one lists; the posting belongs under theirs.
+	boards := []string{board}
+	if im.q != nil {
+		live, err := boardcatalog.NewInserter(boardcatalog.NewQueriesRepository(im.q), registry).RepeatedOn(ctx, c.fallback)
+		if err != nil {
+			return NativeDestination{}, err
+		}
+		if len(live) > 0 {
+			boards, known = live, true
+		}
+	}
 	if !known {
 		employerWebsite, err = im.verifyEmployerBoard(ctx, row, source, board, c.fallback.Region, employerWebsite)
 		if err != nil {
@@ -102,23 +114,33 @@ func (im *Importer) ResolveNative(ctx context.Context, row db.Job, raw, employer
 		}
 	}
 
-	e, _, err := c.Entry(ctx, source, board)
-	if err != nil {
-		return NativeDestination{}, err
+	verified := NativeDestination{EmployerWebsite: employerWebsite}
+	var failures []error
+	for _, board := range boards {
+		if verified.Entry, _, err = c.Entry(ctx, source, board); err != nil {
+			return NativeDestination{}, err
+		}
+		if verified.Job, err = postingOnBoard(ctx, registry, c, row, source, board, raw); err == nil {
+			return verified, nil
+		}
+		failures = append(failures, err)
 	}
-	verified := NativeDestination{Entry: e, EmployerWebsite: employerWebsite}
+	return verified, errors.Join(failures...)
+}
+
+// postingOnBoard reads the posting raw names from one board and refuses one that is not row's.
+func postingOnBoard(ctx context.Context, registry map[string]sources.Source, c destinationCatalog, row db.Job, source, board, raw string) (sources.Job, error) {
 	j, found, err := linksource.ResolveOnBoard(ctx, registry, c, source, board, c.fallback.Region, raw)
 	if err != nil {
-		return verified, err
+		return sources.Job{}, err
 	}
 	if !found || j.Unreadable || j.Removed || strings.TrimSpace(j.Description) == "" {
-		return verified, fmt.Errorf("native ATS did not return a readable live posting for the destination")
+		return sources.Job{}, fmt.Errorf("native ATS did not return a readable live posting for the destination")
 	}
 	if normalize.CompanySlug(j.Company) != normalize.CompanySlug(row.Company) || !sameTitle(j.Title, row.Title) {
-		return verified, fmt.Errorf("native posting's employer or title differs; refusing automatic identity transfer")
+		return sources.Job{}, fmt.Errorf("native posting's employer or title differs; refusing automatic identity transfer")
 	}
-	verified.Job = j
-	return verified, nil
+	return j, nil
 }
 
 // sameTitle compares two titles as a reader sees them. Either may still hold HTML codes: a title

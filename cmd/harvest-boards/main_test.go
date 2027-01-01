@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -144,14 +145,30 @@ func TestAddBoardsStopsAtTheFirstRejectedRow(t *testing.T) {
 	}
 }
 
-func TestAddBoardsCountsADuplicateAndKeepsGoing(t *testing.T) {
-	repo := &fakeRepo{insertErr: boardcatalog.ErrDuplicateBoard}
-	kept := []entry{{Company: "Acme", Board: "acme"}, {Company: "Beta", Board: "beta"}}
-	if got := addBoards(context.Background(), repo, "greenhouse", "", kept); got != 0 {
-		t.Fatalf("addBoards = %d, want 0", got)
+func TestAddBoardsCountsABoardAlreadyCoveredAndKeepsGoing(t *testing.T) {
+	for _, covered := range []error{boardcatalog.ErrDuplicateBoard, fmt.Errorf("%w: acme/CX_1", boardcatalog.ErrRepeatedBoard)} {
+		repo := &fakeRepo{insertErr: covered}
+		kept := []entry{{Company: "Acme", Board: "acme"}, {Company: "Beta", Board: "beta"}}
+		if got := addBoards(context.Background(), repo, "greenhouse", "", kept); got != 0 {
+			t.Fatalf("%v: addBoards = %d, want 0", covered, got)
+		}
+		if repo.insertCalls != 2 {
+			t.Fatalf("%v: InsertRow calls = %d, want 2", covered, repo.insertCalls)
+		}
 	}
-	if repo.insertCalls != 2 {
-		t.Fatalf("InsertRow calls = %d, want 2", repo.insertCalls)
+}
+
+// A brand site that enters before the site it repeats would not be seen as a repeat.
+func TestAddBoardsAddsTheLongestListFirst(t *testing.T) {
+	repo := &fakeRepo{}
+	kept := []entry{{Company: "Acme", Board: "brand", Jobs: 3}, {Company: "Acme", Board: "main", Jobs: 40}, {Company: "Acme", Board: "other", Jobs: 3}}
+	addBoards(context.Background(), repo, "greenhouse", "", kept)
+	var order []string
+	for _, in := range repo.inserted {
+		order = append(order, in.Board)
+	}
+	if want := []string{"main", "brand", "other"}; !slices.Equal(order, want) {
+		t.Errorf("added in order %v, want %v", order, want)
 	}
 }
 
