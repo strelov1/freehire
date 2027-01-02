@@ -95,22 +95,22 @@
     {
       icon: LayoutList,
       title: 'Job boards',
-      body: 'Fill a niche board by country, category or stack, and keep it current without running a crawler fleet of your own.',
+      body: 'Fill a niche board by country, category or stack, without running your own crawlers.',
     },
     {
       icon: Users,
       title: 'Recruiting and HR tools',
-      body: 'Show live openings beside candidates, track which companies are hiring for what, and link straight to the employer’s own ATS.',
+      body: 'Show live openings beside candidates, track who is hiring for what and link to the employer’s ATS.',
     },
     {
       icon: Bot,
       title: 'AI agents and assistants',
-      body: 'Give a product’s agent a real catalogue to search — structured filters, full descriptions in Markdown, no scraping.',
+      body: 'Give your agent a catalogue with structured filters and full Markdown descriptions. No scraping.',
     },
     {
       icon: ChartColumn,
       title: 'Market research',
-      body: 'Count demand by skill, seniority, region or work mode, from postings read at the source rather than reposted.',
+      body: 'Count demand by skill, seniority, region or work mode, from postings read at the source.',
     },
   ];
 
@@ -122,17 +122,17 @@
     {
       icon: ListChecks,
       name: 'Enrichment',
-      body: 'a one-line summary, the requirements split into required and preferred, years of experience',
+      body: 'one-line summary, required and preferred requirements, years of experience',
     },
-    { icon: Ghost, name: 'Reality signal', body: 'stale, reposted and mass-posted flags, so you can hide ghost jobs' },
-    { icon: ExternalLink, name: 'Apply', body: 'the employer’s own ATS link and the source platform it came from' },
-    { icon: History, name: 'Lifecycle', body: 'posted, first and last seen, and closed — a closed posting says so' },
+    { icon: Ghost, name: 'Reality signal', body: 'stale, reposted and mass-posted flags to hide ghost jobs' },
+    { icon: ExternalLink, name: 'Apply', body: 'employer’s ATS link and source platform' },
+    { icon: History, name: 'Lifecycle', body: 'posted, first seen, last seen and closed' },
   ];
 
   const steps = [
     {
       title: 'Call it now',
-      body: 'The read API answers without a key. Run the request above, or point your code at it and build.',
+      body: 'The read API answers without a key. Run the request above or build against it.',
     },
     {
       title: 'Pick a plan, create a key',
@@ -140,7 +140,7 @@
     },
     {
       title: 'Ship',
-      body: 'A posting that leaves its source is closed, not deleted, and says so in closed_at — your product stays honest.',
+      body: 'A posting that leaves its source is closed, not deleted, with closed_at set.',
     },
   ];
 
@@ -148,35 +148,35 @@
     {
       icon: Braces,
       title: 'REST API',
-      body: 'JSON over HTTPS with an OpenAPI description, every filter the site’s own search has.',
+      body: 'JSON over HTTPS with an OpenAPI description and every filter of the site’s search.',
       href: resolve('/docs/api'),
       cta: 'API reference',
     },
     {
       icon: Bot,
       title: 'MCP server',
-      body: 'Let Claude, ChatGPT, Grok Build or your own agent search the catalogue through the Model Context Protocol.',
+      body: 'Let Claude, ChatGPT, Grok Build or your own agent search the catalogue over MCP.',
       href: resolve('/mcp'),
       cta: 'Connect over MCP',
     },
     {
       icon: SquareTerminal,
       title: 'CLI',
-      body: 'Query the catalogue from a terminal or a cron job, and pipe JSON wherever it needs to go.',
+      body: 'Query the catalogue from a terminal or cron job and pipe JSON anywhere.',
       href: resolve('/cli'),
       cta: 'Install the CLI',
     },
     {
       icon: Webhook,
       title: 'Change feed & webhooks',
-      body: 'Follow GET /jobs/changes, or have a webhook told, when a posting opens, closes or reopens — no re-crawling to stay in sync.',
+      body: 'Follow GET /jobs/changes or get a webhook when a posting opens, closes or reopens. No re-crawling.',
       href: resolve('/docs/api'),
       cta: 'Read the feed docs',
     },
     {
       icon: FileArchive,
       title: 'Daily bulk file',
-      body: 'On the Data plan, the whole open catalogue once a day as gzip JSON Lines — load it straight into a warehouse.',
+      body: 'On the Data plan, the whole open catalogue daily as gzip JSON Lines, ready for a warehouse.',
       href: '#plans',
       cta: 'See the Data plan',
     },
@@ -186,32 +186,32 @@
     {
       icon: GitBranch,
       title: 'Open source',
-      body: 'Every adapter, the de-duplication and the API itself are public on GitHub.',
+      body: 'Every adapter, the de-duplication and the API are public on GitHub.',
       href: GITHUB_URL,
       external: true,
     },
     {
       icon: CircleGauge,
       title: 'Public status',
-      body: 'Crawl health and freshness, measured and published rather than promised.',
+      body: 'Crawl health and freshness, measured and published.',
       href: resolve('/status'),
     },
     {
       icon: ListTree,
       title: 'Every source listed',
-      body: 'Where each posting comes from, how many each source carries and when we last read it.',
+      body: 'Each source, its posting count and when we last read it.',
       href: resolve('/sources'),
     },
   ];
 
   const licence = [
-    { icon: HardDrive, lead: 'Store', rest: ' what you read and show it in your own product, commercial or not.' },
-    { icon: Ban, lead: 'Don’t resell', rest: ' the raw data as a dataset, download or feed of its own.' },
-    { icon: ChartLine, lead: 'Analyse', rest: ' it over time and train your own models on it.' },
+    { icon: HardDrive, lead: 'Store', rest: ' what you read and show it in your product, commercial or not.' },
+    { icon: Ban, lead: 'Don’t resell', rest: ' the raw data as its own dataset, download or feed.' },
+    { icon: ChartLine, lead: 'Analyse', rest: ' it over time and train your models on it.' },
     {
       icon: ClockAlert,
       lead: 'When the plan ends',
-      rest: ', stop showing the postings. What you derived from them — figures, trends, models — stays yours.',
+      rest: ', stop showing the postings. Your derived figures, trends and models stay yours.',
     },
   ];
 
@@ -231,9 +231,9 @@
           {#if variant}
             {variant.lead}
           {:else}
-            Postings read straight from employers’ own applicant-tracking systems, de-duplicated, classified and linked
-            to the company behind them. Use them in your product under a plain licence —
-            <span class="text-foreground">no per-job metering</span>, no sales call.
+            Postings from employers’ own applicant-tracking systems, de-duplicated, classified and linked to company
+            profiles. Use them in your product under a plain licence, with
+            <span class="text-foreground">no per-job metering</span> and no sales call.
           {/if}
         </p>
         <div class="mt-9 flex flex-wrap items-center gap-3">
@@ -362,8 +362,8 @@
   <section class="border-t border-border py-14 sm:py-16">
     <h2 class="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">A posting, already structured.</h2>
     <p class="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-      Every field on every plan, and every filter the site’s own search has — country, region, city, category,
-      seniority, skills, work mode, salary, company, source and freshness.
+      Every plan gets every field and every filter of the site’s search: country, region, city, category, seniority,
+      skills, work mode, salary, company, source and freshness.
     </p>
     <dl
       class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4"
@@ -434,7 +434,7 @@
   </section>
 
   <section class="border-t border-border py-14 sm:py-16">
-    <h2 class="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">What a plan lets you do, in four lines.</h2>
+    <h2 class="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">What a plan lets you do.</h2>
     <ul class="mt-10 grid gap-x-10 gap-y-6 sm:grid-cols-2">
       {#each licence as l (l.lead)}
         <li class="flex gap-4 leading-relaxed text-muted-foreground">
@@ -484,8 +484,7 @@
           Something missing? Write to
           <a href="mailto:hello@freehire.me" class="font-medium text-foreground underline-offset-4 hover:underline">
             hello@freehire.me
-          </a>
-          — we add features on request.
+          </a>. We add features on request.
         </p>
       </div>
       <div class="flex flex-col divide-y divide-border border-y border-border lg:col-span-2">
@@ -513,7 +512,7 @@
         Your first request takes ten seconds.
       </h2>
       <p class="mx-auto mt-4 max-w-xl text-muted-foreground">
-        No key, no card, no sales call. Paste it into a terminal, then take a plan when you ship.
+        No key or card. Run it in a terminal and take a plan when you ship.
       </p>
       <pre
         class="mx-auto mt-8 max-w-2xl overflow-x-auto rounded-lg border border-border bg-background px-4 py-3 text-left font-mono text-xs"

@@ -18,7 +18,7 @@
   );
   const canonical = $derived(`${origin}/insights`);
   const description =
-    'Aggregate job-market data from freehire: salaries, in-demand skills, and hiring demand for every tech category.';
+    'Job market data from freehire: salaries, in-demand skills and hiring demand for every tech category.';
   // This hub exists so crawlers reach every category page from one indexable page
   // (see +page.server.ts), so the ItemList names all three pages per covered
   // category — the same links the cards render, in the same order.
@@ -52,7 +52,7 @@
   <h1 class="text-3xl font-bold tracking-tight text-foreground">Job Market Insights</h1>
   <p class="mt-3 text-lg text-muted-foreground">{description}</p>
   <p class="mt-1 text-sm text-muted-foreground">
-    Aggregated from open postings on freehire, refreshed through the day. All data is also available on the
+    From open postings, refreshed through the day. Also on the
     <a href={resolve('/docs/api')} class="text-brand-strong hover:underline">open API</a>.
   </p>
 
@@ -62,9 +62,7 @@
   >
     <span>
       <span class="text-lg font-semibold text-foreground">Compare hiring demand</span>
-      <span class="mt-0.5 block text-sm text-muted-foreground">
-        See how new job postings changed for two specialties
-      </span>
+      <span class="mt-0.5 block text-sm text-muted-foreground">New job postings for two specialties over time</span>
     </span>
     <span aria-hidden="true" class="text-muted-foreground">→</span>
   </a>
@@ -87,7 +85,7 @@
   {/if}
 
   {#if data.covered.length === 0}
-    <p class="mt-8 text-muted-foreground">Insights are being computed — check back shortly.</p>
+    <p class="mt-8 text-muted-foreground">Insights are being computed. Check back shortly.</p>
   {:else}
     <div class="mt-8 grid gap-4 sm:grid-cols-2">
       {#each data.covered as c (c.category)}

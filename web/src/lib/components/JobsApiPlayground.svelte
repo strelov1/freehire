@@ -154,14 +154,14 @@
       if (res.status === 429) {
         error = {
           status: '429 Too Many Requests',
-          message: 'The keyless budget for your address is spent for this minute. Try again shortly.',
+          message: 'Your address used its keyless budget for this minute. Try again shortly.',
         };
         return;
       }
       if (!res.ok) {
         error = {
           status: `${res.status} error`,
-          message: 'The API could not answer this request. Try again in a moment.',
+          message: 'The API could not answer. Try again.',
         };
         return;
       }
@@ -174,7 +174,7 @@
     } catch {
       error = {
         status: 'Request failed',
-        message: 'The request did not reach the API. Check your connection and try again.',
+        message: 'Could not reach the API. Check your connection and retry.',
       };
     } finally {
       running = false;
@@ -297,7 +297,7 @@
         {result.total === 1 ? 'match' : 'matches'} · {result.ms} ms
       </span>
     {:else}
-      <span>Sample response — press Run for a live one, no key needed</span>
+      <span>Sample response. Press Run for a live one, no key needed</span>
     {/if}
   </div>
   {#if error || result?.total === 0}
