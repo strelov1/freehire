@@ -1729,8 +1729,8 @@ more), each with the number of open postings that name it. Most asked for first;
 | --- | --- | --- | --- |
 | `q` | string | no | Words to match in the name, issuer, skills and summary. (e.g. `kubernetes`) |
 | `issuer` | string | no | Issuer name, any case; repeatable. (e.g. `AWS`) |
-| `category` | string | no | One of the `category` values; repeatable. (e.g. `security`) |
-| `level` | string | no | One of the `level` values; repeatable. |
+| `category` | string | no | `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`, `finance`, `safety` or `other`; repeatable. (e.g. `security`) |
+| `level` | string | no | `foundational`, `associate`, `professional` or `expert`; repeatable. |
 | `sort` | string | no | `demand` (default) or `name`. |
 | `limit` | string | no | Page size, 1–100. (e.g. `20`) |
 | `offset` | string | no | Rows to skip. (e.g. `0`) |

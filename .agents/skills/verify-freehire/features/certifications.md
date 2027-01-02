@@ -19,7 +19,9 @@ whose postings name certifications), then fill the table:
 
 ```bash
 eval "$(.agents/skills/verify-freehire/stack.sh env)"
-MEILI_URL=http://localhost:<api port + 2> MEILI_MASTER_KEY=$(cat "$VERIFY_STATE/meili-key") \
+# The stack's Meilisearch listens two ports above its API.
+MEILI_URL="http://localhost:$((${VERIFY_API_URL##*:} + 2))" \
+  MEILI_MASTER_KEY="$(cat "$VERIFY_STATE/meili-key")" \
   go run ./cmd/ingest-certifications
 ```
 

@@ -107,10 +107,13 @@ op listCertifications(
   /** Issuer name, any case; repeatable. (e.g. `AWS`) */
   @query issuer?: string,
 
-  /** One of the `category` values; repeatable. (e.g. `security`) */
+  /**
+   * `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,
+   * `finance`, `safety` or `other`; repeatable. (e.g. `security`)
+   */
   @query category?: string,
 
-  /** One of the `level` values; repeatable. */
+  /** `foundational`, `associate`, `professional` or `expert`; repeatable. */
   @query level?: string,
 
   /** `demand` (default) or `name`. */

@@ -12162,9 +12162,10 @@ type ListCertificationsParams struct {
 	Q OptString `json:",omitempty,omitzero"`
 	// Issuer name, any case; repeatable. (e.g. `AWS`).
 	Issuer OptString `json:",omitempty,omitzero"`
-	// One of the `category` values; repeatable. (e.g. `security`).
+	// `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`, `finance`,
+	// `safety` or `other`; repeatable. (e.g. `security`).
 	Category OptString `json:",omitempty,omitzero"`
-	// One of the `level` values; repeatable.
+	// `foundational`, `associate`, `professional` or `expert`; repeatable.
 	Level OptString `json:",omitempty,omitzero"`
 	// `demand` (default) or `name`.
 	Sort OptString `json:",omitempty,omitzero"`

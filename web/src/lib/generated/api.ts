@@ -13540,9 +13540,12 @@ export interface operations {
                 q?: string;
                 /** @description Issuer name, any case; repeatable. (e.g. `AWS`) */
                 issuer?: string;
-                /** @description One of the `category` values; repeatable. (e.g. `security`) */
+                /**
+                 * @description `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,
+                 *     `finance`, `safety` or `other`; repeatable. (e.g. `security`)
+                 */
                 category?: string;
-                /** @description One of the `level` values; repeatable. */
+                /** @description `foundational`, `associate`, `professional` or `expert`; repeatable. */
                 level?: string;
                 /** @description `demand` (default) or `name`. */
                 sort?: string;

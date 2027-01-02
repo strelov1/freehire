@@ -1421,7 +1421,7 @@
             "name": "category",
             "in": "query",
             "required": false,
-            "description": "One of the `category` values; repeatable. (e.g. `security`)",
+            "description": "`cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,\n`finance`, `safety` or `other`; repeatable. (e.g. `security`)",
             "schema": {
               "type": "string"
             },
@@ -1431,7 +1431,7 @@
             "name": "level",
             "in": "query",
             "required": false,
-            "description": "One of the `level` values; repeatable.",
+            "description": "`foundational`, `associate`, `professional` or `expert`; repeatable.",
             "schema": {
               "type": "string"
             },
