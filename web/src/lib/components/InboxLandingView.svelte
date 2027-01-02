@@ -63,22 +63,22 @@
     {
       n: '01',
       title: 'Only the mail you point at us',
-      body: 'The freehire address receives what you forward and what employers reply to — nothing else. Connect Gmail instead and the sync is read-only and scoped to job mail: freehire learns which senders write about your applications and leaves the rest of your mailbox alone.',
+      body: 'The freehire address receives only what you forward and what employers send. Gmail sync is read-only and covers senders who write about your applications.',
     },
     {
       n: '02',
       title: 'A guess is a suggestion, not a decision',
-      body: "An email is linked on its own only when the match is certain — the same thread, or the company's name in the sender or subject. The AI classifier can propose a match, but its pick waits for your confirmation. Read the asymmetry the other way: model output never silently rewrites your board.",
+      body: "Only certain matches link automatically: the same thread, or the company's name in the sender or subject. The AI classifier's pick waits for your confirmation.",
     },
     {
       n: '03',
-      title: 'Leave whenever, in one click',
-      body: 'Disconnect Gmail and the sync stops. Release the freehire address and it stops receiving. Delete a message and it stays deleted — a later re-sync will not resurrect it, because read, deleted and triaged are your state, not the mail server’s.',
+      title: 'Leave in one click',
+      body: 'Disconnect Gmail to stop the sync, or release the freehire address to stop receiving. Deleted messages stay deleted after a re-sync.',
     },
     {
       n: '04',
       title: 'Open, so you can check',
-      body: 'The classifier, the matcher and the stage rules are in the repository. Every claim on this page is a file you can read — including the one that says an out-of-vocabulary answer is stored as “other” instead of being taken at face value.',
+      body: 'The classifier, matcher and stage rules are in the repository, so you can check every claim on this page.',
     },
   ];
 </script>
@@ -100,9 +100,8 @@
         Your recruiter replies, sorted automatically.
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-        Job mail arrives in one place, tagged with what it actually says — received, rejected, interview, information
-        requested — and attached to the application it belongs to. No folders, no digging through a mailbox to work out
-        where you stand.
+        Job mail arrives in one place, tagged as received, rejected, interview or information requested, and attached to
+        its application.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <Button href={resolve('/my/inbox')} variant="primary" size="lg">Open your inbox</Button>
@@ -157,7 +156,7 @@
     <SectionLabel text="Connect" />
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Two ways to get mail in.</h2>
-      <p class="mt-5 leading-relaxed text-muted-foreground">Pick either, or run both — they feed the same inbox.</p>
+      <p class="mt-5 leading-relaxed text-muted-foreground">Use either or both. They feed one inbox.</p>
     </div>
 
     <div class="mt-10 grid gap-6 lg:grid-cols-2">
@@ -170,8 +169,7 @@
           You get an address like
           <code class="rounded bg-background/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
             you@mail.freehire.me
-          </code>. Use it when you apply and the replies land here directly, or forward the job mail you already have.
-          Nothing else reaches it, and you can release it at any time.
+          </code>. Apply with it, or forward job mail to it. You can release it any time.
         </p>
       </div>
 
@@ -181,9 +179,8 @@
           <h3 class="text-lg font-semibold tracking-tight">Connect Gmail, read-only</h3>
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          Sign in with Google once and freehire syncs the job-related mail it finds — it learns the senders that write
-          about your applications rather than reading your whole mailbox. Disconnecting stops the sync immediately.
-          Google is still reviewing the app, so this route is open to test users for now.
+          Sign in with Google once. freehire syncs mail from senders who write about your applications, and
+          disconnecting stops it immediately. Google is still reviewing the app, so only test users can connect for now.
         </p>
       </div>
     </div>
@@ -195,9 +192,8 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">It reads each message and tags it.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        Every message is classified into one controlled vocabulary — the same eight labels the inbox filters on.
-        Anything that doesn't clearly fit is stored as
-        <code class="font-mono text-foreground">other</code>, never as a guess dressed up as a fact.
+        Each message gets one of eight labels, which you can filter on. Unclear ones are stored as
+        <code class="font-mono text-foreground">other</code>.
       </p>
     </div>
 
@@ -221,9 +217,8 @@
         Every reply lands on the application it belongs to.
       </h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        A message is attached automatically when the match is certain — the same thread, or the company's name in the
-        sender or the subject. Otherwise it waits as a suggestion you confirm with one click. Either way the
-        correspondence for a role ends up in one place, on the card, instead of scattered across a mailbox.
+        Certain matches attach automatically: the same thread, or the company's name in the sender or subject. Others
+        wait for one-click confirmation.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
         <Button href={resolve('/my/tracking')} variant="primary" size="lg">Open Tracking</Button>
@@ -281,9 +276,8 @@
         {/each}
       </ol>
       <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-        A confident reply nudges the card forward along that ladder, and only forward. It never walks a card back, never
-        touches an application you already settled as rejected, accepted or withdrawn, and a rejection email never moves
-        a card by itself — the outcome stays yours to record.
+        A confident reply moves the card forward only. Applications settled as rejected, accepted or withdrawn stay put,
+        and a rejection email never moves a card.
       </p>
     </div>
   </section>
@@ -293,7 +287,7 @@
     <SectionLabel text="What we don't do" />
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Handing over your mail is a big ask.</h2>
-      <p class="mt-5 leading-relaxed text-muted-foreground">So here is the shape of it, written down.</p>
+      <p class="mt-5 leading-relaxed text-muted-foreground">Here is what we do with it.</p>
     </div>
     <NumberedGrid items={promises} class="mt-10 sm:grid-cols-2" />
   </section>
@@ -305,18 +299,17 @@
       <div>
         <h2 class="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Bring your own mail client.</h2>
         <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-          The whole inbox is in the freehire CLI, so your own client — himalaya, mbsync, anything that speaks IMAP — can
-          fetch the mail and hand it over with
-          <code class="font-mono text-foreground">inbox push</code>. Each message is keyed by its Message-ID, so a
-          nightly re-sync updates rather than duplicates. freehire stores it, links it and shows it on the board like
-          any other message, but never classifies it: that tier costs nothing to run and nothing to use.
+          The whole inbox is in the freehire CLI. Your IMAP client, such as himalaya or mbsync, can fetch mail and send
+          it with
+          <code class="font-mono text-foreground">inbox push</code>. Messages are keyed by Message-ID, so a nightly
+          re-sync updates instead of duplicating. freehire stores, links and shows them but never classifies them, so
+          this is free.
         </p>
         <p class="mt-4 max-w-md leading-relaxed text-muted-foreground">
-          <code class="font-mono text-foreground">inbox list --unclassified --body</code> is then your agent's work
-          queue — a whole page of messages to judge in one call, and unlike
-          <code class="font-mono text-foreground">inbox read</code> it marks nothing read.
-          <code class="font-mono text-foreground">inbox triage</code> records the verdict and moves the application's
-          stage.
+          <code class="font-mono text-foreground">inbox list --unclassified --body</code> is your agent's work queue.
+          One call returns a page of messages and, unlike <code class="font-mono text-foreground">inbox read</code>,
+          marks nothing read. <code class="font-mono text-foreground">inbox triage</code> records the verdict and moves
+          the application's stage.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button href={resolve('/cli')} variant="primary" size="lg">Get the CLI</Button>
@@ -360,8 +353,7 @@ freehire <span class="text-foreground">inbox list --link unlinked</span>    <spa
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
       <h2 class="text-2xl font-semibold tracking-tight">Stop guessing where you stand.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        Claim your freehire address, apply with it, and watch the replies sort themselves onto your board. It's free,
-        like the rest of freehire.
+        Claim your freehire address, apply with it, and replies sort onto your board. It's free.
       </p>
       <div class="flex flex-wrap gap-3">
         <Button href={resolve('/my/inbox')} variant="primary" size="lg">Open your inbox</Button>
