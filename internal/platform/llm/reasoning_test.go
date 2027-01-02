@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -158,17 +159,17 @@ func TestANonJSONBodyIsPassedThrough(t *testing.T) {
 
 // refusingRecorder answers the first request that asks for no reasoning the way z.ai does
 // for a model that always thinks, and every other request with a fixed reply.
-func refusingRecorder(t *testing.T, refusal string) (*httptest.Server, *[]string) {
+func refusingRecorder(t *testing.T, refusal string) (*httptest.Server, *[]map[string]json.RawMessage) {
 	t.Helper()
 	var mu sync.Mutex
-	var efforts []string
+	var sent []map[string]json.RawMessage
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		raw, _ := io.ReadAll(req.Body)
 		fields := map[string]json.RawMessage{}
 		_ = json.Unmarshal(raw, &fields)
 		mu.Lock()
-		efforts = append(efforts, string(fields["reasoning_effort"]))
-		first := len(efforts) == 1
+		sent = append(sent, fields)
+		first := len(sent) == 1
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
@@ -181,34 +182,49 @@ func refusingRecorder(t *testing.T, refusal string) (*httptest.Server, *[]string
 	}))
 	t.Cleanup(srv.Close)
 
-	return srv, &efforts
+	return srv, &sent
 }
 
 // A provider that will not turn reasoning off for the model it picked must not fail the call: it
-// failed most CV readings at sign-up. The request goes once more at the lowest effort it accepts.
+// failed most CV readings at sign-up. The same request, the schema included, goes once more at
+// the lowest effort it accepts.
 func TestARefusedNoReasoningIsRetriedAtLowEffort(t *testing.T) {
-	srv, efforts := refusingRecorder(t, `{"error":{"code":"1210","message":"This model always engages in thinking and cannot be disabled; please use low, high, or max"}}`)
+	srv, sent := refusingRecorder(t, `{"error":{"code":"1210","message":"This model always engages in thinking and cannot be disabled; please use low, high, or max"}}`)
 	c, err := New(srv.URL, "service-key", "model-x")
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 
-	out, err := c.GenerateJSON(context.Background(), "sys", "usr", WithReasoning(ReasoningNone))
+	schema := map[string]any{"type": "object", "properties": map[string]any{}}
+	out, err := c.GenerateJSON(context.Background(), "sys", "usr",
+		WithSchema("structured_cv", schema), WithReasoning(ReasoningNone))
 	if err != nil {
 		t.Fatalf("GenerateJSON: %v", err)
 	}
 	if out != `{"ok":true}` {
 		t.Errorf("output = %q, want the retried answer", out)
 	}
-	if got := strings.Join(*efforts, ","); got != `"none","low"` {
-		t.Errorf("efforts sent = %s, want \"none\" then \"low\"", got)
+	if len(*sent) != 2 {
+		t.Fatalf("sent %d requests, want the refused one and its retry", len(*sent))
+	}
+	refused, retried := (*sent)[0], (*sent)[1]
+	if got := string(retried["reasoning_effort"]); got != `"low"` {
+		t.Errorf("effort of the retry = %s, want \"low\"", got)
+	}
+	if _, ok := refused["response_format"]; !ok {
+		t.Error("response_format is absent from the first request")
+	}
+	delete(refused, "reasoning_effort")
+	delete(retried, "reasoning_effort")
+	if !reflect.DeepEqual(refused, retried) {
+		t.Errorf("the retry changed the request: %s -> %s", refused, retried)
 	}
 }
 
 // Any other 400 is ours (a malformed request) or a content refusal; neither gets a second
 // call, and the caller still sees the provider's text.
 func TestAnotherBadRequestIsNotRetried(t *testing.T) {
-	srv, efforts := refusingRecorder(t, `{"error":{"code":"1301","message":"System detected potentially unsafe or sensitive content"}}`)
+	srv, sent := refusingRecorder(t, `{"error":{"code":"1301","message":"System detected potentially unsafe or sensitive content"}}`)
 	c, err := New(srv.URL, "service-key", "model-x")
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -218,8 +234,8 @@ func TestAnotherBadRequestIsNotRetried(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unsafe or sensitive") {
 		t.Fatalf("err = %v, want the provider's refusal text", err)
 	}
-	if len(*efforts) != 1 {
-		t.Errorf("sent %d requests, want 1", len(*efforts))
+	if len(*sent) != 1 {
+		t.Errorf("sent %d requests, want 1", len(*sent))
 	}
 }
 
