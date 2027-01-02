@@ -19,21 +19,20 @@ import type { ResolvedLink } from './types';
 const messages = defineMessages(
   {
     found: 'We already have this one.',
-    tracked: 'Added — and we already track this company, so the rest of its roles will follow on the next crawl.',
-    importedKnownCompany: "Added — we already carry this company, and now we'll crawl this board of theirs too.",
-    importedNewCompany: "Added, and this company is new to us — we'll start crawling its board.",
-    review: "Added. We'll check by hand how to collect more jobs from this employer.",
+    tracked: 'Added. We already track this company, so its other roles follow on the next crawl.',
+    importedKnownCompany: 'Added. We have this company and will now crawl this board too.',
+    importedNewCompany: "Added. This company is new to us, so we'll start crawling its board.",
+    review: "Added. We'll check by hand how to get more of its jobs.",
     queued: "We couldn't read that page. We'll check by hand whether we can pull its jobs.",
   },
   {
     ru: {
       found: 'Эта вакансия у нас уже есть.',
-      tracked:
-        'Добавлено — эту компанию мы уже отслеживаем, так что остальные её вакансии подтянутся при следующем обходе.',
-      importedKnownCompany: 'Добавлено — эта компания у нас уже есть, теперь будем обходить и этот её борд.',
-      importedNewCompany: 'Добавлено, и эта компания для нас новая — начнём обходить её борд.',
-      review: 'Добавлено. Проверим вручную, как собирать больше вакансий этого работодателя.',
-      queued: 'Не удалось прочитать страницу. Проверим вручную, сможем ли забрать её вакансии.',
+      tracked: 'Добавлено. Компанию уже отслеживаем, остальные вакансии подтянутся при следующем обходе.',
+      importedKnownCompany: 'Добавлено. Компания у нас есть, теперь будем обходить и этот борд.',
+      importedNewCompany: 'Добавлено. Компания для нас новая, начнём обходить её борд.',
+      review: 'Добавлено. Вручную проверим, как получить больше её вакансий.',
+      queued: 'Не удалось прочитать страницу. Вручную проверим, сможем ли забрать вакансии.',
     },
   },
 );

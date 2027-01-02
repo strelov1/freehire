@@ -26,32 +26,32 @@ const COPY: Record<string, { issuer: string; tooltip: string }> = {
   'uk-skilled-worker-sponsor': {
     issuer: 'GOV.UK',
     tooltip:
-      'This employer appears on the GOV.UK register of licensed sponsors for the Skilled Worker and related work routes. The licence belongs to the employer and is not a commitment to sponsor this role.',
+      'The employer is on the GOV.UK register of licensed sponsors for Skilled Worker and related routes. The licence is not a commitment to sponsor this role.',
   },
   'nl-recognised-sponsor': {
     issuer: 'IND',
     tooltip:
-      'This employer appears on the IND public register of recognised sponsors for work and highly skilled migrants. The recognition belongs to the employer and is not a commitment to sponsor this role.',
+      'The employer is on the IND register of recognised sponsors for work and highly skilled migrants. This is not a commitment to sponsor this role.',
   },
   'us-h1b-sponsor': {
     issuer: 'USCIS',
     tooltip:
-      'This employer has had H-1B petitions approved by USCIS in the last five fiscal years, per the USCIS H-1B Employer Data Hub. The approval belongs to the employer and is not a commitment to sponsor this role.',
+      'The employer had H-1B petitions approved in the last five fiscal years, per the USCIS H-1B Employer Data Hub. This is not a commitment to sponsor this role.',
   },
   'ca-lmia-employer': {
     issuer: 'ESDC',
     tooltip:
-      'This employer was issued a positive Labour Market Impact Assessment by Employment and Social Development Canada in the last four quarters, through the High Wage, Global Talent or Permanent Resident streams. The approval belongs to the employer and is not a commitment to sponsor this role.',
+      'The employer got a positive Labour Market Impact Assessment from Employment and Social Development Canada in the last four quarters (High Wage, Global Talent or Permanent Resident streams). This is not a commitment to sponsor this role.',
   },
   'ie-permit-employer': {
     issuer: 'DETE',
     tooltip:
-      'This employer was issued Irish employment permits this year or in the two years before, per the Department of Enterprise, Tourism and Employment. The permits belong to the employer and are not a commitment to sponsor this role.',
+      'The employer got Irish employment permits this year or in the two before, per the Department of Enterprise, Tourism and Employment. This is not a commitment to sponsor this role.',
   },
   'dk-fast-track-company': {
     issuer: 'SIRI',
     tooltip:
-      'This company is certified by SIRI for the Danish Fast-track scheme for hiring foreign skilled workers. The certification belongs to the employer and is not a commitment to sponsor this role.',
+      'SIRI certified this employer for the Danish Fast-track scheme for foreign skilled workers. This is not a commitment to sponsor this role.',
   },
 };
 
