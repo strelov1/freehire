@@ -79,40 +79,50 @@ func TestAvitoReadsVacanciesFromThePublicJSON(t *testing.T) {
 	if dev.Location != "" || dev.WorkMode != "remote" || !dev.Remote || !slices.Equal(dev.FallbackCountries, []string{"ru"}) {
 		t.Errorf("dev = %+v", dev)
 	}
+	// Its examples hold markup alone, so they get no heading.
+	want = "<h3>Какие задачи вас ждут</h3><p>писать на Go</p><h3>Будет здорово, если вы</h3><p>знаете Kafka</p>"
+	if dev.Description != want {
+		t.Errorf("Description = %q, want %q", dev.Description, want)
+	}
 }
 
 // Only the site's own word closes a vacancy. An answer that cannot be read leaves a marker, so the
-// stored posting is not taken for gone.
+// stored posting is not taken for gone. The marker names the posting as it is stored: by its old
+// number when the answer states one.
 func TestAvitoTellsAClosedVacancyFromAnUnreadableOne(t *testing.T) {
-	published := avitoJSON("Аналитик", "published", `[{"id":1}]`, `{"responsibilities":"<p>считать</p>"}`)
+	const uuid = "d62f2c1a-769e-4ff6-977e-39040e76b043"
+	other := avitoJSON("Аналитик", "published", `[{"id":1}]`, `{"responsibilities":"<p>считать</p>"}`)
 	for name, c := range map[string]struct {
-		answer     func(*routedHTTP) *routedHTTP
-		unreadable bool
+		answer string
+		code   int
+		marker string
 	}{
-		"archived": {func(r *routedHTTP) *routedHTTP {
-			return r.route("publications/d62f2c1a", avitoJSON("Go", "archived", `[]`, `{}`))
-		}, false},
-		"404": {func(r *routedHTTP) *routedHTTP {
-			return r.routeErr("publications/d62f2c1a", &StatusError{Code: http.StatusNotFound})
-		}, false},
-		"500": {func(r *routedHTTP) *routedHTTP {
-			return r.routeErr("publications/d62f2c1a", &StatusError{Code: http.StatusInternalServerError})
-		}, true},
-		"no status": {func(r *routedHTTP) *routedHTTP {
-			return r.route("publications/d62f2c1a", `{"publication":{}}`)
-		}, true},
-		"no text": {func(r *routedHTTP) *routedHTTP {
-			return r.route("publications/d62f2c1a", avitoJSON("Go", "published", `[]`, `{"responsibilities":" "}`))
-		}, true},
+		"archived":             {answer: avitoJSON("Go", "archived", `[{"id":7}]`, `{}`)},
+		"404":                  {code: http.StatusNotFound},
+		"500":                  {code: http.StatusInternalServerError, marker: uuid},
+		"another shape":        {answer: `{"publication":{}}`, marker: uuid},
+		"an unknown status":    {answer: avitoJSON("Go", "paused", `[{"id":7}]`, `{"wishes":"<p>Kafka</p>"}`), marker: "7"},
+		"no text":              {answer: avitoJSON("Go", "published", `[{"id":7}]`, `{"wishes":" "}`), marker: "7"},
+		"markup alone":         {answer: avitoJSON("Go", "published", `[{"id":7}]`, `{"wishes":"<p></p>"}`), marker: "7"},
+		"a non-breaking space": {answer: avitoJSON("Go", "published", `[]`, `{"wishes":"<p>&nbsp;</p>"}`), marker: uuid},
 	} {
-		site := c.answer(avitoSite(avitoDesigner, avitoGo).route("publications/5ed64d8a", published))
+		site := avitoSite(avitoDesigner, avitoGo).route("publications/5ed64d8a", other)
+		if c.code != 0 {
+			site.routeErr("publications/d62f2c1a", &StatusError{Code: c.code})
+		} else {
+			site.route("publications/d62f2c1a", c.answer)
+		}
 		jobs, err := NewAvito(site).Fetch(context.Background(), avitoEntry)
 		if err != nil {
 			t.Errorf("%s: Fetch() error = %v", name, err)
 			continue
 		}
-		if got := len(unreadableMarkers(jobs)) == 1; got != c.unreadable {
-			t.Errorf("%s: unreadable = %v, want %v (%+v)", name, got, c.unreadable, jobs)
+		var marker string
+		for _, j := range unreadableMarkers(jobs) {
+			marker += j.ExternalID
+		}
+		if marker != c.marker {
+			t.Errorf("%s: marker = %q, want %q", name, marker, c.marker)
 		}
 		if want := 1 + len(unreadableMarkers(jobs)); len(jobs) != want || jobsByID(jobs)["1"].Title != "Аналитик" {
 			t.Errorf("%s: jobs = %+v, want the other vacancy kept", name, jobs)

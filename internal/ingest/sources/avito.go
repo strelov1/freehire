@@ -72,7 +72,7 @@ func (a avito) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	jobs := fetchDetails(pages, defaultDetailWorkers, func(page string) (Job, bool) {
 		j, ok, err := a.detail(ctx, e, page)
 		if err != nil {
-			return unreadableDetail(avitoPublicationID(page), page, e.Company), true
+			return unreadableDetail(j.ExternalID, page, e.Company), true
 		}
 		answered.Add(1)
 		return j, ok
@@ -109,7 +109,7 @@ type avitoPublication struct {
 
 // detail reads one vacancy. ok is false when the site says that it is closed. An answer with an
 // unknown status or without text is an error: were the JSON to change, every vacancy would
-// otherwise read as closed.
+// otherwise read as closed. With an error the Job holds the vacancy's identity alone.
 func (a avito) detail(ctx context.Context, e CompanyEntry, page string) (_ Job, ok bool, _ error) {
 	id := avitoPublicationID(page)
 	var p avitoPublication
@@ -117,29 +117,31 @@ func (a avito) detail(ctx context.Context, e CompanyEntry, page string) (_ Job, 
 		if isGone(err) {
 			return Job{}, false, nil
 		}
-		return Job{}, false, err
+		// The number a posting may be stored under comes with the answer, so this marker does not
+		// reach such a row: after two days of failures it closes, and the next read reopens it.
+		return Job{ExternalID: id}, false, err
+	}
+	// The number keeps the identity of the postings stored before the move.
+	if len(p.Vacancies) > 0 {
+		id = strconv.FormatInt(p.Vacancies[0].ID, 10)
 	}
 	switch p.Status {
 	case "published":
 	case "archived":
 		return Job{}, false, nil
 	default:
-		return Job{}, false, fmt.Errorf("avito: %s has status %q", page, p.Status)
+		return Job{ExternalID: id}, false, fmt.Errorf("avito: %s has status %q", page, p.Status)
 	}
 	attr := p.Content.Attributes
 	// The headings are the ones the site puts over these sections.
-	description := sanitizeHTML(headedSection("О команде", attr.TeamDescription) +
-		headedSection("Какие задачи вас ждут", attr.Responsibilities) +
-		headedSection("Примеры будущих задач", attr.TaskExamples) +
-		headedSection("Мы ждем, что вы", attr.Requirements) +
-		headedSection("Будет здорово, если вы", attr.Wishes) +
-		headedSection("Работа у нас — это", attr.Conditions))
+	description := sanitizeHTML(avitoSection("О команде", attr.TeamDescription) +
+		avitoSection("Какие задачи вас ждут", attr.Responsibilities) +
+		avitoSection("Примеры будущих задач", attr.TaskExamples) +
+		avitoSection("Мы ждем, что вы", attr.Requirements) +
+		avitoSection("Будет здорово, если вы", attr.Wishes) +
+		avitoSection("Работа у нас — это", attr.Conditions))
 	if description == "" {
-		return Job{}, false, fmt.Errorf("avito: %s carries no text", page)
-	}
-	// The number keeps the identity of the postings stored before the move.
-	if len(p.Vacancies) > 0 {
-		id = strconv.FormatInt(p.Vacancies[0].ID, 10)
+		return Job{ExternalID: id}, false, fmt.Errorf("avito: %s carries no text", page)
 	}
 	workMode := avitoWorkMode(attr.WorkFormat)
 	return Job{
@@ -154,6 +156,15 @@ func (a avito) detail(ctx context.Context, e CompanyEntry, page string) (_ Job, 
 		// A remote vacancy names no place; Avito hires in Russia.
 		FallbackCountries: []string{"ru"},
 	}, true, nil
+}
+
+// avitoSection puts the heading over a section that says something. The site keeps an empty one as
+// "<p></p>".
+func avitoSection(heading, text string) string {
+	if !hasVisibleText(text) {
+		return ""
+	}
+	return headedSection(heading, text)
 }
 
 // avitoWorkMode maps the formats a vacancy offers, preferring the most remote of them.

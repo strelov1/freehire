@@ -48,6 +48,19 @@ func TextContent(n *html.Node) string {
 	return strings.TrimSpace(b.String())
 }
 
+// HasVisibleText reports whether an HTML fragment renders any text. TextContent trims with
+// unicode.IsSpace, which covers the U+00A0 an empty placeholder holds.
+func HasVisibleText(fragment string) bool {
+	if strings.TrimSpace(fragment) == "" {
+		return false
+	}
+	root, err := html.Parse(strings.NewReader(fragment))
+	if err != nil {
+		return false
+	}
+	return TextContent(root) != ""
+}
+
 // HasClass reports whether n's space-separated class attribute contains class; an empty
 // class matches any element.
 func HasClass(n *html.Node, class string) bool {
