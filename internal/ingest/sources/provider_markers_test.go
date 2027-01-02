@@ -217,7 +217,7 @@ foxconn boardless hydrating
 francetravail aggregator
 freelancermap boardless aggregator fullCatalog hydrating
 freework boardless aggregator hydrating coverageGated
-freshteam
+freshteam hydrating
 friendwork fullBoardListing
 functionalworks boardless aggregator
 garena boardless fullBoardListing
@@ -499,7 +499,7 @@ tyomarkkinatori boardless aggregator hydrating
 uber boardless
 ukg fullBoardListing hydrating
 ukgready hydrating
-umantis
+umantis hydrating
 undutchables boardless fullCatalog hydrating
 unstop boardless aggregator fullCatalog
 usajobs boardless aggregator

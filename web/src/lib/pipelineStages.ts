@@ -46,7 +46,7 @@ export const PIPELINE_STAGES: Stage[] = [
   {
     key: 'reindex',
     title: 'Reindex',
-    blurb: 'Rebuilt and swapped in. Search stays up.',
-    detail: 'The index is rebuilt from scratch and swapped in atomically. A search never reads a half-written one.',
+    blurb: 'Updated as jobs change. Search stays up.',
+    detail: 'New, changed and closed postings are written into the live index in batches.',
   },
 ];

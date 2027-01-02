@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync/atomic"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
@@ -29,6 +30,13 @@ func (freshteam) Provider() string { return "freshteam" }
 const ftMaxPages = 100
 
 func (f freshteam) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+	return f.FetchNew(ctx, e, func(string) bool { return false })
+}
+
+// FetchNew reads the page only of a posting the catalogue does not hold; a stored one is a
+// SeenRefresh. Freshteam meters posting pages (429 with a Retry-After of about 40 s): a tenant
+// listing 3,400 of them had 300 read in a run, which took all of the run's time.
+func (f freshteam) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	// base carries the scheme+host; relative job hrefs resolve against it (an absolute href
 	// resolves to itself), so it is parsed once rather than per listing page.
 	base, err := url.Parse(fmt.Sprintf("https://%s.freshteam.com/", e.Board))
@@ -45,28 +53,37 @@ func (f freshteam) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("freshteam: listing %s: %w", e.Board, err)
 	}
 
-	// Each job's posting comes from its own page fetch, fanned out under a bounded pool.
-	return fetchDetails(urls, defaultDetailWorkers, func(u string) (Job, bool) {
-		return f.detail(ctx, e, u)
-	}), nil
+	// Each new job's posting comes from its own page fetch, fanned out under a bounded pool.
+	var wanted, answered atomic.Int64
+	var failure atomic.Pointer[error]
+	jobs := fetchDetails(urls, defaultDetailWorkers, func(u string) (Job, bool) {
+		id := ftJobID(u)
+		if seen(id) {
+			return Job{ExternalID: id, URL: u, Company: e.Company, SeenRefresh: true}, true
+		}
+		wanted.Add(1)
+		j, err := f.detail(ctx, e, id, u)
+		if err == nil || isGone(err) { // "gone" is the site's own answer: the posting is dropped
+			answered.Add(1)
+			return j, err == nil
+		}
+		failure.Store(&err)
+		return unreadableDetail(id, u, e.Company), true
+	})
+	if wanted.Load() > 0 && answered.Load() == 0 {
+		return nil, fmt.Errorf("freshteam: %s: listed %d new postings and read none of their pages: %w",
+			e.Board, wanted.Load(), *failure.Load())
+	}
+	return jobs, nil
 }
 
-// detail fetches one job page for its JobPosting ld+json block, mapping it to a Job. A page
-// the platform reports gone (404/410) is dropped, as is a link carrying no parseable id; any
-// other read failure — including a 200 carrying neither structured nor rendered job data —
-// comes back as an unreadableDetail marker, since the page is the posting's only source and a dropped posting
-// would be indistinguishable from one taken down.
-func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (Job, bool) {
-	id := ftJobID(jobURL)
-	if id == "" {
-		return Job{}, false // no native id → would collide on the dedup key; skip it
-	}
+// detail fetches one job page and maps its JobPosting ld+json block to a Job. A page carrying
+// neither structured nor rendered job data is an error (errNoPosting): the page is the posting's
+// only source, and a dropped posting would be indistinguishable from one taken down.
+func (f freshteam) detail(ctx context.Context, e CompanyEntry, id, jobURL string) (Job, error) {
 	root, err := f.http.GetHTML(ctx, jobURL)
 	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(id, jobURL, e.Company), true
-		}
-		return Job{}, false
+		return Job{}, err
 	}
 	var p ftPosting
 	rendered := false
@@ -75,7 +92,7 @@ func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (J
 		var ok bool
 		p, ok = ftRenderedPosting(root)
 		if !ok {
-			return unreadableDetail(id, jobURL, e.Company), true
+			return Job{}, errNoPosting
 		}
 	}
 
@@ -83,7 +100,10 @@ func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (J
 	if !rendered {
 		description = html.UnescapeString(description)
 	}
-	location := p.JobLocation.Address.Location()
+	location := ""
+	if len(p.JobLocation) > 0 {
+		location = p.JobLocation[0].Address.Location()
+	}
 
 	// Freshteam carries an explicit remote flag as a string ("true"/"false"); isRemote
 	// (location) is only a fallback (never the title, which false-positives on "Remote …"
@@ -100,7 +120,7 @@ func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (J
 		Remote:      remote,
 		WorkMode:    workModeFromRemote(remote),
 		PostedAt:    parseSpaceTime(p.DatePosted),
-	}, true
+	}, nil
 }
 
 // ftJobIDPattern captures the native posting id from a job URL's /jobs/<id> segment. The
@@ -117,14 +137,14 @@ func ftJobID(u string) string {
 }
 
 // ftPosting is the schema.org JobPosting decoded from a Freshteam job page's
-// application/ld+json block. Unlike Teamtailor, jobLocation is a single object.
+// application/ld+json block. jobLocation is a single object, or a list on a tenant's own template.
 type ftPosting struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	DatePosted  string `json:"datePosted"`
 	// Freshteam serializes remote as a JSON string ("true"/"false"), not a bool.
-	Remote      string      `json:"remote"`
-	JobLocation schemaPlace `json:"jobLocation"`
+	Remote      string       `json:"remote"`
+	JobLocation schemaPlaces `json:"jobLocation"`
 }
 
 // ftJobLinks returns the absolute hrefs of all anchors linking a /jobs/<id> job page,
@@ -168,7 +188,7 @@ func ftRenderedPosting(root *html.Node) (ftPosting, bool) {
 				place.WriteString(n.Data)
 			}
 		}
-		p.JobLocation.Address.AddressLocality = collapseSpace(place.String())
+		p.JobLocation = schemaPlaces{{Address: schemaAddress{AddressLocality: collapseSpace(place.String())}}}
 	}
 	return p, true
 }

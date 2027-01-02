@@ -23,12 +23,12 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: 'Where do the job listings come from?',
     answer:
-      'From companies’ public applicant tracking systems (ATS), such as Greenhouse, Lever, Ashby, Teamtailor and SuccessFactors. Every posting is normalized to one schema and deduplicated, so the same role never appears twice across boards.',
+      'Mostly from companies’ public applicant tracking systems (ATS), such as Greenhouse, Lever, Ashby, Teamtailor and SuccessFactors. Some come from job boards and aggregators. Every posting is normalized to one schema, and matching copies of a role are merged.',
   },
   {
     question: 'How is freehire different from other job boards?',
     answer:
-      'Unlike traditional job boards, freehire takes jobs from company career pages. Employers can pay for a few slots, always labelled “Sponsored”. Anyone can add a company or ATS source to the open-source code.',
+      'Unlike traditional job boards, freehire takes most jobs from company career pages. Employers can pay for a few slots, always labelled “Sponsored”. Anyone can add a company or ATS source to the open-source code.',
   },
   {
     question: 'Can I use freehire from the command line or with AI agents?',

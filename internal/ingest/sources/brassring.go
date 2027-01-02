@@ -29,7 +29,8 @@ import (
 //     anti-forgery token (sent back as an "RFT" header) and the encrypted session value (sent
 //     back inside every request body);
 //   - ProcessSortAndShowMoreJobs lists the board, 50 postings a page, and states the total;
-//   - JobDetails returns one posting's full body.
+//   - JobDetails returns one posting's full body. A board can list postings of the partner's
+//     other sites too, and the detail is found only under the site the listing row names.
 //
 // The listing's own "jobdescription" is only a summary on many tenants, so this is a HydratingSource: the detail is read for each posting the
 // catalogue lacks. The fields a tenant shows are configured per tenant (formtext8 is a city on
@@ -238,6 +239,15 @@ func (l brassringListed) field(name string) string {
 	return ""
 }
 
+// site is the partner's site the posting belongs to, which the detail request must name: the
+// board's own unless the row states another.
+func (l brassringListed) site(b brassringBoard) string {
+	if site := l.field("siteid"); site != "" {
+		return site
+	}
+	return b.site
+}
+
 // list walks the board to its stated total.
 func (s brassring) list(ctx context.Context, b brassringBoard, sess brassringSession) ([]brassringListed, error) {
 	var rows []brassringListed
@@ -310,7 +320,7 @@ func (s brassring) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 			return Job{ExternalID: id, URL: link, Title: title, Company: e.Company, SeenRefresh: true}, true
 		}
 		wanted.Add(1)
-		d, err := s.detail(ctx, b, sess, id)
+		d, err := s.detail(ctx, b, sess, id, r.site(b))
 		if err != nil {
 			log.Printf("brassring: %s posting %s: %v; deferring", b, id, err)
 			if detailUnreadable(err) {
@@ -373,10 +383,11 @@ type brassringPosting struct {
 	} `json:"JobDetailQuestions"`
 }
 
-// detail reads one posting; a nil posting with a nil error means the platform names none.
-func (s brassring) detail(ctx context.Context, b brassringBoard, sess brassringSession, id string) (*brassringPosting, error) {
+// detail reads one posting of the named site; a nil posting with a nil error means the platform
+// names none.
+func (s brassring) detail(ctx context.Context, b brassringBoard, sess brassringSession, id, site string) (*brassringPosting, error) {
 	req := brassringDetailRequest{
-		PartnerID: b.partner, SiteID: b.site, JobID: id, JobSiteID: b.site, EncryptedSessionValue: sess.value,
+		PartnerID: b.partner, SiteID: b.site, JobID: id, JobSiteID: site, EncryptedSessionValue: sess.value,
 	}
 	var resp brassringDetail
 	if err := s.http.PostJSONWithHeaders(ctx, b.apiURL("JobDetails"), sess.headers, req, &resp); err != nil {

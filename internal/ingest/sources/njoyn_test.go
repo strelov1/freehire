@@ -116,6 +116,46 @@ func TestNjoynListingPageRejectsANonListing(t *testing.T) {
 	}
 }
 
+// What the sites and the walls in front of them answer instead of a page, recorded 2027-01-02:
+// another address's redirect, the firewall, and Radware's second page.
+func TestNjoynRefusedKnowsEveryWall(t *testing.T) {
+	for _, page := range []string{
+		"Invalid request XWP10026-IADSMCH",
+		"<html><head><title>Njoyn - Unauthorized Request Blocked</title></head><body></body></html>",
+		"<html><head><title>Radware Captcha Page</title></head><body></body></html>",
+	} {
+		if !njoynRefused(parseHTML(t, page)) {
+			t.Errorf("%q is not read as a refusal", page)
+		}
+	}
+}
+
+// Each client names the title column its own way.
+func TestNjoynListingReadsEveryTitleColumn(t *testing.T) {
+	for _, label := range []string{"Title", "Job Title", "Vacancy"} {
+		page := `<table class="table-result-search"><tr><th>Job Number</th><th>` + label + `</th></tr>
+			<tr><td><a href="xweb.asp?Jobid=J1226-0144&BRID=7">J1226-0144</a></td><td>Camp Leader</td></tr></table>Page 1 of 1`
+		rows, _, _, err := njoynListingPage(parseHTML(t, page))
+		if err != nil || len(rows) != 1 || rows[0].title != "Camp Leader" {
+			t.Errorf("%s: rows = %+v, %v", label, rows, err)
+		}
+	}
+}
+
+func TestNjoynHostSplitSendsOnlyCGIThroughTheRotatingProxy(t *testing.T) {
+	direct := (&routedHTTP{}).route("lavaltransit.njoyn.com", njoynFixture(t, "laval_listing_page1.html"))
+	rotating := cgiBoard(t)
+	s := testNjoyn(njoynHostSplit{direct: direct, rotating: rotating})
+	for _, e := range []CompanyEntry{cgiEntry, lavalEntry} {
+		if _, err := s.FetchNew(context.Background(), e, func(string) bool { return true }); err != nil {
+			t.Errorf("%s: %v", e.Board, err)
+		}
+	}
+	if rotating.calls != 2 || direct.calls != 1 {
+		t.Errorf("%d rotating and %d direct requests, want CGI's two listing pages and Laval's one", rotating.calls, direct.calls)
+	}
+}
+
 func TestNjoynFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 	fake := cgiBoard(t).route("Jobid=J1126-1603", njoynFixture(t, "cgi_detail_J1126-1603.html"))
 	jobs, err := testNjoyn(fake).FetchNew(context.Background(), cgiEntry,
@@ -201,6 +241,23 @@ func TestNjoynDetailFrench(t *testing.T) {
 	}
 	if !strings.Contains(j.Description, "propriétaires") || len(j.Description) < 1000 {
 		t.Errorf("description is %d bytes, want the whole French posting", len(j.Description))
+	}
+}
+
+// Two things the sites write that used to lose the posting: employmentType as a list, and a
+// backslash that escapes nothing. The listing may show "undefined"; the page states the title.
+func TestNjoynDetailReadsWhatTheSitesWrite(t *testing.T) {
+	page := `<script type="application/ld+json"> {"@type": "JobPosting", "title": "Technicien(ne) en automatisation",
+		"description": "5+ years in AWS\<br />", "datePosted": "2026-11-16", "employmentType": ["TEMPORARY","FULL_TIME"]}</script>
+		<div class="job-posting-content"><p>The whole posting</p></div>`
+	fake := (&routedHTTP{}).route("Jobid=J1126-1151", page)
+	b, _ := parseNjoynBoard("bellemare/cl3/53428")
+	j, err := njoynDetail(context.Background(), fake, CompanyEntry{}, b, njoynRow{id: "J1126-1151", title: "undefined"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Title != "Technicien(ne) en automatisation" || j.EmploymentType != "contract" || j.Description != "<p>The whole posting</p>" {
+		t.Errorf("job = %q, %q, %q", j.Title, j.EmploymentType, j.Description)
 	}
 }
 

@@ -112,7 +112,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"foundit":        {scraplingfetch.ModeHTTP, true},
 		"founditgulf":    {scraplingfetch.ModeHTTP, true},
 		"glints":         {scraplingfetch.ModeHTTP, false},
-		"kariyernet":     {scraplingfetch.ModeHTTP, true},
+		"kariyernet":     {scraplingfetch.ModeBrowser, false},
 		"job104":         {scraplingfetch.ModeHTTP, true},
 		"charityjob":     {scraplingfetch.ModeBrowser, false},
 		"indeed":         {scraplingfetch.ModeBrowser, false},
