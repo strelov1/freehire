@@ -95,6 +95,7 @@ type contractHandlers struct {
 	*embedProgressHandlers
 	*assistantHandlers
 	*companiesHandlers
+	*coursesHandlers
 	*eventsHandlers
 	*certHandlers
 	*resumeHandlers
@@ -432,6 +433,22 @@ func nilFloat32(v pgtype.Float4) apigen.NilFloat32 {
 		return apigen.NilFloat32{Null: true}
 	}
 	return apigen.NewNilFloat32(v.Float32)
+}
+
+// nilFloat8 is an always-present nullable number read straight from a row column.
+func nilFloat8(n pgtype.Float8) apigen.NilFloat64 {
+	if !n.Valid {
+		return apigen.NilFloat64{Null: true}
+	}
+	return apigen.NewNilFloat64(n.Float64)
+}
+
+// nilPgBool is an always-present nullable boolean read straight from a row column.
+func nilPgBool(b pgtype.Bool) apigen.NilBool {
+	if !b.Valid {
+		return apigen.NilBool{Null: true}
+	}
+	return apigen.NewNilBool(b.Bool)
 }
 
 // presentOrNil treats the empty string as absent — the search document's way of spelling NULL.

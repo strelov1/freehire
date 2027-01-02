@@ -915,6 +915,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List online courses and learning paths.
+         * @description Online courses and learning paths from Coursera, MIT Learn and Microsoft Learn, read once
+         *     a day. Best match first under `q`, else newest first. Repeat a facet param to OR its
+         *     values.
+         */
+        get: operations["listCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open course slugs for the sitemap.
+         * @description Open course slugs, up to 40000 from `offset`: one sitemap file.
+         */
+        get: operations["courseSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one course.
+         * @description One course by slug, also after it is closed (`closed_at` is then set). `404` when unknown.
+         */
+        get: operations["getCourse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cv-fonts": {
         parameters: {
             query?: never;
@@ -8606,6 +8668,44 @@ export interface components {
         ConversationSendRequest: {
             body?: string;
         };
+        /** @description An online course or learning path from a public course catalogue. */
+        Course: {
+            /** @description Stable URL key of the course page (`/courses/{slug}`). */
+            slug: string;
+            /** @description Catalogue it was read from: `coursera`, `mit-learn` or `microsoft-learn`. */
+            source: string;
+            title: string;
+            /** @description The course's own page on its catalogue. */
+            url: string;
+            /** @description The organisation that teaches it. */
+            provider?: string;
+            /** @description Plain-text summary, at most a few hundred characters. */
+            summary?: string;
+            /** @description `beginner`, `intermediate` or `advanced`; absent when the source does not say. */
+            level?: string;
+            /** @description ISO 639-1 teaching language, absent when unknown. */
+            language?: string;
+            /** @description Total study time in hours, when the source states one figure. */
+            duration_hours: number | null;
+            /** @description Whether the course can be taken for free; null when the source does not say. */
+            is_free: boolean | null;
+            image_url?: string;
+            /** @description Canonical skill slugs, the same vocabulary as job skills. */
+            skills: string[];
+            /** @description Certifications the source says the course prepares for. */
+            certifications: string[];
+            /** @description Set once the source stopped listing the course; its page still answers. */
+            closed_at: string | null;
+        };
+        /** @description One course page in the sitemap. */
+        CourseSitemapEntry: {
+            slug: string;
+            /**
+             * Format: date-time
+             * @description When the course was first listed.
+             */
+            lastmod: string;
+        };
         CreateReplyRequest: {
             /** @description Your reply. */
             body?: string;
@@ -14484,6 +14584,154 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["CompanyRelationRejection"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listCourses: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Words to match in the title, provider, summary and skills; a course titled exactly so
+                 *     comes first, then titles holding the words. Only the first 200 characters are read.
+                 *     (e.g. `kubernetes`)
+                 */
+                q?: string;
+                /** @description The teaching organisation, exactly as listed; repeatable. (e.g. `Microsoft`) */
+                provider?: string;
+                /** @description `coursera`, `mit-learn` or `microsoft-learn`; repeatable. */
+                source?: string;
+                /** @description ISO 639-1 teaching language; repeatable. (e.g. `en`) */
+                language?: string;
+                /** @description `beginner`, `intermediate` or `advanced`; repeatable. */
+                level?: string;
+                /** @description Canonical skill slug; repeatable. (e.g. `python`) */
+                skill?: string;
+                /** @description Canonical certification slug; repeatable. (e.g. `azure-solutions-architect`) */
+                certification?: string;
+                /** @description Page size, 1–100. (e.g. `20`) */
+                limit?: string;
+                /** @description Rows to skip. (e.g. `0`) */
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "slug": "take-your-first-steps-with-f-1a2b3c4d",
+                     *           "source": "microsoft-learn",
+                     *           "title": "Take your first steps with F#",
+                     *           "url": "https://learn.microsoft.com/en-us/training/paths/fsharp-first-steps/",
+                     *           "provider": "Microsoft",
+                     *           "level": "beginner",
+                     *           "language": "en",
+                     *           "duration_hours": 1.7,
+                     *           "is_free": true,
+                     *           "skills": [
+                     *             "fsharp"
+                     *           ],
+                     *           "certifications": [],
+                     *           "closed_at": null
+                     *         }
+                     *       ],
+                     *       "meta": {
+                     *         "total": 1,
+                     *         "limit": 20,
+                     *         "offset": 0
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: components["schemas"]["Course"][];
+                        meta: components["schemas"]["ListMeta"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    courseSitemap: {
+        parameters: {
+            query?: {
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CourseSitemapEntry"][];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Course"];
                     };
                 };
             };

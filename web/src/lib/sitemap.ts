@@ -10,6 +10,7 @@ import { RIVALS, comparePath } from './compare';
 import { JOB_APIS_SLUG } from './compare/jobApis';
 import { contributorGroups } from './contributors';
 import type { ContributorsSnapshot } from './contributors';
+import { COURSE_SITEMAP_CHUNK } from './courses';
 import contributorsSnapshot from './data/contributors.json';
 import { collectionPageRobots } from './seo';
 import { isSearchBusy } from './transientNoise';
@@ -72,8 +73,9 @@ export function sitemapIndexLocs(params: {
   roleCategorySlugs: string[];
   jobOffsets: number[];
   companyOffsets: number[];
+  courseOffsets: number[];
 }): string[] {
-  const { origin, roleCategorySlugs, jobOffsets, companyOffsets } = params;
+  const { origin, roleCategorySlugs, jobOffsets, companyOffsets, courseOffsets } = params;
   const locs = [`${origin}/sitemap-pages.xml`, `${origin}/sitemap-insights.xml`];
   // The skills glossary is one file rather than a shard per letter: it is under a
   // thousand URLs and enumerating it reads nothing, so there is nothing to shard away
@@ -83,6 +85,9 @@ export function sitemapIndexLocs(params: {
   locs.push(`${origin}/sitemap-events.xml`);
   // Certifications likewise: a few hundred pages.
   locs.push(`${origin}/sitemap-certifications.xml`);
+  for (const offset of courseOffsets) {
+    locs.push(`${origin}/sitemap-courses.xml?offset=${offset}`);
+  }
   // One role sub-sitemap per category. The category list is a compile-time constant,
   // so naming all of them costs no read here — each shard pays its own single facet
   // call when a crawler actually follows it.
@@ -126,6 +131,8 @@ export const STATIC_PATHS = [
   '/events',
   // The certification list; its pages ride in sitemap-certifications.xml.
   '/certifications',
+  // The course list; the course pages ride in sitemap-courses.xml.
+  '/courses',
   // The public Talent Network catalogue. Indexable and linked from the header menu
   // and the footer, but it was in neither the sitemap nor anything a crawler reads,
   // so nothing told a search engine it exists. The per-candidate cards under it are
@@ -308,6 +315,17 @@ export function eventSitemapPaths(landingPaths: readonly string[], slugs: readon
  *  is the last crawl, not a content change. */
 export function certificationSitemapPaths(slugs: readonly string[]): PathEntry[] {
   return slugs.map((slug) => ({ path: `/certifications/${slug}` }));
+}
+
+/** The offset opening each course sub-sitemap for a catalogue of `total` courses. */
+export function courseSitemapOffsets(total: number): number[] {
+  return Array.from({ length: Math.ceil(total / COURSE_SITEMAP_CHUNK) }, (_, i) => i * COURSE_SITEMAP_CHUNK);
+}
+
+/** Sitemap entries for course pages, undated: the API's time is when a course was first
+ *  listed, and nothing records when its page last changed. */
+export function courseSitemapPaths(courses: readonly { slug: string }[]): PathEntry[] {
+  return courses.map(({ slug }) => ({ path: `/courses/${slug}` }));
 }
 
 /** A sitemap path with the date its content last changed, before an origin is

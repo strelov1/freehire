@@ -55,6 +55,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	mountMCP(api, h.assistantHandlers, h.mcpapp)
 	h.jobsHandlers.register(api, mw, contract)
 	h.companiesHandlers.register(api, mw, contract)
+	h.coursesHandlers.register(api, contract)
 	h.eventsHandlers.register(api, contract)
 	h.certHandlers.register(api, contract)
 	h.companyRelationHandlers.register(api, mw, contract)

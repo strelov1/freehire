@@ -122,9 +122,9 @@
   // which kind of page it is on.
   const registered = $derived(listSearchTarget());
   const target = $derived<ListSearchTarget>(registered ?? launcher.target);
-  // Events and certifications have no job geography to scope. Decided by route, not by
+  // Events, certifications and courses have no job geography to scope. Decided by route, not by
   // registration, so the trigger never flashes in early.
-  const showLocation = $derived(!/^\/(events|certifications)/.test(page.route?.id ?? ''));
+  const showLocation = $derived(!/^\/(events|certifications|courses)/.test(page.route?.id ?? ''));
 
   // Fall back to the URL's `q` before the view registers (SSR + first paint), so a
   // shared /jobs?q=… link shows its query immediately.

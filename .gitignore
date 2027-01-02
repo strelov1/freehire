@@ -79,6 +79,7 @@ hire
 /import-company-industries
 /import-yc
 /ingest
+/ingest-courses
 /ingest-events
 /ingest-certifications
 /ingest-scheduler

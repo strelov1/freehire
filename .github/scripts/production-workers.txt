@@ -34,6 +34,7 @@ import-company-industries
 import-yc
 ingest
 ingest-certifications
+ingest-courses
 ingest-events
 ingest-scheduler
 interview-schedule

@@ -14,6 +14,7 @@ import { ApiError, type Http, MovedError, openCoverLetterStream, toApiError } fr
 import { isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
 import { jobsApi } from './api-methods/jobs';
 import { companiesApi } from './api-methods/companies';
+import { coursesApi } from './api-methods/courses';
 import { eventsApi } from './api-methods/events';
 import { certificationsApi } from './api-methods/certifications';
 import { mentorsApi } from './api-methods/mentors';
@@ -158,6 +159,7 @@ export function createApi(
   return {
     ...jobsApi(http),
     ...companiesApi(http),
+    ...coursesApi(http),
     ...eventsApi(http),
     ...certificationsApi(http),
     ...mentorsApi(http),

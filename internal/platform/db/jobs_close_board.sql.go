@@ -356,6 +356,7 @@ WITH hit AS MATERIALIZED (
          OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($3::text[], '{}'))
          OR j.external_id LIKE ANY(COALESCE($4::text[], '{}'))
       )
+    LIMIT NULLIF($5::int, 0)
 ), cand AS (
     SELECT j.id
     FROM hit
@@ -392,6 +393,7 @@ type CloseUnseenJobsBySourceParams struct {
 	Cutoff               pgtype.Timestamptz `json:"cutoff"`
 	SkippedBoardPrefixes []string           `json:"skipped_board_prefixes"`
 	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
+	BatchSize            int32              `json:"batch_size"`
 }
 
 // The boards the run did not read are excluded, as in CloseUnseenJobs.
@@ -411,12 +413,16 @@ type CloseUnseenJobsBySourceParams struct {
 // otherwise mass-close everything it never reached); a partial run falls back to CloseUnseenJobs.
 // Locking and freshness recheck, and the hit/cand split that keeps the unlocked prefilter
 // index-only: see CloseUnseenJobs (jobs_close_unseen.sql).
+//
+// batch_size bounds one statement; 0 closes everything at once. The caller repeats a batch until
+// one closes nothing, so a close cut by the run's deadline keeps the batches it committed.
 func (q *Queries) CloseUnseenJobsBySource(ctx context.Context, arg CloseUnseenJobsBySourceParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeUnseenJobsBySource,
 		arg.Source,
 		arg.Cutoff,
 		arg.SkippedBoardPrefixes,
 		arg.SkippedBoardPatterns,
+		arg.BatchSize,
 	)
 	var count int64
 	err := row.Scan(&count)

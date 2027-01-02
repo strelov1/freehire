@@ -91,7 +91,7 @@ reads it, unless the adapter asks for a marker in its place: `MarkUnreadable`, o
 when the listing names the posting by its stored identity. The adapters it does not fit keep their
 own loop: one that fills its fresh lane from a search (`jobsch`), stores a posting without its body
 when the page failed (`skipthedrive`), stops at a rate limit (`pracuj`), or has no none-answered
-failure (`vagas`, `devglobaljobs`, `xing`).
+failure (`vagas`, `xing`).
 
 ## The Scrapling tier (the sources no plain client reaches)
 

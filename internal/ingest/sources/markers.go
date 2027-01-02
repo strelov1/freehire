@@ -65,9 +65,9 @@ type fullCatalog interface{ FullCatalog() }
 // not. Without the marker such a provider closed only through the company scope, which leaked
 // every posting whose company had drifted out of every slice (only cmd/liveness's age rule ever
 // reached them). Granting it to an adapter without a sweepGrace would close on the 48h default
-// every posting past the budget, so a test holds every member to one. A boardless member (builtin)
-// has one slice, the source itself, so its unseen postings close by source on that window. See
-// SliceBoardListingProviders.
+// every posting past the budget, so a test holds every member to one. A boardless member (builtin,
+// devglobaljobs, dynamitejobs) has one slice, the source itself, so its unseen postings close by
+// source on that window. See SliceBoardListingProviders.
 type sliceBoardListing interface{ SliceBoardListing() }
 
 // sweepGrace marks an adapter that needs the post-run unseen sweep to wait a DIFFERENT length of

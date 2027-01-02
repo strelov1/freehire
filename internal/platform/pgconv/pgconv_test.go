@@ -95,3 +95,13 @@ func TestInt4(t *testing.T) {
 		}
 	}
 }
+
+func TestFloat8(t *testing.T) {
+	if Float8(nil).Valid {
+		t.Error("nil must be NULL")
+	}
+	v := 1.5
+	if got := Float8(&v); !got.Valid || got.Float64 != v {
+		t.Errorf("got %+v", got)
+	}
+}

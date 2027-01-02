@@ -29,3 +29,8 @@ func mountCompaniesContract(app *fiber.App, h *companiesHandlers) {
 	pass := func(c *fiber.Ctx) error { return c.Next() }
 	h.register(app.Group("/api/v1"), middleware{optional: pass}, newContract(contractHandlers{companiesHandlers: h}))
 }
+
+// mountCoursesContract registers the public course routes through the contract.
+func mountCoursesContract(app *fiber.App, h *coursesHandlers) {
+	h.register(app.Group("/api/v1"), newContract(contractHandlers{coursesHandlers: h}))
+}
