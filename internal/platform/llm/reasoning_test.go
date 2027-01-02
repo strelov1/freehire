@@ -184,9 +184,8 @@ func refusingRecorder(t *testing.T, refusal string) (*httptest.Server, *[]string
 	return srv, &efforts
 }
 
-// A provider that will not turn reasoning off for the model it picked must not fail the
-// call: the one-sentence onboarding parse was answered with a 400 on every such call.
-// The request goes once more at the lowest effort the provider accepts.
+// A provider that will not turn reasoning off for the model it picked must not fail the call: it
+// failed most CV readings at sign-up. The request goes once more at the lowest effort it accepts.
 func TestARefusedNoReasoningIsRetriedAtLowEffort(t *testing.T) {
 	srv, efforts := refusingRecorder(t, `{"error":{"code":"1210","message":"This model always engages in thinking and cannot be disabled; please use low, high, or max"}}`)
 	c, err := New(srv.URL, "service-key", "model-x")
