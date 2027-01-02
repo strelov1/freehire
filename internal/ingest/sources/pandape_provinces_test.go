@@ -24,9 +24,10 @@ type pdTenant struct {
 	refused string
 	// lost leaves that many vacancies out of every listing that states them.
 	lost int
-	// nameless is the vacancy whose card carries no title; untitled leaves the title off every card.
-	nameless int
-	untitled bool
+	// drafts is the first of the vacancies whose cards carry an empty title; retagged puts every
+	// title in another tag.
+	drafts   int
+	retagged bool
 	gets     []string
 }
 
@@ -50,10 +51,14 @@ func (f *pdTenant) PostFormJSON(_ context.Context, u string, v url.Values, out a
 	var view strings.Builder
 	for _, id := range ids[from:to] {
 		title := "Repositor"
-		if f.untitled || f.nameless > 0 && id == f.nameless {
+		if f.drafts > 0 && id >= f.drafts {
 			title = ""
 		}
-		fmt.Fprintf(&view, `<a class="card card-vacancy" href="/Detail/%d"><h3>%s</h3></a>`, id, title)
+		tag := "h3"
+		if f.retagged {
+			tag = "h4"
+		}
+		fmt.Fprintf(&view, `<a class="card card-vacancy" href="/Detail/%d"><%s>%s</%[2]s></a>`, id, tag, title)
 	}
 	body, err := json.Marshal(map[string]any{"view": view.String(), "isLast": to == len(ids), "subtotal": stated})
 	if err != nil {
@@ -134,7 +139,7 @@ func TestPandapeWalkMayMissAFewOfAMany(t *testing.T) {
 // An employer's empty draft is listed with no title. It is counted, or the walk would fall short of
 // the stated total on every run, and there is nothing to store.
 func TestPandapeCountsAVacancyWithoutATitle(t *testing.T) {
-	f := &pdTenant{total: 7, nameless: 6}
+	f := &pdTenant{total: 7, drafts: 6}
 	s := pandape{domain: pandapeBrazil, http: f, limiter: noWait{}, maxNewPerBoard: 300}
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Board: "desireeconsultoria"}, func(id string) bool { return id != "6" })
 	if err != nil {
@@ -143,10 +148,10 @@ func TestPandapeCountsAVacancyWithoutATitle(t *testing.T) {
 	if len(jobs) != 6 || len(f.gets) != 0 {
 		t.Errorf("got %d vacancies and asked for %v, want the six stored ones refreshed and no page read", len(jobs), f.gets)
 	}
-	if _, err := (&pdTenant{total: 21, nameless: 20}).list(); err != nil {
-		t.Errorf("the draft is alone on the last page: %v", err)
+	if _, err := (&pdTenant{total: 22, drafts: 20}).list(); err != nil {
+		t.Errorf("the last page holds only drafts: %v", err)
 	}
-	if jobs, err := (&pdTenant{total: 7, untitled: true}).list(); err == nil {
-		t.Errorf("no card has a title: listed %d vacancies and no error, want a failed crawl", len(jobs))
+	if jobs, err := (&pdTenant{total: 1, retagged: true}).list(); err == nil {
+		t.Errorf("a title in another tag: listed %d vacancies and no error, want a failed crawl", len(jobs))
 	}
 }
