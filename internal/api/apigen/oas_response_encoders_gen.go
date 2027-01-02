@@ -602,6 +602,19 @@ func encodeCatalogScaleResponse(response *CatalogScaleOK, w http.ResponseWriter)
 	return nil
 }
 
+func encodeCertificationSitemapResponse(response *CertificationSitemapOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeCheckUsernameResponse(response *CheckUsernameOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -1862,6 +1875,19 @@ func encodeGetCVJobMatchResponse(response *GetCVJobMatchOK, w http.ResponseWrite
 }
 
 func encodeGetCVTailorContextResponse(response *GetCVTailorContextOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeGetCertificationResponse(response *GetCertificationOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -3139,6 +3165,19 @@ func encodeListCVsResponse(response *ListCVsOK, w http.ResponseWriter) error {
 }
 
 func encodeListCatalogueSnapshotsResponse(response *ListCatalogueSnapshotsOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeListCertificationsResponse(response *CertificationList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

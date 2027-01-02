@@ -312,7 +312,7 @@ func TestHostOnlyBoardRequiresBareHost(t *testing.T) {
 }
 
 func TestPlaceholderResolversDoNotFetchNonHostBoards(t *testing.T) {
-	for _, provider := range []string{"successfactors", "teamtailor", "phenom", "zohorecruit", "catsone", "gr8people"} {
+	for _, provider := range []string{"successfactors", "teamtailor", "phenom", "zohorecruit", "catsone", "gr8people", "brassring"} {
 		t.Run(provider, func(t *testing.T) {
 			for _, board := range []string{"jobs.invalid/path", "bad_host.example", "127.0.0.1", "jobs..example.com"} {
 				getter := &recordingFakeHTTP{}
@@ -370,6 +370,31 @@ func TestPlaceholderCatsoneUsesThePortalTitle(t *testing.T) {
 	} {
 		reg := NewPlaceholderRegistry(fakeHTTP{"https://" + board + "/careers": "<title>" + title + "</title>"})
 		if got := storedName(t, reg, "catsone", board); got != want {
+			t.Errorf("stored name of %q = %q, want %q", title, got, want)
+		}
+	}
+}
+
+// Live-verified 2027-01-02: all 64 unnamed boards title their home page "{phrase} | {Name}".
+func TestPlaceholderBrassringUsesTheHomePageTitle(t *testing.T) {
+	const host, query = "krb-sjobs.brassring.com", "partnerid=25008&siteid=5050"
+	for title, want := range map[string]string{
+		"Search Jobs at | BAE Systems":                                      "BAE Systems",
+		"\n  Search Jobs at | A&amp;O Shearman\n":                           "A&O Shearman",
+		"Rechercher des offres chez | Disney Worldwide Services":            "Disney Worldwide Services",
+		"搜索职位 | Disney Worldwide Services":                                  "Disney Worldwide Services",
+		"Search Jobs at | Hobby Lobby Careers":                              "Hobby Lobby",
+		"Search Jobs at | Careers at Teichert":                              "Teichert",
+		"Stellen suchen bei | UBS - Experienced professionals - job boards": "UBS",
+		"Search Jobs at | Military Spouse Jobs & VetJobs":                   "", // a job board, not an employer
+		"Search Jobs at | Macau Hotels - Wynn Macau | Employment":           "",
+		"Search Jobs at | GUESS?, LLC - Retail Careers":                     "",
+		"Search Jobs at | A&O Careers":                                      "", // the page "A&O" is another company's
+		"Search Jobs at |":                                                  "",
+		"Search Jobs":                                                       "",
+	} {
+		reg := NewPlaceholderRegistry(fakeHTTP{"https://" + host + "/TGnewUI/Search/Home/Home?" + query: "<title>" + title + "</title>"})
+		if got := storedName(t, reg, "brassring", host+"?"+query); got != want {
 			t.Errorf("stored name of %q = %q, want %q", title, got, want)
 		}
 	}

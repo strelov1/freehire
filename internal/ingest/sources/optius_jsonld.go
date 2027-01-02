@@ -50,7 +50,7 @@ func optiusJobPosting(root *html.Node, posting *optiusLD) bool {
 			offset = end
 		}
 		repaired.WriteString(raw[offset:])
-		msg, ok := jobPostingNode(flexjson.SanitizeControlChars([]byte(repaired.String())))
+		msg, ok := jobPostingNode(flexjson.SanitizeStrings([]byte(repaired.String())))
 		if ok && json.Unmarshal(msg, posting) == nil {
 			found = true
 		}

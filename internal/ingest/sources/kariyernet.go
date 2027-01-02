@@ -28,7 +28,7 @@ import (
 // kariyernetDetailBudget a run. The body is read from the posting's own page: its server-rendered
 // Nuxt state carries the posting as the gateway's /job would answer it (kariyernet_page.go), and
 // /job refuses the crawl hosts. The page sits behind a bot wall and is read through the Scrapling
-// tier over its proxy (scraplingtier.go), while the search answers a plain client. See
+// tier's browser (scraplingtier.go), while the search answers a plain client. See
 // providers/kariyernet.md.
 type kariyernet struct {
 	api kariyernetAPI
@@ -61,14 +61,16 @@ const (
 	// kariyernetMaxPages is the search's own deepest page: any currentPage above 100 is answered
 	// with page 100 again. A walk that reaches it has not seen the end of the slice and fails.
 	kariyernetMaxPages = 100
-	// kariyernetDetailBudget bounds one run's detail reads: 1,500 at one a second is ~25 minutes,
-	// beside the ~200 listing requests (~3.5 minutes) inside the scheduler's 2,400 s crawl budget.
-	// The catalogue holds ~24.6k postings and a cold start reads them over ~17 runs, newest and
-	// technical first; a day's new postings are a few thousand at most.
-	kariyernetDetailBudget = 1500
-	// kariyernetPageRetries asks a refused page again this many times: over the proxy each
-	// request leaves from a different exit, and on 2026-11-17 a page was refused or served by the
-	// exit it drew. The first wait is kariyernetRetryBackoff, doubling.
+	// kariyernetDetailBudget bounds one run's detail reads to what fits the scheduler's 2,400 s
+	// crawl budget beside the ~200 listing requests (~3.5 minutes). Through the browser the two
+	// workers read a posting every ~6.4 s, refused tries included, so 300 take ~32 minutes. A run
+	// the deadline cuts short closes nothing, and this source has no narrower scope to close by.
+	// Eight runs a day read 2,400 postings, newest and technical first, against the 700-1,700 a
+	// day the site publishes.
+	kariyernetDetailBudget = 300
+	// kariyernetPageRetries asks a refused page again this many times: the wall refuses more than
+	// a third of the browser's tries, and the fetch service answers each refusal with a fresh
+	// session. The first wait is kariyernetRetryBackoff, doubling.
 	kariyernetPageRetries    = 3
 	kariyernetRetryBackoff   = 2 * time.Second
 	kariyernetDetailWorkers  = 2
