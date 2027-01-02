@@ -163,7 +163,7 @@ export function atsTitle(ats: AtsPage): string {
 /** The sentence the page opens with: how much one search covers. */
 export function atsLead(ats: AtsPage, f: AtsFigures): string {
   const jobs = f.jobs == null ? 'Open jobs' : `${count(f.jobs)} open jobs`;
-  return `${jobs} from ${boardsPhrase(ats, f)}, in one search with filters for role, seniority, location, remote work and salary.`;
+  return `${jobs} from ${boardsPhrase(ats, f)}, in one search. Filter by role, seniority, location, remote work and salary.`;
 }
 
 export function atsDescription(ats: AtsPage, f: AtsFigures): string {
@@ -202,7 +202,7 @@ export function atsSteps(ats: AtsPage, f: AtsFigures): { title: string; body: st
   return [
     {
       title: 'A catalogue of boards',
-      body: `We keep a list of ${ats.name} ${ats.boards}${listed} and add new ones as we find them or as people send them in.`,
+      body: `We keep a list of ${ats.name} ${ats.boards}${listed} and add ones we find or people send in.`,
     },
     {
       title: 'Read at the source',
@@ -210,11 +210,11 @@ export function atsSteps(ats: AtsPage, f: AtsFigures): { title: string; body: st
     },
     {
       title: 'Tagged and merged',
-      body: 'Each posting is tagged with its role, seniority, location and skills. A job we find in more than one place is merged into one listing.',
+      body: 'We tag each posting with role, seniority, location and skills, and merge copies into one listing.',
     },
     {
       title: 'Kept current',
-      body: `A posting that leaves its board is ${closedAfter48h(ats)}. Every job links to the original posting, where you apply.`,
+      body: `A posting that leaves its board is ${closedAfter48h(ats)}. Every job links to the original posting to apply.`,
     },
   ];
 }
@@ -223,13 +223,13 @@ export function atsSteps(ats: AtsPage, f: AtsFigures): { title: string; body: st
 export function atsLimits(ats: AtsPage, f: AtsFigures): string[] {
   const read = f.boards == null ? `the ${ats.name} ${ats.boards} in our catalogue` : boardsPhrase(ats, f);
   const paused = f.paused
-    ? `${count(f.paused)} of those ${ats.boards} ${f.paused === 1 ? 'is' : 'are'} paused after failed reads right now. `
+    ? `${count(f.paused)} of those ${ats.boards} ${f.paused === 1 ? 'is' : 'are'} paused after failed reads now. `
     : '';
   return [
-    `We read ${read}, not every company that uses ${ats.name}. A board we have not found yet is not in the search.`,
-    `${paused}A board that keeps failing is paused and retried daily, and its jobs stay in search for up to 14 days without a successful read.`,
+    `We read ${read}, not every company that uses ${ats.name}. Boards we have not found are missing.`,
+    `${paused}A failing board is paused and retried daily. Its jobs stay in search for up to 14 days without a successful read.`,
     ...(ats.limit ? [ats.limit] : []),
-    'A posting that comes without a description stays out of search.',
+    'Postings without a description stay out of search.',
   ];
 }
 
@@ -239,7 +239,7 @@ export function atsSiteRows(ats: AtsPage, f: AtsFigures): { label: string; googl
   return [
     {
       label: 'What it searches',
-      google: `Pages under ${ats.hosts.join(' and ')} that Google has indexed, as they were when it last crawled them`,
+      google: `Pages under ${ats.hosts.join(' and ')} in Google's index, as of its last crawl`,
       freehire: `${f.boards == null ? `The ${ats.name} ${ats.boards} in our catalogue` : boardsPhrase(ats, f)}, read directly`,
     },
     {
@@ -249,7 +249,7 @@ export function atsSiteRows(ats: AtsPage, f: AtsFigures): { label: string; googl
     },
     {
       label: 'Jobs taken down',
-      google: 'Can stay in results until Google crawls the page again',
+      google: 'Can stay in results until the next crawl',
       freehire: ats.closeException
         ? `Closed after 48 hours unseen, ${ats.closeException}`
         : 'Closed after 48 hours unseen on the board',
@@ -281,32 +281,32 @@ export function atsFaq(ats: AtsPage, f: AtsFigures, host: string): FaqItem[] {
   return [
     {
       question: `How do I search all ${ats.name} ${ats.boards} at once?`,
-      answer: `Use freehire's job search with ${ats.name} as the source: ${host}/jobs?source=${ats.source}. It covers ${covered} and filters by role, seniority, location, remote work and salary. Searching is free and needs no account.`,
+      answer: `Use freehire's job search with ${ats.name} as the source: ${host}/jobs?source=${ats.source}. It covers ${covered} and filters by role, seniority, location, remote work and salary. Search is free, no account needed.`,
     },
     {
       question: `How is this different from a site:${ats.hosts[0]} search on Google?`,
-      answer: `Google returns the ${ats.name} pages it has indexed, as they were when it last crawled them. freehire reads the boards directly, closes jobs that leave their board, merges duplicates and adds filters for role, seniority, location and salary. Google can still find ${ats.aBoard} freehire has not added yet.`,
+      answer: `Google returns indexed ${ats.name} pages as of its last crawl. freehire reads the boards directly, closes removed jobs, merges duplicates and filters by role, seniority, location and salary. Google can still find ${ats.aBoard} freehire has not added.`,
     },
     {
       question: `Does freehire include every company that uses ${ats.name}?`,
-      answer: `No. It reads ${covered}. If a company is missing, paste a link to one of its jobs on your contributions page, and freehire adds the board and reads its openings.`,
+      answer: `No. It reads ${covered}. To add a company, paste a link to one of its jobs on your contributions page.`,
     },
     {
       question: `How up to date are the ${ats.name} jobs?`,
-      answer: `freehire reads ${ats.name} boards on a schedule${lastRead}. A job that leaves its board is ${closedAfter48h(ats)}, and a job its board has not shown for 14 days drops out of search.`,
+      answer: `freehire reads ${ats.name} boards on a schedule${lastRead}. A job that leaves its board is ${closedAfter48h(ats)}, and one unseen for 14 days drops out of search.`,
     },
     {
       question: `Can I search ${ats.name} and ${other.name} jobs together?`,
-      answer: `Yes. Pick both in the Source filter, or open ${host}/jobs?source=${ats.source},${other.source}. The filter takes several platforms at once.`,
+      answer: `Yes. Pick both in the Source filter, or open ${host}/jobs?source=${ats.source},${other.source}.`,
     },
     {
       question: `Can I get alerts for new ${ats.name} jobs?`,
       answer:
-        'Yes. Save the search and new matches arrive in a daily digest by email, Telegram or push; paid plans can send them sooner. Saved searches need a free account.',
+        'Yes. Save the search for a daily digest by email, Telegram or push. Paid plans can send matches sooner. Saving needs a free account.',
     },
     {
       question: `Can I get ${ats.name} jobs as data?`,
-      answer: `Yes. ${host}/api/v1/jobs/search?source=${ats.source} returns the same search as JSON and answers without a key. Plans for using it in a product are on ${host}/jobs-api.`,
+      answer: `Yes. ${host}/api/v1/jobs/search?source=${ats.source} returns the same search as JSON without a key. For use in a product, see ${host}/jobs-api.`,
     },
   ];
 }

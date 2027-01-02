@@ -81,8 +81,8 @@
   );
   const description = $derived(
     band
-      ? `${scopeName}: median advertised salary ${formatSalary(band.p50, band.currency)} per ${band.period} across ${band.sample_size.toLocaleString('en-US')} open postings, with its distribution and monthly trend.`
-      : `Advertised salaries for ${scopeName} on freehire: median, distribution and monthly trend, comparable across roles and countries.`,
+      ? `${scopeName}: median advertised salary ${formatSalary(band.p50, band.currency)} per ${band.period} across ${band.sample_size.toLocaleString('en-US')} open postings, with distribution and monthly trend.`
+      : `Advertised salaries for ${scopeName} on freehire: median, distribution and monthly trend.`,
   );
   // A distribution through a handful of postings is their list, not a shape: the
   // same floor a month needs on the chart.
@@ -95,7 +95,7 @@
 <div class="mx-auto w-full max-w-5xl px-4 py-6">
   <h1 class="text-2xl font-semibold tracking-tight">Salaries</h1>
   <p class="mt-1 text-sm text-muted-foreground">
-    What open postings on freehire advertise, by role, grade and country. Compare roles and countries over time.
+    Advertised salaries in open freehire postings, by role, grade and country.
   </p>
 
   <div class="mt-4 flex flex-wrap items-end gap-3" role="group" aria-label="Scope">
@@ -189,7 +189,7 @@
         <SalaryHistogram quantiles={band.quantiles} currency={band.currency} period={band.period} />
       {:else}
         <p class="text-sm text-muted-foreground">
-          {band.sample_size} postings are too few to draw a distribution; it needs {HISTOGRAM_MIN}.
+          {band.sample_size} postings are too few for a distribution. It needs {HISTOGRAM_MIN}.
         </p>
       {/if}
     </section>
@@ -200,8 +200,8 @@
     <p class="mb-3 text-xs text-muted-foreground">
       Compare up to {MAX_COMPARE + 1} roles and countries{scope.seniority
         ? `, all at ${seniorityLabel(scope.seniority)}`
-        : ''}. Every line is in {currency || 'one currency'} per {period || 'period'}: lines in other currencies cannot
-      share a scale.
+        : ''}. All lines are in {currency || 'one currency'} per {period || 'period'} because currencies cannot share a
+      scale.
     </p>
 
     <div class="mb-3 flex flex-wrap items-end gap-2">
@@ -251,8 +251,8 @@
   </section>
 
   <p class="mt-4 text-xs text-muted-foreground">
-    Figures are advertised salaries of postings on freehire, not the whole job market. Currencies are never converted or
-    combined. The median of open postings needs at least 5 with a salary; the distribution and each month on the chart
-    need {HISTOGRAM_MIN}. Anything thinner is left out rather than guessed.
+    Figures are advertised salaries from freehire postings, not the whole job market. Currencies are never converted or
+    combined. The median needs 5 open postings with a salary. The distribution and each chart month need
+    {HISTOGRAM_MIN}.
   </p>
 </div>

@@ -13,7 +13,7 @@ export function webApiJsonLd(origin: string): Record<string, unknown> {
     '@type': 'WebAPI',
     name: 'freehire API',
     description:
-      'A read-first, open HTTP API over the freehire job catalogue: query jobs by seniority, skills, region and salary, read companies, and track applications with an API key.',
+      'Open HTTP API over the freehire job catalogue. Query jobs by seniority, skills, region and salary, read companies, and track applications with an API key.',
     url: `${origin}/docs/api`,
     documentation: `${origin}/docs/api`,
     termsOfService: `${origin}/privacy`,
@@ -35,7 +35,7 @@ export function cliApplicationJsonLd(origin: string, repositories: string[]): Re
     '@type': 'SoftwareApplication',
     name: 'freehire CLI',
     description:
-      'A small Go CLI and an MCP server over the freehire job API, so an AI agent or a script can search, open and track jobs without a browser. The hosted MCP connection signs in with OAuth.',
+      'A Go CLI and MCP server for AI agents and scripts to search, open and track freehire jobs without a browser. Hosted MCP signs in with OAuth.',
     url: `${origin}/cli`,
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Linux',
@@ -57,7 +57,7 @@ export function extensionApplicationJsonLd(origin: string, installUrls: string[]
     '@type': 'SoftwareApplication',
     name: 'freehire browser extension',
     description:
-      "A job-application agent in your browser's side panel: it reads the posting you are on, scores it against your CV, and fills the application form from your profile — you press Submit.",
+      "A job-application agent in your browser's side panel. It scores the posting against your CV and fills the form from your profile. You press Submit.",
     url: `${origin}/features/extension`,
     applicationCategory: 'BrowserApplication',
     operatingSystem: 'Chrome, Firefox',
