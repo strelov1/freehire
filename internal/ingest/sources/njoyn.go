@@ -67,13 +67,23 @@ func NewNjoyn(c HTMLGetter) Source {
 // from the crawl host. CGI lists 61 pages, more than the site serves one address. The others list
 // one page each, and some answer a page with a redirect that only the address which asked may open:
 // through the rotating proxy the next request leaves from another one and is refused (XWP10026).
+//
+// A refusal through the proxy is of one address, so the page is asked for again from the next one,
+// without waiting for the pace: no address is asked twice. From the crawl host it is of us, and
+// asking again would keep it in force.
 type njoynHostSplit struct{ direct, rotating HTMLGetter }
 
 func (s njoynHostSplit) GetHTML(ctx context.Context, link string) (*html.Node, error) {
-	if strings.HasPrefix(link, "https://cgi.njoyn.com/") {
-		return s.rotating.GetHTML(ctx, link)
+	if !strings.HasPrefix(link, "https://cgi.njoyn.com/") {
+		return s.direct.GetHTML(ctx, link)
 	}
-	return s.direct.GetHTML(ctx, link)
+	for attempt := 1; ; attempt++ {
+		root, err := s.rotating.GetHTML(ctx, link)
+		if err != nil || !njoynRefused(root) || attempt == njoynProxyAttempts {
+			return root, err
+		}
+		log.Printf("njoyn: %s refused the proxy's address (attempt %d of %d); asking from another", link, attempt, njoynProxyAttempts)
+	}
 }
 
 func (njoyn) Provider() string { return "njoyn" }
@@ -95,6 +105,9 @@ const (
 	// njoynListingMaxAttempts is how many times one listing page is asked for when the answer
 	// carries no results table (see njoynListingAttempts).
 	njoynListingMaxAttempts = 3
+	// njoynProxyAttempts is how many proxy addresses a page is asked for from before its refusal
+	// counts as the site's (see njoynHostSplit).
+	njoynProxyAttempts = 3
 )
 
 // njoynBoard is a parsed "<tenant>/<site>/<clid>" board.
@@ -498,12 +511,15 @@ func njoynDetail(ctx context.Context, get HTMLGetter, e CompanyEntry, b njoynBoa
 
 // njoynPostingContent is the whole posting in either template: CGI's .job-posting-content, or
 // the #njnContentContainer the Laval template puts the posting (and its Job Number/Title/Type
-// header) in.
+// header) in. Carleton University's pages have that container as a class.
 func njoynPostingContent(root *html.Node) *html.Node {
 	if c := firstByClass(root, "job-posting-content"); c != nil {
 		return c
 	}
-	return firstByID(root, "njnContentContainer")
+	if c := firstByID(root, "njnContentContainer"); c != nil {
+		return c
+	}
+	return firstByClass(root, "NjnContentContainer")
 }
 
 // njoynPlaces renders each jobLocation as "City, Region, Country" (several joined by "; ") and
