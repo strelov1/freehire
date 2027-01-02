@@ -184,7 +184,7 @@
   <section class="border-t border-border py-16 sm:py-20">
     <p class="font-mono text-xs text-muted-foreground">// the pitch</p>
     <p class="mt-6 max-w-3xl text-2xl font-medium leading-snug tracking-tight sm:text-3xl">
-      One warm intro beats a hundred cold applications. Referrals are how most roles are filled.
+      One warm intro beats a hundred cold applications.
     </p>
   </section>
 

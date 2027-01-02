@@ -28,7 +28,7 @@
 
 <Seo
   {title}
-  description="Search millions of tech jobs indexed straight from company career boards, deduplicated and tagged by stack, seniority and location. Free, open source, no walls."
+  description="Search millions of tech jobs, mostly from company career boards, deduplicated and tagged by stack, seniority and location. Free and open source."
   canonical={seo.canonical}
   robots={seo.robots}
   {jsonLd}

@@ -40,6 +40,7 @@ type pandape struct {
 type pandapeHTTP interface {
 	FormJSONPoster
 	HTMLGetter
+	HTMLResolvedGetter
 }
 
 // pandapeDomain is one Pandapé deployment.
@@ -181,11 +182,9 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 			rows, err = s.listHalves(ctx, board, page)
 		}
 		if err != nil {
-			// An unknown tenant answers 404 with the platform's "A Página de Carreiras desta
-			// empresa não está mais disponível no Pandapé" page; a live one never does.
 			var se *StatusError
 			if page == 1 && errors.As(err, &se) && se.Code == http.StatusNotFound {
-				return nil, fmt.Errorf("pandape: board %q: %w", board, ErrBoardGone)
+				return nil, s.noListing(ctx, board)
 			}
 			return nil, fmt.Errorf("pandape: page %d: %w", page, err)
 		}
@@ -218,6 +217,28 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 			return nil, fmt.Errorf("pandape: page %d is empty before the last page (%d of %d)", page, len(cards), total)
 		}
 	}
+}
+
+// noListing says why a tenant's pager answered 404, which a live one never does. An unknown tenant
+// answers every address so, with the platform's "A Página de Carreiras desta empresa não está mais
+// disponível no Pandapé" page. A renamed one redirects every address to its new label; the client
+// follows a redirected POST with a GET, and the pager there has none. Its vacancies stay open under
+// the new label, so it is not gone. The front page tells the two apart.
+func (s pandape) noListing(ctx context.Context, board string) error {
+	if err := s.limiter.Wait(ctx); err != nil {
+		return err
+	}
+	site := s.domain.site(board) + "/"
+	_, final, err := s.http.GetHTMLResolved(ctx, site)
+	switch {
+	case isGone(err):
+		return fmt.Errorf("pandape: board %q: %w", board, ErrBoardGone)
+	case err != nil:
+		return fmt.Errorf("pandape: board %q has no listing, and its front page was not read: %w", board, err)
+	case strings.HasPrefix(final, site):
+		return fmt.Errorf("pandape: board %q has no listing, but its front page is served", board)
+	}
+	return fmt.Errorf("pandape: board %q: %w: %s", board, ErrBoardMoved, final)
 }
 
 // listPage reads one page of the listing at size vacancies a page.

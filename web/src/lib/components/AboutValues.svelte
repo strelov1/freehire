@@ -17,8 +17,8 @@
     },
     {
       n: '03',
-      title: 'From board to you, in minutes.',
-      body: "The site responds instantly and new postings arrive while fresh. We measure speed from the company's board to your notification.",
+      title: 'From board to you, within hours.',
+      body: 'We check most company boards several times a day, so postings reach you while they are fresh.',
     },
     {
       n: '04',
