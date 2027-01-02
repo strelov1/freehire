@@ -12,7 +12,7 @@
     { key: 'saved', text: "A saved job you haven't applied to, 3 days after saving it." },
     {
       key: 'silent',
-      text: 'An application gone quiet, at 21, 18, 15, 12 and 5 days of silence — sooner the closer the stage is to a decision.',
+      text: 'A quiet application, after 21, 18, 15, 12 or 5 days of silence. Later stages nudge sooner.',
     },
     { key: 'interview', text: 'An interview, the moment it is scheduled.' },
   ];
@@ -39,12 +39,11 @@
     <div>
       <SectionLabel text="Notifications" />
       <h1 class="mt-6 max-w-2xl text-balance text-4xl font-semibold leading-[1.0] tracking-tighter sm:text-6xl">
-        You don't refresh the feed. It comes to you.
+        Stop refreshing. New jobs come to you.
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-        Save a search once and freehire watches it for you and sends a daily digest at a time you pick; Pro can get
-        matches sooner. The same settings also carry your tracking nudges, so a new match and a stalled application both
-        reach you the same way: email, Telegram, or push.
+        Save a search and get a daily digest at a time you pick, or sooner with Pro. Tracking nudges use the same email,
+        Telegram or push.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>
@@ -111,8 +110,8 @@
       <div class="bg-background p-6 sm:p-7">
         <h3 class="text-lg font-semibold tracking-tight">A job that just appeared</h3>
         <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Save a search — stack, seniority, region, salary — and freehire matches new postings against it as they're
-          added. Get a daily digest at a time you pick; Pro can choose instant or batched alerts.
+          Save a search (stack, seniority, region, salary) and freehire matches new postings as they arrive. Get a daily
+          digest, or instant or batched alerts with Pro.
         </p>
         <a
           href={resolve('/my/notifications/searches')}
@@ -124,8 +123,7 @@
       <div class="bg-background p-6 sm:p-7">
         <h3 class="text-lg font-semibold tracking-tight">Your own board, going quiet</h3>
         <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          The same channels also carry your tracking nudges — a saved job you haven't applied to, an application gone
-          silent, an interview coming up.
+          Nudges about unapplied saved jobs, silent applications and coming interviews.
         </p>
         <a
           href={resolve('/features/tracking')}
@@ -142,9 +140,7 @@
     <SectionLabel text="What it looks like" />
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Two kinds of email, one settings page.</h2>
-      <p class="mt-5 leading-relaxed text-muted-foreground">
-        Both mirror the real template — the same card, the same brand button, the same opt-out line at the bottom.
-      </p>
+      <p class="mt-5 leading-relaxed text-muted-foreground">Both mirror the real email templates.</p>
     </div>
     <div class="mt-10 grid gap-6 lg:grid-cols-2">
       <JobAlertDigestPreview />
@@ -193,8 +189,8 @@
       </div>
       <div>
         <p class="max-w-md leading-relaxed text-muted-foreground">
-          Pick the channel — any combination sends, and one you never connect is simply skipped — and set quiet hours;
-          nothing arrives while they're on. A daily digest is exempt, since it already fires once at a time you chose.
+          Pick any combination of channels and set quiet hours. Only the daily digest ignores them and arrives at your
+          chosen time.
         </p>
         <div class="mt-6 flex flex-wrap items-center gap-4 text-muted-foreground">
           <span class="flex items-center gap-1.5 text-sm"><Mail class="size-4" aria-hidden="true" /> Email</span>
@@ -218,9 +214,9 @@
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
-      <h2 class="text-2xl font-semibold tracking-tight">Stop checking back to find out.</h2>
+      <h2 class="text-2xl font-semibold tracking-tight">Stop checking back.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        Save the next search worth watching and freehire tells you the moment — or the day — it matters.
+        Save a search and freehire tells you when a job matches.
       </p>
       <div class="flex flex-wrap gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>

@@ -18,13 +18,13 @@
     {
       key: 'have',
       title: "You have it, it's just buried",
-      body: 'Things the job asks for that your history already covers, but your CV mentions in passing or three roles down. These get brought forward and said plainly.',
+      body: 'Your history covers it, but your CV mentions it in passing or three roles down. It gets brought forward.',
       sample: ['Kafka', 'Payments migrations', 'Mentoring'],
     },
     {
       key: 'gap',
       title: "You don't have it yet",
-      body: 'Things nothing in your history supports. The agent asks you about them. It cannot write them in on its own.',
+      body: 'Nothing in your history supports it. The agent asks you and cannot add it on its own.',
       sample: ['Kubernetes operators', 'Rust'],
     },
   ];
@@ -33,22 +33,22 @@
     {
       n: '01',
       title: 'Pick a job',
-      body: 'Any live posting in the catalogue. Tailoring always works toward one real vacancy, not a pasted description.',
+      body: 'Any live posting in the catalogue, not a pasted description.',
     },
     {
       n: '02',
       title: 'See the match',
-      body: 'The match analysis scores your CV against the job and names what is missing. That is what the agent works from.',
+      body: 'The match analysis scores your CV and names what is missing. The agent works from it.',
     },
     {
       n: '03',
       title: 'Tailor with the agent, or by hand',
-      body: 'It proposes one edit at a time and you watch the CV change. The editor is right there, so you can overrule anything.',
+      body: 'It proposes one edit at a time while you watch. Overrule anything in the editor.',
     },
     {
       n: '04',
       title: 'Download the PDF',
-      body: 'Pick a template and export. Your original CV stays untouched; this job gets its own copy.',
+      body: 'Pick a template and export. This job gets its own copy.',
     },
   ];
 
@@ -84,8 +84,7 @@
         Your CV, rewritten for this job. Nothing made up.
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground text-pretty">
-        freehire reads the vacancy, brings your relevant work forward in the job's own words, and asks you about
-        anything it can't find in your history.
+        freehire puts your relevant work first, in the job's words, and asks about anything missing from your history.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
@@ -167,7 +166,7 @@
       {/each}
     </div>
     <p class="mt-6 max-w-3xl text-sm text-muted-foreground text-pretty">
-      This rule lives in the code, not in the agent's instructions, and the code is open source.
+      The open-source code enforces this, not the agent's instructions.
     </p>
   </section>
 
@@ -186,7 +185,7 @@
     <div class="mt-6 grid gap-10 lg:grid-cols-2 lg:items-center">
       <div>
         <h2 class="text-balance max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-          Tailoring is part of Pro{price ? ` — ${priceLabel(price)} a month` : ''}.
+          Tailoring is part of Pro{price ? `, ${priceLabel(price)} a month` : ''}.
         </h2>
         <p class="mt-4 max-w-md text-muted-foreground text-pretty">
           Cancel any time. Search, alerts and tracking stay free.
@@ -247,10 +246,9 @@
   <section class="border-t border-border py-16 sm:py-20">
     <figure class="mx-auto max-w-2xl">
       <blockquote class="text-xl leading-relaxed tracking-tight sm:text-2xl text-pretty">
-        It is easy for an AI to write that you led a Kubernetes migration you never touched. It reads well right up to
-        the first interview question about it. So the agent here works the other way round: it only uses what you
-        actually did, and when the job asks for something it can't find in your history, it asks you instead of writing
-        it. That rule lives in the code, not in a prompt, and the code is open for you to check.
+        An AI can easily write that you led a Kubernetes migration you never touched. It reads well until the first
+        interview question. So this agent uses only what you did, and asks about anything it can't find in your history.
+        The code enforces that rule, not a prompt, and you can check it.
       </blockquote>
       <figcaption class="mt-6 text-sm text-muted-foreground">— Ilya Strelov, founder</figcaption>
     </figure>
@@ -262,10 +260,8 @@
   <!-- Closing CTA -->
   <section class="border-t border-border py-16 sm:py-20">
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
-      <h2 class="text-balance text-2xl font-semibold tracking-tight">Stop sending the same CV everywhere.</h2>
-      <p class="max-w-xl text-muted-foreground text-pretty">
-        One job, one tailored CV, and nothing on it you didn't do.
-      </p>
+      <h2 class="text-balance text-2xl font-semibold tracking-tight">Stop sending one CV everywhere.</h2>
+      <p class="max-w-xl text-muted-foreground text-pretty">One tailored CV per job, with nothing you didn't do.</p>
       <div class="flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
         <a href={resolve('/jobs')} class="text-sm font-medium text-muted-foreground hover:text-foreground">
