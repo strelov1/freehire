@@ -279,19 +279,22 @@ func (s kariyernet) hydrate(ctx context.Context, items []kariyernetItem, seen fu
 		if seen(id) {
 			return Job{ExternalID: id, Title: strings.TrimSpace(it.Title), Company: strings.TrimSpace(it.CompanyName), SeenRefresh: true}, true
 		}
+		// A stored posting due for a re-read counts as unseen too: the marker keeps it open.
+		later := deferredDetail(id, kariyernetPostingURL(id, ""), strings.TrimSpace(it.CompanyName))
 		if unread.Load() >= kariyernetMaxUnread {
-			return Job{}, false
+			return later, true
 		}
 		asked.Add(1)
 		var d kariyernetDetail
 		if err := s.api.GetJSON(ctx, kariyernetDetailURL+id, &d); err != nil {
-			if detailUnreadable(err) {
-				log.Printf("kariyernet: detail %s failed; deferring: %v", id, err)
-				if unread.Add(1) == kariyernetMaxUnread {
-					log.Printf("kariyernet: %d postings in a row went unread; deferring the rest to a later run", kariyernetMaxUnread)
-				}
+			if !detailUnreadable(err) {
+				return Job{}, false
 			}
-			return Job{}, false
+			log.Printf("kariyernet: detail %s failed; deferring: %v", id, err)
+			if unread.Add(1) == kariyernetMaxUnread {
+				log.Printf("kariyernet: %d postings in a row went unread; deferring the rest to a later run", kariyernetMaxUnread)
+			}
+			return later, true
 		}
 		unread.Store(0)
 		job, ok := d.toJob(id)

@@ -256,8 +256,12 @@ func TestKariyerNetDefersWhatItCannotUse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "1" {
-		t.Errorf("jobs = %+v, want only the readable, active posting", jobs)
+	if read := readPostings(jobs); len(read) != 1 || read[0].ExternalID != "1" {
+		t.Errorf("read = %+v, want only the readable, active posting", read)
+	}
+	// The refused one is left for a later run; the site answered for the others.
+	if left := unreadableMarkers(jobs); len(left) != 1 || left[0].ExternalID != "6" || !left[0].Deferred {
+		t.Errorf("markers = %+v, want the refused posting deferred", left)
 	}
 }
 
