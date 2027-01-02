@@ -197,6 +197,7 @@ SELECT EXISTS (
     SELECT 1
     FROM jobs
     WHERE company_slug = $1
+      AND NOT is_private
       AND NOT (source = $2 AND external_id = $3)
 ) AS carried
 `
@@ -213,6 +214,8 @@ type CompanyHasOtherJobsParams struct {
 // ATS we do not recognise, or through a second ATS, is still a company we already carry.
 // The posting itself is excluded by its dedup identity because it is written before this
 // runs. Callers skip the question for an empty company_slug, which names nobody.
+// NOT is_private keeps a private pasted JD from counting as catalogue coverage: one
+// user's pasted JD must not make another user's link intake report the company carried.
 func (q *Queries) CompanyHasOtherJobs(ctx context.Context, arg CompanyHasOtherJobsParams) (bool, error) {
 	row := q.db.QueryRow(ctx, companyHasOtherJobs, arg.CompanySlug, arg.Source, arg.ExternalID)
 	var carried bool
@@ -545,6 +548,7 @@ FROM jobs
 WHERE company_slug = $1
   AND role_fingerprint = $2
   AND role_fingerprint <> ''
+  AND NOT is_private
 `
 
 type RoleClusterCountParams struct {
@@ -563,6 +567,9 @@ type RoleClusterCountRow struct {
 // mass-posting). A NULL/empty fingerprint is excluded so unfingerprinted rows never
 // cluster together; a lookup miss means a unique role (count 1). Used by the
 // incremental index push and the single-job detail read.
+// NOT is_private keeps a private pasted JD out of the counts: one user's pasted JD
+// shares company_slug and role_fingerprint with public postings, and must not change
+// the reality answer given to everyone else.
 func (q *Queries) RoleClusterCount(ctx context.Context, arg RoleClusterCountParams) (RoleClusterCountRow, error) {
 	row := q.db.QueryRow(ctx, roleClusterCount, arg.CompanySlug, arg.RoleFingerprint)
 	var i RoleClusterCountRow
@@ -578,6 +585,7 @@ SELECT
     COUNT(*) FILTER (WHERE closed_at IS NULL)::bigint AS mass_count
 FROM jobs
 WHERE role_fingerprint IS NOT NULL AND role_fingerprint <> ''
+  AND NOT is_private
 GROUP BY company_slug, role_fingerprint
 HAVING COUNT(*) > 1
 `
@@ -593,6 +601,8 @@ type RoleClusterCountsAllRow struct {
 // build its (company_slug, role_fingerprint) -> counts lookup once. Only clusters with
 // more than one posting are returned (singletons are the count-1 default a lookup miss
 // already implies), keeping the map small. NULL/empty fingerprints are excluded.
+// NOT is_private keeps a private pasted JD out of the bulk lookup: one user's pasted JD
+// must not inflate the reality counts the reindex builds for public postings.
 func (q *Queries) RoleClusterCountsAll(ctx context.Context) ([]RoleClusterCountsAllRow, error) {
 	rows, err := q.db.Query(ctx, roleClusterCountsAll)
 	if err != nil {

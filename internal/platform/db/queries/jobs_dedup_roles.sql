@@ -5,13 +5,17 @@
 -- mass-posting). A NULL/empty fingerprint is excluded so unfingerprinted rows never
 -- cluster together; a lookup miss means a unique role (count 1). Used by the
 -- incremental index push and the single-job detail read.
+-- NOT is_private keeps a private pasted JD out of the counts: one user's pasted JD
+-- shares company_slug and role_fingerprint with public postings, and must not change
+-- the reality answer given to everyone else.
 SELECT
     COUNT(*)::bigint AS repost_count,
     COUNT(*) FILTER (WHERE closed_at IS NULL)::bigint AS mass_count
 FROM jobs
 WHERE company_slug = sqlc.arg(company_slug)
   AND role_fingerprint = sqlc.arg(role_fingerprint)
-  AND role_fingerprint <> '';
+  AND role_fingerprint <> ''
+  AND NOT is_private;
 
 -- name: CompanyHasOtherJobs :one
 -- Whether the catalog carries this company beyond the one posting named by (source,
@@ -20,10 +24,13 @@ WHERE company_slug = sqlc.arg(company_slug)
 -- ATS we do not recognise, or through a second ATS, is still a company we already carry.
 -- The posting itself is excluded by its dedup identity because it is written before this
 -- runs. Callers skip the question for an empty company_slug, which names nobody.
+-- NOT is_private keeps a private pasted JD from counting as catalogue coverage: one
+-- user's pasted JD must not make another user's link intake report the company carried.
 SELECT EXISTS (
     SELECT 1
     FROM jobs
     WHERE company_slug = sqlc.arg(company_slug)
+      AND NOT is_private
       AND NOT (source = sqlc.arg(source) AND external_id = sqlc.arg(external_id))
 ) AS carried;
 
@@ -253,6 +260,8 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- build its (company_slug, role_fingerprint) -> counts lookup once. Only clusters with
 -- more than one posting are returned (singletons are the count-1 default a lookup miss
 -- already implies), keeping the map small. NULL/empty fingerprints are excluded.
+-- NOT is_private keeps a private pasted JD out of the bulk lookup: one user's pasted JD
+-- must not inflate the reality counts the reindex builds for public postings.
 SELECT
     company_slug,
     role_fingerprint,
@@ -260,6 +269,7 @@ SELECT
     COUNT(*) FILTER (WHERE closed_at IS NULL)::bigint AS mass_count
 FROM jobs
 WHERE role_fingerprint IS NOT NULL AND role_fingerprint <> ''
+  AND NOT is_private
 GROUP BY company_slug, role_fingerprint
 HAVING COUNT(*) > 1;
 
