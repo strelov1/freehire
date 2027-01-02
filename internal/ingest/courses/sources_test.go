@@ -81,11 +81,13 @@ func TestMicrosoft(t *testing.T) {
 	}
 }
 
-func TestMicrosoftCertificationsComeOnlyFromItsOwnLinks(t *testing.T) {
+func TestMicrosoftCertificationsComeFromItsOwnLinks(t *testing.T) {
 	got := fetch(t, newMicrosoft(microsoftClient(t)))
 	want := []string{"azure-solutions-architect"}
-	// Named by the certification's study guide.
-	if c := got["learn.wwl.microsoft-azure-architect-design-prerequisites"]; !slices.Equal(c.Certifications, want) {
+	// Named by the certification's study guide, and in the study guide of another
+	// certification's exam, which the catalog lists under no certification.
+	both := []string{"azure-administrator", "azure-solutions-architect"}
+	if c := got["learn.wwl.microsoft-azure-architect-design-prerequisites"]; !slices.Equal(c.Certifications, both) {
 		t.Errorf("study guide path: %v", c.Certifications)
 	}
 	// Named by the certification's exam.

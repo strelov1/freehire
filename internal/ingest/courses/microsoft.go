@@ -57,7 +57,9 @@ func (s microsoft) Fetch(ctx context.Context) ([]Course, error) {
 			c := it.toCourse()
 			// A learning path is free to read on Learn; the catalog prices no course.
 			c.IsFree = isFree
-			c.Certifications = certs[it.UID]
+			c.Certifications = append(c.Certifications, certs[it.UID]...)
+			slices.Sort(c.Certifications)
+			c.Certifications = slices.Compact(c.Certifications)
 			out = append(out, c)
 		}
 	}
@@ -67,8 +69,10 @@ func (s microsoft) Fetch(ctx context.Context) ([]Course, error) {
 }
 
 // certifications maps a learning path or course uid to the certifications Microsoft links
-// it to: through the certification's study guide, or through one of its exams. A failed
-// read fails the source, so that it never wipes the links already stored.
+// it to: through a certification's study guide, through one of the exams it lists, or
+// through an exam the dictionary knows by its code, since the catalog lists no exams for
+// most certifications. A failed read fails the source, so that it never wipes the links
+// already stored.
 func (s microsoft) certifications(ctx context.Context) (map[string][]string, error) {
 	type ref struct {
 		UID string `json:"uid"`
@@ -92,6 +96,12 @@ func (s microsoft) certifications(ctx context.Context) (map[string][]string, err
 		return nil, fmt.Errorf("microsoft-learn: certifications: %d certifications, %d exams",
 			len(resp.Certifications), len(resp.Exams))
 	}
+	out := map[string][]string{}
+	link := func(slugs, uids []string) {
+		for _, uid := range uids {
+			out[uid] = append(out[uid], slugs...)
+		}
+	}
 	byExam := map[string][]string{}
 	for _, e := range resp.Exams {
 		uids := slices.Clone(e.Courses)
@@ -99,11 +109,14 @@ func (s microsoft) certifications(ctx context.Context) (map[string][]string, err
 			uids = append(uids, r.UID)
 		}
 		byExam[e.UID] = uids
+		code := strings.ToUpper(strings.TrimPrefix(e.UID, "exam."))
+		if slug, ok := certification.ForExam(code); ok {
+			link([]string{slug}, uids)
+		}
 	}
-	out := map[string][]string{}
 	for _, cert := range resp.Certifications {
 		// The dictionary spells a Microsoft credential with or without the vendor prefix.
-		slugs := certification.Canonicalize([]string{cert.Title, strings.TrimPrefix(cert.Title, "Microsoft Certified: ")})
+		slugs := certification.CanonicalizeListed([]string{cert.Title, strings.TrimPrefix(cert.Title, "Microsoft Certified: ")})
 		if len(slugs) == 0 {
 			continue
 		}
@@ -114,11 +127,7 @@ func (s microsoft) certifications(ctx context.Context) (map[string][]string, err
 		for _, exam := range cert.Exams {
 			uids = append(uids, byExam[exam]...)
 		}
-		for _, uid := range uids {
-			out[uid] = append(out[uid], slugs...)
-			slices.Sort(out[uid])
-			out[uid] = slices.Compact(out[uid])
-		}
+		link(slugs, uids)
 	}
 	return out, nil
 }

@@ -119,7 +119,7 @@
       ...filters.certification.map((value) => ({
         key: 'certification' as const,
         value,
-        label: CERTIFICATION_LABELS[value] ?? value,
+        label: data.certificationNames?.[value] ?? CERTIFICATION_LABELS[value] ?? value,
       })),
     ].map((chip) => {
       const asked = applied();

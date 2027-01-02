@@ -89,7 +89,9 @@
     <div class="mt-2 flex flex-wrap gap-2">
       {#each course.certifications as certification (certification)}
         <a href="{resolve('/courses')}?{new URLSearchParams({ certification })}">
-          <Badge variant="outline">{CERTIFICATION_LABELS[certification] ?? certification}</Badge>
+          <Badge variant="outline">
+            {data.certificationNames[certification] ?? CERTIFICATION_LABELS[certification] ?? certification}
+          </Badge>
         </a>
       {/each}
     </div>

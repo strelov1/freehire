@@ -12,8 +12,9 @@ table (migration 0363) by `cmd/ingest-courses`, served by `/api/v1/courses`
   description. A catalogue is not a job board, so a skill spelled like an everyday or a
   scientific word (`angular` momentum, the `spring` term) counts only beside a sign of its
   software sense: `homonyms` in `skills.go`. That list is this package's; the dictionary
-  behaves the same for jobs. Certifications are only those the source itself links to the course, resolved
-  through `internal/dict/certification`; today only Microsoft states that link. A level,
+  behaves the same for jobs. Certifications are `certification.Mentioned` over title and full description (an exam
+  code or a programme's name in either, an acronym only in the title) plus the links
+  Microsoft states. No link from a subject alone. A level,
   price or duration the source does not state stays empty or NULL.
 - **Closing is by disappearance only:** unseen for three days. `Run` skips the sweep and
   fails the source when it errors, answers nothing, answers under half of its open courses,

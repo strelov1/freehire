@@ -20,6 +20,15 @@
    "courses": [
     "course.az-305t00"
    ]
+  },
+  {
+   "uid": "exam.az-104",
+   "study_guide": [
+    {
+     "uid": "learn.wwl.microsoft-azure-architect-design-prerequisites",
+     "type": "learningPath"
+    }
+   ]
   }
  ]
 }

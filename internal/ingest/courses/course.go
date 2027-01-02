@@ -32,8 +32,8 @@ type Course struct {
 	IsFree        *bool
 	ImageURL      string
 	Skills        []string // internal/dict/skilltag
-	// Certifications the source itself says the course prepares for, resolved through
-	// internal/dict/certification.
+	// Certifications the course names by programme or exam code, or that its source links it
+	// to; slugs of internal/dict/certification.
 	Certifications []string
 }
 

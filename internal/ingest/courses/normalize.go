@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/strelov1/freehire/internal/dict/certification"
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -40,6 +41,7 @@ func (c *Course) describe(description string) {
 	text := plainText(htmltext.ToTextFull(description))
 	c.Summary = htmltext.Excerpt(text, maxSummary)
 	c.Skills = courseSkills(c.Title + ". " + text)
+	c.Certifications = certification.Mentioned(c.Title, text)
 }
 
 var languageRe = regexp.MustCompile(`^[a-z]{2}$`)
