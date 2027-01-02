@@ -205,15 +205,13 @@
   </div>
 
   {#if profile && profile.status === 'pending'}
-    <p class="text-muted-foreground text-sm">
-      A moderator reviews new profiles by hand. Yours is not in the directory yet.
-    </p>
+    <p class="text-muted-foreground text-sm">A moderator reviews new profiles. Yours isn't in the directory yet.</p>
   {/if}
 
   {#if profile}
     <p class="text-muted-foreground text-sm">
-      Your timezone and session length live on the
-      <a class="underline" href={resolve('/my/mentorship/schedule')}>schedule page</a> now, alongside when you're free.
+      Set your timezone, session length and availability on the
+      <a class="underline" href={resolve('/my/mentorship/schedule')}>schedule page</a>.
     </p>
   {/if}
 
@@ -242,7 +240,7 @@
       </div>
     {:else}
       <div class="text-sm">
-        <label for="{uid}-company" class="text-muted-foreground">Your company — optional</label>
+        <label for="{uid}-company" class="text-muted-foreground">Your company (optional)</label>
         <CompanyPicker
           id="{uid}-company"
           aria-describedby="{uid}-company-hint"
@@ -264,7 +262,7 @@
           <p class="text-destructive mt-1 text-xs">Lowercase letters, digits and single hyphens only.</p>
         {:else}
           <p class="text-muted-foreground mt-1 text-xs">
-            Lowercase letters, digits and hyphens. Leave it blank to generate one from your name.
+            Lowercase letters, digits and hyphens. Blank generates one from your name.
           </p>
         {/if}
       </label>
@@ -302,12 +300,11 @@
     <label class="text-sm sm:col-span-2">
       <span class="text-muted-foreground">
         {#if hasMentorCalendar}
-          Meeting link — optional. Your connected calendar mints a real Google Meet link for every booking, so you only
-          need this as a fallback.
+          Meeting link (optional). Your calendar creates a Google Meet link for each booking, so this is a fallback.
         {:else}
-          Meeting link — a room you own. Only booked seekers ever see it. Don't want to paste one? Connect
-          <a class="underline" href={resolve('/my/integrations')}>Calendar</a> instead and we'll create a fresh Meet
-          link for every booking.
+          Meeting link to your own room. Only booked seekers see it. Or connect
+          <a class="underline" href={resolve('/my/integrations')}>Calendar</a> and we'll create a Meet link for each
+          booking.
         {/if}
       </span>
       <Input bind:value={form.meeting_url} class="mt-1 w-full" />
@@ -328,10 +325,7 @@
 
     <label class="flex items-center gap-2 text-sm sm:col-span-2">
       <input type="checkbox" bind:checked={form.show_photo} class="h-4 w-4" />
-      <span class="text-muted-foreground">
-        Show my account's CV photo on my public mentor card and profile. Off by default — you decide whether that photo
-        belongs here too.
-      </span>
+      <span class="text-muted-foreground">Show my CV photo on my public mentor card and profile. Off by default.</span>
     </label>
 
     <label class="text-sm sm:col-span-2">
@@ -354,8 +348,7 @@
     <div class="border-t pt-4">
       {#if profile.status === 'withdrawn'}
         <p class="text-muted-foreground mb-2 text-sm">
-          You withdrew this profile. Resubmitting sends it back for review — like a first submission, with no special
-          treatment for having been a mentor before.
+          You withdrew this profile. Resubmitting sends it through review like a first submission.
         </p>
         <Button variant="ghost" size="sm" disabled={reactivating} onclick={reactivate}>
           {reactivating ? 'Submitting…' : 'Submit for review again'}
@@ -363,8 +356,7 @@
       {:else if confirmingWithdrawal}
         <p class="text-sm font-medium">Withdraw your profile?</p>
         <p class="text-muted-foreground mt-1 text-sm">
-          Every confirmed session still ahead is cancelled and each person told. Sessions that already happened stay in
-          your history.
+          Upcoming confirmed sessions are cancelled and each person is told. Past sessions stay in your history.
         </p>
         <div class="mt-3 flex gap-2">
           <Button variant="destructive" disabled={withdrawing} onclick={withdraw}>
