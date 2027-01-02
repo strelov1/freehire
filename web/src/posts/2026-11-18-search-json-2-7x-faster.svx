@@ -1,7 +1,7 @@
 ---
 title: We made search JSON 2.7x faster. Nobody will notice, and that's fine
 date: 2026-11-18
-summary: Swapping Go's standard JSON encoder for moego on our search pages cut encoding time from 504 µs to 184 µs per page on the production CPU. Here is how we measured it, why the site is not visibly faster, and where we kept the old encoder on purpose.
+summary: Swapping Go's standard JSON encoder for moego on search pages cut encoding from 504 µs to 184 µs per page in production. How we measured it and why you won't feel it.
 type: article
 tags:
   - engineering
@@ -10,26 +10,18 @@ tags:
 draft: false
 ---
 
-Every time you open a search page on freehire, the API takes 20 job postings and turns
-each one into JSON before sending it to your browser. For years that was Go's standard
-library, `encoding/json`. It is correct and boring. It is also not fast.
-
-This week we replaced it, on that one path, with [moego](https://github.com/MoeForge/moego),
-a young Go library that offers the same API and produces the same bytes. This post is
-about what that bought us, measured on the machine that actually serves you, and about
-what it did not buy us.
+For years freehire's API turned the 20 jobs on a search page into JSON with Go's standard
+`encoding/json`, which is correct, boring and not fast. This week we replaced it on that path
+with [moego](https://github.com/MoeForge/moego), a young Go library with the same API and the
+same output bytes. Here is what that bought us on the production machine.
 
 ![Encoding a search page: 503.7 µs with encoding/json, 183.7 µs with moego. A search request takes about 47 ms, so the saving is about 0.7% of it.](/blog/search-json-moego.svg)
 
 ## Why we looked at JSON at all
 
-We profiled the search handler offline. Of the CPU the handler itself spends, 61% went
-into encoding JSON. That sounds like a big target. It is less impressive once you zoom
-out: across the whole API, JSON encoding was 3.2% of the profile. Most of the time a
-search takes is waiting on our search engine, Meilisearch, not on our own code.
-
-So we expected a small win in CPU and almost nothing in latency. We shipped it anyway,
-because the change is a few lines and our server is busy.
+Offline, JSON encoding took 61% of the search handler's own CPU, but only 3.2% across the
+whole API. A search mostly waits on our search engine, Meilisearch. We expected a small CPU
+win and shipped it anyway: the change is a few lines and our server is busy.
 
 ## What changed
 
@@ -40,18 +32,14 @@ Two places, both encoding data we produce ourselves:
 
 Everything that comes *in* from users still goes through the standard library. moego is
 three weeks old, labelled `v0.1.0-alpha.4`, and contains hand-written assembly. That is
-fine for turning our own structs into text. It is not something we want parsing input
-from strangers yet.
+fine for our own structs, but we don't want it parsing strangers' input yet.
 
 ## Measuring it on the real machine
 
-The first benchmarks ran on a laptop with an Apple M1 Pro, and showed about 3.1x on a
-search page. But our production server is an Intel i7-8700, and moego has a separate
-assembly path for that architecture. Laptop numbers say little about it.
-
-So we took a real search page, 20 postings fetched from our own public API, and ran the
-same loop production runs, once per posting, six times with each encoder, directly on
-the production server, at low priority on one core:
+A laptop with an Apple M1 Pro showed about 3.1x. Production is an Intel i7-8700, where moego
+uses a separate assembly path. So we fetched 20 real postings from our public API and ran the
+production loop six times with each encoder, on the production server, at low priority on one
+core:
 
 | Per search page (20 jobs) | `encoding/json` | moego | Change |
 | --- | ---: | ---: | ---: |
@@ -59,22 +47,18 @@ the production server, at low priority on one core:
 | Memory | 171 KB | 150.5 KB | −12% |
 | Allocations | 60 | 40 | −33% |
 
-Before timing anything, the benchmark compared both encoders' output for every posting.
-They were identical, byte for byte.
+Before timing anything, the benchmark compared both encoders' output for every posting. It
+was identical, byte for byte.
 
 ## Why you won't feel it
 
-A search request takes about 47 ms at the median, over the last seven days. Almost all
-of that is waiting on Meilisearch. Encoding saves about 0.3 ms, roughly 0.7%. The plain
-job list, which reads from Postgres instead, is about 35 ms, so it is the same story there.
+The median search request over the last seven days takes about 47 ms, mostly Meilisearch.
+We save about 0.3 ms, roughly 0.7%, and about the same share of the 35 ms plain job list,
+which reads Postgres. Production latency before and after shows nothing, because search
+times swing by whole seconds within an hour.
 
-We did look at production latency before and after the release, and it tells you
-nothing: search times swing by whole seconds within an hour depending on what else the
-server is doing. A third of a millisecond disappears in that noise.
-
-What the change does give us is CPU. The same server runs the API, the database, the
-search engine and a set of background workers, and it is rarely idle. Spending a third
-of the CPU on the same output is a small, permanent discount on every page anyone loads.
+The gain is CPU. One busy server runs the API, database, search engine and workers, and a
+third of the CPU for the same output is a small discount on every page.
 
 ## What we left alone
 
@@ -87,6 +71,5 @@ of the CPU on the same output is a small, permanent discount on every page anyon
 ## The takeaway
 
 Profile first, then be honest about the denominator. A 2.7x speedup on 3% of the work is
-a good trade when it costs a few lines and keeps the output identical. It is not a reason
-to tell anyone the site got faster. If search feels slow, the fix is in Meilisearch and
-the index, and that is where we're spending our time.
+worth a few lines. It does not make the site noticeably faster. If search feels slow, the fix
+is in Meilisearch and the index.

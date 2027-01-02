@@ -1,43 +1,35 @@
 ---
 title: Your search, laid out in time
 date: 2026-08-02
-summary: Tracking has a calendar — the days you applied, the days employers answered, and, if you connect your Google Calendar, the interviews you have coming.
+summary: Tracking has a calendar with the days you applied, the days employers answered and, with Google Calendar connected, your upcoming interviews.
 type: changelog
 tags:
   - job-seekers
   - tracking
 ---
 
-The board tells you where an application stands. The list tells you what you're waiting
-on. Neither answers the question you ask yourself in a bad week: what actually happened
-in July?
+The board tells you where an application stands and the list what you're waiting on.
+Neither tells you what happened in July.
 
-*Tracking now has a Calendar tab.* A month at a time, with a mark on every day
-something happened — applications sent, replies that came back, follow-ups you chased,
-stages you moved. Click a day and it opens beneath the grid: which employer, which role,
-what the message said, with a link to the application and to the message itself.
+*Tracking now has a Calendar tab.* It shows a month at a time, marking each day with
+applications sent, replies, follow-ups or stages you moved. Click a day to see the employer,
+role and message, with links to the application and the message.
 
-Two things it does deliberately.
+It shows *which dates were observed and which you typed*. An employer's reply is dated by
+their message. A stage you moved is dated by when you updated your board. Filled marks were
+seen, hollow ones were recorded.
 
-It shows you *which dates were observed and which you typed*. A reply from an employer
-is dated by their message. A stage you moved yourself is dated by the evening you got
-around to updating your board. Those are not the same kind of fact, so they aren't drawn
-the same way — filled marks were seen, hollow ones were recorded.
-
-And it puts the day where *your* clock says it is. A message that arrived at half past
-eleven at night belongs to that night, not to the next morning in some server's timezone.
+Days follow *your* clock. A message that arrived at half past eleven at night belongs to
+that night.
 
 ## Interviews, if you want them there
 
-Connect your Google Calendar and the interviews you've accepted show up on the same
-grid — the day, the time, the joining link, and the application they belong to. A
-cancelled one stays visible, struck through, because an interview that silently vanished
-from a Thursday is indistinguishable from a calendar that failed to load.
+Connect your Google Calendar and accepted interviews show up on the same grid, with the
+day, time, joining link and application. A cancelled one stays, struck through.
 
-We only store a meeting we can attach to an application you're already tracking, and only
-when the invitation's own identifier says it's that meeting. Everything else in your
-calendar — the dentist, the standups, the interviews you never told us about — is read
-and discarded. Nothing else is kept.
+We only store a meeting we can attach to an application you're tracking, and only when the
+invitation's own identifier says it's that meeting. Everything else in your calendar is read
+and discarded.
 
 The connection is still limited to approved test accounts while Google reviews our app.
-You'll see that said plainly on the page rather than finding out at a consent screen.
+The page says so before you reach a consent screen.
