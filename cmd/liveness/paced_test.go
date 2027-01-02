@@ -315,53 +315,90 @@ func TestApplyPacedTwoRunsOverABiggerPoolProbeDisjointRows(t *testing.T) {
 	}
 }
 
-// An answer through the proxy takes longer than the interval, so one worker cannot hold the pace.
-// Two do, still no faster than the pass's own interval, and between them read the whole slice.
-func TestApplyPacedSharesTheSliceBetweenWorkers(t *testing.T) {
+// An answer through the proxy takes longer than the interval, so one probe at a time cannot hold
+// the pace. Two at a time read the same slice in half the time, still an interval apart.
+func TestApplyPacedProbesTwoAtATime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var mu sync.Mutex
-		var read []int64
-		start := time.Now()
-		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 20, workers: 2,
-			check: func(_ context.Context, c candidate) pacedVerdict {
+		var starts []time.Duration
+		var inFlight, most int
+		begin := time.Now()
+		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 6, workers: 2,
+			check: func(context.Context, candidate) pacedVerdict {
+				mu.Lock()
+				starts = append(starts, time.Since(begin))
+				inFlight++
+				most = max(most, inFlight)
+				mu.Unlock()
 				time.Sleep(4 * time.Second)
 				mu.Lock()
-				defer mu.Unlock()
-				read = append(read, c.id)
+				inFlight--
+				mu.Unlock()
 				return pacedVerdict{verdict: liveness.Uncertain}
 			}}
-		cands := make([]candidate, 21)
+		cands := make([]candidate, 7)
+		for i := range cands {
+			cands[i] = candidate{id: int64(i) + 1, source: "x"}
+		}
+		var st stats
+		store := &fakeVerdictStore{}
+		st.applyPaced(t.Context(), store, cands, p)
+		if want := []time.Duration{0, time.Second, 4 * time.Second, 5 * time.Second, 8 * time.Second, 9 * time.Second}; !slices.Equal(starts, want) {
+			t.Errorf("probes started at %v, want %v", starts, want)
+		}
+		if most != 2 {
+			t.Errorf("%d probes in flight, want 2", most)
+		}
+		if len(store.touched) != 1 || len(store.touched[0]) != 6 {
+			t.Errorf("touch calls = %v, want one write of all 6 answered rows", store.touched)
+		}
+		if got := st.skippedIDs(); !slices.Equal(got, []int64{7}) {
+			t.Errorf("skipped %v, want only the one past the cap", got)
+		}
+	})
+}
+
+// Quick answers leave the pace to the interval, however many probes may be in flight.
+func TestApplyPacedKeepsTheIntervalWithTwoAtATime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		begin := time.Now()
+		p, _ := recordingPass("x", 20)
+		p.interval, p.workers = time.Second, 2
+		var st stats
+		st.applyPaced(t.Context(), nil, make([]candidate, 20), p)
+		if took := time.Since(begin); took != 19*time.Second {
+			t.Errorf("20 instant probes took %s, want 19s", took)
+		}
+	})
+}
+
+// The pause and the refusals in a row are the pass's, not each probe's: with the source refusing
+// everything, only the probe already in flight goes past the limit.
+func TestApplyPacedSharesRefusalsBetweenProbesInFlight(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		begin := time.Now()
+		p, seen := recordingPass("x", 10)
+		record := p.check
+		p.interval, p.workers, p.refusalPause, p.refusalLimit = time.Second, 2, time.Minute, 3
+		p.check = func(ctx context.Context, c candidate) pacedVerdict {
+			record(ctx, c)
+			time.Sleep(4 * time.Second)
+			return pacedVerdict{verdict: liveness.Uncertain, refused: true}
+		}
+		cands := make([]candidate, 10)
 		for i := range cands {
 			cands[i] = candidate{id: int64(i), source: "x"}
 		}
 		var st stats
 		st.applyPaced(t.Context(), nil, cands, p)
-		took := time.Since(start)
-		slices.Sort(read)
-		if want := []int64{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19}; !slices.Equal(read, want) {
-			t.Errorf("read %v, want each of the first 20 once", read)
+		if len(seen()) != 4 {
+			t.Errorf("probed %v, want 4 before the pass stopped", seen())
 		}
-		if got := st.skippedIDs(); !slices.Equal(got, []int64{20}) {
-			t.Errorf("skipped %v, want only the one past the cap", got)
+		if len(st.skippedIDs()) != 10 {
+			t.Errorf("skipped %d, want all 10", len(st.skippedIDs()))
 		}
-		if took != 40*time.Second {
-			t.Errorf("20 probes of 4 s took %s, want 40s with two workers", took)
-		}
-	})
-}
-
-// Quick answers must not let the workers run past the pass's pace together.
-func TestApplyPacedWorkersHoldTheIntervalTogether(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		start := time.Now()
-		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 20, workers: 2,
-			check: func(context.Context, candidate) pacedVerdict {
-				return pacedVerdict{verdict: liveness.Uncertain}
-			}}
-		var st stats
-		st.applyPaced(t.Context(), nil, make([]candidate, 20), p)
-		if took := time.Since(start); took != 18*time.Second {
-			t.Errorf("20 instant probes took %s, want 18s: each worker starts one every two intervals", took)
+		if took := time.Since(begin); took < 2*time.Minute || took > 2*time.Minute+10*time.Second {
+			t.Errorf("the pass took %s, want two pauses of a minute", took)
 		}
 	})
 }
