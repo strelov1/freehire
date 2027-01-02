@@ -72,7 +72,8 @@ var pandapeTitle = regexp.MustCompile(`^(.+?) - (?:Trabalhe Conosco|Trabaja con 
 // tenant on the richer home template renders vacancies only behind a link and carries no
 // counter. An unknown tenant answers 404 and a site with no vacancy counts 0; both are a skip.
 // Any other failure is returned, so probeAll counts it. A tenant stating more vacancies than
-// the pager can list is logged and skipped.
+// the pager can list is logged and skipped: its crawl reads hundreds of pages a run, so such a
+// board is added by hand.
 func (p pandapeProber) probe(ctx context.Context, c httpClient, tenant string) (string, int, error) {
 	root, err := c.GetHTML(ctx, "https://"+tenant+"."+p.host+"/Vacancies")
 	if err != nil {
@@ -89,7 +90,6 @@ func (p pandapeProber) probe(ctx context.Context, c httpClient, tenant string) (
 		return "", 0, nil
 	}
 	if n > sources.PandapeListingWindow {
-		// The crawl could only ever fail on it (see sources.PandapeListingWindow).
 		log.Printf("pandape probe: %s states %d vacancies, past the pager's %d window; skipping", tenant, n, sources.PandapeListingWindow)
 		return "", 0, nil
 	}

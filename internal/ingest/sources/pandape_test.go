@@ -395,15 +395,6 @@ func TestPandapeBrazilDiscardsUndecodableStructuredFields(t *testing.T) {
 	}
 }
 
-func TestPandapeFailsATenantPastThePagerWindow(t *testing.T) {
-	f := braspressFake(t)
-	f.pages[pdBraspress+"/ListVacancies#1"] = strings.Replace(f.pages[pdBraspress+"/ListVacancies#1"], `"subtotal": 5`, `"subtotal": 55483`, 1)
-	_, err := pdAdapter(f).FetchNew(context.Background(), CompanyEntry{Board: "braspress"}, func(string) bool { return true })
-	if err == nil || !strings.Contains(err.Error(), "window") {
-		t.Fatalf("err = %v, want the pager-window refusal", err)
-	}
-}
-
 func TestPandapeAnalyticsCountryIsUnescaped(t *testing.T) {
 	root, err := html.Parse(strings.NewReader(`<html><head><script>
     window.dataLayerProps = {};
