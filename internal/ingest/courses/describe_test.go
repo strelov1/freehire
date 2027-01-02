@@ -75,8 +75,8 @@ func TestDescribeWritesPlainText(t *testing.T) {
 // A course counts towards a certification it names, by title or by description.
 func TestDescribeReadsTheCertificationsACourseNames(t *testing.T) {
 	c := Course{Title: "CISSP Domain 3"}
-	c.describe("<p>Through the lens of the <b>CompTIA Security+</b> (SY0-701) exam.</p>")
-	if want := []string{"cissp", "comptia-security-plus"}; !slices.Equal(c.Certifications, want) {
+	c.describe("<p>Through the lens of the <b>CompTIA Security+</b> (SY0-701) exam, after _AZ-900_.</p>")
+	if want := []string{"azure-fundamentals", "cissp", "comptia-security-plus"}; !slices.Equal(c.Certifications, want) {
 		t.Errorf("certifications: %v, want %v", c.Certifications, want)
 	}
 }

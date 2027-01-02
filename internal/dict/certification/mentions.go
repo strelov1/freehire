@@ -131,9 +131,9 @@ var titleNames, bodyNames, longestName = func() (title, body map[string]string, 
 	return title, body, longest
 }()
 
-// A hyphenated run of capitals and digits, whole, so that a code inside a longer one is not
-// read.
-var codeLike = regexp.MustCompile(`\b[A-Z0-9]+(?:-[A-Z0-9]+)+\b`)
+// A hyphenated run of capitals and digits with whatever letters are glued to it, so that a
+// code inside a longer one, or inside an identifier, is not read.
+var codeLike = regexp.MustCompile(`[A-Za-z0-9_]+(?:-[A-Z0-9]+)+[A-Za-z0-9_]*`)
 
 // Mentioned returns the certifications a text about one subject names outright, such as a
 // course by its title and description: an exam code, or a programme's name, in either, and
@@ -143,7 +143,8 @@ func Mentioned(title, text string) []string {
 	add := func(slug string) { out[slug] = struct{}{} }
 	for _, s := range []string{title, text} {
 		for _, code := range codeLike.FindAllString(s, -1) {
-			if slug, ok := examCodes[code]; ok {
+			// Underscores around a code are Markdown emphasis.
+			if slug, ok := examCodes[strings.Trim(code, "_")]; ok {
 				add(slug)
 			}
 		}

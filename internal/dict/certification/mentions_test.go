@@ -40,6 +40,9 @@ func TestMentioned(t *testing.T) {
 		{"a specialty, named in the text", "SAP", "Moves you towards Azure for SAP Workloads Specialty.", []string{"azure-for-sap-workloads-specialty"}},
 		{"a name Microsoft qualifies", "Agents", "Prepare for GitHub Certified: Agentic AI Developer.", []string{"agentic-ai-developer"}},
 		{"the same name as a topic", "Agents", "Become an agentic AI developer.", nil},
+		{"a code in emphasis", "Parts", "Prepare for _AZ-900_.", []string{"azure-fundamentals"}},
+		{"a code qualifying a word", "Parts", "An AZ-900-level overview.", []string{"azure-fundamentals"}},
+		{"a code inside an identifier", "Parts", "See AZ-900_v2.", nil},
 		{"a code glued to letters", "Parts", "Order part fooAZ-900bar.", nil},
 		{"a code inside a longer one", "Parts", "Order part X-AZ-900-7 or az-900 today.", nil},
 	}
