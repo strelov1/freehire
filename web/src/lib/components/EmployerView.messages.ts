@@ -11,21 +11,19 @@ export const messages = defineMessages(
 
     // Claim step: no account yet.
     claimTitle: 'Manage your company on freehire',
-    claimIntro:
-      'Claim your company to edit its profile and publish your own vacancies directly — no crawler, no waiting for a moderator to hand-enter them.',
+    claimIntro: 'Claim your company to edit its profile and publish vacancies yourself.',
     companyNameLabel: 'Company name',
     companyNamePlaceholder: 'Acme',
     workEmailLabel: 'Work email',
     workEmailPlaceholder: 'you@acme.com',
-    workEmailHint: 'A public email provider (Gmail, Outlook, …) is not accepted — use your company address.',
+    workEmailHint: 'Use your company address. Gmail, Outlook and other public providers are not accepted.',
     claimSubmit: 'Claim company',
-    claimTeamHint:
-      'Your company already manages its page here? Ask a colleague to invite you from Company profile → Team instead of claiming it.',
+    claimTeamHint: 'Already managed here? Ask a colleague to invite you from Company profile → Team.',
     claiming: 'Claiming…',
 
     // Confirm step: code just mailed.
     confirmTitle: 'Confirm your work email',
-    confirmIntro: 'We mailed a 6-digit code to {email}. Enter it below to confirm.',
+    confirmIntro: 'Enter the 6-digit code we sent to {email}.',
     codeLabel: 'Code',
     confirmSubmit: 'Confirm',
     confirming: 'Confirming…',
@@ -36,11 +34,11 @@ export const messages = defineMessages(
     // Pending review: code confirmed, awaiting a moderator.
     pendingTitle: 'Verification pending',
     pendingBody:
-      "We couldn't automatically match your work email to {company}'s known domain, so a moderator is reviewing your claim. This is usually quick.",
+      "We couldn't match your email to {company}'s domain, so a moderator is reviewing your claim. This is usually quick.",
 
     // Revoked.
     revokedTitle: 'This claim was revoked',
-    revokedBody: 'An administrator revoked access to {company}. Contact support if you believe this is a mistake.',
+    revokedBody: 'An administrator revoked access to {company}. Contact support if this is a mistake.',
 
     // Dashboard shell.
     dashboardTitle: '{company}',
@@ -52,7 +50,7 @@ export const messages = defineMessages(
 
     // Profile tab.
     profileSaved: 'Saved.',
-    profileSaveError: 'Could not save. Please try again.',
+    profileSaveError: 'Could not save. Try again.',
     profileTaglineLabel: 'Tagline',
     profileTaglinePlaceholder: 'A one-line description of what you do',
     profileDescriptionLabel: 'Description',
@@ -67,7 +65,7 @@ export const messages = defineMessages(
 
     // Vacancies tab.
     vacanciesLoadError: "Couldn't load your vacancies.",
-    vacanciesEmpty: 'No vacancies yet — publish your first one below.',
+    vacanciesEmpty: 'No vacancies yet. Publish your first one below.',
     newVacancy: 'New vacancy',
     analytics: 'Analytics',
     analyticsPeriod: 'Last 30 completed days (UTC)',
@@ -76,7 +74,7 @@ export const messages = defineMessages(
     analyticsClickRate: 'Clicks per view',
     analyticsApplications: 'Applications via Freehire',
     analyticsLoading: 'Loading analytics…',
-    analyticsError: 'Could not load analytics. Close and reopen the report to try again.',
+    analyticsError: 'Could not load analytics. Reopen the report to try again.',
     analyticsNote: 'Apply clicks are counted from launch. The report includes applications delivered through Freehire.',
     outboundTitle: 'Clicks to your site (last 30 days, UTC, bots excluded)',
     outboundClicks: 'Clicks',
@@ -100,7 +98,7 @@ export const messages = defineMessages(
     reopenVacancy: 'Reopen',
     reopening: 'Reopening…',
     viewVacancy: 'View the vacancy page',
-    fieldDescriptionHint: 'Required — a vacancy with no description is not shown in search.',
+    fieldDescriptionHint: 'Required. Vacancies without one are not shown in search.',
     closedLabel: 'closed',
     formTitleNew: 'Publish a vacancy',
     formTitleEdit: 'Edit vacancy',
@@ -108,7 +106,7 @@ export const messages = defineMessages(
     prefillButton: 'Fill in from this link',
     prefillBusy: 'Reading the link…',
     prefillMiss: 'Nothing to fill in from this link.',
-    fieldUrlHint: 'Where a candidate applies — your careers page, ATS link, or a mailto:.',
+    fieldUrlHint: 'Your careers page, ATS link or a mailto:.',
     fieldTitle: 'Title',
     fieldLocation: 'Location',
     fieldRemote: 'Remote',
@@ -122,16 +120,16 @@ export const messages = defineMessages(
     saveChanges: 'Save changes',
     savingChanges: 'Saving…',
     cancel: 'Cancel',
-    vacancyError: 'Could not save the vacancy. Please try again.',
+    vacancyError: 'Could not save the vacancy. Try again.',
     urlTakenError: 'This URL is already used by another employer’s vacancy.',
     applyModeLabel: 'How candidates apply',
     applyModeFreehire: 'On freehire',
     applyModeFreehireHint:
-      'Candidates apply on the vacancy page. Each application lands in Applications, where you move it through your pipeline, and arrives by email — CV attached, reply goes straight to the candidate. The vacancy is only on freehire.',
+      'Candidates apply on the vacancy page. Each application lands in Applications, where you move it through your pipeline, and in your email with the CV attached. Replies go to the candidate. The vacancy is only on freehire.',
     applyModeExternal: 'On my own site',
     applyModeExternalHint: 'Candidates follow your link to apply.',
     questionsLabel: 'Questions for candidates',
-    questionsHint: 'Optional, up to 10. A yes/no or list answer is easier to compare than free text.',
+    questionsHint: 'Optional, up to 10. Yes/no and list answers are easier to compare.',
     questionLabelPlaceholder: 'The question',
     questionTypeLabel: 'Answer type',
     questionTypeText: 'Text',
@@ -151,21 +149,18 @@ export const messages = defineMessages(
       loadError: 'Не удалось загрузить данные аккаунта работодателя.',
 
       claimTitle: 'Управляйте своей компанией на freehire',
-      claimIntro:
-        'Заявите права на компанию, чтобы редактировать её профиль и публиковать свои вакансии напрямую — без краулера и без ожидания модератора.',
+      claimIntro: 'Заявите права на компанию, чтобы самим редактировать профиль и публиковать вакансии.',
       companyNameLabel: 'Название компании',
       companyNamePlaceholder: 'Acme',
       workEmailLabel: 'Рабочий email',
       workEmailPlaceholder: 'you@acme.com',
-      workEmailHint:
-        'Публичные почтовые сервисы (Gmail, Outlook и т.п.) не принимаются — используйте корпоративный адрес.',
+      workEmailHint: 'Используйте корпоративный адрес. Gmail, Outlook и другие публичные сервисы не принимаются.',
       claimSubmit: 'Заявить компанию',
-      claimTeamHint:
-        'Ваша компания уже ведёт здесь свою страницу? Попросите коллегу пригласить вас в разделе «Профиль компании» → «Команда», а не заявляйте права заново.',
+      claimTeamHint: 'Страницу уже ведут? Попросите коллегу пригласить вас в разделе «Профиль компании» → «Команда».',
       claiming: 'Отправка…',
 
       confirmTitle: 'Подтвердите рабочий email',
-      confirmIntro: 'Мы отправили 6-значный код на {email}. Введите его ниже.',
+      confirmIntro: 'Введите 6-значный код, отправленный на {email}.',
       codeLabel: 'Код',
       confirmSubmit: 'Подтвердить',
       confirming: 'Подтверждение…',
@@ -175,7 +170,7 @@ export const messages = defineMessages(
 
       pendingTitle: 'Заявка на проверке',
       pendingBody:
-        'Не удалось автоматически сопоставить ваш рабочий email с известным доменом компании «{company}», поэтому заявку проверяет модератор. Обычно это быстро.',
+        'Ваш email не удалось сопоставить с доменом компании «{company}», поэтому заявку проверяет модератор. Обычно это быстро.',
 
       revokedTitle: 'Доступ отозван',
       revokedBody: 'Администратор отозвал доступ к компании «{company}». Если это ошибка, обратитесь в поддержку.',
@@ -208,7 +203,7 @@ export const messages = defineMessages(
       analyticsClickRate: 'Клики к просмотрам',
       analyticsApplications: 'Отклики через Freehire',
       analyticsLoading: 'Загружаем аналитику…',
-      analyticsError: 'Не удалось загрузить аналитику. Закройте и откройте отчёт снова.',
+      analyticsError: 'Не удалось загрузить аналитику. Откройте отчёт снова.',
       analyticsNote: 'Клики считаются с запуска аналитики. В отчёт входят отклики, доставленные через Freehire.',
       outboundTitle: 'Переходы на ваш сайт (последние 30 дней, UTC, без ботов)',
       outboundClicks: 'Переходы',
@@ -219,7 +214,7 @@ export const messages = defineMessages(
       outboundUnknown: 'Неизвестно',
       outboundEmpty: 'Переходов на ваш сайт пока нет.',
       outboundError: 'Не удалось загрузить переходы на ваш сайт.',
-      vacanciesEmpty: 'Пока нет вакансий — опубликуйте первую ниже.',
+      vacanciesEmpty: 'Пока нет вакансий. Опубликуйте первую ниже.',
       newVacancy: 'Новая вакансия',
       editVacancy: 'Изменить',
       closeVacancy: 'Закрыть вакансию',
@@ -234,7 +229,7 @@ export const messages = defineMessages(
       reopenVacancy: 'Открыть снова',
       reopening: 'Открываем…',
       viewVacancy: 'Открыть страницу вакансии',
-      fieldDescriptionHint: 'Обязательно — вакансия без описания не показывается в поиске.',
+      fieldDescriptionHint: 'Обязательно. Без описания вакансия не показывается в поиске.',
       closedLabel: 'закрыта',
       formTitleNew: 'Публикация вакансии',
       formTitleEdit: 'Редактирование вакансии',
@@ -242,7 +237,7 @@ export const messages = defineMessages(
       prefillButton: 'Заполнить по ссылке',
       prefillBusy: 'Читаем ссылку…',
       prefillMiss: 'По этой ссылке нечего заполнить.',
-      fieldUrlHint: 'Куда попадёт кандидат — ваша страница вакансий, ссылка ATS или mailto:.',
+      fieldUrlHint: 'Ваша страница вакансий, ссылка ATS или mailto:.',
       fieldTitle: 'Название',
       fieldLocation: 'Локация',
       fieldRemote: 'Удалённо',
@@ -261,11 +256,11 @@ export const messages = defineMessages(
       applyModeLabel: 'Как откликаются кандидаты',
       applyModeFreehire: 'На freehire',
       applyModeFreehireHint:
-        'Кандидаты откликаются прямо на странице вакансии. Каждый отклик попадает в раздел «Отклики», где вы ведёте его по стадиям, и приходит вам на почту: CV во вложении, ответ уходит кандидату напрямую. Вакансия есть только на freehire.',
+        'Кандидаты откликаются прямо на странице вакансии. Отклик попадает в раздел «Отклики», где вы ведёте его по стадиям, и на вашу почту с CV. Ответ уходит кандидату. Вакансия есть только на freehire.',
       applyModeExternal: 'На своём сайте',
       applyModeExternalHint: 'Кандидаты переходят по вашей ссылке.',
       questionsLabel: 'Вопросы кандидатам',
-      questionsHint: 'Необязательно, до 10. Ответ «да/нет» или выбор из списка проще сравнивать, чем текст.',
+      questionsHint: 'Необязательно, до 10. Ответы «да/нет» и выбор из списка проще сравнивать.',
       questionLabelPlaceholder: 'Вопрос',
       questionTypeLabel: 'Тип ответа',
       questionTypeText: 'Текст',

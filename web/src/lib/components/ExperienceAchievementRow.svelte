@@ -43,7 +43,7 @@
     cv_import: 'From your CV',
     stated_in_chat: 'You told the assistant',
     manual: 'You wrote this',
-    agent_inferred: 'The assistant’s reading — not yet confirmed',
+    agent_inferred: 'The assistant’s reading, not yet confirmed',
   };
 
   const unconfirmed = $derived(isUnconfirmed(atom));
@@ -140,7 +140,7 @@
           ></textarea>
         {/snippet}
       </FormField>
-      <FormField label="Context" hint="Where this happened — team, product, constraint…">
+      <FormField label="Context" hint="Where this happened: team, product, constraint…">
         {#snippet children({ id, describedBy })}
           <textarea
             {id}
@@ -151,7 +151,7 @@
           ></textarea>
         {/snippet}
       </FormField>
-      <FormField label="Metrics" hint="One per line or comma-separated — e.g. 40%">
+      <FormField label="Metrics" hint="One per line or comma-separated, e.g. 40%">
         {#snippet children({ id, describedBy })}
           <textarea
             {id}

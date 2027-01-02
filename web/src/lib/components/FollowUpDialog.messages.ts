@@ -5,7 +5,7 @@ import { defineMessages, plurals } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     loadFailed: "Couldn't build the follow-up draft.",
-    recordFailed: "Couldn't record the follow-up — your draft is unaffected.",
+    recordFailed: "Couldn't record the follow-up. Your draft is unaffected.",
     copyFailed: "Couldn't copy to the clipboard.",
     thisApplication: 'This application',
     heading: 'Follow up',
@@ -13,7 +13,7 @@ export const messages = defineMessages(
     building: 'Building your draft…',
     to: 'To',
     subject: 'Subject',
-    privacyNote: 'Send it from your own mail — freehire never writes to anyone on your behalf.',
+    privacyNote: 'Send it from your own mail. freehire never writes to anyone on your behalf.',
     openIn: 'Open in',
     mailApp: 'Mail app',
     close: 'Close',
@@ -23,7 +23,7 @@ export const messages = defineMessages(
   {
     ru: {
       loadFailed: 'Не удалось подготовить письмо для напоминания.',
-      recordFailed: 'Не удалось записать напоминание — черновик не пострадал.',
+      recordFailed: 'Не удалось записать напоминание. Черновик не пострадал.',
       copyFailed: 'Не удалось скопировать в буфер обмена.',
       thisApplication: 'Эта заявка',
       heading: 'Напомнить о себе',
@@ -36,7 +36,7 @@ export const messages = defineMessages(
       building: 'Готовим черновик…',
       to: 'Кому',
       subject: 'Тема',
-      privacyNote: 'Отправьте это со своей почты — freehire никогда не пишет от вашего имени.',
+      privacyNote: 'Отправьте это со своей почты. freehire никогда не пишет от вашего имени.',
       openIn: 'Открыть в',
       mailApp: 'почтовом приложении',
       close: 'Закрыть',

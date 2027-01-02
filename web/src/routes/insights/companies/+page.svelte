@@ -14,7 +14,7 @@
   const canonical = $derived(`${origin}/insights/companies`);
   const title = 'Company Hiring Signal · freehire';
   const description =
-    'Which companies are ramping up or slowing down hiring — ranked by the 30-day change in their number of open jobs across the freehire catalogue.';
+    'Which companies are ramping up or slowing down hiring, ranked by the 30-day change in open jobs on freehire.';
   const updated = $derived(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const jsonLd = $derived(
     jsonLdScript([
@@ -79,7 +79,7 @@
   <h1 class="mt-3 text-3xl font-bold tracking-tight text-foreground">Company Hiring Signal</h1>
   <p class="mt-3 text-lg text-muted-foreground">{description}</p>
   <p class="mt-1 text-sm text-muted-foreground">
-    Change is the difference between open jobs now and 30 days ago. Refreshed daily; also on the
+    Change is open jobs now minus 30 days ago. Refreshed daily. Also on the
     <a href={resolve('/docs/api')} class="text-brand-strong hover:underline">open API</a>.
     <span class="text-muted-foreground">Updated {updated}.</span>
   </p>

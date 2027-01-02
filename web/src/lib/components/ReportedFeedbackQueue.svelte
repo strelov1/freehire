@@ -47,8 +47,8 @@
   <div class="flex flex-col gap-1">
     <h2 class="text-xl font-semibold tracking-tight">Reported feedback</h2>
     <p class="text-sm text-muted-foreground">
-      Company reviews flagged by readers. Hiding drops a review from its company's public list and rating average
-      immediately. There is no further queue state — a hidden review stays hidden until someone changes it directly.
+      Company reviews flagged by readers. Hiding removes a review from the company's public list and rating at once. It
+      stays hidden until changed directly.
     </p>
   </div>
 
@@ -61,7 +61,7 @@
   {:else if status === 'error'}
     <States state="error" message="Couldn't load reported feedback." />
   {:else if queue.length === 0}
-    <States state="empty" message="No reported feedback — nothing to review." />
+    <States state="empty" message="No reported feedback to review." />
   {:else}
     <ul class="flex flex-col divide-y divide-border rounded-lg border border-border">
       {#each queue as r (r.id)}

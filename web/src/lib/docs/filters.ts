@@ -30,7 +30,7 @@ export interface FilterRow {
 // A facet with no static option list is an open vocabulary (skills, countries,
 // company_slug): its values come from the live distribution, so we point readers
 // at /jobs/facets instead of enumerating them.
-const OPEN_VOCAB = 'Open vocabulary — call /jobs/facets for live values';
+const OPEN_VOCAB = 'Open vocabulary. Call /jobs/facets for live values';
 
 function valuesOf(options?: { value: string }[]): string {
   if (!options || options.length === 0) return OPEN_VOCAB;
@@ -61,12 +61,12 @@ const OPEN_WITH_OPTIONS = new Set(['collections', 'salary_currency']);
 // from the FACETS registry, so the facet cannot be documented twice or go missing.
 const VALUES_OVERRIDE: Record<string, string> = {
   cities:
-    'Open vocabulary — call /jobs/facets for live values. Recognized dictionary aliases such as München and Köln resolve to their canonical city names.',
+    'Open vocabulary. Call /jobs/facets for live values. Dictionary aliases such as München and Köln resolve to canonical city names',
   // The one-sided vocabulary. An integrator who reads `role_type_exclude` as a
   // positive individual-contributor filter is building on a claim the catalogue
   // cannot support, so the caveat has to ride with the row rather than be inferred.
   role_type:
-    'people_manager — the title names a people-management role. One value only: carrying nothing means no management marker was found, NOT that the posting is individual-contributor work, so role_type_exclude means "no marker", not "IC"',
+    'people_manager — the title names a people-management role. No value means no management marker was found, NOT that the job is individual-contributor, so role_type_exclude means "no marker", not "IC"',
   // The picker's grid runs to next year, so a sample of it would change every 1 January.
   yc_batch: 'Season and year as YC labels them (Winter, Spring, Summer or Fall), e.g. Winter 2012',
 };
@@ -76,13 +76,12 @@ const VALUES_OVERRIDE: Record<string, string> = {
 // the filter answers it rather than matching nothing (search.retiredCategory).
 const VALUES_NOTE: Record<string, string> = {
   clearance_levels:
-    '. none = no detected clearance requirement (the same postings as requires_clearance=false); other = a non-US scheme (UK SC/DV, AU NV1, NATO) or a clearance stated with no level; interim is stated beside a level, not instead of one',
+    '. none = no detected clearance requirement (same as requires_clearance=false); other = a non-US scheme (UK SC/DV, AU NV1, NATO) or a clearance with no level; interim comes beside a level, not instead of one',
   category: '. The retired value management is still accepted and answered as role_type=people_manager',
-  perks:
-    ' — matched from the description; a posting without one does not mention it, which is not the same as not offering it',
-  equity: ' — not_stated means none was read, not that the job offers no equity',
+  perks: '. Matched from the description. A posting without a perk does not mention it, but may still offer it',
+  equity: '. not_stated means none was read, not that the job offers no equity',
   engagement:
-    " — employee or own business, in each market's own term (UK IR35, US W-2/1099/C2C, Polish B2B and umowy, Brazilian CLT/PJ, Russian ТК/ГПХ/самозанятость/ИП, German, Dutch, French, Spanish and Argentine freelance statuses), as the title, the description or a source's own contract-type field states it; a posting offering several carries each, one that does not say carries none. Separate from employment_type",
+    ". Employee or own business, in each market's own term (UK IR35, US W-2/1099/C2C, Polish B2B and umowy, Brazilian CLT/PJ, Russian ТК/ГПХ/самозанятость/ИП, German, Dutch, French, Spanish and Argentine freelance statuses), as stated in the title, description or source contract-type field. A posting offering several carries each; one that does not say carries none. Separate from employment_type",
 };
 
 // Values the API still accepts but the SPA no longer offers (see VALUES_NOTE).
@@ -112,40 +111,40 @@ export const FILTER_EXTRAS: FilterRow[] = [
     type: 'boolean',
     label: 'Posting says a recruiter publishes it for a client',
     values:
-      'true — the description says so; false — every posting not marked, including recruiter posts that never say so',
+      'true — the description says so; false — every unmarked posting, including recruiter posts that never say so',
   },
   {
     param: 'former_employers',
     type: 'boolean',
     label: 'Hiring again: companies you have worked at and left',
     values:
-      'true — signed in only, read from your experience bank; a name that does not resolve to exactly one company is left out. Anonymous, it is reported in meta.ignored_params. `/jobs/facets` never applies this filter, so its counts ignore it even for signed-in callers',
+      'true — signed in only, read from your experience bank. Names that do not resolve to exactly one company are left out. Anonymous requests get it in meta.ignored_params. `/jobs/facets` never applies it, even when signed in',
   },
   {
     param: 'watchlist',
     type: 'boolean',
     label: 'Your watchlist: companies you follow',
     values:
-      'true — signed in only; an empty watchlist matches nothing. Anonymous, it is reported in meta.ignored_params. Kept in a saved search, so `watchlist=true` is the alert for new postings at the companies you follow. `/jobs/facets` never applies this filter, so its counts ignore it',
+      'true — signed in only; an empty watchlist matches nothing. Anonymous requests get it in meta.ignored_params. Saved searches keep it, so `watchlist=true` alerts you to new postings at followed companies. `/jobs/facets` never applies it',
   },
   {
     param: 'new_hiring',
     type: 'boolean',
     label: 'Just started hiring: companies that began hiring this month',
     values:
-      'true — companies with nothing open for the 90 days before the last 30 that then posted, recomputed daily (the companies `/insights/companies?sort=new` lists, without its `min_open` floor); empty until the first daily run. Not applied by alerts or by `/jobs/facets`, so its counts ignore it',
+      'true — companies with nothing open for the 90 days before the last 30 that then posted. Recomputed daily; empty until the first run. Same companies as `/insights/companies?sort=new`, without its `min_open` floor. Alerts and `/jobs/facets` do not apply it',
   },
   {
     param: 'salary_min',
     type: 'integer',
     label: 'Minimum salary',
-    values: 'integer — jobs whose minimum salary is at least this (pair with salary_currency)',
+    values: 'integer — minimum salary is at least this (pair with salary_currency)',
   },
   {
     param: 'salary_max',
     type: 'integer',
     label: 'Maximum salary',
-    values: 'integer — jobs whose maximum salary is at most this (pair with salary_currency)',
+    values: 'integer — maximum salary is at most this (pair with salary_currency)',
   },
   {
     param: 'experience_years_min',
@@ -158,97 +157,97 @@ export const FILTER_EXTRAS: FilterRow[] = [
     type: 'integer',
     label: 'Maximum experience',
     values:
-      'integer — jobs requiring at most this many years, the same figure experience_years_min bounds from below. Use 0 for jobs stating no prior experience is required. Either bound excludes jobs that state no requirement at all, unless experience_include_unspecified is set',
+      'integer — jobs requiring at most this many years (the figure experience_years_min bounds from below). 0 means jobs stating no experience is required. Either bound excludes jobs that state no requirement, unless experience_include_unspecified is set',
   },
   {
     param: 'experience_include_unspecified',
     type: 'boolean',
     label: 'Include unstated experience',
     values:
-      'true — with either experience bound, also keep the jobs that state no experience requirement (most of the catalogue). Has no effect without a bound',
+      'true — with either experience bound, keep jobs that state no requirement (most of the catalogue). No effect without a bound',
   },
   {
     param: 'experience_only_seniority_unspecified',
     type: 'boolean',
     label: 'Experience only without a level',
     values:
-      'true — apply either experience bound only to the jobs that carry no seniority level; a job with a level passes the bound whatever it states. With seniority and seniority_include_unspecified this reads "one of these levels, or no level and within the bound". Has no effect without a bound',
+      'true — apply experience bounds only to jobs with no seniority level; jobs with a level pass. With seniority and seniority_include_unspecified this means "one of these levels, or no level and within the bound". No effect without a bound',
   },
   {
     param: 'seniority_include_unspecified',
     type: 'boolean',
     label: 'Include unstated seniority',
     values:
-      'true — with seniority, also keep the jobs that carry no seniority level (most of the catalogue). Has no effect without an included seniority',
+      'true — with seniority, also keep jobs with no seniority level (most of the catalogue). No effect without an included seniority',
   },
   {
     param: 'posted_within_days',
     type: 'integer',
     label: 'Posted within',
     values:
-      'integer — jobs whose SOURCE states a posting date in the last N days. Some boards restate that date on every crawl, so a job open for months can satisfy a narrow bound here; open_within_days is the one that cannot be rewritten from outside',
+      'integer — the SOURCE states a posting date in the last N days. Some boards restate it on every crawl, so a months-old job can match. Sources cannot rewrite open_within_days',
   },
   {
     param: 'open_within_days',
     type: 'integer',
     label: 'Open within',
     values:
-      'integer — jobs first recorded by freehire in the last N days, i.e. how long the posting has been in the catalogue regardless of the date its source states. Independent of posted_within_days; both may be set and they narrow together',
+      'integer — freehire first recorded the job in the last N days, whatever date its source states. Independent of posted_within_days; set both to narrow together',
   },
   {
     param: 'apply_questions_max',
     type: 'integer',
     label: 'Application questions',
     values:
-      'integer ≥ 0 — jobs whose application form requires at most N questions beyond name, contact details and CV (3 = the "short form" filter). Jobs with no form freehire could read are excluded: unknown is not short',
+      'integer ≥ 0 — the application form requires at most N questions beyond name, contact details and CV (3 = the "short form" filter). Excludes jobs with no form freehire could read',
   },
   {
     param: 'hours_per_week_min',
     type: 'integer',
     label: 'Weekly hours, from',
     values:
-      'integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states ("10-20 hours per week", "up to 30", "20+") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. A decimal figure is widened to the whole hours around it ("37.5 hours" reads as 37-38, so hours_per_week_min=38 keeps it). Jobs that state no weekly figure are excluded; "part-time" alone is not a figure',
+      'integer ≥ 0 — stated weekly hours reach at least this many. A stated range ("10-20 hours per week", "up to 30", "20+") only has to overlap yours, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Decimals widen to whole hours ("37.5 hours" reads as 37-38, so hours_per_week_min=38 keeps it). Excludes jobs with no weekly figure; "part-time" alone is not a figure',
   },
   {
     param: 'hours_per_week_max',
     type: 'integer',
     label: 'Weekly hours, up to',
     values:
-      'integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. A value below hours_per_week_min asks for an empty range and matches nothing. Jobs that state no weekly figure are excluded',
+      'integer ≥ 0 — stated weekly hours start at or below this many (overlap, as hours_per_week_min). 30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. A value below hours_per_week_min matches nothing. Excludes jobs with no weekly figure',
   },
   {
     param: 'auto_apply_available',
     type: 'boolean',
     label: 'Auto-apply can attempt it',
     values:
-      'true — only postings whose ATS freehire auto-apply can currently attempt to fill and submit for; a provider-eligibility signal, never a guarantee the submission succeeds',
+      'true — only postings on an ATS that freehire auto-apply can currently attempt. Not a guarantee the submission succeeds',
   },
   {
     param: 'work_mode_remote_anywhere',
     type: 'boolean',
     label: 'Remote from anywhere, other modes at home',
     values:
-      'true — with `remote` and a physical work_mode both selected and a geography facet set, reads "remote anywhere, OR hybrid/onsite within the geography" instead of ANDing them. Otherwise, or with work_mode_mode=and, it changes nothing',
+      'true — with `remote`, a physical work_mode and a geography facet all set, means "remote anywhere, OR hybrid/onsite within the geography". Otherwise, or with work_mode_mode=and, it changes nothing',
   },
   {
     param: 'work_mode_remote_regions',
     label: 'Remote arm: regions',
     options: FILTER_FACETS.find((f) => f.param === 'regions')?.options,
     values:
-      'Region values, as regions — bound the remote arm of work_mode_remote_anywhere. Read only while it is in force',
+      'Region values, as regions. Bounds the remote arm of work_mode_remote_anywhere, and is read only while that is in force',
   },
   {
     param: 'work_mode_remote_countries',
     label: 'Remote arm: countries',
     values:
-      'ISO 3166-1 alpha-2 codes, as countries — bound the remote arm of work_mode_remote_anywhere, ORed with work_mode_remote_regions. Read only while it is in force',
+      'ISO 3166-1 alpha-2 codes, as countries. Bounds the remote arm of work_mode_remote_anywhere, ORed with work_mode_remote_regions. Read only while that is in force',
   },
   {
     param: 'countries_only',
     type: 'boolean',
     label: 'Hide remote jobs open to many countries',
     values:
-      'true — drops postings open to more than one country unless they are hybrid or onsite, so a worldwide remote role that merely lists the selected country among many disappears while offices in several countries stay. Read only beside an included `countries` value; alone it changes nothing',
+      'true — drops postings open to more than one country unless hybrid or onsite. Worldwide remote roles listing your country among many disappear; multi-country offices stay. No effect without an included `countries` value',
   },
 ];
 
@@ -257,10 +256,10 @@ export const FILTER_MODIFIERS = [
   'Pass multiple values as a comma-separated list to OR them: `skills=go,rust` matches either. Repeating the param (`skills=go&skills=rust`) also works.',
   'Add `<param>_mode=and` to require all selected values: `skills=go,rust&skills_mode=and` matches both.',
   'Add `<param>_exclude=<value>` to exclude matches: `company_type_exclude=outstaff` drops outstaff jobs.',
-  'Different facets are ANDed together; numeric and boolean filters are ANDed too. The geography facets are the one exception — see below.',
-  'Geography is a single OR group: `regions`, `countries`, `metros` and `cities` widen each other instead of narrowing. `regions=eu&countries=IT` means "in Europe **or** in Italy", so it returns everything `regions=eu` alone would. To search one country, drop the region: `countries=IT`. The four name a single concept — *where* — so picking two places reads as "either", which is what makes `regions=eu&countries=BR` ("Europe or Brazil") useful. There is no AND to switch on: `_mode=and` does not apply to geography.',
-  'Use `regions=none` to match jobs with no resolved geography (an empty region set); it ORs with real region values and supports `_exclude` like any region.',
-  'A param no filter reads is ignored rather than refused — so old links and saved searches keep working — and comes back in `meta.ignored_params`, with `did_you_mean` when it is only the singular of a real facet. Check it: a dropped filter otherwise looks like a genuinely broad result. At most 10 are listed per response. The same report rides on `/jobs/facets`, `/market/coverage` and `/companies`, which answer `{"data": ...}` and grow a `meta` block only when there is something to warn about. `/companies` filters on its own vocabulary, so a jobs facet sent there is reported as ignored.',
+  'Different facets are ANDed, as are numeric and boolean filters. Geography facets are the one exception, see below.',
+  'Geography is a single OR group: `regions`, `countries`, `metros` and `cities` widen each other. `regions=eu&countries=BR` means "Europe or Brazil", and `regions=eu&countries=IT` returns everything `regions=eu` alone would. To search one country, drop the region: `countries=IT`. `_mode=and` does not apply to geography.',
+  'Use `regions=none` to match jobs with no resolved geography. It ORs with other regions and supports `_exclude`.',
+  'Unknown params are ignored, so old links and saved searches keep working. They come back in `meta.ignored_params` (at most 10), with `did_you_mean` for a singular of a real facet. Check it, or a dropped filter looks like a broad result. `/jobs/facets`, `/market/coverage` and `/companies` report the same, adding `meta` only when there is a warning. `/companies` has its own filters, so a jobs facet sent there is ignored.',
 ];
 
 /** The company listing's filters (`GET /companies`): the SPA's company facets plus the
@@ -282,8 +281,7 @@ export const COMPANY_FILTERS: FilterRow[] = [
 COMPANY_FILTERS.push({
   param: 'hq_country',
   label: 'Headquarters country',
-  values:
-    'ISO 3166-1 alpha-2 codes, any case — where the company is headquartered, as opposed to `countries` (where its open jobs are)',
+  values: 'ISO 3166-1 alpha-2 codes, any case — company headquarters. `countries` is where its open jobs are',
 });
 COMPANY_FILTERS.push(
   {
@@ -291,7 +289,7 @@ COMPANY_FILTERS.push(
     type: 'integer',
     label: 'Minimum headcount',
     values:
-      'A non-negative integer, inclusive — the headcount of the company itself, as opposed to `company_size` (the size bands of its postings); a company with no known headcount never matches',
+      'A non-negative integer, inclusive — company headcount (`company_size` is the size band on its postings). Companies with unknown headcount never match',
   },
   {
     param: 'employee_count_max',
@@ -314,7 +312,7 @@ export const RECIPES: Recipe[] = [
     query: 'category=backend&countries=DE&sort=posted_at&order=desc',
   },
   {
-    title: 'One country only — no region param, or it widens back out',
+    title: 'One country only: a region param would widen it',
     query: 'countries=IT&employment_type=contract',
   },
   { title: 'Must use both Go and Rust', query: 'skills=go,rust&skills_mode=and' },

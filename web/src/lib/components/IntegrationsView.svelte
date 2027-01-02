@@ -92,7 +92,7 @@
     try {
       await api.syncGmail();
       syncStarted = true;
-      announce('Sync started — new mail will show up in the Inbox shortly.');
+      announce('Sync started. New mail will show in the Inbox shortly.');
     } catch (e) {
       gmailError = errorMessage(e, 'Sync failed.');
       announce(gmailError, 'assertive');
@@ -123,14 +123,14 @@
   // `state` and `exchange` are the same regardless of which consent failed.
   const connectErrors = (product: string): Record<string, string> => ({
     auth: `Your session ended before ${product} finished connecting. Sign in, then try again.`,
-    state: 'That connect link expired or was opened out of order. Start the connection again.',
-    exchange: 'Google did not finish handing over access. Try connecting again.',
+    state: 'That connect link expired or was opened out of order. Start again.',
+    exchange: 'Google did not finish granting access. Try again.',
   });
   const GMAIL_CONNECT_ERRORS = connectErrors('Gmail');
   const CALENDAR_CONNECT_ERRORS: Record<string, string> = {
     ...connectErrors('Calendar'),
     partial:
-      'Google connected Calendar without every permission. Connect again and keep every box ticked: interviews need to read your calendar, Meet links need to add events.',
+      'Some Calendar permissions are missing. Connect again with every box ticked: interviews need calendar read access, Meet links need to add events.',
   };
   let googleNotice = $state<{ ok: boolean; text: string } | null>(null);
 
@@ -144,7 +144,7 @@
         ok: false,
         text:
           schedulingFailed === 'partial'
-            ? 'Google did not grant all the permissions needed to send replies and create meetings. Try connecting again.'
+            ? 'Google did not grant permission to send replies and create meetings. Try again.'
             : 'Could not connect the interview scheduler. Try again.',
       };
     } else if (params.get('scheduling') === 'connected') {
@@ -157,11 +157,11 @@
         text: CALENDAR_CONNECT_ERRORS[calendarFailed] ?? 'Connecting Calendar failed. Try again.',
       };
     } else if (params.get('gmail') === 'connected') {
-      googleNotice = { ok: true, text: 'Gmail connected — your ATS mail will show up in the Inbox shortly.' };
+      googleNotice = { ok: true, text: 'Gmail connected. Your ATS mail will show in the Inbox shortly.' };
     } else if (params.get('calendar') === 'connected') {
       googleNotice = {
         ok: true,
-        text: 'Calendar connected — accepted interviews will show up on the Tracking calendar.',
+        text: 'Calendar connected. Accepted interviews will show on the Tracking calendar.',
       };
     } else {
       return;
@@ -203,7 +203,7 @@
         tgConnecting = false;
         announce('Telegram connected.');
       } else {
-        tgError = 'Not connected yet — tap “Start” in Telegram, then retry.';
+        tgError = 'Not connected yet. Tap “Start” in Telegram, then retry.';
         announce(tgError, 'assertive');
       }
     } catch {
@@ -247,7 +247,7 @@
 <div class="flex flex-col gap-4">
   <div class="flex flex-col gap-1">
     <h2 class="text-lg font-semibold tracking-tight">Connected accounts</h2>
-    <p class="text-sm text-muted-foreground">Connect the third-party accounts freehire can use on your behalf.</p>
+    <p class="text-sm text-muted-foreground">Accounts freehire can use on your behalf.</p>
   </div>
 
   {#if googleNotice}
@@ -307,7 +307,7 @@
           </div>
         </div>
         {#if syncStarted}
-          <p class="text-xs text-muted-foreground">Sync started — new mail will show up in the Inbox shortly.</p>
+          <p class="text-xs text-muted-foreground">Sync started. New mail will show in the Inbox shortly.</p>
         {/if}
 
         <!-- Calendar: a separate consent from Mail, so it needs its own status and its own
@@ -323,11 +323,10 @@
             </div>
             <p class="text-xs text-muted-foreground">
               {#if hasCalendar}
-                Accepted interviews appear on the Tracking calendar. Mentors get a Meet link on every booking, and their
-                busy time stays out of their slots.
+                Accepted interviews appear on the Tracking calendar. Mentors get a Meet link per booking, and busy times
+                are blocked.
               {:else}
-                Show accepted interviews on the Tracking calendar. For mentors: a Meet link on every booking, and your
-                busy time kept out of your slots.
+                Show accepted interviews on the Tracking calendar. Mentors get Meet links, with busy times blocked.
               {/if}
             </p>
           </div>
@@ -362,8 +361,8 @@
             {/if}
           </h3>
           <p class="mt-1 text-xs text-muted-foreground">
-            Let Freehire offer times and reply to recruiters from your Gmail. It can book Google Meet interviews and
-            invite recruiters from your Calendar. See what happened in one daily email. Available with Pro.
+            Freehire offers times and replies to recruiters from your Gmail, and books Google Meet invites in your
+            Calendar. You get one daily summary email. Available with Pro.
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
@@ -405,8 +404,8 @@
           </div>
           <p class="mt-1 text-xs text-muted-foreground">
             {tg.linked
-              ? 'Turn on alerts for individual saved searches from the search itself.'
-              : 'Connect the bot once, then turn on alerts from any saved search.'}
+              ? 'Turn on alerts on each saved search.'
+              : 'Connect the bot, then turn on alerts on any saved search.'}
           </p>
         </div>
         <div class="shrink-0">
@@ -424,7 +423,7 @@
 
       {#if tgConnecting}
         <p class="mt-2 text-xs text-muted-foreground">
-          Opened Telegram — tap “Start”, then
+          Telegram is open. Tap “Start”, then
           <button
             type="button"
             onclick={recheckTelegram}

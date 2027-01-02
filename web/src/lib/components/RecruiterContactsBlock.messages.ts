@@ -3,7 +3,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     heading: 'Who recruits here',
-    pitch: 'Up to three recruiters at {company} with their work email, so you can write to a person.',
+    pitch: 'Up to three recruiters at {company} with work emails.',
     find: 'Show recruiter contacts',
     finding: 'Looking…',
     paidOnly: 'Part of Pro.',
@@ -22,7 +22,7 @@ export const messages = defineMessages(
   {
     ru: {
       heading: 'Кто здесь нанимает',
-      pitch: 'До трёх рекрутеров {company} с рабочей почтой, чтобы написать живому человеку.',
+      pitch: 'До трёх рекрутеров {company} с рабочей почтой.',
       find: 'Показать контакты рекрутеров',
       finding: 'Ищем…',
       paidOnly: 'Входит в Pro.',

@@ -24,12 +24,12 @@
     { title: 'Install the CLI', note: 'Run this once in your terminal.', text: CLI_INSTALL },
     {
       title: 'Try your first search',
-      note: 'Search is public. No account or API key needed.',
+      note: 'Search needs no account or API key.',
       text: 'freehire facets\nfreehire search "golang" --remote --region eu',
     },
     {
       title: 'Connect your account',
-      note: 'Optional. Opens your browser so you can sign in to save and track jobs.',
+      note: 'Optional. Sign in through your browser to save and track jobs.',
       text: 'freehire auth login',
     },
   ];
@@ -71,8 +71,8 @@
     Every tech job, for your agent.
   </h1>
   <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-    Plug the whole catalogue into Claude, ChatGPT, Grok Build or Codex over MCP, script it from the CLI, or build on the
-    API. Search is free and needs no account; open source end to end.
+    Connect the catalogue to Claude, ChatGPT, Grok Build or Codex over MCP, script it from the CLI, or build on the API.
+    Search is free, needs no account and is open source.
   </p>
   <AgentSetupButton />
 </section>
@@ -93,8 +93,7 @@
           <span class="rounded-full bg-foreground px-2.5 py-1 text-xs font-semibold text-background">Pro</span>
         </div>
         <p class="mt-5 max-w-xl leading-relaxed text-muted-foreground">
-          Your job-search assistant is already here. It uses your saved profile to find relevant roles, helps you
-          compare them, and saves your shortlist to the same board you use on the site.
+          The assistant uses your saved profile to find and compare roles, and saves your shortlist to your board.
         </p>
         <ul class="mt-6 space-y-3 text-sm leading-relaxed text-muted-foreground">
           <li>Search with your skills and location preferences.</li>
@@ -144,8 +143,7 @@
   <div hidden={active !== 'mcp'}>
     <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Bring freehire to your assistant.</h2>
     <p class="mb-7 mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-      Choose the assistant you already use and follow its connection steps. Search is free and needs no freehire
-      account. Connect your account to save and track jobs.
+      Follow your assistant's connection steps. Search is free without an account. Connect yours to save and track jobs.
     </p>
     <McpSetup />
   </div>
@@ -155,11 +153,11 @@
       <div>
         <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Work from your terminal.</h2>
         <p class="mt-4 max-w-xl leading-relaxed text-muted-foreground">
-          Search directly with the CLI, or let Codex, Claude Code or another local agent run it for you. A local agent
-          can work with the CV and notes on your machine.
+          Search with the CLI, or let Codex, Claude Code or another local agent run it. A local agent can use your local
+          CV and notes.
         </p>
         <p class="mt-4 text-sm leading-relaxed text-muted-foreground">
-          Start with a public search. Sign in when you want to save jobs or work with your account.
+          Search first. Sign in to save jobs or use your account.
         </p>
         <div class="mt-6"><Button href={resolve('/cli')} variant="outline" size="md">Full CLI guide</Button></div>
       </div>
@@ -185,9 +183,9 @@
   <div hidden={active !== 'api'}>
     <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Build on the catalogue.</h2>
     <p class="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-      Every page here is one unauthenticated JSON call, in a schema that carries the facets the page only renders. The
-      read API is free for personal and non-commercial use (300 requests a minute, no key); an API plan licenses the
-      data for your product at one flat monthly price, not per record.
+      Every page here is one unauthenticated JSON call, with all its facets. The read API is free for personal and
+      non-commercial use (300 requests a minute, no key). An API plan licenses the data for your product at a flat
+      monthly price, not per record.
     </p>
     <div class="mt-6 flex flex-wrap gap-3">
       <Button href={resolve('/jobs-api')} variant="primary" size="lg">Get an API key</Button>
@@ -215,9 +213,7 @@
 
 <section class="border-t border-border py-10 sm:py-12">
   <h2 class="text-2xl font-semibold tracking-tight">Try asking</h2>
-  <p class="mt-3 text-sm text-muted-foreground">
-    Copy a prompt into your assistant. Saving a shortlist needs a connected account.
-  </p>
+  <p class="mt-3 text-sm text-muted-foreground">Copy a prompt into your assistant. Saving needs a connected account.</p>
   <div class="mt-6 divide-y divide-border">
     {#each prompts as prompt (prompt.title)}
       <div class="flex items-start justify-between gap-4 py-5">

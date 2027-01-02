@@ -103,8 +103,7 @@
          account would let an unauthenticated visitor learn which accounts exist. -->
     <h1 class="text-xl font-semibold">This link is no longer valid</h1>
     <p class="mt-3 text-sm text-muted-foreground">
-      Open the most recent email you had from us and use the link in its footer. If you have an account, you can also
-      change everything from
+      Use the footer link in our latest email. With an account, you can also change everything in
       <a class="underline" href={resolve('/my/notifications')}>your notification settings</a>.
     </p>
   {:else if prefs}
@@ -112,7 +111,7 @@
     <p class="mt-1 text-sm text-muted-foreground">{prefs.email}</p>
 
     {#if saveFailed}
-      <p role="alert" class="mt-4 text-sm text-destructive">That didn’t save. Try again — nothing was changed.</p>
+      <p role="alert" class="mt-4 text-sm text-destructive">That didn’t save, so nothing changed. Try again.</p>
     {/if}
 
     <div class="mt-8 space-y-6">
@@ -144,14 +143,14 @@
 
       {@render group(
         'Notifications',
-        'Reminders about jobs you saved, follow-ups on your applications, and answers to anything you reported.',
+        'Saved-job reminders, application follow-ups and answers to your reports.',
         prefs.activity_enabled,
         toggleActivity,
       )}
 
       {@render group(
         'News and product updates',
-        'Occasional letters about what we’ve built.',
+        'Occasional letters about what we build.',
         prefs.news_enabled,
         toggleNews,
       )}
@@ -167,8 +166,7 @@
         {allOff ? 'You’re unsubscribed from everything' : 'Unsubscribe from everything'}
       </button>
       <p class="mt-3 text-xs text-muted-foreground">
-        Security emails — confirming your address, resetting your password — are always sent. There is no setting that
-        stops them.
+        Security emails, such as address confirmation and password reset, are always sent.
       </p>
     </div>
   {/if}

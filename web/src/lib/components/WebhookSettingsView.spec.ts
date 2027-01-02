@@ -62,7 +62,7 @@ describe('WebhookSettingsView — Russian locale', () => {
     expect(screen.getByText('Вебхук')).toBeTruthy();
     expect(
       screen.getByText(
-        'Получайте HTTP POST при каждом новом совпадении по сохранённому поиску — вместе с email/Telegram или вместо них. Включите его для сохранённого поиска в настройках алерта, когда здесь будет настроен адрес.',
+        'Получайте HTTP POST при новом совпадении по сохранённому поиску, вместе с email/Telegram или вместо них. Добавьте здесь адрес и включите вебхук в настройках алерта.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('URL')).toBeTruthy();

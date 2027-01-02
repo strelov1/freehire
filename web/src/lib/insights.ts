@@ -116,13 +116,13 @@ export function roleSkillsIntro(role: InsightRole): string {
   const sample = role.sample_size ?? 0;
   const skills = role.skills ?? [];
   if (sample === 0 || skills.length === 0) {
-    return `Open ${name} postings on freehire. Not enough of them list skills yet to rank what they ask for.`;
+    return `Open ${name} postings on freehire. Not enough of them list skills yet to rank them.`;
   }
   const top = skills
     .slice(0, 3)
     .map((s) => s.skill)
     .join(', ');
-  return `Across ${sample.toLocaleString('en-US')} open ${name} postings that list skills, the ones mentioned most often are ${top}.`;
+  return `Top skills across ${sample.toLocaleString('en-US')} open ${name} postings that list skills: ${top}.`;
 }
 
 /** A level's place on the career ladder; the category-wide band comes after all of them. */
@@ -224,8 +224,8 @@ function headlineBand(bands: InsightSalaryBand[]): InsightSalaryBand | null {
 export function salaryIntro(category: string, bands: InsightSalaryBand[]): string {
   const label = categoryLabel(category);
   const b = headlineBand(bands);
-  if (!b) return `Salary ranges for ${label} roles, aggregated from open postings on freehire.`;
-  return `${label} roles pay a median of ${formatSalary(b.p50, b.currency)} per year across ${b.sample_size} postings that disclose pay, ranging from ${formatSalary(b.p25, b.currency)} to ${formatSalary(b.p75, b.currency)}.`;
+  if (!b) return `Salary ranges for ${label} roles from open postings on freehire.`;
+  return `${label} roles pay a median of ${formatSalary(b.p50, b.currency)} a year across ${b.sample_size} postings that disclose pay, ranging from ${formatSalary(b.p25, b.currency)} to ${formatSalary(b.p75, b.currency)}.`;
 }
 
 export function skillsIntro(category: string, skills: InsightSkill[]): string {
@@ -235,7 +235,7 @@ export function skillsIntro(category: string, skills: InsightSkill[]): string {
     .slice(0, 3)
     .map((s) => s.skill)
     .join(', ');
-  return `The most in-demand skills for ${label} roles right now are ${top} — ranked across ${skills.reduce((n, s) => n + s.open_count, 0)} open postings.`;
+  return `The most in-demand skills for ${label} roles are ${top}, ranked across ${skills.reduce((n, s) => n + s.open_count, 0)} open postings.`;
 }
 
 /** `openCount` is the category's ALL-seniority figure (the role-pulse endpoint's
@@ -244,5 +244,5 @@ export function skillsIntro(category: string, skills: InsightSkill[]): string {
 export function rolesIntro(category: string, openCount: number): string {
   const label = categoryLabel(category);
   if (openCount === 0) return `Open ${label} roles by seniority on freehire.`;
-  return `There are ${openCount.toLocaleString('en-US')} open ${label} roles on freehire right now. Below: how many of them state each seniority, and how fast each level is growing.`;
+  return `There are ${openCount.toLocaleString('en-US')} open ${label} roles on freehire. See how many state each seniority and how fast each level grows.`;
 }

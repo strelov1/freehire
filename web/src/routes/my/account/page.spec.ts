@@ -4,7 +4,7 @@ import type { User } from '#lib/types.js';
 import AccountPage from './+page.svelte';
 
 // `keyFor` here knew 401 and 400 and nothing else, so a 428 — the one refusal this surface
-// can actually meet — came out as "Something went wrong. Please try again.", which is both
+// can actually meet — came out as "Something went wrong. Try again.", which is both
 // untrue and unactionable.
 
 const { changePassword, reauthenticatePassword, logoutEverywhere, user } = vi.hoisted(() => ({
@@ -74,8 +74,8 @@ describe('account page — password change', () => {
 
     await fillAndSubmit();
 
-    await waitFor(() => expect(screen.getByText(/sign out and sign back in/i)).toBeTruthy());
-    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+    await waitFor(() => expect(screen.getByText(/sign out, sign back in/i)).toBeTruthy());
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull();
   });
 
   it('still distinguishes a wrong current password', async () => {

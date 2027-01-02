@@ -20,8 +20,8 @@
     </header>
 
     <p class="text-base leading-relaxed text-muted-foreground">
-      You can permanently delete your freehire account and its data at any time, from the website or the mobile app.
-      This cannot be undone — there is no grace period and no recovery.
+      You can permanently delete your freehire account and its data at any time, on the website or the mobile app. This
+      cannot be undone: there is no grace period and no recovery.
     </p>
 
     <section class="flex flex-col gap-3">
@@ -29,10 +29,10 @@
       <ol class="flex flex-col gap-2 text-sm leading-relaxed text-muted-foreground list-decimal pl-5">
         <li>Sign in, then go to <span class="font-medium text-foreground">Account settings</span> (Profile).</li>
         <li>Find <span class="font-medium text-foreground">Delete account</span> and open it.</li>
-        <li>Type your account email to confirm, then confirm the deletion.</li>
+        <li>Type your account email, then confirm the deletion.</li>
       </ol>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        The same flow is available inside the mobile app, under Account settings.
+        The mobile app has the same flow under Account settings.
       </p>
     </section>
 
@@ -47,16 +47,15 @@
         <li>Your account and login credentials</li>
       </ul>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        Deletion is immediate and permanent — we don't keep a recoverable copy afterward.
+        Deletion is immediate, and we keep no recoverable copy.
       </p>
     </section>
 
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">If you pay for a plan</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        A plan you pay for on this website is cancelled together with your account: it ends right away and will not
-        renew. The days left are not refunded automatically. A plan bought in the iPhone app is run by Apple: cancel it
-        in
+        Deleting your account cancels a plan you pay for on this website. It ends right away, will not renew, and the
+        remaining days are not refunded automatically. Apple runs plans bought in the iPhone app. Cancel yours in
         <a
           href="https://apps.apple.com/account/subscriptions"
           class="font-medium text-foreground underline-offset-4 hover:underline"
@@ -70,7 +69,7 @@
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold tracking-tight">Can't sign in?</h2>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        If you can't access your account to delete it yourself, email us at
+        Email us at
         <a href="mailto:{contactEmail}" class="font-medium text-foreground underline-offset-4 hover:underline">
           {contactEmail}
         </a>

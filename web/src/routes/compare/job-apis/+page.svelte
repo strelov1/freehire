@@ -41,7 +41,7 @@
 
   const title = 'Job posting APIs compared: price, free tier, sources and licence';
   const description =
-    'freehire, Fantastic.jobs, TheirStack, Techmap, Coresignal and Adzuna side by side: what each job API costs, what is free, where its jobs come from and whether you may show them on your own site.';
+    'Compare freehire, Fantastic.jobs, TheirStack, Techmap, Coresignal and Adzuna job APIs: price, free access, job sources and whether you may show jobs on your site.';
   const origin = $derived(page.url.origin);
   const canonical = $derived(`${origin}${comparePath(JOB_APIS_SLUG)}`);
   const jsonLd = $derived(
@@ -65,8 +65,8 @@
       Job posting APIs compared
     </h1>
     <p class="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-      Six APIs that return job postings, for a job board, a product or a side project: what you get free, what it costs,
-      where the jobs come from and whether you may show them to your own users.
+      Six job posting APIs for a job board, product or side project: free access, price, sources and whether you may
+      show the jobs to your users.
     </p>
     <div class="mt-6"><CompareDisclosure subject="the other APIs" checked={JOB_APIS_CHECKED} /></div>
     <div class="mt-6 flex flex-wrap gap-3">
@@ -104,8 +104,8 @@
         >curl "{origin}/api/v1/jobs/search?q=golang&work_mode=remote&limit=5"</code
       ></pre>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Without a plan this is for personal and non-commercial use.
-      <a href={resolve('/jobs-api')} class="underline">See the plans</a> to put the postings in a product.
+      Without a plan, use is personal and non-commercial.
+      <a href={resolve('/jobs-api')} class="underline">See the plans</a> to use postings in a product.
     </p>
   </section>
 

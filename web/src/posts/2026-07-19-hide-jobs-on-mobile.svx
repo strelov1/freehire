@@ -9,10 +9,8 @@ tags:
 draft: false
 ---
 
-Not interested in a posting? On the [jobs feed](/jobs) each card has a quiet
-"hide" control that drops it from your list. It used to appear only on hover, so
-on a phone there was no way to reach it — now it's always there on touch screens.
+Each card on the [jobs feed](/jobs) has a "hide" control that drops it from your list. It
+appeared only on hover, so a phone had no way to reach it. Now it always shows on touch
+screens.
 
-While we were in the neighbourhood: after you save a job and pick a reminder,
-the little prompt just closes instead of making you tap a second "done" — one
-fewer step to get back to browsing.
+Also, after you save a job and pick a reminder, the prompt closes without a second "done" tap.

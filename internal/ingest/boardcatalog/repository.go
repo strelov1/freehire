@@ -3,6 +3,9 @@ package boardcatalog
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +26,10 @@ import (
 // not occupy the identity, so a corrected resubmission after a validation failure or a
 // re-added board after retirement is never blocked by it.
 var ErrDuplicateBoard = errors.New("boardcatalog: board already exists")
+
+// ErrRepeatedBoard is a candidate that lists only postings live boards of its tenant already list
+// (sources.BoardRepeater). Crawling it would store each of them a second time.
+var ErrRepeatedBoard = errors.New("boardcatalog: live boards already list every posting of this one")
 
 // Repository is the boards-table persistence contract, expressed in package domain
 // types. It does not validate — see Insert, which validates and then calls InsertRow.
@@ -49,7 +56,7 @@ type Repository interface {
 // Inserter is the only way a board enters the catalog: it validates, normalizes, refuses
 // a duplicate, and persists.
 //
-// It holds one provider's folded board keys, read once and then kept current by adding
+// It holds one provider's live boards, read once and then kept current by adding
 // every board it writes. That is not only about the query count — though it is the
 // difference between one read per RUN and one per row, which matters because a harvest
 // inserts thousands against a provider with thousands of live boards (paylocity carries
@@ -62,13 +69,13 @@ type Repository interface {
 type Inserter struct {
 	repo     Repository
 	registry map[string]sources.Source
-	// folded maps provider → the sources.BoardDedupeKey of every board known live.
-	folded map[string]map[string]bool
+	// live maps provider → the sources.BoardDedupeKey of every board known live → its board id.
+	live map[string]map[string]string
 }
 
 // NewInserter constructs an Inserter over a repository and the adapter registry.
 func NewInserter(repo Repository, registry map[string]sources.Source) *Inserter {
-	return &Inserter{repo: repo, registry: registry, folded: map[string]map[string]bool{}}
+	return &Inserter{repo: repo, registry: registry, live: map[string]map[string]string{}}
 }
 
 // Insert validates the candidate and persists it: StatusRejected with the validation
@@ -78,8 +85,8 @@ func NewInserter(repo Repository, registry map[string]sources.Source) *Inserter 
 //
 // It never surfaces a validation failure as an error — an invalid candidate is STORED as
 // rejected, so the submitter is told why instead of the row silently not existing. Only
-// ErrDuplicateBoard (a collision with an existing pending/active row) or a genuine
-// persistence error come back as errors, so a caller that cares must check
+// ErrDuplicateBoard (a collision with an existing pending/active row), ErrRepeatedBoard or a
+// genuine persistence error come back as errors, so a caller that cares must check
 // b.Status == StatusRejected.
 //
 // The stored company is not always in.Company: a board that was retired before returns under the
@@ -114,12 +121,13 @@ func (i *Inserter) Insert(ctx context.Context, in InsertInput, wantStatus Status
 		Provider: in.Provider, Board: in.Board, Region: in.Region,
 	})
 	// A boardless entry has no tenant id and is never a duplicate of anything.
+	var live map[string]string
 	if keyed {
-		live, err := i.liveKeys(ctx, in.Provider)
-		if err != nil {
+		var err error
+		if live, err = i.liveBoards(ctx, in.Provider); err != nil {
 			return Board{}, err
 		}
-		if live[key] {
+		if _, ok := live[key]; ok {
 			return Board{}, ErrDuplicateBoard
 		}
 	}
@@ -129,41 +137,65 @@ func (i *Inserter) Insert(ctx context.Context, in InsertInput, wantStatus Status
 	if err := Validate(in, i.registry); err != nil {
 		return i.repo.InsertRow(ctx, in, StatusRejected, err.Error())
 	}
+	on, err := i.RepeatedOn(ctx, sources.CompanyEntry{Provider: in.Provider, Board: in.Board, Region: in.Region})
+	if err != nil {
+		return Board{}, err
+	}
+	if len(on) > 0 {
+		return Board{}, fmt.Errorf("%w: %s", ErrRepeatedBoard, strings.Join(on, ", "))
+	}
 
 	b, err := i.repo.InsertRow(ctx, in, wantStatus, "")
 	if err != nil {
 		return Board{}, err
 	}
 	if keyed && b.Status != StatusRejected {
-		i.folded[in.Provider][key] = true
+		live[key] = in.Board
 	}
 	return b, nil
 }
 
-// liveKeys returns the provider's folded board keys, reading the catalog the first time
-// it is asked about that provider.
+// RepeatedOn returns the live boards that together already list what e's board lists, and none when
+// that board is live itself or its platform keeps no such copies (sources.BoardRepeater).
+func (i *Inserter) RepeatedOn(ctx context.Context, e sources.CompanyEntry) ([]string, error) {
+	r, ok := i.registry[e.Provider].(sources.BoardRepeater)
+	if !ok {
+		return nil, nil
+	}
+	live, err := i.liveBoards(ctx, e.Provider)
+	if err != nil {
+		return nil, err
+	}
+	if key, ok := sources.BoardDedupeKey(e); ok && live[key] != "" {
+		return nil, nil
+	}
+	return r.RepeatedOn(ctx, e.Board, slices.Sorted(maps.Values(live))), nil
+}
+
+// liveBoards returns the provider's live boards by their folded key, reading the catalog the
+// first time it is asked about that provider.
 //
 // The fold is what the unique index cannot express, because the fold is Go and the index
 // is SQL: iCIMS writes one board as both a slug and a host, Dayforce names one site once
 // per culture, Gusto resolves two employer slugs to one uuid, UKG Ready serves one tenant
 // from several pod hosts. See sources.BoardDedupeKey for what a second spelling costs —
 // a false-close, not just a wasted crawl.
-func (i *Inserter) liveKeys(ctx context.Context, provider string) (map[string]bool, error) {
-	if keys, ok := i.folded[provider]; ok {
-		return keys, nil
+func (i *Inserter) liveBoards(ctx context.Context, provider string) (map[string]string, error) {
+	if live, ok := i.live[provider]; ok {
+		return live, nil
 	}
-	live, err := i.repo.ListActiveForProvider(ctx, provider)
+	boards, err := i.repo.ListActiveForProvider(ctx, provider)
 	if err != nil {
 		return nil, err
 	}
-	keys := make(map[string]bool, len(live))
-	for _, b := range live {
+	live := make(map[string]string, len(boards))
+	for _, b := range boards {
 		if k, ok := sources.BoardDedupeKey(b.CompanyEntry()); ok {
-			keys[k] = true
+			live[k] = b.Board
 		}
 	}
-	i.folded[provider] = keys
-	return keys, nil
+	i.live[provider] = live
+	return live, nil
 }
 
 // Compile-time proof that QueriesRepository satisfies Repository.

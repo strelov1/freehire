@@ -131,9 +131,8 @@
     <SectionLabel text="Compared" />
     <h2 class="mt-6 text-3xl font-semibold tracking-tight">Instead of a Google site: search</h2>
     <p class="mt-3 max-w-2xl leading-relaxed text-muted-foreground">
-      If you have been searching Google for
-      <code class="font-mono text-sm text-foreground">site:{ats.hosts[0]} {SITE_EXAMPLE.terms}</code>, the closest
-      search here is
+      The closest search here to Google's
+      <code class="font-mono text-sm text-foreground">site:{ats.hosts[0]} {SITE_EXAMPLE.terms}</code> is
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- internal /jobs filter link; resolve()d base plus a query string, no dynamic route to resolve -->
       <a href={searchHref(SITE_EXAMPLE.filters)} class="text-foreground underline underline-offset-4">
         remote software engineer jobs on {ats.name}
@@ -161,8 +160,8 @@
     </div>
     <h3 class="mt-10 text-xl font-semibold tracking-tight">Where a Google search is better</h3>
     <p class="mt-3 max-w-2xl leading-relaxed text-muted-foreground">
-      It can reach {ats.aBoard} we have not added yet. If you find one,
-      <a href={resolve('/contribute')} class="text-foreground underline underline-offset-4">send us a link</a> to one of
+      It can reach {ats.aBoard} we have not added yet.
+      <a href={resolve('/contribute')} class="text-foreground underline underline-offset-4">Send us a link</a> to one of
       its jobs and we add the board.
     </p>
   </section>

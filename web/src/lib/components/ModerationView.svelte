@@ -220,9 +220,7 @@
       <div class="min-w-0 flex-1">
         {#if view === 'queue'}
           <div class="flex flex-col gap-6">
-            <p class="text-sm text-muted-foreground">
-              Submissions awaiting review. Approving mints a live vacancy; rejecting records a reason.
-            </p>
+            <p class="text-sm text-muted-foreground">Approving publishes the vacancy. Rejecting records a reason.</p>
 
             {#if actionError}
               <p class="text-sm text-destructive">{actionError}</p>
@@ -233,7 +231,7 @@
             {:else if status === 'error'}
               <States state="error" message="Couldn't load the queue." />
             {:else if queue.length === 0}
-              <States state="empty" message="Nothing to review — the queue is empty." />
+              <States state="empty" message="Nothing to review. The queue is empty." />
             {:else}
               <ul class="flex flex-col divide-y divide-border rounded-lg border border-border">
                 {#each queue as s (s.id)}
@@ -278,8 +276,8 @@
         {:else if view === 'employer'}
           <div class="flex flex-col gap-6">
             <p class="text-sm text-muted-foreground">
-              Company claims a work-email domain check couldn't auto-verify. Approving activates the account and, if the
-              company's website was unknown, records the confirmed domain.
+              Company claims that the work-email domain check couldn't verify. Approving activates the account and
+              records the domain if the website was unknown.
             </p>
             <EmployerClaimsQueue />
           </div>
@@ -294,7 +292,7 @@
         {:else}
           <div class="flex flex-col gap-6">
             <p class="text-sm text-muted-foreground">
-              Applications to become a referrer. Approving lets seekers request referrals into that company.
+              Referrer applications. Approving lets seekers request referrals into that company.
             </p>
             <ReferralReviewView />
           </div>

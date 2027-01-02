@@ -79,7 +79,7 @@
   <div class="flex flex-col gap-1">
     <AccountPageHeading>Talent Network</AccountPageHeading>
     <p class="text-sm text-muted-foreground max-lg:sr-only">
-      Get discovered without applying anywhere: appear in a public catalogue recruiters browse, without your name on it.
+      Appear anonymously in a public catalogue that recruiters browse.
     </p>
   </div>
 
@@ -107,8 +107,7 @@
             {:else if listed}
               Your profile appears in the public catalogue.
             {:else}
-              You're in — but your profile is not shown yet. Upload a CV, or give us a moment to finish reading the one
-              you just uploaded.
+              You're in, but your profile isn't shown yet. Upload a CV, or wait while we read your new one.
             {/if}
           </span>
         </div>
@@ -144,25 +143,25 @@
     <div class="flex flex-col gap-2 text-sm text-muted-foreground">
       <p class="font-medium text-foreground">What a visitor sees</p>
       <ul class="list-disc pl-5">
-        <li>Your discipline and seniority, and how many years you have worked</li>
-        <li>Your skills, and the technologies in each role</li>
+        <li>Discipline, seniority and years of experience</li>
+        <li>Skills and each role's technologies</li>
         <!-- Stated here because it is the one thing published in the candidate's own words,
              and because a title that names an employer therefore names it in public. Saying
              so before the decision is what the rest of the projection buys the right to be
              silent about. -->
-        <li>The title of each role, exactly as you wrote it — so if a title names your employer, that name is shown</li>
-        <li>Your city and timezone</li>
+        <li>Role titles as you wrote them, including any employer named in them</li>
+        <li>City and timezone</li>
       </ul>
       <p class="font-medium text-foreground">What is never shown</p>
       <ul class="list-disc pl-5">
-        <li>Your name, photo, email or phone number</li>
-        <li>Your employers, as a company name of their own</li>
-        <li>Your summary, achievements, projects or anything else you wrote in prose</li>
+        <li>Name, photo, email or phone number</li>
+        <li>Your employers, as a separate field</li>
+        <li>Summary, achievements, projects or other prose</li>
       </ul>
     </div>
 
     <p class="text-xs text-muted-foreground">
-      Leaving takes your profile down immediately. It cannot un-see what somebody already read or saved while it was up.
+      Leaving removes your profile at once. What someone already read or saved stays with them.
     </p>
   {/if}
 </div>

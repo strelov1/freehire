@@ -31,17 +31,17 @@
     {
       n: '01',
       title: 'Straight from the source',
-      body: "Every listing is crawled from a company's own ATS and links to the original posting — no recruiter reposts, no aggregator middlemen.",
+      body: "Every listing comes from a company's own ATS and links to the original. No recruiter reposts or aggregator middlemen.",
     },
     {
       n: '02',
       title: 'One schema, deduplicated',
-      body: 'The same role posted to three boards collapses into one entry — normalized into a single shape and deduped on a stable key.',
+      body: 'A role posted to three boards becomes one entry, in one format.',
     },
     {
       n: '03',
       title: 'No dead links',
-      body: 'A liveness sweep probes open postings and closes the ones that 404 or expire, so what you open is still open.',
+      body: 'We check open postings and close the ones that 404 or expire.',
     },
   ];
 
@@ -90,49 +90,49 @@
     {
       href: resolve('/features/advanced-search'),
       title: 'Advanced search',
-      body: 'Twenty filters — role, stack, region, company, terms and posting trust — and almost every one can also mean "not this." Save the search and freehire keeps running it for you.',
+      body: 'Twenty filters, including role, stack, region and company, and almost all can exclude. Save a search and freehire keeps running it.',
       cta: 'How the filters work',
     },
     {
       href: resolve('/features/extension'),
       title: 'Browser extension',
-      body: "A job-application agent in Chrome's side panel: it reads the posting you are on, scores it against your CV, and fills the form from your profile — on any site, not just the ones we track.",
+      body: "An agent in Chrome's side panel reads the posting, scores it against your CV and fills the form from your profile, on any site.",
       cta: 'How the extension works',
     },
     {
       href: resolve('/features/inbox'),
       title: 'Inbox',
-      body: 'Connect your mail and every recruiter reply is tagged with what it says, attached to the application it belongs to, and walked forward on your board.',
+      body: 'Connect your mail. Recruiter replies are tagged, attached to their applications and move your board forward.',
       cta: 'How the inbox works',
     },
     {
       href: resolve('/features/tailor'),
       title: 'CV tailoring',
-      body: 'Reframe your CV toward one vacancy — pulling forward the experience you already have but buried, and asking about anything your history does not support.',
+      body: 'Reframe your CV for one vacancy. It surfaces buried experience and asks about anything your history does not support.',
       cta: 'How tailoring works',
     },
     {
       href: resolve('/features/tracking'),
       title: 'Application tracking',
-      body: 'One board for every application — Preparing, Applied, Interview, Offer — with a day-counter when an employer goes quiet and every reply attached automatically.',
+      body: 'One board (Preparing, Applied, Interview, Offer) with a day counter for quiet employers and replies attached automatically.',
       cta: 'How tracking works',
     },
     {
       href: resolve('/features/notifications'),
       title: 'Notifications',
-      body: 'Save a search and get told about a new match instantly or as a daily digest, over email, Telegram or push — the same channels that carry your tracking nudges.',
+      body: 'Get new matches for a saved search instantly or daily, by email, Telegram or push. Tracking nudges use the same channels.',
       cta: 'How notifications work',
     },
     {
       href: resolve('/features/referrals'),
       title: 'Referrals',
-      body: 'Ask an employee inside the company to put your name forward — anonymously and for free — instead of applying cold.',
+      body: 'Ask an employee to refer you, anonymously and free.',
       cta: 'How referrals work',
     },
     {
       href: resolve('/features/ghost-jobs'),
       title: 'Ghost jobs',
-      body: 'Some postings are not being filled at all. freehire marks the ones whose behaviour and applicant outcomes say so, and shows you every fact behind the warning.',
+      body: 'freehire flags postings that may not be getting filled, based on their behaviour and applicant outcomes, and shows the facts.',
       cta: 'How the signal works',
     },
   ];
@@ -141,17 +141,17 @@
     {
       n: '01',
       title: 'Aggregate',
-      body: 'Adapters crawl public ATS boards — Greenhouse, Lever, Ashby and more — straight from the companies that are hiring.',
+      body: 'Adapters crawl public ATS boards such as Greenhouse, Lever and Ashby.',
     },
     {
       n: '02',
       title: 'Normalize & dedupe',
-      body: 'Every posting is mapped to one schema and deduplicated, so the same role never shows up twice across boards.',
+      body: 'Each posting gets one schema and is deduplicated, so a role never shows up twice across boards.',
     },
     {
       n: '03',
       title: 'Enrich',
-      body: 'An AI pass tags each job with stack, seniority, remote policy and salary — so the filters actually work.',
+      body: 'AI tags each job with stack, seniority, remote policy and salary.',
     },
   ];
 </script>
@@ -172,8 +172,7 @@
         </h1>
 
         <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground" style="--d:160ms">
-          Freehire pulls openings straight from company career boards, strips the duplicates, and tags each one with
-          stack, seniority and location — so you search jobs, not job boards.
+          Freehire reads company career boards, removes duplicates and tags each job with stack, seniority and location.
         </p>
 
         <div class="reveal mt-9 flex flex-wrap items-center gap-3" style="--d:240ms">
@@ -260,8 +259,7 @@
   <section class="py-16 sm:py-20">
     <SectionLabel text="Mission" />
     <p class="mt-6 max-w-3xl text-2xl font-medium leading-snug tracking-tight sm:text-3xl">
-      A job board that works for you, not for recruiters. No sponsored listings, no CV harvesting. Free to search, and
-      free to fork.
+      Sponsored jobs are always labelled. No CV harvesting. Free to search and fork.
     </p>
   </section>
 
@@ -278,9 +276,9 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Track every application on your board.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        Save the openings worth a second look, mark the ones you applied to, and drag each card through its stages —
-        Preparing → Applied → Interview → Offer — on your
-        <code class="font-mono text-foreground">My jobs</code> board. See the board and how it works on the
+        Save openings, mark the ones you applied to and drag cards through Preparing → Applied → Interview → Offer on
+        your
+        <code class="font-mono text-foreground">My jobs</code> board. Details are on the
         <a href={resolve('/features/tracking')} class="font-medium text-foreground underline-offset-4 hover:underline">
           Tracking
         </a>
@@ -301,9 +299,7 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">See where every application lands.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        As jobs move through your board, freehire rolls them into a pipeline snapshot — how many applications are still
-        waiting on an answer, in progress, interviewing, or turned into an offer. One glance shows what's working and
-        where things stall.
+        The pipeline counts applications waiting, in progress, interviewing or at offer, so you see where things stall.
       </p>
     </div>
 
@@ -348,15 +344,14 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">New jobs, straight to Telegram.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        Save a search — your stack, seniority, region, salary — and subscribe to it. When a matching job is added,
-        freehire sends it to you on Telegram as a tidy digest. No inbox clutter, no checking back: connect once from
+        Save a search (stack, seniority, region, salary) and subscribe. freehire sends new matches to Telegram as a
+        digest. Connect once from
         <a
           href={resolve('/my/notifications/searches')}
           class="font-medium text-foreground underline-offset-4 hover:underline"
         >
           Saved searches &amp; alerts
-        </a>
-        and the openings come to you. Email and push work the same way — see how on the
+        </a>. Email and push work too. See
         <a
           href={resolve('/features/notifications')}
           class="font-medium text-foreground underline-offset-4 hover:underline"

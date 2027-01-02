@@ -53,11 +53,7 @@ describe('AccountTimezone — Russian locale', () => {
     render(AccountTimezone);
 
     expect(screen.getByText('Часовой пояс')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Используется, чтобы присылать дайджест по поисковым алертам и учитывать тихие часы по вашему местному времени.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Дайджест алертов и тихие часы идут по вашему местному времени.')).toBeTruthy();
     // The select takes its accessible name from the visible heading.
     expect(screen.getByRole('combobox', { name: 'Часовой пояс' })).toBeTruthy();
   });

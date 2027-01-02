@@ -1,7 +1,7 @@
 ---
 title: A public API for job-market trends
 date: 2026-07-15
-summary: A new Insights API turns the whole catalogue into aggregate market data — which roles and skills are in demand, how fast a segment is hiring, and what a role pays.
+summary: A new Insights API gives aggregate market data on role and skill demand, hiring speed and pay.
 type: changelog
 tags:
   - api
@@ -9,25 +9,21 @@ tags:
 draft: false
 ---
 
-We already tag every job with structured facets — role, seniority, skills,
-location, salary. Until now you could only see them one job at a time. The new
-*Insights API* aggregates them across the whole catalogue, no login required:
+You could only see role, seniority, skills, location and salary one job at a time. The new
+*Insights API* aggregates them across the catalogue, no login required:
 
-- *[/api/v1/insights/roles](/api/v1/insights/roles)* — roles ranked by how many
-  jobs are open, plus a 30-day growth measure. Scope by country.
-- *[/api/v1/insights/skills](/api/v1/insights/skills)* — the same for skills:
-  what's most in demand right now, and what's rising.
-- *[/api/v1/insights/velocity](/api/v1/insights/velocity)* — hiring velocity over
-  time (jobs added vs. removed per week), optionally for a single category, role
-  level, or country.
-- *[/api/v1/insights/salary](/api/v1/insights/salary)* — salary bands (25th /
-  50th / 75th percentile) for a role, reported per currency so figures are never
-  mixed.
+- *[/api/v1/insights/roles](/api/v1/insights/roles)*. Roles ranked by open jobs, plus a 30-day
+  growth measure. Scope by country.
+- *[/api/v1/insights/skills](/api/v1/insights/skills)*. The same for skills, showing what's in
+  demand and what's rising.
+- *[/api/v1/insights/velocity](/api/v1/insights/velocity)*. Jobs added vs. removed per week,
+  optionally for a single category, role level or country.
+- *[/api/v1/insights/salary](/api/v1/insights/salary)*. Salary bands (25th / 50th / 75th
+  percentile) for a role, reported per currency.
 
-Every response is aggregate-only — counts, percentiles, and labels, never an
-individual posting. It reads from precomputed rollups, so it's fast, and it's part
-of the same open API as everything else (it's in our
-[OpenAPI spec](/openapi.yaml), so ChatGPT and other agents can call it too).
+Responses are aggregate-only (counts, percentiles and labels), never individual postings. They
+read precomputed rollups, so they're fast. The API is in our
+[OpenAPI spec](/openapi.yaml), so ChatGPT and other agents can call it too.
 
-This is the data layer. Browsable pages built on top of it — "highest-paying
-backend roles", "fastest-growing skills" — are next.
+Browsable pages on top of it, such as "highest-paying backend roles" and "fastest-growing
+skills", are next.

@@ -146,11 +146,11 @@
   function messageFor(e: unknown): string {
     if (e instanceof ApiError) {
       if (e.status === 409) return 'You already reported this.';
-      if (e.status === 403) return 'Please confirm your email address first.';
-      if (e.status === 429) return "That's a lot of reports today — try again tomorrow.";
-      if (e.status === 401) return 'Please sign in to report a job.';
+      if (e.status === 403) return 'Confirm your email address first.';
+      if (e.status === 429) return 'Too many reports today. Try again tomorrow.';
+      if (e.status === 401) return 'Sign in to report a job.';
     }
-    return 'Something went wrong. Please try again.';
+    return 'Something went wrong. Try again.';
   }
 
   // Wraps whichever call the chosen reason implies, so the two branches differ
@@ -232,7 +232,7 @@
              pass it, which reaches a moderator looking like evidence. -->
       <label class="flex flex-col gap-1.5 text-sm">
         <span class="font-medium">Tell us more</span>
-        <span class="text-xs text-muted-foreground">Optional — a line or two helps us review it faster.</span>
+        <span class="text-xs text-muted-foreground">Optional. A line or two speeds up review.</span>
         <textarea
           bind:value={details}
           rows="4"
@@ -265,7 +265,7 @@
       <label class="flex flex-col gap-1.5 text-sm">
         <span class="font-medium">When did you apply?</span>
         <span class="text-xs text-muted-foreground">
-          We count how long a posting has gone unanswered, so the date is what makes this useful to other people.
+          We count how long a posting goes unanswered, so we need the date.
         </span>
         <input
           type="date"
@@ -296,15 +296,15 @@
       </span>
       <p class="text-sm">
         {#if reason && reportRoute(reason) === 'ghost'}
-          Thanks — noted. If enough people report the same thing, we'll flag this posting.
+          Thanks. If enough people report this, we'll flag the posting.
         {:else if reason && reportRoute(reason) === 'process'}
           {#if withdrew}
-            Withdrawn — your report no longer counts toward this company's label.
+            Withdrawn. Your report no longer counts toward the company's label.
           {:else}
-            Thanks — noted. This is now shown on the company, with how many people reported it.
+            Thanks. The company page now shows this and how many people reported it.
           {/if}
         {:else}
-          Thanks — your report was sent. We'll take a look.
+          Thanks, report sent. We'll take a look.
         {/if}
       </p>
       <Button variant="outline" onclick={onClose} class="mt-1">Close</Button>

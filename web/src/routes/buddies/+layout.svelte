@@ -123,7 +123,7 @@
 <ConfirmDialog
   bind:open={confirmLeaveOpen}
   title="Leave interview buddies?"
-  description="You disappear from other members' lists and feed, every conversation closes and your upcoming mock interviews are cancelled. You can join again later with the same handle."
+  description="You leave members' lists and feed, your chats close and upcoming mock interviews are cancelled. You can rejoin with the same handle."
   confirmLabel="Leave"
   onConfirm={leave}
 />

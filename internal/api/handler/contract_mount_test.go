@@ -19,6 +19,11 @@ func mountEventsContract(app *fiber.App, h *eventsHandlers) {
 	h.register(app.Group("/api/v1"), newContract(contractHandlers{eventsHandlers: h}))
 }
 
+// mountCertificationsContract registers the public certification routes through the contract.
+func mountCertificationsContract(app *fiber.App, h *certHandlers) {
+	h.register(app.Group("/api/v1"), newContract(contractHandlers{certHandlers: h}))
+}
+
 // mountCompaniesContract registers the companies routes through the contract.
 func mountCompaniesContract(app *fiber.App, h *companiesHandlers) {
 	pass := func(c *fiber.Ctx) error { return c.Next() }

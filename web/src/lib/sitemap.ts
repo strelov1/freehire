@@ -81,6 +81,8 @@ export function sitemapIndexLocs(params: {
   locs.push(`${origin}/sitemap-skills.xml`);
   // The events section in one file: about a thousand open events, listed by one read.
   locs.push(`${origin}/sitemap-events.xml`);
+  // Certifications likewise: a few hundred pages.
+  locs.push(`${origin}/sitemap-certifications.xml`);
   // One role sub-sitemap per category. The category list is a compile-time constant,
   // so naming all of them costs no read here — each shard pays its own single facet
   // call when a crawler actually follows it.
@@ -122,6 +124,8 @@ export const STATIC_PATHS = [
   // links it (siteNav.spec holds every nav destination to this list); its landings
   // and event pages ride in that file.
   '/events',
+  // The certification list; its pages ride in sitemap-certifications.xml.
+  '/certifications',
   // The public Talent Network catalogue. Indexable and linked from the header menu
   // and the footer, but it was in neither the sitemap nor anything a crawler reads,
   // so nothing told a search engine it exists. The per-candidate cards under it are
@@ -298,6 +302,12 @@ export function skillGlossaryPaths(describedSlugs: readonly string[]): string[] 
  *  stays pure. */
 export function eventSitemapPaths(landingPaths: readonly string[], slugs: readonly string[]): PathEntry[] {
   return [...landingPaths.map((path) => ({ path })), ...slugs.map((slug) => ({ path: `/events/${slug}` }))];
+}
+
+/** Sitemap entries for certification pages, undated like events: the API's per-page time
+ *  is the last crawl, not a content change. */
+export function certificationSitemapPaths(slugs: readonly string[]): PathEntry[] {
+  return slugs.map((slug) => ({ path: `/certifications/${slug}` }));
 }
 
 /** A sitemap path with the date its content last changed, before an origin is

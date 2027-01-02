@@ -216,7 +216,7 @@
           <div class="text-muted-foreground">{hoveredPoint.row.sample_size.toLocaleString('en-US')} postings</div>
           {#if hoveredPoint.mixShift}
             <div class="mt-1 max-w-56 text-muted-foreground">
-              {MIX_SHIFT_RATIO}× or more postings than the month before — part of the change is which postings are
+              {MIX_SHIFT_RATIO}× or more postings than the month before. Part of the change is which postings are
               counted.
             </div>
           {/if}
@@ -249,11 +249,10 @@
     </ul>
 
     <p class="mt-2 text-xs text-muted-foreground">
-      Months follow the date a posting was published, and count postings closed since — the table below counts only
-      those open now. A month needs 30 postings with a salary to be shown; a missing month is a gap, not a guess. A
-      dashed step means the month had at least {MIX_SHIFT_RATIO}× the postings of the one before, so part of that change
-      is which postings are counted. The hollow point is the current month, still filling up. These are postings on
-      freehire, not the whole job market.
+      Months follow publication date and include postings closed since. The table below counts only open ones. A month
+      needs 30 postings with a salary, otherwise it's a gap. A dashed step means at least {MIX_SHIFT_RATIO}× the
+      postings of the month before, so part of the change is which postings are counted. The hollow point is the
+      current, incomplete month. These are postings on freehire, not the whole job market.
     </p>
   </section>
 {/if}

@@ -167,9 +167,7 @@
     <EmptyState
       title={active ? 'No mentors match these filters' : 'No mentors yet'}
       description={
-        active
-          ? 'Try a wider search — clear a filter and see who else is available.'
-          : 'Mentors are onboarded by hand. Check back soon.'
+        active ? 'Clear a filter to see who else is available.' : 'Mentors are onboarded by hand. Check back soon.'
       }
     />
   {:else}
