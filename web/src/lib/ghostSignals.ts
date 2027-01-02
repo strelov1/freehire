@@ -35,23 +35,23 @@ export interface SignalExplainer {
 const EXPLAINERS: Record<string, { fact: string; gist: string; why: string }> = {
   evergreen_posting: {
     fact: 'Open 240 days · reposted 13× · 7 copies open at once',
-    gist: 'The same job posted over and over, often with several copies live at once. Age on its own never triggers it — hard senior roles stay open a long time.',
-    why: 'One role advertised over and over, often with several copies live at the same time. It never fires on age alone — a genuinely hard senior role stays open a long time. Age is measured from when freehire first saw the posting, not from the date the source prints, so refreshing that date does not reset it.',
+    gist: 'The same job posted again and again, often in several live copies. Age alone never triggers it.',
+    why: "Hard senior roles stay open a long time. We count age from when freehire first saw the posting, so a refreshed source date doesn't reset it.",
   },
   ats_absent: {
     fact: "Not on the company's own careers board · checked 2 days ago",
-    gist: "We found the job on an aggregator, but the company's own careers page does not list it. Only counted where we actually check that page.",
-    why: "The posting reached us through an aggregator, and the same role is not on the employer's own board. It only counts where we actually crawl that board — otherwise absence would report our blind spot as the employer's fault. The check is re-run continuously and expires if it stops, so a stale answer goes quiet instead of standing.",
+    gist: "An aggregator lists it, but the company's careers page doesn't. Counted only where we check that page.",
+    why: "We count only boards we crawl, so our blind spots aren't blamed on the employer. The check reruns continuously and expires if it stops.",
   },
   silent_applications: {
     fact: 'Applications through freehire went unanswered past their follow-up window',
-    gist: 'People applied through freehire and got no answer in the time their stage allows. Only counted when a mailbox is connected, so a reply would have been seen.',
-    why: 'People who applied here, whose mailbox is connected so a reply would have been seen, and who were not answered within the window their stage tolerates. Without a connected mailbox we could not tell silence from a gap in our data, so those applications are not counted at all.',
+    gist: 'Applicants through freehire got no answer in the time their stage allows. Counted only with a connected mailbox.',
+    why: "A connected mailbox means we would see a reply. Without one we can't tell silence from missing data.",
   },
   user_reports: {
     fact: 'People reported applying with no response',
-    gist: 'Someone says they applied on a given date and heard nothing back. It carries no weight until enough time has passed, and it can be taken back.',
-    why: 'Someone states they applied on a given date and heard nothing. It carries no weight until the same span has passed that a tracked application gets, and it can be withdrawn — an employer who answers late costs the posting its evidence.',
+    gist: 'Someone reports applying and hearing nothing. It counts only after enough time passes.',
+    why: "The wait matches a tracked application's. The report can be withdrawn, so a late reply from the employer removes this evidence.",
   },
 };
 

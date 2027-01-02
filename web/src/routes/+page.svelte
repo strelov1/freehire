@@ -22,7 +22,7 @@
 
 <Seo
   title="freehire — the open-source search engine for tech jobs"
-  description={`Search ${jobs} tech jobs straight from company career boards on the site, from your AI agent over MCP and the CLI, or through the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source.`}
+  description={`Search ${jobs} tech jobs from company career boards on the site, from your AI agent over MCP or CLI, or via the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source.`}
   canonical="{origin}/"
   {jsonLd}
 />
