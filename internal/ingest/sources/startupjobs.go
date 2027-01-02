@@ -77,8 +77,8 @@ const (
 	// nbHits fits this.
 	startupjobsWindow = 500
 	// startupjobsPageSize is what a query is answered with: hitsPerPage — and length — above 25
-	// are silently clamped to 25 (to 100 until 2026-12-25). The walk pages by the size the answer
-	// states, so another cut costs queries and not postings.
+	// are silently clamped to 25 (to 100 until 2026-12-25). The walk and the backlog lookup follow
+	// the size the answer states, so another cut costs queries and not postings.
 	startupjobsPageSize = 25
 	// startupjobsQueryBudget is how many Algolia queries one run may spend. The key allows about
 	// 100 an hour per IP and the provider runs every two hours. The window takes what it needs

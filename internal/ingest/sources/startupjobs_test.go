@@ -456,6 +456,25 @@ func TestStartupJobsWalkFailsOnASecondItCannotNarrow(t *testing.T) {
 	}
 }
 
+// An answer that holds fewer ids than it was asked for loses none of them: the lookup asks again
+// for as many as it holds, and ends with its queries rather than failing the run.
+func TestStartupJobsBacklogFollowsAShorterAnswer(t *testing.T) {
+	var records []map[string]any
+	var backlog []string
+	for i := range 40 {
+		records = append(records, startupjobsRecord(t, 9000000+i, startupjobsSince-86400, "Backend Engineer", "Acme"))
+		backlog = append(backlog, strconv.Itoa(9000000+i))
+	}
+	s := newStartupjobsTest(newStartupjobsFakeSite(t), startupjobsFakeFeed{}, &startupjobsFakeIndex{records: records, pageSize: 10}, 0)
+	for queries, want := range map[int]int{5: 40, 3: 20} {
+		hits, err := s.lookupBacklog(context.Background(), startupjobsIndex{AppID: "a", APIKey: "k", Index: "i"},
+			backlog, &startupjobsBudget{left: queries})
+		if err != nil || len(hits) != want {
+			t.Errorf("%d queries read %d postings (%v), want %d", queries, len(hits), err, want)
+		}
+	}
+}
+
 // An estimated count proves nothing about whether a slice was read whole.
 func TestStartupJobsWalkRefusesAnEstimatedCount(t *testing.T) {
 	idx := &startupjobsFakeIndex{
