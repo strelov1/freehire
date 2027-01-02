@@ -80,7 +80,7 @@
   </div>
 
   <p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
-    The posting itself can only get you into the right-hand column. The bottom row needs something only people who
-    applied can give — which is why no amount of the first kind ever reaches the strongest wording.
+    The posting alone only reaches the right-hand column. The bottom row needs input only applicants can give, so
+    postings never reach the strongest wording alone.
   </p>
 </div>

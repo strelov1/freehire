@@ -15,11 +15,11 @@
   <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
     <p class="max-w-prose flex-1 text-sm text-muted-foreground">
       {#if totalAtoms === 0}
-        Nothing recorded yet. Upload a CV, add a job or project below, or talk it through with the assistant — whatever
-        you confirm is kept here and reused in every CV you build.
+        Nothing recorded yet. Upload a CV, add a job or project, or ask the assistant. What you confirm is reused in
+        every CV.
       {:else}
-        {totalAtoms} achievement{totalAtoms === 1 ? '' : 's'} on record. These are what your tailored CVs are built from
-        — edit or remove anything that is not right.
+        {totalAtoms} achievement{totalAtoms === 1 ? '' : 's'} on record. Tailored CVs are built from them, so fix or
+        remove anything wrong.
       {/if}
     </p>
     <!-- Capped, and right-aligned only once it shares the row: the example is two lines

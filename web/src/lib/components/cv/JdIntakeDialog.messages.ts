@@ -23,10 +23,9 @@ export const messages = defineMessages(
     resolving: 'Resolving…',
     continue: 'Continue',
     errors: {
-      unreadableLink:
-        "We couldn't read a vacancy from that link — double-check it, or paste the description as text instead.",
-      signInFirst: 'Please sign in first.',
-      generic: 'Something went wrong. Please try again.',
+      unreadableLink: "We couldn't read a vacancy from that link. Check it, or paste the description as text.",
+      signInFirst: 'Sign in first.',
+      generic: 'Something went wrong. Try again.',
     },
   },
   {
@@ -52,7 +51,7 @@ export const messages = defineMessages(
       resolving: 'Обрабатываем…',
       continue: 'Продолжить',
       errors: {
-        unreadableLink: 'Не удалось прочитать вакансию по этой ссылке — проверьте её или вставьте описание как текст.',
+        unreadableLink: 'Не удалось прочитать вакансию по этой ссылке. Проверьте её или вставьте описание текстом.',
         signInFirst: 'Сначала войдите в аккаунт.',
         generic: 'Что-то пошло не так. Попробуйте ещё раз.',
       },
