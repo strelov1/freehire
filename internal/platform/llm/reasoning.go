@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
@@ -20,10 +21,21 @@ type ReasoningEffort string
 const (
 	// ReasoningDefault sends nothing, leaving the model or gateway default. The zero value.
 	ReasoningDefault ReasoningEffort = ""
-	// ReasoningNone asks the model not to deliberate. Honoured per provider (zai yes, gemini
-	// ignores it), so sending it is harmless everywhere.
+	// ReasoningNone asks the model not to deliberate. Gemini ignores it, and z.ai refuses it for a
+	// model that always thinks, which the transport answers with ReasoningLow. So any call may ask
+	// for it.
 	ReasoningNone ReasoningEffort = "none"
+	// ReasoningLow is the least deliberation such a model accepts.
+	ReasoningLow ReasoningEffort = "low"
 )
+
+// noReasoningRefusal is how z.ai words its refusal of "none" (a 400, code 1210). It depends on the
+// key and the model the gateway picked, so the same request may pass on the next call.
+const noReasoningRefusal = "cannot be disabled"
+
+// maxRefusalBody bounds how much of a 400 is read to recognise the refusal; the provider's
+// error object is a few hundred bytes.
+const maxRefusalBody = 64 << 10
 
 // WithReasoning sets how much the model should deliberate over this one call.
 //
@@ -69,9 +81,44 @@ func (t *reasoningInjector) RoundTrip(req *http.Request) (*http.Response, error)
 		return next.RoundTrip(req)
 	}
 
-	return sendPatched(next, req, func(body []byte) (json.RawMessage, error) {
-		return withReasoningEffort(body, effort)
-	})
+	// The provider may refuse "none", so keep the body to send it once more at the lowest effort.
+	defer req.Body.Close()
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		return nil, fmt.Errorf("llm: read request body: %w", err)
+	}
+	send := func(e ReasoningEffort) (*http.Response, error) {
+		attempt := req.Clone(req.Context())
+		attempt.Body = io.NopCloser(bytes.NewReader(body))
+		return sendPatched(next, attempt, func(b []byte) (json.RawMessage, error) {
+			return withReasoningEffort(b, e)
+		})
+	}
+
+	resp, err := send(effort)
+	if err != nil || effort != ReasoningNone || !refusesNoReasoning(resp) {
+		return resp, err
+	}
+	return send(ReasoningLow)
+}
+
+// refusesNoReasoning reports whether resp is the provider's refusal to turn reasoning off,
+// consuming and closing its body when it is. Any other response is returned to the caller
+// with its body intact.
+func refusesNoReasoning(resp *http.Response) bool {
+	if resp.StatusCode != http.StatusBadRequest || resp.Body == nil {
+		return false
+	}
+	head, err := io.ReadAll(io.LimitReader(resp.Body, maxRefusalBody))
+	if err == nil && strings.Contains(string(head), noReasoningRefusal) {
+		_ = resp.Body.Close()
+		return true
+	}
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+	return false
 }
 
 // sendPatched sends a clone of req whose body is patch applied to req's.
