@@ -31,12 +31,11 @@
        calendar time are taken into account. Editing still happens in the form. -->
   <MentorScheduleCalendar calendar={data.calendar} />
   <p class="text-sm text-base-content/70">
-    These hours are shared with your mock interviews and booking links, and a meeting in any of them blocks the same
-    time in the others.
+    Mock interviews and booking links share these hours. A meeting in one blocks that time in all.
   </p>
   <MentorScheduleEditor
     bind:rules={availability}
     schedule={mentorSchedule}
-    emptyMessage="No hours yet — until you add some, your profile offers nothing to book."
+    emptyMessage="No hours yet. Add some so people can book you."
   />
 </div>

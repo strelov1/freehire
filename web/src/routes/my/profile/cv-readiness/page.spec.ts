@@ -63,7 +63,7 @@ describe('cv-readiness page', () => {
     await settle();
     expect(profileStore.ensureLoaded).toHaveBeenCalled();
     expect(api.getATSReport).toHaveBeenCalled();
-    expect(screen.getByText('Add your CV to score its ATS readiness')).toBeTruthy();
+    expect(screen.getByText('Add your CV to score ATS readiness')).toBeTruthy();
   });
 
   it('seeds the comparison role from the profile when there is one', async () => {
