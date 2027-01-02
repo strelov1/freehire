@@ -17,7 +17,7 @@ describe('LocationPreferencesFields', () => {
     card(null);
 
     // The component's own prose renders in Russian.
-    expect(screen.getByText('Только для настройки фильтров вакансий — необязательно.')).toBeTruthy();
+    expect(screen.getByText('Необязательно. Нужно для настройки фильтров вакансий.')).toBeTruthy();
     expect(screen.getByText('Формат работы')).toBeTruthy();
     expect(screen.getByText('Где вы базируетесь')).toBeTruthy();
     expect(screen.getByPlaceholderText('Город или страна')).toBeTruthy();

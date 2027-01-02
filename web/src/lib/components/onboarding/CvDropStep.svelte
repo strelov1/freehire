@@ -99,9 +99,8 @@
 
   {#if kind === 'linkedin'}
     <p class="text-sm text-muted-foreground text-pretty" role="status">
-      We can't open LinkedIn links. On your LinkedIn profile choose
-      <span class="font-medium text-foreground">More → Save to PDF</span>, then drop that PDF here — or paste the
-      profile's text.
+      We can't open LinkedIn links. On your profile choose
+      <span class="font-medium text-foreground">More → Save to PDF</span> and drop it here, or paste the profile text.
     </p>
   {:else if text.trim() === ''}
     <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -123,7 +122,7 @@
       <p class="text-destructive">{error}</p>
       {#if limited && !isAuthenticated()}
         <p class="text-muted-foreground">
-          Signed in, there is no daily limit — sign in and drop it again, or describe the job you want in a phrase.
+          Sign in for no daily limit and drop it again, or describe the job you want in a phrase.
         </p>
         <Button variant="outline" size="sm" class="self-start" href={signinUrl({ returnTo: here })}>
           Sign in or create an account
