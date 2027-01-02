@@ -102,7 +102,7 @@ describe('JobBoard — empty board', () => {
     render(JobBoard, { initial: [] });
 
     expect(screen.getByText('Your board is empty')).toBeTruthy();
-    expect(screen.getByText(/Save a job from any listing, or add one you applied to elsewhere/)).toBeTruthy();
+    expect(screen.getByText(/Save a listing or add a job you applied to elsewhere/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find jobs' }).getAttribute('href')).toBe('/jobs');
     expect(screen.getByRole('button', { name: 'Add application' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Upload your CV' }).getAttribute('href')).toBe('/my/profile');
@@ -253,7 +253,7 @@ describe('JobBoard — a failed stage change', () => {
     await fireEvent.change(picker, { target: { value: 'interview' } });
     await waitFor(() => expect(getTrackedApplication).toHaveBeenCalledWith('older-job'));
     const label = stage === 'offer' ? 'Offer' : 'Applied';
-    expect(await screen.findByText(`Couldn't move Backend Engineer — it's back in ${label}. Try again.`)).toBeTruthy();
+    expect(await screen.findByText(`Couldn't move Backend Engineer. It's back in ${label}. Try again.`)).toBeTruthy();
     expect(picker.value).toBe(stage);
   });
 
@@ -273,7 +273,7 @@ describe('JobBoard — a failed stage change', () => {
     await fireEvent.change(picker, { target: { value: 'interview' } });
 
     await waitFor(() =>
-      expect(screen.getByText("Couldn't move Backend Engineer — it's back in Applied. Try again.")).toBeTruthy(),
+      expect(screen.getByText("Couldn't move Backend Engineer. It's back in Applied. Try again.")).toBeTruthy(),
     );
   });
 });

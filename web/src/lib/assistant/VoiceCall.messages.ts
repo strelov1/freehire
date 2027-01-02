@@ -3,7 +3,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     notFound: 'This conversation could not be found.',
-    micUnavailable: 'The microphone is unavailable — check this site’s permission for it.',
+    micUnavailable: 'Microphone unavailable. Check this site’s permission for it.',
     disconnected: 'The call disconnected unexpectedly.',
     connectFailed: 'Could not connect the call ({status}).',
     startFailed: 'Could not start voice mode.',
@@ -18,7 +18,7 @@ export const messages = defineMessages(
   {
     ru: {
       notFound: 'Этот разговор не найден.',
-      micUnavailable: 'Микрофон недоступен — проверьте разрешение для этого сайта.',
+      micUnavailable: 'Микрофон недоступен. Проверьте разрешение для этого сайта.',
       disconnected: 'Звонок неожиданно прервался.',
       connectFailed: 'Не удалось подключить звонок ({status}).',
       startFailed: 'Не удалось запустить голосовой режим.',
