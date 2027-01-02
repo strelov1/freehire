@@ -118,15 +118,18 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     posted_at    = EXCLUDED.posted_at,
     application_deadline = COALESCE(EXCLUDED.application_deadline, jobs.application_deadline),
     team         = EXCLUDED.team,
-    countries    = EXCLUDED.countries,
-    regions      = EXCLUDED.regions,
-    cities       = EXCLUDED.cities,
-    metros       = EXCLUDED.metros,
-    work_mode    = EXCLUDED.work_mode,
-    skills       = EXCLUDED.skills,
-    seniority    = EXCLUDED.seniority,
-    category     = EXCLUDED.category,
-    is_tech      = EXCLUDED.is_tech,
+    -- An empty incoming description is a failed detail fetch, so the facets derived from
+    -- the stored description keep their values; when the stored body is empty too, the
+    -- title and location still refresh them. A real edit replaces them.
+    countries    = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.countries ELSE jobs.countries END,
+    regions      = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.regions ELSE jobs.regions END,
+    cities       = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.cities ELSE jobs.cities END,
+    metros       = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.metros ELSE jobs.metros END,
+    work_mode    = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.work_mode ELSE jobs.work_mode END,
+    skills       = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.skills ELSE jobs.skills END,
+    seniority    = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.seniority ELSE jobs.seniority END,
+    category     = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.category ELSE jobs.category END,
+    is_tech      = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.is_tech ELSE jobs.is_tech END,
     -- Keep both readings in step with the preserved description after a failed fetch.
     requires_clearance = CASE
         WHEN EXCLUDED.description <> '' THEN EXCLUDED.requires_clearance
@@ -160,11 +163,11 @@ ON CONFLICT (source, external_id) DO UPDATE SET
         WHEN EXCLUDED.description <> '' THEN EXCLUDED.engagement
         ELSE jobs.engagement
     END,
-    posting_language     = EXCLUDED.posting_language,
-    employment_type      = EXCLUDED.employment_type,
-    education_level      = EXCLUDED.education_level,
-    english_level        = EXCLUDED.english_level,
-    experience_years_min = EXCLUDED.experience_years_min,
+    posting_language     = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.posting_language ELSE jobs.posting_language END,
+    employment_type      = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.employment_type ELSE jobs.employment_type END,
+    education_level      = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.education_level ELSE jobs.education_level END,
+    english_level        = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.english_level ELSE jobs.english_level END,
+    experience_years_min = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.experience_years_min ELSE jobs.experience_years_min END,
     -- Read from the title and the description; most postings state the week in the body, so
     -- an empty incoming description (a failed detail fetch) keeps what the stored one says.
     -- When the stored body is empty too, the title is all either was read from, so the
@@ -183,8 +186,9 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     salary_period_source   = EXCLUDED.salary_period_source,
     content_hash = EXCLUDED.content_hash,
     -- role_fingerprint is the repost-identity (internal/job/jobhash.RoleFingerprint):
-    -- refreshed on re-ingest so a title/description edit re-clusters the role.
-    role_fingerprint = EXCLUDED.role_fingerprint,
+    -- refreshed on re-ingest so a title/description edit re-clusters the role, but kept
+    -- when the incoming description is empty and the stored body still stands.
+    role_fingerprint = CASE WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.role_fingerprint ELSE jobs.role_fingerprint END,
     -- Re-derived on every write, like the dictionary facets above, so an edited
     -- description refreshes the list — including to EMPTY, when the edit removed the
     -- posting's requirements section.
