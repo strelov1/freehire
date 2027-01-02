@@ -271,7 +271,7 @@ func parseTenstreetPosting(root *html.Node, postingID string) (Job, bool, error)
 func tenstreetDescription(r tenstreetRow) string {
 	var b strings.Builder
 	b.WriteString(r.JobDescription)
-	if tenstreetHasText(r.JobRequirements) {
+	if hasVisibleText(r.JobRequirements) {
 		b.WriteString("<h3>Requirements</h3>")
 		b.WriteString(r.JobRequirements)
 	}
@@ -281,23 +281,10 @@ func tenstreetDescription(r tenstreetRow) string {
 		b.WriteString("</p>")
 	}
 	out := sanitizeHTML(b.String())
-	if !tenstreetHasText(out) {
+	if !hasVisibleText(out) {
 		return ""
 	}
 	return out
-}
-
-// tenstreetHasText reports whether an HTML fragment renders any visible text. textContent
-// trims with unicode.IsSpace, which covers the U+00A0 an empty placeholder holds.
-func tenstreetHasText(fragment string) bool {
-	if strings.TrimSpace(fragment) == "" {
-		return false
-	}
-	root, err := html.Parse(strings.NewReader(fragment))
-	if err != nil {
-		return false
-	}
-	return textContent(root) != ""
 }
 
 // tenstreetStates lists the distinct state codes the posting's location rows name, in page

@@ -94,6 +94,7 @@ var (
 	firstNonEmpty            = kit.FirstNonEmpty
 	firstSubmatch            = kit.FirstSubmatch
 	headedSection            = kit.HeadedSection
+	hasVisibleText           = kit.HasVisibleText
 	walk                     = kit.Walk
 	Attr                     = kit.Attr
 	HasClass                 = kit.HasClass

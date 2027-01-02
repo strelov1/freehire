@@ -271,13 +271,13 @@
 /organizations/([^/]+)/jobs/([^/]+)$
 /properties/([A-Za-z0-9_.-]+)
 /public-vacancies/(\d+)
+/publications/[^/]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?$
 /remote-jobs/j/[a-z0-9-]*-([a-z0-9]+)$
 /search/(\d+)
 /sitemap-jobs/\d+\.xml$
 /sitemap-listings-([a-z0-9-]+)-hu\.xml$
 /tfwp_(\d{4})q([1-4])_pos_en\.xlsx$
 /vacancies/(\d+)
-/vacancies/[^/]+/(\d+)
 /vacancies/[a-z0-9_-]+/(\d+)(?:[/?#]|$)
 /vacancy/([0-9a-f]{24})(?:$|[?#])
 /vagas/v(\d+)
@@ -899,7 +899,6 @@ window\.allOffers\s*=\s*
 wpbdp-field-website[^>]*>\s*<span class="field-label">[^<]*</span>\s*<div class="value">([^<]*)</div>
 £([\d,]+)
 Всего:\s*(\d+)
-в городе\s+(.+?)\s*$
 全\s*([\d,]+)\s*件
 신입\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*경력|경력\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*신입|신입\s*(?:도\s*)?(?:가능|환영|무관|경단)|대리점|대리운전|대리인|신입생|주차장
 ^https://www\.freelancermap\.com/project/([a-z0-9][a-z0-9.-]*)/?$
