@@ -12,7 +12,7 @@ import (
 
 // kaspi adapts Kaspi.kz's career site (job.kaspi.kz): a single-company, server-rendered Nuxt
 // site with no per-tenant board id (boardless). Vacancies are enumerated from the vacancy
-// sitemap and each page carries a schema.org JobPosting ld+json block — the avito shape.
+// sitemap and each page carries a schema.org JobPosting ld+json block.
 //
 // The site also answers a paginated JSON search API, but robots.txt disallows /api/web/, so
 // the sitemap is the source of record.
@@ -97,7 +97,7 @@ func (k kaspi) detail(ctx context.Context, e CompanyEntry, loc string) (Job, boo
 		// The configured company is canonical; hiringOrganization only repeats "Kaspi.kz".
 		Company:  e.Company,
 		Location: location,
-		// The body is entity-escaped HTML inside the JSON string, as on avito.
+		// The body is entity-escaped HTML inside the JSON string.
 		Description:        sanitizeHTML(html.UnescapeString(p.Description)),
 		Remote:             isRemote(location) || isRemote(p.Title),
 		Countries:          countryFromCode(p.JobLocation.Address.AddressCountry),
