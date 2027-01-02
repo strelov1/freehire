@@ -21,8 +21,7 @@ export const messages = defineMessages(
     coverageExplanation:
       'Vacancies for this role that mention at least one of your skills. Add the skills below to reach more.',
     mustHaveCovered: 'Must-have skills covered',
-    mustHaveNone:
-      "No single skill appears in the majority of this role's vacancies, so there's no must-have to measure.",
+    mustHaveNone: "No skill appears in most of this role's vacancies, so there's no must-have.",
     stackMatch: 'Stack match',
     coherence: 'Coherence',
     bundlesHeading: 'Skill bundles the market expects',
@@ -30,10 +29,10 @@ export const messages = defineMessages(
       addSkill: 'Add a skill',
       topSkills: 'Top market skills',
     },
-    noGaps: 'No in-demand skills left to add for this role — your stack already reaches its open vacancies.',
+    noGaps: 'No in-demand skills left to add. Your stack already reaches open vacancies for this role.',
     unlockPercent: '+{pct}% of the role',
     addToProfile: 'Add {skill} to your profile',
-    addFailed: "Couldn't add {skill} — try again",
+    addFailed: "Couldn't add {skill}. Try again",
     mustHaveBadge: 'Must-have',
     marketFrequency: '{pct}% of roles',
     status: {
@@ -69,11 +68,10 @@ export const messages = defineMessages(
         addSkill: 'Добавить навык',
         topSkills: 'Топ навыков рынка',
       },
-      noGaps:
-        'Для этой роли больше нет востребованных навыков, которые стоило бы добавить — ваш стек уже покрывает её открытые вакансии.',
+      noGaps: 'Востребованных навыков для добавления нет: ваш стек уже покрывает открытые вакансии роли.',
       unlockPercent: '+{pct}% от роли',
       addToProfile: 'Добавить {skill} в профиль',
-      addFailed: 'Не удалось добавить {skill} — попробуйте ещё раз',
+      addFailed: 'Не удалось добавить {skill}. Попробуйте ещё раз',
       mustHaveBadge: 'Обязательный',
       marketFrequency: '{pct}% вакансий',
       status: {

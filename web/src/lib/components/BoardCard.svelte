@@ -158,7 +158,7 @@
         {:else if item.silence_state === 'unconfirmed'}
           <span
             class="flex items-center gap-0.5 text-xs text-muted-foreground"
-            title="Mail may be from them — confirm the link to know"
+            title="Mail may be from them. Confirm the link to know"
             aria-label="Mail awaiting confirmation"
           >
             <MessageSquare class="size-3 shrink-0" aria-hidden="true" />
@@ -171,7 +171,7 @@
         {#if cvOpened}
           <span
             class="text-xs text-muted-foreground"
-            title="A link in the CV you sent was opened. Company mail scanners follow links automatically, so this is a hint rather than proof someone read it."
+            title="A link in your sent CV was opened. Mail scanners do that too, so it's only a hint."
           >
             {cvOpened}
           </span>

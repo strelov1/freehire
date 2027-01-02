@@ -27,7 +27,7 @@ export const messages = defineMessages(
       confirmEach: {
         label: 'Confirm every application',
         detail:
-          "Off: an application is sent as soon as it's ready if the form asks nothing only you can answer. On: each one waits for your OK.",
+          'Off: applications send once ready, unless the form asks something only you can answer. On: each waits for your OK.',
         loadError: "Couldn't load this setting.",
         saveError: "Couldn't save this setting. Try again.",
       },
@@ -49,12 +49,12 @@ export const messages = defineMessages(
         tailoring: 'Your CV and application answers are being prepared.',
         pending_review: 'Review your CV and answers before approving submission.',
         approved: 'You approved this application. It has not been submitted yet.',
-        blocked: 'Open the application to see what stopped it and what to do next.',
+        blocked: 'Open it to see why it stopped and what to do next.',
         declined: 'You declined this application. It will not be submitted.',
-        failed: 'Open the application to check the outcome and available next steps.',
+        failed: 'Open it to check the outcome and next steps.',
         tailor_failed: 'CV preparation stopped. Open the application to try again.',
         submitted: 'The application was submitted to the employer.',
-        already_applied: "The employer's site says your application is already there. We won't send it again.",
+        already_applied: "The employer's site says you already applied. We won't send it again.",
       },
     },
     saved: {
@@ -104,7 +104,7 @@ export const messages = defineMessages(
         confirmEach: {
           label: 'Подтверждать каждую заявку',
           detail:
-            'Выключено: заявка уходит, как только готова, если в форме нет вопросов, на которые можете ответить только вы. Включено: каждая ждёт вашего подтверждения.',
+            'Выключено: заявка уходит, как только готова, если в форме нет вопросов, на которые ответите только вы. Включено: каждая ждёт подтверждения.',
           loadError: 'Не удалось загрузить настройку.',
           saveError: 'Не удалось сохранить настройку. Попробуйте ещё раз.',
         },
@@ -126,12 +126,12 @@ export const messages = defineMessages(
           tailoring: 'Готовим резюме и ответы на вопросы работодателя.',
           pending_review: 'Проверьте резюме и ответы, затем подтвердите отправку.',
           approved: 'Вы подтвердили заявку. Она ещё не отправлена.',
-          blocked: 'Откройте заявку, чтобы узнать причину остановки и следующие шаги.',
+          blocked: 'Откройте заявку: там причина остановки и следующие шаги.',
           declined: 'Вы отклонили эту заявку. Она не будет отправлена.',
           failed: 'Откройте заявку, чтобы проверить результат и доступные действия.',
           tailor_failed: 'Подготовка резюме остановилась. Откройте заявку, чтобы повторить.',
           submitted: 'Заявка отправлена работодателю.',
-          already_applied: 'Сайт работодателя отвечает, что ваш отклик уже есть. Повторно отправлять не будем.',
+          already_applied: 'Сайт работодателя сообщает, что отклик уже есть. Повторно не отправим.',
         },
       },
       saved: {

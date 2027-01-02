@@ -125,7 +125,7 @@ describe('ActivityGrid', () => {
   it('invites a caller with an empty year rather than scolding them', () => {
     render(ActivityGrid, { prefetched: [] });
 
-    expect(screen.getByText(/Nothing here yet/)).toBeTruthy();
+    expect(screen.getByText(/Nothing yet\./)).toBeTruthy();
     // Both streak figures, current and longest — an empty year has neither.
     expect(screen.getAllByText('0 days')).toHaveLength(2);
   });

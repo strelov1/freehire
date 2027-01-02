@@ -35,7 +35,7 @@
       text = result.unmatched.join('\n');
       onImported();
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not import. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not import. Try again.';
     } finally {
       busy = false;
     }
@@ -64,9 +64,7 @@
     <div role="status" class="rounded-lg border border-border bg-muted/40 p-3 text-sm">
       <p>Added {result.added}, already on the list {result.already}, not matched {result.unmatched.length}.</p>
       {#if result.unmatched.length > 0}
-        <p class="mt-2 text-muted-foreground">
-          These did not match a company. They are back in the box above so you can fix them and import again:
-        </p>
+        <p class="mt-2 text-muted-foreground">No company matched these. Fix them in the box above and import again:</p>
         <ul class="mt-1 list-disc pl-5">
           {#each result.unmatched as name (name)}
             <li>{name}</li>
