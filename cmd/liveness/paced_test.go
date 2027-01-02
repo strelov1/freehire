@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -136,22 +137,21 @@ func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
 	}
 }
 
+// The probe a cancellation cuts short read nothing either, so it is left with the rest.
 func TestApplyPacedRecordsCandidatesLeftByACancelledRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var st stats
-	var probed int64
+	store := &fakeVerdictStore{}
 	p := pacedPass{source: "x", interval: time.Hour, maxPerRun: 10,
-		check: func(_ context.Context, c candidate) pacedVerdict {
-			probed = c.id
+		check: func(context.Context, candidate) pacedVerdict {
 			cancel()
 			return pacedVerdict{verdict: liveness.Uncertain}
 		}}
-	st.applyPaced(ctx, nil, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}, {id: 3, source: "x"}}, p)
+	st.applyPaced(ctx, store, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}, {id: 3, source: "x"}}, p)
 	got := st.skippedIDs()
 	slices.Sort(got)
-	want := slices.DeleteFunc([]int64{1, 2, 3}, func(id int64) bool { return id == probed })
-	if !slices.Equal(got, want) {
-		t.Fatalf("skipped = %v, want %v (everything but the probed %d)", got, want, probed)
+	if !slices.Equal(got, []int64{1, 2, 3}) || len(store.touched) != 0 {
+		t.Fatalf("skipped = %v, touched = %v; want all three left and none recorded as probed", got, store.touched)
 	}
 }
 
@@ -251,7 +251,10 @@ type fakeVerdictStore struct {
 	expired []db.MarkLivenessExpiredParams
 }
 
-func (f *fakeVerdictStore) MarkLivenessExpired(_ context.Context, arg db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error) {
+func (f *fakeVerdictStore) MarkLivenessExpired(ctx context.Context, arg db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error) {
+	if err := ctx.Err(); err != nil {
+		return db.MarkLivenessExpiredRow{}, err
+	}
 	f.expired = append(f.expired, arg)
 	return db.MarkLivenessExpiredRow{}, nil
 }
@@ -312,4 +315,114 @@ func TestApplyPacedTwoRunsOverABiggerPoolProbeDisjointRows(t *testing.T) {
 	if got, want := run(), []int64{5, 6, 7, 8}; !slices.Equal(got, want) {
 		t.Errorf("run 2 read %v, want the four rows run 1 did not touch %v", got, want)
 	}
+}
+
+// An answer through the proxy takes longer than the interval, so one probe at a time cannot hold
+// the pace. Two at a time read the same slice in half the time, still an interval apart.
+func TestApplyPacedProbesTwoAtATime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var starts []time.Duration
+		var inFlight, most int
+		begin := time.Now()
+		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 6, workers: 2,
+			check: func(context.Context, candidate) pacedVerdict {
+				mu.Lock()
+				starts = append(starts, time.Since(begin))
+				inFlight++
+				most = max(most, inFlight)
+				mu.Unlock()
+				time.Sleep(4 * time.Second)
+				mu.Lock()
+				inFlight--
+				mu.Unlock()
+				return pacedVerdict{verdict: liveness.Uncertain}
+			}}
+		cands := make([]candidate, 7)
+		for i := range cands {
+			cands[i] = candidate{id: int64(i) + 1, source: "x"}
+		}
+		var st stats
+		store := &fakeVerdictStore{}
+		st.applyPaced(t.Context(), store, cands, p)
+		if want := []time.Duration{0, time.Second, 4 * time.Second, 5 * time.Second, 8 * time.Second, 9 * time.Second}; !slices.Equal(starts, want) {
+			t.Errorf("probes started at %v, want %v", starts, want)
+		}
+		if most != 2 {
+			t.Errorf("%d probes in flight, want 2", most)
+		}
+		if len(store.touched) != 1 || len(store.touched[0]) != 6 {
+			t.Errorf("touch calls = %v, want one write of all 6 answered rows", store.touched)
+		}
+		if got := st.skippedIDs(); !slices.Equal(got, []int64{7}) {
+			t.Errorf("skipped %v, want only the one past the cap", got)
+		}
+	})
+}
+
+// Quick answers leave the pace to the interval, however many probes may be in flight.
+func TestApplyPacedKeepsTheIntervalWithTwoAtATime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		begin := time.Now()
+		p, _ := recordingPass("x", 20)
+		p.interval, p.workers = time.Second, 2
+		var st stats
+		st.applyPaced(t.Context(), nil, make([]candidate, 20), p)
+		if took := time.Since(begin); took != 19*time.Second {
+			t.Errorf("20 instant probes took %s, want 19s", took)
+		}
+	})
+}
+
+// The pause and the refusals in a row are the pass's, not each probe's: with the source refusing
+// everything, only the probe already in flight goes past the limit.
+func TestApplyPacedSharesRefusalsBetweenProbesInFlight(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		begin := time.Now()
+		p, seen := recordingPass("x", 10)
+		record := p.check
+		p.interval, p.workers, p.refusalPause, p.refusalLimit = time.Second, 2, time.Minute, 3
+		p.check = func(ctx context.Context, c candidate) pacedVerdict {
+			record(ctx, c)
+			time.Sleep(4 * time.Second)
+			return pacedVerdict{verdict: liveness.Uncertain, refused: true}
+		}
+		cands := make([]candidate, 10)
+		for i := range cands {
+			cands[i] = candidate{id: int64(i), source: "x"}
+		}
+		var st stats
+		st.applyPaced(t.Context(), nil, cands, p)
+		if len(seen()) != 4 {
+			t.Errorf("probed %v, want 4 before the pass stopped", seen())
+		}
+		if len(st.skippedIDs()) != 10 {
+			t.Errorf("skipped %d, want all 10", len(st.skippedIDs()))
+		}
+		if took := time.Since(begin); took < 2*time.Minute || took > 2*time.Minute+10*time.Second {
+			t.Errorf("the pass took %s, want two pauses of a minute", took)
+		}
+	})
+}
+
+// An answer can wait for the next tick when the run is cancelled. Its posting counts as probed, so
+// the verdict has to be written too.
+func TestApplyPacedRecordsAnAnswerReadBeforeTheCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 2, workers: 2,
+			check: func(context.Context, candidate) pacedVerdict {
+				time.AfterFunc(time.Second/2, cancel)
+				return pacedVerdict{verdict: liveness.Expired, stated: true}
+			}}
+		var st stats
+		store := &fakeVerdictStore{}
+		st.applyPaced(ctx, store, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}}, p)
+		if len(store.expired) != 1 || store.expired[0].ID != 1 {
+			t.Errorf("verdicts written = %v, want the one of posting 1", store.expired)
+		}
+		if got := st.skippedIDs(); !slices.Equal(got, []int64{2}) {
+			t.Errorf("skipped %v, want the posting the run never reached", got)
+		}
+	})
 }
