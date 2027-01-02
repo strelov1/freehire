@@ -150,9 +150,7 @@
         <ArrowRight class="size-3.5" aria-hidden="true" />
       </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else}
-      <p class="text-sm text-muted-foreground">
-        A broader answer finds more — try another place, another role or a lower minimum pay.
-      </p>
+      <p class="text-sm text-muted-foreground">Try another place, role or a lower minimum pay.</p>
     {/if}
   {/if}
 </section>

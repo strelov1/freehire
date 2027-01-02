@@ -397,8 +397,7 @@
       <span class="text-muted-foreground">companies</span>
     </p>
     <p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
-      Every open role traces back to one of them — crawled straight from where they actually posted it, not a copy of a
-      copy.
+      Every open role traces back to one of them, crawled where it was posted, not a copy of a copy.
     </p>
   </div>
 </div>
