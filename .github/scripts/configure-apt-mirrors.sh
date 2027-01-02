@@ -16,6 +16,14 @@ if [[ "$configured" != true || ! -f "$apt_root/apt-mirrors.txt" ]]; then
   exit 1
 fi
 
+# CI installs nothing from Microsoft's repository. Error-Mode "any" below turns its rate
+# limit on a runner's address into a failed update (429 in three runs on 2027-01-02).
+for source in "$apt_root"/sources.list.d/*; do
+  if [[ -f "$source" ]] && grep -Fq 'packages.microsoft.com' "$source"; then
+    rm -- "$source"
+  fi
+done
+
 # Explicit priorities matter: APT otherwise randomizes mirror selection. The
 # independent host avoids the observed DNS failures across ubuntu.com mirrors.
 printf '%s\tpriority:%s\n' \

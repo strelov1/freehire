@@ -54,6 +54,26 @@ class AptMirrorsTests(unittest.TestCase):
                     (root / "apt.conf.d/80-ci-mirrors").read_text(), config
                 )
 
+    def test_only_the_microsoft_source_is_dropped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = root / "sources.list.d"
+            sources.mkdir()
+            (root / "apt-mirrors.txt").write_text("original\n")
+            for name, text in {
+                "ubuntu.sources": "URIs: mirror+file:/etc/apt/apt-mirrors.txt\n",
+                "other.list": "deb https://apt.example.com/ubuntu stable main\n",
+                "microsoft-prod.list": "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n",
+                "microsoft-prod.sources": "URIs: https://packages.microsoft.com/ubuntu/26.04/prod\n",
+            }.items():
+                (sources / name).write_text(text)
+            result = self.run_script(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                sorted(path.name for path in sources.iterdir()),
+                ["other.list", "ubuntu.sources"],
+            )
+
     def test_unexpected_layout_fails_without_rewriting_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
