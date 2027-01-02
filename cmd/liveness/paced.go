@@ -164,7 +164,10 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 		}
 		refusals = 0
 		probed = append(probed, c.id)
-		s.apply(ctx, queries, c, a.v.verdict, a.v.reason, a.v.threshold())
+		// The posting counts as probed from here, so a cancelled run writes its verdict too.
+		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		s.apply(wctx, queries, c, a.v.verdict, a.v.reason, a.v.threshold())
 		return a.i, false
 	}
 	defer func() {

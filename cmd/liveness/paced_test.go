@@ -252,7 +252,10 @@ type fakeVerdictStore struct {
 	expired []db.MarkLivenessExpiredParams
 }
 
-func (f *fakeVerdictStore) MarkLivenessExpired(_ context.Context, arg db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error) {
+func (f *fakeVerdictStore) MarkLivenessExpired(ctx context.Context, arg db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error) {
+	if err := ctx.Err(); err != nil {
+		return db.MarkLivenessExpiredRow{}, err
+	}
 	f.expired = append(f.expired, arg)
 	return db.MarkLivenessExpiredRow{}, nil
 }
@@ -399,6 +402,28 @@ func TestApplyPacedSharesRefusalsBetweenProbesInFlight(t *testing.T) {
 		}
 		if took := time.Since(begin); took < 2*time.Minute || took > 2*time.Minute+10*time.Second {
 			t.Errorf("the pass took %s, want two pauses of a minute", took)
+		}
+	})
+}
+
+// An answer can wait for the next tick when the run is cancelled. Its posting counts as probed, so
+// the verdict has to be written too.
+func TestApplyPacedRecordsAnAnswerReadBeforeTheCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 2, workers: 2,
+			check: func(context.Context, candidate) pacedVerdict {
+				time.AfterFunc(time.Second/2, cancel)
+				return pacedVerdict{verdict: liveness.Expired, stated: true}
+			}}
+		var st stats
+		store := &fakeVerdictStore{}
+		st.applyPaced(ctx, store, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}}, p)
+		if len(store.expired) != 1 || store.expired[0].ID != 1 {
+			t.Errorf("verdicts written = %v, want the one of posting 1", store.expired)
+		}
+		if got := st.skippedIDs(); !slices.Equal(got, []int64{2}) {
+			t.Errorf("skipped %v, want the posting the run never reached", got)
 		}
 	})
 }
