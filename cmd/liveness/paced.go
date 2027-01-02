@@ -41,7 +41,7 @@ func (v pacedVerdict) threshold() int32 {
 	return closeThreshold
 }
 
-// pacedPass is a source probed one request at a time instead of on applyVerdicts' fan-out:
+// pacedPass is a source probed at its own pace instead of on applyVerdicts' fan-out:
 // its rate limit is per IP and shared with the crawl, so pacing must hold across the whole
 // pass and a refusal must end it before it holds the crawl in the limit too — unless the pass
 // probes through rotating exits (refusalPause), where a refusal names one exit, not the host.
@@ -60,6 +60,9 @@ type pacedPass struct {
 	refusalLimit int
 	// interval spaces consecutive probes.
 	interval time.Duration
+	// workers is how many probes may be in flight, for a source that answers slower than interval;
+	// zero means one.
+	workers int
 	// maxPerRun bounds one run, so a backlog is worked off across runs instead of in one
 	// pass that outlives the timer.
 	maxPerRun int
@@ -112,8 +115,8 @@ func alternateEnds(s []candidate) {
 	}
 }
 
-// applyPaced probes a bounded sample of one source's candidates one at a time, in the pass's own
-// order, spaced by p.interval, and stops at the first refusal unless the pass backs off.
+// applyPaced probes a bounded sample of one source's candidates in the pass's own order, at most
+// p.workers at a time and p.interval apart, and stops at the first refusal unless the pass backs off.
 func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates []candidate, p pacedPass) {
 	if len(candidates) == 0 {
 		return
@@ -124,9 +127,7 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 		candidates = candidates[:p.maxPerRun]
 	}
 	var probed []int64
-	refusals := 0
-	tick := time.NewTicker(p.interval)
-	touch := func() {
+	defer func() {
 		// One write per pass, after the probes: an unanswered (refused) probe is not memory.
 		if len(probed) == 0 || queries == nil {
 			return
@@ -135,16 +136,68 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 		// run would read them again.
 		tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		{
-			if err := queries.TouchLivenessProbes(tctx, probed); err != nil {
-				s.failed.Add(1) // the exit code sees a failure; the rows are re-probed next run
-				log.Printf("liveness: %s touch %d probed rows: %v", p.source, len(probed), err)
-			}
+		if err := queries.TouchLivenessProbes(tctx, probed); err != nil {
+			s.failed.Add(1) // the exit code sees a failure; the rows are re-probed next run
+			log.Printf("liveness: %s touch %d probed rows: %v", p.source, len(probed), err)
 		}
+	}()
+
+	// Only this goroutine reads the answers, so the pace, the pause and the refusals in a row are
+	// the whole pass's, however many probes are in flight.
+	type answer struct {
+		i int
+		v pacedVerdict
 	}
-	defer touch()
+	workers := max(p.workers, 1)
+	answers := make(chan answer, workers)
+	inFlight, refusals := 0, 0
+	// settle waits for one answer and applies it. It returns which probe that was and whether the
+	// source refused it.
+	settle := func() (i int, refused bool) {
+		a := <-answers
+		inFlight--
+		c := candidates[a.i]
+		if a.v.refused {
+			s.skip([]candidate{c})
+			refusals++
+			return a.i, true
+		}
+		if a.v.verdict == liveness.Uncertain && ctx.Err() != nil {
+			s.skip([]candidate{c}) // the cancellation cut the request short: nothing was read
+			return a.i, false
+		}
+		refusals = 0
+		probed = append(probed, c.id)
+		// The posting counts as probed from here, so a cancelled run writes its verdict too.
+		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		s.apply(wctx, queries, c, a.v.verdict, a.v.reason, a.v.threshold())
+		return a.i, false
+	}
+	defer func() {
+		for inFlight > 0 {
+			settle()
+		}
+	}()
+	tick := time.NewTicker(p.interval)
 	defer tick.Stop()
 	for i, c := range candidates {
+		if inFlight == workers {
+			if n, refused := settle(); refused {
+				if p.refusalPause == 0 || refusals >= p.refusalLimit {
+					log.Printf("liveness: %s refused probe %d of %d (%d in a row) — stopping %s for this run", p.source, n+1, len(candidates), refusals, p.source)
+					s.skip(candidates[i:])
+					return
+				}
+				log.Printf("liveness: %s refused probe %d of %d — pausing %s", p.source, n+1, len(candidates), p.refusalPause)
+				select {
+				case <-ctx.Done():
+					s.skip(candidates[i:])
+					return
+				case <-time.After(p.refusalPause):
+				}
+			}
+		}
 		if i > 0 {
 			select {
 			case <-ctx.Done():
@@ -153,29 +206,8 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 			case <-tick.C:
 			}
 		}
-		v := p.check(ctx, c)
-		if !v.refused {
-			probed = append(probed, c.id)
-		}
-		if v.refused {
-			s.skip(candidates[i : i+1])
-			refusals++
-			if p.refusalPause == 0 || refusals >= p.refusalLimit {
-				log.Printf("liveness: %s refused probe %d of %d (%d in a row) — stopping %s for this run", p.source, i+1, len(candidates), refusals, p.source)
-				s.skip(candidates[i+1:])
-				return
-			}
-			log.Printf("liveness: %s refused probe %d of %d — pausing %s", p.source, i+1, len(candidates), p.refusalPause)
-			select {
-			case <-ctx.Done():
-				s.skip(candidates[i+1:])
-				return
-			case <-time.After(p.refusalPause):
-			}
-			continue
-		}
-		refusals = 0
-		s.apply(ctx, queries, c, v.verdict, v.reason, v.threshold())
+		inFlight++
+		go func() { answers <- answer{i, p.check(ctx, c)} }()
 	}
 }
 

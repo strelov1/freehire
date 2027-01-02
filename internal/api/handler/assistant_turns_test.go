@@ -223,6 +223,37 @@ func TestTurnRegistryCancelReachesAQueuedTurn(t *testing.T) {
 	}
 }
 
+// Stop can land between the waiter's last look at its context and the lock it takes the slot
+// under. The test holds that lock to put the cancel exactly there.
+func TestTurnRegistryCancelBeforeTheWaiterGetsTheLock(t *testing.T) {
+	var reg turnRegistry
+	session := uuid.New()
+
+	if _, _, err := reg.claim(session, func() {}); err != nil {
+		t.Fatalf("first claim: %v", err)
+	}
+	waitCtx, waitCancel := context.WithCancel(context.Background())
+	_, waiter, err := reg.claim(session, waitCancel)
+	if err != nil || waiter == nil {
+		t.Fatalf("second claim did not queue: %v, %v", waiter, err)
+	}
+
+	reg.mu.Lock()
+	entered := make(chan error, 1)
+	go func() {
+		_, err := waiter.enter(waitCtx, waitCancel)
+		entered <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // let the waiter reach the lock
+	waitCancel()
+	delete(reg.turns, session)
+	reg.mu.Unlock()
+
+	if err := <-entered; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the queued turn started anyway (err = %v)", err)
+	}
+}
+
 // A synchronous caller — one that refuses rather than waits, as PostAutoApplyTailor does —
 // must not leave a place in line behind it.
 //
