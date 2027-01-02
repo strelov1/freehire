@@ -11,6 +11,42 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
+// ValidChannel is the membership test both create-time gates use. It exists because the slice
+// alone is not usable as an allowlist, so subscriptions and reminders each built the same map
+// from it — and a third caller would have built a third.
+func TestValidChannel(t *testing.T) {
+	for _, c := range Channels {
+		if !ValidChannel(c) {
+			t.Errorf("ValidChannel(%q) = false for a declared channel", c)
+		}
+	}
+	for _, c := range []string{"", "sms", "Telegram", "e-mail"} {
+		if ValidChannel(c) {
+			t.Errorf("ValidChannel(%q) = true for an undeclared channel", c)
+		}
+	}
+}
+
+// Push is the third delivery channel, added alongside Telegram and email.
+func TestValidChannel_Push(t *testing.T) {
+	if ChannelPush != "push" {
+		t.Errorf("ChannelPush = %q, want %q", ChannelPush, "push")
+	}
+	if !ValidChannel(ChannelPush) {
+		t.Error("ValidChannel(ChannelPush) = false, want true")
+	}
+}
+
+// Webhook is the fourth delivery channel, added alongside Telegram/email/push.
+func TestValidChannel_Webhook(t *testing.T) {
+	if ChannelWebhook != "webhook" {
+		t.Errorf("ChannelWebhook = %q, want %q", ChannelWebhook, "webhook")
+	}
+	if !ValidChannel(ChannelWebhook) {
+		t.Error("ValidChannel(ChannelWebhook) = false, want true")
+	}
+}
+
 func TestPush_CarriesADeepLinkOnlyWhenTheMessageNamesOneItem(t *testing.T) {
 	// The rule every engine's render follows: a deep link needs one destination.
 	render := func(m []string) (title, body, slug string) {

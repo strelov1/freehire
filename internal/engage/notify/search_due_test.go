@@ -64,6 +64,34 @@ func TestSearchDue(t *testing.T) {
 	}
 }
 
+// A webhook is its own person: each webhook subscription is scheduled by its own
+// last send, so an older due one is still searched when a sibling of the same
+// user was sent recently.
+func TestDueSubscriptions_WebhookIsItsOwnPerson(t *testing.T) {
+	now := time.Date(2026, 11, 5, 10, 0, 0, 0, time.UTC)
+	at := func(h int) pgtype.Time {
+		return pgtype.Time{Microseconds: int64(h) * int64(time.Hour/time.Microsecond), Valid: true}
+	}
+	utc := pgtype.Text{String: "UTC", Valid: true}
+	webhook := func(id int64, sent, searched time.Time) db.ListActiveSubscriptionsRow {
+		return db.ListActiveSubscriptionsRow{
+			ID: id, UserID: 1, Channel: ChannelWebhook,
+			DigestFrequency: FrequencyDaily, DigestTime: at(9), Timezone: utc,
+			LastDigestSentAt: ts(sent), LastSearchedAt: ts(searched),
+		}
+	}
+	subs := []db.ListActiveSubscriptionsRow{
+		webhook(1, now.Add(-time.Hour), now.Add(-time.Hour)),
+		webhook(2, now.Add(-48*time.Hour), now.Add(-48*time.Hour)),
+	}
+
+	got := dueSubscriptions(now, subs)
+	want := map[int64]bool{2: true}
+	if !maps.Equal(got, want) {
+		t.Errorf("due = %v, want %v", got, want)
+	}
+}
+
 // A pass stamps what it searched, so the next pass five minutes later — before the
 // person's interval has elapsed — does not search the same query again.
 func TestMatch_SkipsAQuerySearchedThisInterval(t *testing.T) {
