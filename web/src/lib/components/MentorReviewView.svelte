@@ -56,7 +56,7 @@
 <div class="flex flex-col gap-4">
   <div>
     <h2 class="text-sm font-medium">Mentor profiles</h2>
-    <p class="text-muted-foreground mt-1 text-sm">Oldest first. Approving one publishes it; nothing else does.</p>
+    <p class="text-muted-foreground mt-1 text-sm">Oldest first. Only approval publishes a profile.</p>
   </div>
 
   {#if status === 'loading'}
@@ -64,7 +64,7 @@
   {:else if status === 'error'}
     <States state="error" message="Couldn't load the mentor queue." />
   {:else if queue.length === 0}
-    <States state="empty" message="Nothing to review — no profiles are waiting." />
+    <States state="empty" message="Nothing to review. No profiles are waiting." />
   {:else}
     <ul class="flex flex-col gap-3">
       {#each queue as profile (profile.id)}

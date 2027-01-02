@@ -79,9 +79,7 @@
   bind:open
   title={company.trim() ? `Apply to ${company}` : 'Apply for this job'}
   description={
-    directApply
-      ? 'Sign in to apply — your CV goes straight to the employer.'
-      : 'Create a free account, or go straight there.'
+    directApply ? 'Sign in to send your CV straight to the employer.' : 'Create a free account, or go straight there.'
   }
   class="mb-0 w-full max-w-full rounded-b-none wrap-anywhere sm:mb-auto sm:max-w-md sm:rounded-b-xl"
 >

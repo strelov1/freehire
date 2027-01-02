@@ -62,7 +62,7 @@
       reported.add(id);
       reportingId = null;
     } catch {
-      reportError = 'Could not send the report. Please try again.';
+      reportError = 'Could not send the report. Try again.';
     } finally {
       reportSubmitting = false;
     }
@@ -78,7 +78,7 @@
   {#if page.status === 'loading'}
     <p class="text-sm text-muted-foreground">Loading…</p>
   {:else if page.status === 'error'}
-    <p role="alert" class="text-sm text-destructive">Could not load feedback. Please try again.</p>
+    <p role="alert" class="text-sm text-destructive">Could not load feedback. Try again.</p>
   {:else if page.items.length === 0}
     <p class="text-sm text-muted-foreground">No feedback yet.</p>
   {:else}

@@ -14,19 +14,19 @@
   const answers = [
     {
       title: 'Search with real filters',
-      body: 'Region, work mode, stack, seniority, salary — ChatGPT searches the live freehire catalogue, not the open web.',
+      body: 'Filter by region, work mode, stack, seniority and salary. ChatGPT searches the live freehire catalogue, not the web.',
     },
     {
       title: 'Jobs as cards',
-      body: 'Results and postings render as cards right in the chat, each linking to its freehire page and the employer.',
+      body: 'Results appear as cards in the chat, linking to freehire and the employer.',
     },
     {
       title: 'Is it still open?',
-      body: 'Paste a shortlist and ChatGPT checks which postings are still open and which have closed.',
+      body: 'Paste a shortlist to see which postings are still open.',
     },
-    { title: 'Similar roles', body: 'Ask for more like the one you picked — the same neighbours the job page shows.' },
+    { title: 'Similar roles', body: 'Ask for more like the one you picked.' },
     { title: 'Salary ranges', body: 'What a role pays by seniority, from postings that state a salary.' },
-    { title: 'Market breakdowns', body: 'Which skills, countries and work modes a search turns up most.' },
+    { title: 'Market breakdowns', body: 'The top skills, countries and work modes in a search.' },
     {
       title: 'Your search progress',
       body: 'Connect with OAuth to read your profile, save jobs, update tracking and manage alerts.',
@@ -49,9 +49,8 @@
         </h1>
 
         <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground" style="--d:160ms">
-          {MCP_CATALOG_PITCH} Ask ChatGPT for roles that match your stack, location and salary expectations, and explore
-          the results as job cards. Sign in to freehire with OAuth when you connect, then save your shortlist and keep
-          track of your applications.
+          {MCP_CATALOG_PITCH} Ask ChatGPT for roles matching your stack, location and salary. Sign in with OAuth to save
+          them and track applications.
         </p>
 
         <div class="reveal mt-9 flex flex-wrap items-center gap-3" style="--d:240ms">
@@ -88,7 +87,7 @@
           </div>
           <div class="max-w-[92%] rounded-2xl rounded-bl-sm border border-border bg-background px-3.5 py-2.5">
             <p class="text-muted-foreground">Here are open roles from freehire:</p>
-            <p class="mt-2 font-medium text-foreground">Senior Go Engineer — payments platform</p>
+            <p class="mt-2 font-medium text-foreground">Senior Go Engineer, payments platform</p>
             <p class="text-xs text-muted-foreground">Remote · EU · €85–100k</p>
             <p class="mt-2 font-medium text-foreground">Senior Backend Engineer (Go, Kafka)</p>
             <p class="text-xs text-muted-foreground">Remote · Germany, Netherlands</p>
@@ -140,14 +139,13 @@
     <!-- Every tool uses OAuth on the one MCP connection. -->
     <h2 class="mt-10 text-sm font-semibold text-muted-foreground">Save and track</h2>
     <p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Use the same freehire connection to save jobs and update your
+      Save jobs and update your
       <a href={resolve('/my/tracking')} class="font-medium text-foreground underline-offset-4 hover:underline">
         Tracking
       </a>
-      board. When ChatGPT asks for access, sign in with freehire and approve the connection. The connection uses OAuth
-      and needs no API key. The
+      board. When asked, sign in with freehire and approve. It uses OAuth, with no API key. The
       <a href={resolve('/mcp')} class="font-medium text-foreground underline-offset-4 hover:underline">setup guide</a>
-      also covers custom connections to the same MCP address.
+      also covers custom MCP connections.
     </p>
     <p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
       Prefer an API key? The older
@@ -160,7 +158,7 @@
       >
         freehire GPT ↗
       </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
-      still works: paste an
+      works too: paste an
       <a
         href={resolve('/my/integrations/api-keys')}
         class="font-medium text-foreground underline-offset-4 hover:underline"
@@ -177,7 +175,7 @@
   <!-- Free / open-source — the project's promise, with the source. -->
   <section class="border-t border-border py-10">
     <p class="text-sm leading-relaxed text-muted-foreground">
-      Free and open source — no tracking, no lock-in. Read every line on
+      Free and open source, with no tracking or lock-in. Read the code on
       <a
         href="https://github.com/strelov1/freehire"
         target="_blank"
