@@ -15,10 +15,10 @@ import (
 	"golang.org/x/net/html"
 )
 
-// Cloudflare challenges most of the proxy's exits on these sites and serves the rest, so a refused
-// page is asked for again. The service refuses each page a few times and then says it is gone: a
-// crawl that asked again ends on the 404. A paced site is refused once more than its burst covers,
-// so the last ask has to wait for the site's own pause.
+// These sites refuse some of the proxy's exits and serve the rest, so a refused page or sitemap is
+// asked for again. The service refuses each one a few times and then says it is gone: a crawl that
+// asked again ends on the 404. A paced site is refused once more than its burst covers, so the last
+// ask has to wait for the site's own pause.
 func TestChallengedSitesAreAskedAgain(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -27,7 +27,11 @@ func TestChallengedSitesAreAskedAgain(t *testing.T) {
 		pause    time.Duration
 	}{
 		{"bayt", NewBayt(nil), 1, 0},
+		{"gulftalent", NewGulfTalent(nil), 1, 0},
+		{"halyk", NewHalyk(nil), 1, 0},
 		{"occ", NewOCC(nil), 1, 0},
+		{"skipthedrive", NewSkipTheDrive(nil), 1, skipthedriveRequestInterval},
+		{"spainjobs", NewSpainJobs(nil), 1, spainjobsRequestInterval},
 		{"startupjobs", NewStartupJobs(nil, nil, nil, 0), startupjobsDetailBurst, startupjobsDetailInterval},
 		{"tenstreet", NewTenstreet(nil), tenstreetRequestBurst, tenstreetRequestInterval},
 	} {

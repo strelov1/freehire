@@ -32,8 +32,9 @@ import (
 //     separate requirements section, the posting date, the country code and the remote mode. A
 //     detail costs a request, so only postings the catalogue lacks are hydrated.
 //   - One exit IP is refused (429 with a Retry-After) past a per-minute request budget, and the crawl
-//     hosts' own IPs are answered with a Cloudflare challenge; the crawl egresses through the
-//     rotating proxy (see proxy.go).
+//     hosts' own IPs are answered with a Cloudflare challenge, as is every client without Chrome's
+//     TLS fingerprint; the crawl goes through the Scrapling tier and the rotating proxy (see
+//     scraplingProviders).
 type cake struct {
 	http         JSONGetPoster
 	maxNewPerRun int

@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -34,11 +35,15 @@ import (
 // are customer-built templates with no schema.org JobPosting block, so the whole page content,
 // minus its scripts, styles and chrome, is taken and sanitized.
 type umantis struct {
-	http HTMLGetter
+	listings, postings HTMLGetter
 }
 
-// NewUmantis builds the Umantis adapter over the given HTTP client.
-func NewUmantis(c HTMLGetter) Source { return umantis{http: c} }
+// NewUmantis builds the Umantis adapter. The site meters posting pages apart from listings and
+// counts a redirect as a page, so postings must send one request a call and refuse redirects
+// (see detail).
+func NewUmantis(listings, postings HTMLGetter) Source {
+	return umantis{listings: listings, postings: postings}
+}
 
 func (umantis) Provider() string { return "umantis" }
 
@@ -53,28 +58,35 @@ type umRow struct {
 }
 
 func (s umantis) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+	return s.FetchNew(ctx, e, func(string) bool { return false })
+}
+
+// FetchNew reads the page only of a posting the catalogue does not hold; a stored one is a
+// SeenRefresh from its listing row. The site serves about one posting page a second
+// (umantisPostingInterval), so re-reading all 20,000 of them would take a dozen runs.
+func (s umantis) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	if e.Board == "" || strings.ContainsAny(e.Board, "/?# ") {
 		return nil, fmt.Errorf("umantis: board %q is not a careers host", e.Board)
 	}
 	next := fmt.Sprintf("https://%s/Jobs/All", e.Board)
 	var rows []umRow
-	seen := make(map[string]bool)
+	listed := make(map[string]bool)
 	for page := 1; next != "" && page <= umantisMaxPages; page++ {
 		base, err := url.Parse(next)
 		if err != nil {
 			return nil, fmt.Errorf("umantis: board %q: %w", e.Board, err)
 		}
-		root, err := s.http.GetHTML(ctx, next)
+		root, err := s.listings.GetHTML(ctx, next)
 		if err != nil {
-			if page == 1 {
+			if page == 1 || limiterRefused(err) {
 				return nil, fmt.Errorf("umantis: listing %s: %w", e.Board, err)
 			}
 			break // a later page failing ends the walk with the postings gathered so far
 		}
 		added := 0
 		for _, r := range umRows(base, root) {
-			if !seen[r.id] {
-				seen[r.id] = true
+			if !listed[r.id] {
+				listed[r.id] = true
 				rows = append(rows, r)
 				added++
 			}
@@ -84,33 +96,49 @@ func (s umantis) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		}
 		next = umNextPage(base, root)
 	}
-	var read atomic.Int64
+	var wanted, answered atomic.Int64
+	var failure atomic.Pointer[error]
 	jobs := fetchDetails(rows, defaultDetailWorkers, func(r umRow) (Job, bool) {
-		j, ok := s.detail(ctx, e, r)
-		if ok && !j.Unreadable {
-			read.Add(1)
+		if seen(r.id) {
+			return Job{ExternalID: r.id, URL: r.url, Title: r.title, Company: e.Company, SeenRefresh: true}, true
 		}
-		return j, ok
+		wanted.Add(1)
+		j, err := s.detail(ctx, e, r)
+		if err == nil || isGone(err) { // "gone" is the site's own answer: the posting is dropped
+			answered.Add(1)
+			return j, err == nil
+		}
+		failure.Store(&err)
+		return unreadableDetail(r.id, r.url, e.Company), true
 	})
-	if len(rows) > 0 && read.Load() == 0 {
-		return nil, fmt.Errorf("umantis: %s: listed %d postings and read none of their details", e.Board, len(rows))
+	if wanted.Load() > 0 && answered.Load() == 0 {
+		// The cause goes along: by it the pipeline tells a run out of time (limiterRefused) from a
+		// board that fails.
+		return nil, fmt.Errorf("umantis: %s: listed %d new postings and read none of their pages: %w",
+			e.Board, wanted.Load(), *failure.Load())
 	}
 	return jobs, nil
 }
 
-// detail fetches one posting page and maps it to a Job. A 404/410 page is dropped (ok=false);
-// an unreadable or empty one becomes an unreadable marker rather than the posting's absence.
-func (s umantis) detail(ctx context.Context, e CompanyEntry, r umRow) (Job, bool) {
-	root, err := s.http.GetHTML(ctx, r.url)
+// detail fetches one posting page and maps it to a Job. A page without text is an error.
+//
+// A link that redirects is not the posting's address. Most lead to the vendor's own page of it, at
+// /Default; some lead to the employer's career page, and following those gave all 145 openings of
+// one employer the same text and a link to its list of openings (2026). Every site tried serves the
+// posting at /Default.
+func (s umantis) detail(ctx context.Context, e CompanyEntry, r umRow) (Job, error) {
+	root, err := s.postings.GetHTML(ctx, r.url)
+	var status *StatusError
+	if errors.As(err, &status) && status.Code/100 == 3 {
+		r.url += "/Default"
+		root, err = s.postings.GetHTML(ctx, r.url)
+	}
 	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(r.id, r.url, e.Company), true
-		}
-		return Job{}, false // 404/410: the posting is gone
+		return Job{}, err
 	}
 	desc := sanitizeHTML(umBody(root))
 	if desc == "" {
-		return unreadableDetail(r.id, r.url, e.Company), true
+		return Job{}, fmt.Errorf("umantis: %s carries no text", r.url)
 	}
 	remote := isRemote(r.location)
 	return Job{
@@ -124,7 +152,7 @@ func (s umantis) detail(ctx context.Context, e CompanyEntry, r umRow) (Job, bool
 		WorkMode:          workModeFromRemote(remote),
 		PostedAt:          r.postedAt,
 		FallbackCountries: umFallbackCountries(e.Board),
-	}, true
+	}, nil
 }
 
 // umFallbackCountries is the country a board's host places it in, for a posting whose listing
@@ -312,10 +340,14 @@ func umNextPage(base *url.URL, root *html.Node) string {
 	return next.String()
 }
 
-// umBody renders a posting page's content: the body without scripts, styles, forms and the
-// page chrome that is not the posting.
+// umBody renders a posting page's content without scripts, styles, forms and the page chrome that
+// is not the posting. The vendor's own page holds the posting in div#maincontent; an employer's
+// design has no such container and is taken whole.
 func umBody(root *html.Node) string {
-	body := firstByTag(root, "body")
+	body := firstByID(root, "maincontent")
+	if body == nil || body.Data != "div" {
+		body = firstByTag(root, "body")
+	}
 	if body == nil {
 		return ""
 	}

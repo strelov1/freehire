@@ -72,54 +72,64 @@ The system SHALL register an `avito` adapter so Avito's career site (`career.avi
 listed in a board file as a single-company boardless source (its config entry carries no `board`,
 and the provider remains in the source facet). The adapter SHALL enumerate every vacancy from the
 public, keyless sitemap index `https://career.avito.com/sitemap.xml`: it SHALL fetch the index,
-fetch each referenced sub-sitemap, and keep every `<loc>` that matches a vacancy-detail URL
-(`/vacancies/<category>/<id>/`, a numeric trailing id), deduplicating by that numeric id. Each
-vacancy's posting SHALL come from its own detail-page fetch, fanned out under the shared
-bounded-concurrency detail pool. The adapter SHALL yield the normalized job shape with
-`external_id` set to the numeric vacancy id from the URL, `url` set to the vacancy page URL,
-`company` set to the configured company, `title`/`description`/`posted_at` parsed from the page's
-`JobPosting` ld+json, and `description` HTML-sanitized.
+fetch each referenced sub-sitemap, and keep every `<loc>` that matches a vacancy page
+(`/publications/<category>/<uuid>/`). Each vacancy SHALL be read from the site's public JSON by
+that publication id (`https://careers.avito.ru/service-ats-public-api/aviwork/v1/publications/<uuid>`),
+fanned out under the shared bounded-concurrency detail pool. The adapter SHALL yield the normalized
+job shape with `external_id` set to the number the vacancy had before the site moved when the JSON
+states one, and to the publication id otherwise, `url` set to the vacancy page URL, `company` set to
+the configured company, and `description` joined from the site's text sections under the site's own
+headings and HTML-sanitized. A section without visible text SHALL NOT leave a heading. `posted_at`
+SHALL stay empty, because the JSON states only the time of the last edit.
 
 #### Scenario: The board is enumerated from the sitemap index and vacancy pattern
 
 - **WHEN** a board file lists a boardless entry with provider `avito`
 - **THEN** the adapter fetches `https://career.avito.com/sitemap.xml`, fetches each sub-sitemap,
-  keeps only `<loc>` values matching `/vacancies/<category>/<id>/`, deduplicates by the numeric id,
-  and yields each vacancy as the normalized job shape with `external_id` set to that id and `url`
-  set to the vacancy page URL
+  keeps only `<loc>` values matching `/publications/<category>/<uuid>/`, and yields each vacancy as
+  the normalized job shape with `url` set to the vacancy page URL
 
-#### Scenario: A loc without a parseable vacancy id is skipped
+#### Scenario: A vacancy stored before the move keeps its identity
 
-- **WHEN** a sitemap `<loc>` is a category, team, or landing page with no trailing numeric vacancy
+- **WHEN** the JSON of a publication names the number the vacancy had in its old address
+- **THEN** the adapter sets `external_id` to that number
+
+#### Scenario: A loc without a publication id is skipped
+
+- **WHEN** a sitemap `<loc>` is a category, city, team, or landing page with no trailing publication
   id
-- **THEN** the adapter does not treat it as a vacancy and does not fetch it as a detail page
+- **THEN** the adapter does not treat it as a vacancy and does not request its JSON
 
-#### Scenario: A failed sitemap fetch is a board error; a failed detail skips just that vacancy
+#### Scenario: A crawl that finds or reads nothing is a board error
 
-- **WHEN** the sitemap-index request fails
+- **WHEN** the sitemap index or a sub-sitemap cannot be fetched, the sitemap names no vacancy, or
+  none of the named vacancies can be read
 - **THEN** the adapter returns an error for the board
-- **WHEN** a single vacancy's detail-page request fails or the page carries no `JobPosting` ld+json
-- **THEN** the adapter skips that one vacancy and still yields the rest
 
-### Requirement: avito derives location and remote from the page title, not the JSON-LD city
+#### Scenario: Only the site's own word closes a vacancy
 
-The adapter SHALL derive the display location from the page `<title>` suffix (`… в городе <city>`),
-falling back to the JSON-LD `addressLocality` when that suffix is absent, because Avito's
-`JobPosting.jobLocation.addressLocality` reports the company HQ city (`Москва`) even for remote
-roles. The adapter SHALL mark a vacancy remote when the derived location or the title matches a
-remote signal (the existing `isRemote` check, which matches the Russian stem "удал"), so "Удалённая
-работа" roles are classified remote rather than as on-site Moscow roles.
+- **WHEN** the JSON of a vacancy says `archived`, or its request answers 404 or 410
+- **THEN** the adapter drops the vacancy as closed
+- **WHEN** the request fails in another way, or the answer has an unknown status or no text
+- **THEN** the adapter yields an unreadable marker for that vacancy and still yields the rest
 
-#### Scenario: A remote role is classified remote despite a Moscow JSON-LD city
+### Requirement: avito takes the location and the work mode from the vacancy's own fields
 
-- **WHEN** a vacancy page's `<title>` ends with "в городе Удалённая работа" while its `JobPosting`
-  ld+json reports `addressLocality` "Москва"
-- **THEN** the adapter sets the job location to "Удалённая работа" and marks the job remote
+The adapter SHALL join the places the JSON lists into the location and SHALL map its work formats to
+the work mode, preferring the most remote one a vacancy offers: remote, then hybrid, then onsite. A
+vacancy that names no place SHALL fall back to Russia as its country.
 
-#### Scenario: An on-site role keeps its city
+#### Scenario: A vacancy open to remote work is classified remote
 
-- **WHEN** a vacancy page's `<title>` ends with "в городе Москва"
-- **THEN** the adapter sets the job location to "Москва" and does not mark the job remote
+- **WHEN** a vacancy lists the formats "Гибрид" and "Удалённая работа"
+- **THEN** the adapter sets the work mode to remote and marks the job remote
+
+#### Scenario: A hybrid role keeps its cities
+
+- **WHEN** a vacancy lists the places "Москва" and "Санкт-Петербург" and the formats "Офис" and
+  "Гибрид"
+- **THEN** the adapter sets the location to "Москва; Санкт-Петербург" and the work mode to hybrid,
+  and does not mark the job remote
 
 ### Requirement: The huntflow adapter resolves a hub board's employer from the vacancy division
 

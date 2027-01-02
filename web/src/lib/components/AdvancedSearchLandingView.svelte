@@ -130,7 +130,7 @@
     {
       n: '03',
       title: 'Get matches',
-      body: "freehire sends a matching job the moment it's indexed.",
+      body: 'Matches arrive in a daily digest. Pro can get them instantly or in batches.',
     },
   ];
 

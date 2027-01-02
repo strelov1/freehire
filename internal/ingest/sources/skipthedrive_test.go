@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -83,6 +84,32 @@ func TestSkipTheDriveSitemapWithoutCategoriesFails(t *testing.T) {
 	fake := (&routedHTTP{}).route("sitemap.xml", `<urlset></urlset>`)
 	if _, err := NewSkipTheDrive(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("want an error for a sitemap with no category")
+	}
+}
+
+// waitingSite shows the bot wall's waiting page to the first ask for every address.
+type waitingSite struct {
+	*routedHTTP
+	asked sync.Map
+}
+
+func (s *waitingSite) GetText(ctx context.Context, url string) (string, error) {
+	if _, again := s.asked.LoadOrStore(url, true); !again {
+		return `<html><head><title>One moment, please...</title></head><body>Please wait while your request is being verified...</body></html>`, nil
+	}
+	return s.routedHTTP.GetText(ctx, url)
+}
+
+// Taken at its word, the waiting page names no category, lists no posting and holds no body.
+func TestSkipTheDriveAsksAgainPastTheWaitingPage(t *testing.T) {
+	site := skipthedriveSite{&waitingSite{routedHTTP: skipthedriveFake()}}
+	jobs, err := NewSkipTheDrive(site).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := jobsByID(jobs)
+	if len(jobs) != 2 || !strings.Contains(byID["111"].Description, "Build solar software") {
+		t.Errorf("read %+v, want both postings and the body of 111", jobs)
 	}
 }
 

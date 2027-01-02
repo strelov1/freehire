@@ -89,7 +89,10 @@ func TestTalentbrewPaginationControlsCompanySweep(t *testing.T) {
 				Registry: map[string]sources.Source{provider: sources.NewTalentbrew(talentbrewSweepFeed{failSecond})},
 				Store:    newDBStore(pool, 1, crawled, nil, defaultSeenPolicy()),
 			}
-			started := time.Now()
+			var started time.Time // by the database's clock, which stamps last_seen_at
+			if err := pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&started); err != nil {
+				t.Fatal(err)
+			}
 			stats, err := runner.Run(ctx, []sources.CompanyEntry{{Provider: provider, Board: board, Company: "Acme"}})
 			if err != nil {
 				t.Fatal(err)

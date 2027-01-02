@@ -5,8 +5,8 @@
 // since LLM output writes a number as a string ("85") and vice versa. Use them in a shadow struct's
 // UnmarshalJSON and copy into plain fields. Non-numeric or empty input yields the zero value.
 //
-// SanitizeControlChars runs earlier, over the bytes, for scraped HTML that interpolates raw text
-// into a JSON string literal without escaping newlines.
+// SanitizeStrings runs earlier, over the bytes, for scraped HTML that interpolates raw text
+// into a JSON string literal without escaping it.
 //
 // Siblings with different semantics keep their own package-local types: internal/ai/enrich
 // (stringOrFirst / sliceOrWrap for scalar<->array slips; roundInt, strict number-only) and

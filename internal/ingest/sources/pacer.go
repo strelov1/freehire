@@ -119,6 +119,16 @@ func pacedResolvedGetter(c HTMLResolvedGetter, interval time.Duration, burst int
 	return rateLimitedResolvedGetter{inner: c, limiter: rate.NewLimiter(rate.Every(interval), burst)}
 }
 
+// rateLimitedXMLGetter is the sitemap counterpart of rateLimitedHTMLGetter.
+type rateLimitedXMLGetter struct {
+	inner   XMLGetter
+	limiter waiter
+}
+
+func (g rateLimitedXMLGetter) GetXML(ctx context.Context, url string, v any) error {
+	return gate{limiter: g.limiter}.call(ctx, func() error { return g.inner.GetXML(ctx, url, v) })
+}
+
 // rateLimitedTextGetter is the raw-body counterpart of rateLimitedHTMLGetter.
 type rateLimitedTextGetter struct {
 	inner   TextGetter
@@ -163,15 +173,17 @@ const (
 	workstreamRequestBurst    = 1
 )
 
-// Abacus Umantis tenants (recruitingapp-<n>[.de].umantis.com) are separate hosts on one origin
-// that rate-limits per client IP across all of them. Unpaced, the scheduler's parallel boards
-// (8 detail fetches each) drew 429s until whole boards read no detail at all (from 2026-11-16:
-// 7-9 failed boards a run, Stadt Leverkusen among them); a 48-way burst from the crawl host got
-// 57 of 60 answered 429, while one board's 8-way fetch of 25 pages was served in full. The run
-// is ~850 requests, so 2 req/s finishes it in ~7 minutes. Tune from the run's unreadable count.
+// Abacus Umantis tenants (recruitingapp-<n>[.de].umantis.com) are separate hosts on two origins, a
+// Swiss and a German one, and each meters a client's address across all of them. Measured from the
+// crawl host on 2027-01-02, both alike: after some twenty quick ones an address is served one
+// posting request a second, redirects included. A faster client waits in a queue, and a request it
+// gives up on keeps its place there, so a timeout and its retries only made the queue longer: at
+// 2 req/s over every posting, 14,000 pages a day went unread. Hence one request a call and a pace
+// under the site's. Listing pages are not held: each origin served a steady 4 a second.
 const (
-	UmantisRequestInterval = 500 * time.Millisecond // 2 req/s across every Umantis board
+	UmantisRequestInterval = 250 * time.Millisecond // 4 listing pages a second across every board
 	umantisRequestBurst    = 2
+	umantisPostingInterval = 1250 * time.Millisecond
 )
 
 // ClinchTalent fronts detail pages with a rate-based AWS-WAF Challenge: a cold IP gets a handful of

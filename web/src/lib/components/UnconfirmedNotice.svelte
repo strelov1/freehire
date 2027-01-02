@@ -10,6 +10,6 @@
   class="rounded-lg bg-warning/5 px-4 py-3 text-left text-sm transition-colors hover:bg-warning/10"
 >
   <strong class="font-medium">{count} not confirmed.</strong>
-  The assistant inferred these from what you said. They will not appear on a CV until you confirm them. Click to jump to
-  one, then confirm, edit or remove it.
+  The assistant inferred these from what you said. They stay off your CVs until you confirm them. Click to jump to one,
+  then confirm, edit or remove it.
 </button>

@@ -15,14 +15,12 @@ import (
 // aggregator: one crawl enumerates the site's sitemap index, follows the job-posting shards
 // (sitemap_jx0NN.xml — the jl/jc/co shards are category/company/course pages, not postings),
 // fetches each job-detail page, and reads its self-contained schema.org JobPosting — so the
-// employer comes from the posting (hiringOrganization), not a configured entry. GulfTalent's
-// Akamai edge 403s Go's default TLS+HTTP/2 fingerprint, so in production the adapter is wired with
-// the shared Chrome-fingerprint transport (fingerprintHTTP) rather than the shared client. Keyless.
+// employer comes from the posting (hiringOrganization), not a configured entry. GulfTalent's edge
+// refuses Go's default TLS+HTTP/2 fingerprint and every address of ours, so production crawls it
+// through the Scrapling tier (scraplingtier.go). Keyless.
 //
-// That fingerprint stopped passing too; production crawls it through the Scrapling tier's
-// browser (scraplingtier.go). The whole sitemap is read every run (the sweep relies on it) but
-// only NEW postings are hydrated, a bounded number a run: re-reading every posting each run
-// overran the provider timeout.
+// The whole sitemap is read every run (the sweep relies on it) but only NEW postings are
+// hydrated, a bounded number a run: re-reading every posting each run overran the provider timeout.
 //
 // The listing is the whole catalogue or an error, so gulftalent is swept by source
 // (fullCatalog): a posting gone from the sitemap closes whatever company it belonged to.
@@ -45,8 +43,7 @@ const (
 	gulftalentBacklogPerRun = 1000
 )
 
-// NewGulfTalent builds the GulfTalent adapter over the given HTTP client (the shared
-// Chrome-fingerprint fingerprintHTTP in production).
+// NewGulfTalent builds the GulfTalent adapter over the given HTTP client.
 func NewGulfTalent(c sitemapBoardHTTP) Source {
 	return gulftalent{http: c, newestPerRun: gulftalentNewestPerRun, backlogPerRun: gulftalentBacklogPerRun}
 }
@@ -72,8 +69,8 @@ const (
 	// index; the jl/jc/co shards are category, company, and course pages that carry no JobPosting.
 	gulftalentJobShardMarker = "_jx"
 	// gulftalentDetailWorkers bounds the detail fan-out below the shared defaultDetailWorkers (8):
-	// GulfTalent's Akamai edge throttles fast bursts and the fingerprint transport does not retry,
-	// so a wide fan-out across a large catalogue would silently drop postings.
+	// GulfTalent's edge throttles fast bursts, and a posting refused to the end is dropped until a
+	// later run.
 	gulftalentDetailWorkers = 4
 )
 

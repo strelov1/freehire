@@ -1,7 +1,7 @@
 ---
 title: Filter companies by industry
 date: 2026-08-15
-summary: The companies page has a real industry filter — 74 industries across 105 212 companies — and 16 601 companies gained a website link along the way.
+summary: The companies page now filters by 74 industries across 105 212 companies, and 16 601 companies gained a website link.
 type: changelog
 tags:
   - companies
@@ -10,28 +10,23 @@ tags:
 draft: false
 ---
 
-The [companies page](/companies) now filters by industry. Pick *Fintech* and you get
-2 016 companies; *Healthcare* gives 7 423. Before today that filter existed only for
-companies in the Y Combinator directory, which is a small slice of the catalogue.
+The [companies page](/companies) now filters by industry. *Fintech* gives 2 016 companies,
+*Healthcare* 7 423. Before today that filter covered only the Y Combinator directory, a small
+slice of the catalogue.
 
 ### Why it took a rewrite rather than a checkbox
 
-The industry field was already there. The problem was what it held: two different
-vocabularies stacked on top of each other, so `AI` and `Artificial Intelligence` sat
-side by side as separate values, along with `FinTech` against `Fintech` and leftovers
-from an old import like `Tech, Software & IT Services`. A filter built on that would
-have split every industry across several entries and quietly missed companies under
-whichever spelling you did not click.
+The industry field held two vocabularies at once, so `AI` and `Artificial Intelligence` were
+separate values, as were `FinTech` and `Fintech`, plus leftovers like
+`Tech, Software & IT Services`. A filter on that would have split industries and missed
+companies.
 
-So the field now runs through one curated list of 74 industries. Anything outside it
-is not stored — no guessing, no inventing a category from a label nobody agreed on.
+The field now uses one curated list of 74 industries, and anything outside it is not stored.
 105 212 companies carry at least one industry today.
 
 ### Also on company pages
 
-While the catalogue was open we filled two gaps that had nothing to do with filtering:
-
-- *16 601 companies* gained a link to their actual website, where there was none before.
+- *16 601 companies* gained a link to their website.
 - *9 858 companies* gained a short description.
 
-Existing descriptions and links were left alone — the new data only filled blanks.
+The new data only filled blanks.

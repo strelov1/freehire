@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -62,8 +63,36 @@ func pacedSkipTheDrive(c HTMLTextGetter) HTMLTextGetter {
 	}
 }
 
+// skipthedriveWaiting is the page the site's bot wall shows some addresses in place of the one they
+// asked for. It comes with status 200.
+const skipthedriveWaiting = "<title>One moment, please...</title>"
+
+// skipthedriveSite reads the site through that wall: the waiting page is a refusal, and a refused
+// page is asked for again from another exit (askUntilServed). Read as a listing page it would end
+// its category there, and as a posting it would be stored without a body.
+type skipthedriveSite struct{ site TextGetter }
+
+func (s skipthedriveSite) GetText(ctx context.Context, url string) (text string, err error) {
+	err = askUntilServed(ctx, func(ctx context.Context) (err error) {
+		text, err = s.site.GetText(ctx, url)
+		if err == nil && strings.Contains(text, skipthedriveWaiting) {
+			err = &StatusError{Method: http.MethodGet, URL: url, Code: http.StatusForbidden}
+		}
+		return err
+	})
+	return text, err
+}
+
+func (s skipthedriveSite) GetHTML(ctx context.Context, url string) (*html.Node, error) {
+	text, err := s.GetText(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	return html.Parse(strings.NewReader(text))
+}
+
 // NewSkipTheDrive builds the SkipTheDrive adapter over the given HTTP client; production paces
-// it (pacedSkipTheDrive).
+// it (pacedSkipTheDrive) and reads it past the site's bot wall (skipthedriveSite).
 func NewSkipTheDrive(c HTMLTextGetter) Source { return skipthedrive{http: c, now: time.Now} }
 
 func (skipthedrive) Provider() string { return "skipthedrive" }

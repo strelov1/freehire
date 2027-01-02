@@ -116,6 +116,67 @@ func TestNjoynListingPageRejectsANonListing(t *testing.T) {
 	}
 }
 
+// What the sites and the walls in front of them answer instead of a page, recorded 2027-01-02:
+// another address's redirect, the firewall, and Radware's second page.
+func TestNjoynRefusedKnowsEveryWall(t *testing.T) {
+	for _, page := range []string{
+		"Invalid request XWP10026-IADSMCH",
+		"<html><head><title>Njoyn - Unauthorized Request Blocked</title></head><body></body></html>",
+		"<html><head><title>Radware Captcha Page</title></head><body></body></html>",
+	} {
+		if !njoynRefused(parseHTML(t, page)) {
+			t.Errorf("%q is not read as a refusal", page)
+		}
+	}
+}
+
+// Each client names the title column its own way.
+func TestNjoynListingReadsEveryTitleColumn(t *testing.T) {
+	for _, label := range []string{"Title", "Job Title", "Vacancy"} {
+		page := `<table class="table-result-search"><tr><th>Job Number</th><th>` + label + `</th></tr>
+			<tr><td><a href="xweb.asp?Jobid=J1226-0144&BRID=7">J1226-0144</a></td><td>Camp Leader</td></tr></table>Page 1 of 1`
+		rows, _, _, err := njoynListingPage(parseHTML(t, page))
+		if err != nil || len(rows) != 1 || rows[0].title != "Camp Leader" {
+			t.Errorf("%s: rows = %+v, %v", label, rows, err)
+		}
+	}
+}
+
+func TestNjoynHostSplitSendsOnlyCGIThroughTheRotatingProxy(t *testing.T) {
+	direct := (&routedHTTP{}).route("lavaltransit.njoyn.com", njoynFixture(t, "laval_listing_page1.html"))
+	rotating := cgiBoard(t)
+	s := testNjoyn(njoynHostSplit{direct: direct, rotating: rotating})
+	for _, e := range []CompanyEntry{cgiEntry, lavalEntry} {
+		if _, err := s.FetchNew(context.Background(), e, func(string) bool { return true }); err != nil {
+			t.Errorf("%s: %v", e.Board, err)
+		}
+	}
+	if rotating.calls != 2 || direct.calls != 1 {
+		t.Errorf("%d rotating and %d direct requests, want CGI's two listing pages and Laval's one", rotating.calls, direct.calls)
+	}
+}
+
+// A refusal through the proxy is of one address, so the page is asked for from the next ones. From
+// the crawl host it is of us, and asking again would prolong it.
+func TestNjoynHostSplitAsksAgainOnlyThroughTheProxy(t *testing.T) {
+	refusal := njoynFixture(t, "cgi_refused.html")
+	allSeen := func(string) bool { return true }
+
+	one := &flakyListing{routedHTTP: cgiBoard(t), match: "pn=2", page: refusal, bad: 1}
+	jobs, err := testNjoyn(njoynHostSplit{rotating: one}).FetchNew(context.Background(), cgiEntry, allSeen)
+	if err != nil || len(jobs) != 5 || one.asked != 2 {
+		t.Errorf("one refused address: %d jobs after asking page 2 %d times, %v; want the board's 5 after 2", len(jobs), one.asked, err)
+	}
+	every := &flakyListing{routedHTTP: cgiBoard(t), match: "pn=2", page: refusal, bad: 100}
+	if _, err := testNjoyn(njoynHostSplit{rotating: every}).FetchNew(context.Background(), cgiEntry, allSeen); !errors.Is(err, errNjoynRefused) || every.asked != njoynProxyAttempts {
+		t.Errorf("every address refused: %v after %d requests, want the refusal after %d", err, every.asked, njoynProxyAttempts)
+	}
+	direct := &flakyListing{routedHTTP: &routedHTTP{}, match: "lavaltransit", page: refusal, bad: 100}
+	if _, err := testNjoyn(njoynHostSplit{direct: direct}).FetchNew(context.Background(), lavalEntry, allSeen); !errors.Is(err, errNjoynRefused) || direct.asked != 1 {
+		t.Errorf("the crawl host refused: %v after %d requests, want the refusal after 1", err, direct.asked)
+	}
+}
+
 func TestNjoynFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 	fake := cgiBoard(t).route("Jobid=J1126-1603", njoynFixture(t, "cgi_detail_J1126-1603.html"))
 	jobs, err := testNjoyn(fake).FetchNew(context.Background(), cgiEntry,
@@ -201,6 +262,32 @@ func TestNjoynDetailFrench(t *testing.T) {
 	}
 	if !strings.Contains(j.Description, "propriétaires") || len(j.Description) < 1000 {
 		t.Errorf("description is %d bytes, want the whole French posting", len(j.Description))
+	}
+}
+
+// Two things the sites write that used to lose the posting: employmentType as a list, and a
+// backslash that escapes nothing. The listing may show "undefined"; the page states the title.
+func TestNjoynDetailReadsWhatTheSitesWrite(t *testing.T) {
+	page := `<script type="application/ld+json"> {"@type": "JobPosting", "title": "Technicien(ne) en automatisation",
+		"description": "5+ years in AWS\<br />", "datePosted": "2026-11-16", "employmentType": ["TEMPORARY","FULL_TIME"]}</script>
+		<div class="job-posting-content"><p>The whole posting</p></div>`
+	fake := (&routedHTTP{}).route("Jobid=J1126-1151", page)
+	b, _ := parseNjoynBoard("bellemare/cl3/53428")
+	j, err := njoynDetail(context.Background(), fake, CompanyEntry{}, b, njoynRow{id: "J1126-1151", title: "undefined"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Title != "Technicien(ne) en automatisation" || j.EmploymentType != "contract" || j.Description != "<p>The whole posting</p>" {
+		t.Errorf("job = %q, %q, %q", j.Title, j.EmploymentType, j.Description)
+	}
+}
+
+// Each template names the container of the whole posting its own way.
+func TestNjoynPostingContentKnowsEveryContainer(t *testing.T) {
+	for _, attr := range []string{`class="job-posting-content"`, `id="njnContentContainer"`, `class="NjnContentContainer"`} {
+		if c := njoynPostingContent(parseHTML(t, `<div `+attr+`>The whole posting</div>`)); c == nil || textContent(c) != "The whole posting" {
+			t.Errorf("<div %s> is not found", attr)
+		}
 	}
 }
 
@@ -317,11 +404,12 @@ func TestNjoynClientsHostIsTheClientsOwnBoard(t *testing.T) {
 	}
 }
 
-// flakyListing serves a page that is not the listing for the first bad answers to one URL,
-// then the real page: what the rotating proxy does now and then to one of a board's pages.
+// flakyListing serves page, which is not the listing, for the first bad answers to one URL, then the
+// real page: what the rotating proxy does now and then to one of a board's pages.
 type flakyListing struct {
 	*routedHTTP
 	match string
+	page  string
 	bad   int
 	asked int
 }
@@ -330,14 +418,16 @@ func (f *flakyListing) GetHTML(ctx context.Context, url string) (*html.Node, err
 	if strings.Contains(url, f.match) {
 		f.asked++
 		if f.asked <= f.bad {
-			return html.Parse(strings.NewReader("<html><body><p>Something else</p></body></html>"))
+			return html.Parse(strings.NewReader(f.page))
 		}
 	}
 	return f.routedHTTP.GetHTML(ctx, url)
 }
 
+const njoynNoTable = "<html><body><p>Something else</p></body></html>"
+
 func TestNjoynListingAsksAgainForAPageWithoutTheResultsTable(t *testing.T) {
-	fake := &flakyListing{routedHTTP: cgiBoard(t), match: "pn=2", bad: 1}
+	fake := &flakyListing{routedHTTP: cgiBoard(t), match: "pn=2", page: njoynNoTable, bad: 1}
 	jobs, err := testNjoyn(fake).FetchNew(context.Background(), cgiEntry, func(string) bool { return true })
 	if err != nil {
 		t.Fatalf("one bad answer failed the crawl: %v", err)
@@ -348,7 +438,7 @@ func TestNjoynListingAsksAgainForAPageWithoutTheResultsTable(t *testing.T) {
 }
 
 func TestNjoynListingFailsWhenEveryAttemptMissesTheTable(t *testing.T) {
-	fake := &flakyListing{routedHTTP: cgiBoard(t), match: "pn=2", bad: njoynListingMaxAttempts}
+	fake := &flakyListing{routedHTTP: cgiBoard(t), match: "pn=2", page: njoynNoTable, bad: njoynListingMaxAttempts}
 	_, err := testNjoyn(fake).FetchNew(context.Background(), cgiEntry, func(string) bool { return true })
 	if !errors.Is(err, errNjoynNoListing) || fake.asked != njoynListingMaxAttempts {
 		t.Errorf("err = %v after %d attempts, want errNjoynNoListing after %d", err, fake.asked, njoynListingMaxAttempts)

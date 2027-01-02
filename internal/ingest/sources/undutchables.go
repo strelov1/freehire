@@ -77,7 +77,7 @@ func undutchablesPosting(root *xhtml.Node, p *sitemapBoardPosting) bool {
 		}
 		if repaired, ok := undutchablesRepair([]byte(nodeText(n))); ok {
 			var try sitemapBoardPosting
-			if msg, ok := jobPostingNode(flexjson.SanitizeControlChars(repaired)); ok && json.Unmarshal(msg, &try) == nil {
+			if msg, ok := jobPostingNode(flexjson.SanitizeStrings(repaired)); ok && json.Unmarshal(msg, &try) == nil {
 				*p, found = try, true
 			}
 		}

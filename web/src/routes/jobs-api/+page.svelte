@@ -27,7 +27,7 @@
 
 <Seo
   title="Jobs API for commercial use — freehire"
-  description="Millions of open job postings read from employers’ own ATS, de-duplicated and structured, behind one API. Flat monthly price, no per-job metering, a plain licence to show them in your product."
+  description="Millions of open job postings, mostly from employers’ own ATS, de-duplicated and structured in one API. Flat monthly price and a licence to show them in your product."
   {canonical}
   {jsonLd}
 />

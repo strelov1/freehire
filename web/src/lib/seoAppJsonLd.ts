@@ -16,7 +16,7 @@ export function webApiJsonLd(origin: string): Record<string, unknown> {
       'Open HTTP API over the freehire job catalogue. Query jobs by seniority, skills, region and salary, read companies, and track applications with an API key.',
     url: `${origin}/docs/api`,
     documentation: `${origin}/docs/api`,
-    termsOfService: `${origin}/privacy`,
+    termsOfService: `${origin}/terms`,
     provider: { '@type': 'Organization', name: SITE, url: `${origin}/` },
     // The OpenAPI document is the spec itself, not more prose about it.
     potentialAction: {

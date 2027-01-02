@@ -161,7 +161,7 @@ func (s startupjobs) readSlice(ctx context.Context, idx startupjobsIndex, filter
 			}
 		}
 		add(first.Hits)
-		for page := 1; page*startupjobsPageSize < first.NbHits; page++ {
+		for page := 1; page*first.HitsPerPage < first.NbHits; page++ {
 			res, err := s.page(ctx, idx, filters, page, budget)
 			if err != nil {
 				return nil, err
@@ -210,8 +210,9 @@ func (s startupjobs) lookupBacklog(ctx context.Context, idx startupjobsIndex, ba
 	ids := backlog[start:min(start+chunk, len(backlog))]
 
 	var out []startupjobsHit
-	for len(ids) > 0 {
-		n := min(len(ids), startupjobsPageSize)
+	size := startupjobsPageSize
+	for ; len(ids) > 0 && queries > 0; queries-- {
+		n := min(len(ids), size)
 		clauses := make([]string, n)
 		for i, id := range ids[:n] {
 			clauses[i] = "objectID:" + id
@@ -223,6 +224,10 @@ func (s startupjobs) lookupBacklog(ctx context.Context, idx startupjobsIndex, ba
 		}, budget)
 		if err != nil {
 			return nil, err
+		}
+		if res.HitsPerPage < n { // the answer holds fewer than were asked for: ask again, for that many
+			size = max(1, res.HitsPerPage)
+			continue
 		}
 		out = append(out, res.Hits...)
 		ids = ids[n:]

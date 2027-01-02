@@ -48,6 +48,19 @@ func TextContent(n *html.Node) string {
 	return strings.TrimSpace(b.String())
 }
 
+// HasVisibleText reports whether an HTML fragment renders any text. TextContent trims with
+// unicode.IsSpace, which covers the U+00A0 an empty placeholder holds.
+func HasVisibleText(fragment string) bool {
+	if strings.TrimSpace(fragment) == "" {
+		return false
+	}
+	root, err := html.Parse(strings.NewReader(fragment))
+	if err != nil {
+		return false
+	}
+	return TextContent(root) != ""
+}
+
 // HasClass reports whether n's space-separated class attribute contains class; an empty
 // class matches any element.
 func HasClass(n *html.Node, class string) bool {
@@ -116,7 +129,7 @@ func LDJobPosting(root *html.Node, v any) bool {
 		}
 		if n.Type == html.ElementNode && n.Data == "script" &&
 			Attr(n, "type") == "application/ld+json" {
-			if msg, ok := JobPostingNode(flexjson.SanitizeControlChars([]byte(TextContent(n)))); ok {
+			if msg, ok := JobPostingNode(flexjson.SanitizeStrings([]byte(TextContent(n)))); ok {
 				try := reflect.New(dst.Type())
 				try.Elem().Set(start)
 				if json.Unmarshal(msg, try.Interface()) == nil {
@@ -140,7 +153,7 @@ func LDJobPostings(root *html.Node) []json.RawMessage {
 	Walk(root, func(n *html.Node) bool {
 		if n.Type == html.ElementNode && n.Data == "script" &&
 			Attr(n, "type") == "application/ld+json" {
-			out = append(out, JobPostingNodes(flexjson.SanitizeControlChars([]byte(TextContent(n))))...)
+			out = append(out, JobPostingNodes(flexjson.SanitizeStrings([]byte(TextContent(n))))...)
 		}
 		return true
 	})

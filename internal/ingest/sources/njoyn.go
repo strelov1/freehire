@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 )
@@ -28,19 +30,20 @@ import (
 //     (Page=JobDetails&Jobid=<id>&BRID=<n>) and shows its id, title, category, city and
 //     country; the row's own attributes carry RemoteWork and CountryIDs. The pager states pages,
 //     not postings, so the walk is complete when it has read the last page the pager names.
-//   - The posting page carries a schema.org JobPosting ld+json (datePosted, validThrough,
+//   - The posting page carries a schema.org JobPosting ld+json (title, datePosted, validThrough,
 //     employmentType, a structured address), but its description is only the posting's first
-//     section. The whole posting is the page's .job-posting-content, which is taken instead.
+//     section. The whole posting is the page's .job-posting-content, which is taken instead. Its
+//     title is the one to trust: a listing may show "undefined" for a posting written in French.
 //   - The listing is authoritative for which postings exist: a posting gone from it is gone. A
 //     posting page that cannot be read (an error, or a 200 without its JobPosting, which is
 //     also what a removed posting's id answers) defers that new posting to the next crawl;
 //     a crawl that had new postings to read and read none of them fails.
-//   - The site refuses a client in two ways, both answered 200: one it has decided is crawling
-//     too fast gets a bare body, "Invalid request XWP10022 <the client's IP>", on every page;
-//     a datacenter IP is redirected to Radware's bot wall (validate.perfdrive.com, a CAPTCHA
-//     page titled "Radware Block Page") before it is served anything, so the crawl egresses
-//     through the proxy (proxiedProviders). Either is a refusal, never an empty or vanished
-//     board, and fails the crawl (njoynRefused).
+//   - The site refuses a client in several ways, all answered 200: one it has decided is crawling
+//     too fast gets a bare body, "Invalid request XWP10022 <the client's IP>", on every page; one
+//     that opens another address's redirect gets the same body with XWP10026 (njoynHostSplit); a
+//     firewall answers "Unauthorized Request Blocked"; and a suspect IP is redirected to Radware's
+//     bot wall (validate.perfdrive.com, a CAPTCHA page) before it is served anything. Each is a
+//     refusal, never an empty or vanished board, and fails the crawl (njoynRefused).
 //   - There is no robots.txt. Requests are paced to one every njoynRequestInterval per board,
 //     because the refusal above was drawn at a slower pace than one a second (what was
 //     measured is in providers/njoyn.md).
@@ -58,6 +61,29 @@ type njoyn struct {
 // NewNjoyn builds the Njoyn adapter over the given HTTP client.
 func NewNjoyn(c HTMLGetter) Source {
 	return njoyn{http: c, interval: njoynRequestInterval, maxNewPerBoard: njoynMaxNewPerBoard}
+}
+
+// njoynHostSplit sends CGI's pages through the rotating proxy and every other client's straight
+// from the crawl host. CGI lists 61 pages, more than the site serves one address. The others list
+// one page each, and some answer a page with a redirect that only the address which asked may open:
+// through the rotating proxy the next request leaves from another one and is refused (XWP10026).
+//
+// A refusal through the proxy is of one address, so the page is asked for again from the next one,
+// without waiting for the pace: no address is asked twice. From the crawl host it is of us, and
+// asking again would keep it in force.
+type njoynHostSplit struct{ direct, rotating HTMLGetter }
+
+func (s njoynHostSplit) GetHTML(ctx context.Context, link string) (*html.Node, error) {
+	if !strings.HasPrefix(link, "https://cgi.njoyn.com/") {
+		return s.direct.GetHTML(ctx, link)
+	}
+	for attempt := 1; ; attempt++ {
+		root, err := s.rotating.GetHTML(ctx, link)
+		if err != nil || !njoynRefused(root) || attempt == njoynProxyAttempts {
+			return root, err
+		}
+		log.Printf("njoyn: %s refused the proxy's address (attempt %d of %d); asking from another", link, attempt, njoynProxyAttempts)
+	}
 }
 
 func (njoyn) Provider() string { return "njoyn" }
@@ -79,6 +105,9 @@ const (
 	// njoynListingMaxAttempts is how many times one listing page is asked for when the answer
 	// carries no results table (see njoynListingAttempts).
 	njoynListingMaxAttempts = 3
+	// njoynProxyAttempts is how many proxy addresses a page is asked for from before its refusal
+	// counts as the site's (see njoynHostSplit).
+	njoynProxyAttempts = 3
 )
 
 // njoynBoard is a parsed "<tenant>/<site>/<clid>" board.
@@ -359,7 +388,7 @@ func njoynTableColumns(table *html.Node) njoynColumns {
 				continue
 			}
 			switch strings.ToLower(strings.TrimSpace(textContent(th))) {
-			case "title":
+			case "title", "job title", "vacancy":
 				cols.title = i
 			case "city":
 				cols.city = i
@@ -431,13 +460,14 @@ func njoynPostingRef(href string) (id, brid string) {
 	return id, brid
 }
 
-// njoynPosting is the part of the posting page's JobPosting ld+json read here.
+// njoynPosting is the part of the posting page's JobPosting ld+json read here. employmentType is
+// one value or, for a fixed-term posting, a list (["TEMPORARY","FULL_TIME"]).
 type njoynPosting struct {
-	Title          string       `json:"title"`
-	DatePosted     string       `json:"datePosted"`
-	ValidThrough   string       `json:"validThrough"`
-	EmploymentType string       `json:"employmentType"`
-	JobLocation    schemaPlaces `json:"jobLocation"`
+	Title          string          `json:"title"`
+	DatePosted     string          `json:"datePosted"`
+	ValidThrough   string          `json:"validThrough"`
+	EmploymentType json.RawMessage `json:"employmentType"`
+	JobLocation    schemaPlaces    `json:"jobLocation"`
 }
 
 // njoynDetail opens one posting page and fills the listing row's job from it. Any error defers
@@ -462,6 +492,9 @@ func njoynDetail(ctx context.Context, get HTMLGetter, e CompanyEntry, b njoynBoa
 		return Job{}, errNjoynNoPosting
 	}
 	j := r.job(e, b)
+	if title := strings.TrimSpace(ld.Title); title != "" {
+		j.Title = title
+	}
 	if places, countries := njoynPlaces(ld.JobLocation); places != "" {
 		j.Location = places
 		j.Countries = countries
@@ -472,18 +505,21 @@ func njoynDetail(ctx context.Context, get HTMLGetter, e CompanyEntry, b njoynBoa
 	if d, err := time.Parse("2006-01-02", strings.TrimSpace(ld.ValidThrough)); err == nil {
 		j.ApplicationDeadline = &d
 	}
-	j.EmploymentType = schemaEmploymentType(ld.EmploymentType)
+	j.EmploymentType = schemaEmploymentRaw(ld.EmploymentType)
 	return j, nil
 }
 
 // njoynPostingContent is the whole posting in either template: CGI's .job-posting-content, or
 // the #njnContentContainer the Laval template puts the posting (and its Job Number/Title/Type
-// header) in.
+// header) in. Carleton University's pages have that container as a class.
 func njoynPostingContent(root *html.Node) *html.Node {
 	if c := firstByClass(root, "job-posting-content"); c != nil {
 		return c
 	}
-	return firstByID(root, "njnContentContainer")
+	if c := firstByID(root, "njnContentContainer"); c != nil {
+		return c
+	}
+	return firstByClass(root, "NjnContentContainer")
 }
 
 // njoynPlaces renders each jobLocation as "City, Region, Country" (several joined by "; ") and
@@ -506,18 +542,25 @@ func njoynPlaces(places schemaPlaces) (string, []string) {
 
 var (
 	// errNjoynRefused is the site's refusal of this client (see the type comment).
-	errNjoynRefused = errors.New("the site refused this client (XWP10022 or Radware's bot wall)")
+	errNjoynRefused = errors.New("the site refused this client (an XWP code, its firewall or Radware's bot wall)")
 	// errNjoynNoListing is a listing page without the results table.
 	errNjoynNoListing = errors.New("no results table")
 	// errNjoynNoPosting is a posting page with no JobPosting or no body.
 	errNjoynNoPosting = errors.New("the page carries no posting")
 )
 
-// njoynRefused reports whether a page is the site's refusal rather than a page of the site:
-// its own rate-limit notice, or Radware's block page the client was redirected to.
+// njoynRefusals are the texts of the pages served instead of the site's own (see the type comment).
+var njoynRefusals = []string{
+	"Invalid request XWP",
+	"Unauthorized Request Blocked",
+	"Radware Block Page",
+	"Radware Captcha Page",
+}
+
+// njoynRefused reports whether a page is a refusal of this client rather than a page of the site.
 func njoynRefused(root *html.Node) bool {
 	text := textContent(root)
-	return strings.Contains(text, "XWP10022") || strings.Contains(text, "Radware Block Page")
+	return slices.ContainsFunc(njoynRefusals, func(refusal string) bool { return strings.Contains(text, refusal) })
 }
 
 // job maps a listing row onto the identity every path shares: the shape a SeenRefresh carries

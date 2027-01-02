@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,12 +14,16 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// umFake serves canned pages by URL and records the requests.
+// umFake serves canned pages by URL, and the errors in errs.
 type umFake struct {
 	pages map[string]string
+	errs  map[string]error
 }
 
 func (f *umFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
+	if err := f.errs[u]; err != nil {
+		return nil, err
+	}
 	p, ok := f.pages[u]
 	if !ok {
 		return nil, errors.New("404")
@@ -65,7 +70,7 @@ func TestUmantisFetchPaginatesAndMaps(t *testing.T) {
 		"https://" + host + "/Vacancies/9205/Description/2": umDetail,
 		"https://" + host + "/Vacancies/8728/Description/2": umDetail,
 	}}
-	jobs, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: host, Company: "Example"})
+	jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host, Company: "Example"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -127,13 +132,83 @@ func TestUmantisReadsLabelledPlaceAndHostCountry(t *testing.T) {
 			"https://" + c.host + "/Jobs/All":                      umListing("", umLabelledRowHTML("17700", "Architect", c.cells...)),
 			"https://" + c.host + "/Vacancies/17700/Description/1": umDetail,
 		}}
-		jobs, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: c.host, Company: "X"})
+		jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: c.host, Company: "X"})
 		if err != nil || len(jobs) != 1 {
 			t.Fatalf("%s: Fetch = %+v, %v", c.host, jobs, err)
 		}
 		if jobs[0].Location != c.location || fmt.Sprint(jobs[0].FallbackCountries) != fmt.Sprint(c.want) {
 			t.Errorf("%s: location %q fallback %v, want %q %v", c.host, jobs[0].Location, jobs[0].FallbackCountries, c.location, c.want)
 		}
+	}
+}
+
+// A stored posting costs no request: its page is not served here, and it is refreshed all the same.
+func TestUmantisReadsOnlyNewPostings(t *testing.T) {
+	const host = "recruitingapp-1.umantis.com"
+	f := &umFake{pages: map[string]string{
+		"https://" + host + "/Jobs/All": umListing("",
+			umRowHTML("1", "Stored", "X", "01.01.2026"), umRowHTML("2", "New", "Y", "01.01.2026")),
+		"https://" + host + "/Vacancies/2/Description/2": umDetail,
+	}}
+	fetch := func(stored ...string) ([]Job, error) {
+		return NewUmantis(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: host, Company: "X"},
+			func(id string) bool { return slices.Contains(stored, id) })
+	}
+	jobs, err := fetch("1")
+	if err != nil || len(jobs) != 2 || !jobs[0].SeenRefresh || jobs[0].ExternalID != "1" || jobs[0].Title != "Stored" ||
+		jobs[1].SeenRefresh || jobs[1].Description == "" {
+		t.Fatalf("jobs = %+v, err = %v; want the stored posting refreshed and the new one read", jobs, err)
+	}
+	if jobs, err = fetch("1", "2"); err != nil || len(jobs) != 2 {
+		t.Errorf("a board with nothing new: jobs = %+v, err = %v", jobs, err)
+	}
+	if _, err = fetch("2"); err == nil {
+		t.Error("a crawl that read none of its new postings must fail")
+	}
+}
+
+// A posting link can lead to the employer's career page, which is the same for every opening: the
+// posting's text and address are those of its /Default page.
+func TestUmantisReadsARedirectedPostingAtDefault(t *testing.T) {
+	const host = "recruitingapp-1.umantis.com"
+	const link = "https://" + host + "/Vacancies/1/Description/2"
+	f := &umFake{
+		pages: map[string]string{
+			"https://" + host + "/Jobs/All": umListing("", umRowHTML("1", "A", "X", "01.01.2026")),
+			link + "/Default": `<html><body><div class="skip_navigation_links"><a href="#maincontent">Jump to main content</a></div>` +
+				`<div id="maincontent"><p>Do the <b>work</b>.</p></div><div id="footer">Umantis</div></body></html>`,
+		},
+		errs: map[string]error{link: &StatusError{Method: "GET", Code: 302, URL: link, Location: "https://employer.example/jobs"}},
+	}
+	jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host})
+	if err != nil || len(jobs) != 1 || jobs[0].Description != "<p>Do the <b>work</b>.</p>" || jobs[0].URL != link+"/Default" {
+		t.Fatalf("jobs = %+v, err = %v; want the text and the address of the /Default page", jobs, err)
+	}
+}
+
+// An employer's own page can carry the vendor's mark on something smaller than the posting, such as
+// the heading a "skip to content" link leads to.
+func TestUmantisTakesAnEmployersPageWhole(t *testing.T) {
+	page := `<html><body><h1 id="maincontent">Nurse</h1><p>Care for patients.</p></body></html>`
+	if got := umBody(parseHTML(t, page)); !strings.Contains(got, "Care for patients.") {
+		t.Errorf("umBody = %q, want the whole page", got)
+	}
+}
+
+// A 404 is the site's own answer that the posting is gone, so it is dropped. Even as the only new
+// posting it does not fail the board, whose stored postings are refreshed.
+func TestUmantisDropsAGonePosting(t *testing.T) {
+	const host = "recruitingapp-1.umantis.com"
+	const gone = "https://" + host + "/Vacancies/2/Description/2"
+	f := &umFake{
+		pages: map[string]string{"https://" + host + "/Jobs/All": umListing("",
+			umRowHTML("1", "Stored", "X", "01.01.2026"), umRowHTML("2", "Gone", "Y", "01.01.2026"))},
+		errs: map[string]error{gone: &StatusError{Method: "GET", Code: 404, URL: gone}},
+	}
+	jobs, err := NewUmantis(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: host},
+		func(id string) bool { return id == "1" })
+	if err != nil || len(jobs) != 1 || !jobs[0].SeenRefresh {
+		t.Fatalf("jobs = %+v, err = %v; want the stored posting alone, refreshed", jobs, err)
 	}
 }
 
@@ -144,7 +219,7 @@ func TestUmantisMarksUnreadableDetail(t *testing.T) {
 			umRowHTML("1", "A", "X", "01.01.2026"), umRowHTML("2", "B", "Y", "01.01.2026")),
 		"https://" + host + "/Vacancies/2/Description/2": umDetail,
 	}}
-	jobs, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: host})
+	jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host})
 	if err != nil || len(jobs) != 2 || !jobs[0].Unreadable || jobs[0].ExternalID != "1" || jobs[1].Unreadable {
 		t.Fatalf("jobs = %+v, err = %v", jobs, err)
 	}
@@ -156,7 +231,7 @@ func TestUmantisRowWithoutVacancyIDIsSkipped(t *testing.T) {
 		"https://" + host + "/Jobs/All": `<html><body><table><tr><td>` +
 			`<a href="/Vacancies/abc/Description/1">bad</a><a href="/Jobs/All">all</a></td></tr></table></body></html>`,
 	}}
-	jobs, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: host})
+	jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs = %+v, err = %v", jobs, err)
 	}
@@ -168,7 +243,7 @@ func TestUmantisLaterPageFailureKeepsGathered(t *testing.T) {
 		"https://" + host + "/Jobs/All":                  umListing("?tc1=p2", umRowHTML("1", "A", "X", "01.01.2026")),
 		"https://" + host + "/Vacancies/1/Description/2": umDetail,
 	}}
-	jobs, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: host})
+	jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host})
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("jobs = %+v, err = %v", jobs, err)
 	}
@@ -179,17 +254,41 @@ func TestUmantisAllDetailsUnreadableFails(t *testing.T) {
 	f := &umFake{pages: map[string]string{
 		"https://" + host + "/Jobs/All": umListing("", umRowHTML("1", "A", "X", "01.01.2026")),
 	}}
-	if _, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: host}); err == nil {
+	if _, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host}); err == nil {
 		t.Error("a crawl that read none of its listed postings must fail")
 	}
 }
 
+// The posting budget is the slow one, so at the end of a run its limiter turns requests away before
+// the deadline. The board must carry that reason, which the pipeline reads as a run out of time.
+func TestUmantisNamesTheLimitersRefusal(t *testing.T) {
+	const host = "recruitingapp-1.umantis.com"
+	f := &umFake{pages: map[string]string{
+		"https://" + host + "/Jobs/All":                  umListing("", umRowHTML("1", "A", "X", "01.01.2026")),
+		"https://" + host + "/Vacancies/1/Description/2": umDetail,
+	}}
+	spent := rate.NewLimiter(rate.Every(time.Hour), 1)
+	spent.Allow()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	for name, s := range map[string]Source{
+		"posting page": NewUmantis(f, rateLimitedHTMLGetter{inner: f, limiter: spent}),
+		"later listing page": NewUmantis(&umFake{pages: map[string]string{
+			"https://" + host + "/Jobs/All": umListing("?tc1=p2", umRowHTML("1", "A", "X", "01.01.2026")),
+		}, errs: map[string]error{"https://" + host + "/Jobs/All?tc1=p2": spent.Wait(ctx)}}, f),
+	} {
+		if _, err := s.Fetch(ctx, CompanyEntry{Board: host}); err == nil || !limiterRefused(err) {
+			t.Errorf("%s: err = %v, want the limiter's refusal", name, err)
+		}
+	}
+}
+
 func TestUmantisFirstPageFailureAndBadBoard(t *testing.T) {
-	if _, err := NewUmantis(&umFake{}).Fetch(context.Background(), CompanyEntry{Board: "recruitingapp-1.umantis.com"}); err == nil {
+	if _, err := NewUmantis(&umFake{}, &umFake{}).Fetch(context.Background(), CompanyEntry{Board: "recruitingapp-1.umantis.com"}); err == nil {
 		t.Error("listing failure: want error")
 	}
 	for _, b := range []string{"", "host/path", "a b", "x?y"} {
-		if _, err := NewUmantis(&umFake{}).Fetch(context.Background(), CompanyEntry{Board: b}); err == nil {
+		if _, err := NewUmantis(&umFake{}, &umFake{}).Fetch(context.Background(), CompanyEntry{Board: b}); err == nil {
 			t.Errorf("board %q: want error", b)
 		}
 	}
@@ -206,23 +305,27 @@ func TestUmantisPageCapStopsEndlessPagination(t *testing.T) {
 		f.pages[u] = umListing(fmt.Sprintf("?p=%d", i+1), umRowHTML(fmt.Sprint(i), "T", "X", "01.01.2026"))
 		f.pages[fmt.Sprintf("https://%s/Vacancies/%d/Description/2", host, i)] = umDetail
 	}
-	jobs, err := NewUmantis(f).Fetch(context.Background(), CompanyEntry{Board: host})
+	jobs, err := NewUmantis(f, f).Fetch(context.Background(), CompanyEntry{Board: host})
 	if err != nil || len(jobs) != umantisMaxPages {
 		t.Fatalf("got %d jobs, err %v; want %d", len(jobs), err, umantisMaxPages)
 	}
 }
 
-// Every Umantis board draws on one request budget for the run: the tenant hosts share an
-// origin that answers 429 per client IP once parallel boards fan out unpaced.
+// Every Umantis board draws on the same two budgets for the run: an origin meters a client's
+// address across all its tenants, and serves posting pages far slower than listings. It counts
+// retries and redirects too, so the posting client sends one request a call.
 func TestUmantisIsPacedProviderWide(t *testing.T) {
 	u := All(NewClient())["umantis"].(umantis)
-	paced, ok := u.http.(rateLimitedHTMLGetter)
-	if !ok {
-		t.Fatal("umantis is not paced")
+	listings := u.listings.(rateLimitedHTMLGetter).limiter.(*rate.Limiter)
+	if listings.Limit() != rate.Every(UmantisRequestInterval) || listings.Burst() != umantisRequestBurst {
+		t.Error("the listing budget changed")
 	}
-	limiter := paced.limiter.(*rate.Limiter)
-	if limiter.Limit() != rate.Every(UmantisRequestInterval) || limiter.Burst() != umantisRequestBurst {
-		t.Fatal("umantis budget changed")
+	postings := u.postings.(rateLimitedHTMLGetter)
+	if l := postings.limiter.(*rate.Limiter); l.Limit() >= 1 || l.Burst() != 1 {
+		t.Error("posting pages are not held under one a second")
+	}
+	if c := postings.inner.(*Client); c.maxRetries != 0 || c.httpClient.CheckRedirect == nil {
+		t.Error("a posting read can send more than one request")
 	}
 }
 

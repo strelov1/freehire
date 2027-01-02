@@ -20,7 +20,7 @@
 
 <Seo
   title="Advanced job search — filters, exclusions and saved alerts | freehire"
-  description="Twenty filterable facets — role, skills, seniority, region, company, salary and more — each one includable or excludable, and saved to your profile as an alert. The same filters work from the API and the CLI."
+  description="Twenty filters to include or exclude: role, skills, seniority, region, salary and more. Save a search as an alert, or run it from the API and CLI."
   {canonical}
   {jsonLd}
 />

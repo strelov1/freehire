@@ -24,11 +24,10 @@ import (
 // traps" section of AGENTS.md for the reasoning behind each rule.
 //
 // The posting set is the active-offers sitemap, which carries only each posting's URL, so every
-// fact is bought with the posting page's schema.org JobPosting. The pages sit behind Akamai bot
-// management, which holds a plain client's request open without answering; the impersonating
-// fetcher of the Scrapling tier is served (see scraplingProviders). The sitemap is not behind it.
-// The adapter hydrates only postings the catalogue lacks, newest id first, and refreshes the
-// rest by identity.
+// fact is bought with the posting page's schema.org JobPosting. The site sits behind Akamai bot
+// management, which holds a plain client's request for a page open without answering and refuses
+// the crawl host's address; the Scrapling tier is served (see scraplingProviders). The adapter
+// hydrates only postings the catalogue lacks, newest id first, and refreshes the rest by identity.
 type turijobs struct {
 	sitemap        XMLGetter
 	pages          HTMLGetter

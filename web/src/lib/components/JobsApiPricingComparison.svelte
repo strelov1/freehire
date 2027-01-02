@@ -74,8 +74,8 @@
 <section class="border-t border-border py-14 sm:py-16">
   <h2 class="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">One flat price, however much you read.</h2>
   <p class="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-    Job data is usually priced per record: around $100 a month buys tens of thousands of postings, and mirroring
-    millions costs thousands. Here the bill stays flat.
+    Job data is usually priced per record, so mirroring millions of postings costs thousands of dollars. Here the bill
+    stays flat.
   </p>
   <div class="mt-10 overflow-x-auto rounded-xl border border-border">
     <table class="w-full min-w-2xl text-left text-sm">

@@ -16,7 +16,7 @@
 
 <Seo
   title="CV tailoring — your CV rewritten for each job, nothing made up | freehire"
-  description="freehire rewrites your CV for one vacancy at a time: it brings your relevant work forward in the job's own words, asks you about anything your history doesn't support, and shows the job match rising. ATS-readable PDF. Part of Pro."
+  description="freehire tailors your CV to one vacancy, asks about what your history doesn't support and shows the match rising. ATS-readable PDF, in Pro."
   {canonical}
   {jsonLd}
 />

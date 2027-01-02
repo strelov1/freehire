@@ -72,6 +72,9 @@ func LenientPercentUnescape(s string) string { return kit.LenientPercentUnescape
 // ErrBoardGone is the shared sentinel for a platform that explicitly says a board is gone.
 var ErrBoardGone = kit.ErrBoardGone
 
+// ErrBoardMoved is the shared sentinel for a board the platform serves under another address now.
+var ErrBoardMoved = kit.ErrBoardMoved
+
 var (
 	parseRFC3339             = kit.ParseRFC3339
 	parseDate                = kit.ParseDate
@@ -91,6 +94,7 @@ var (
 	firstNonEmpty            = kit.FirstNonEmpty
 	firstSubmatch            = kit.FirstSubmatch
 	headedSection            = kit.HeadedSection
+	hasVisibleText           = kit.HasVisibleText
 	walk                     = kit.Walk
 	Attr                     = kit.Attr
 	HasClass                 = kit.HasClass

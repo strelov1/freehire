@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,10 +150,47 @@ func TestFreshteamPaginatesUntilNoNewLinks(t *testing.T) {
 	}
 }
 
+// A stored posting costs no request: its page fails here, and it is refreshed all the same.
+func TestFreshteamReadsOnlyNewPostings(t *testing.T) {
+	d := ftDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-06-17 20:44:40 UTC", "Oslo", "Norway", false)
+	refused := errors.New("429")
+	fake := (&routedHTTP{}).
+		route("page=1", ftListingHTML(
+			"https://b.freshteam.com/jobs/aaaaaaaaaaaa",
+			"https://b.freshteam.com/jobs/bbbbbbbbbbbb")).
+		route("page=2", ftListingHTML()).
+		route("/jobs/aaaaaaaaaaaa", d).
+		routeErr("/jobs/bbbbbbbbbbbb", refused)
+	fetch := func(stored ...string) ([]Job, error) {
+		return NewFreshteam(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Company: "B", Board: "b"},
+			func(id string) bool { return slices.Contains(stored, id) })
+	}
+	jobs, err := fetch("bbbbbbbbbbbb")
+	if err != nil || len(jobs) != 2 || jobs[0].Title != "Role" || jobs[0].SeenRefresh ||
+		!jobs[1].SeenRefresh || jobs[1].ExternalID != "bbbbbbbbbbbb" {
+		t.Fatalf("jobs = %+v, err = %v; want the new posting read and the stored one refreshed", jobs, err)
+	}
+	if _, err = fetch("aaaaaaaaaaaa"); !errors.Is(err, refused) {
+		t.Errorf("err = %v; a crawl that read none of its new postings must fail and say why", err)
+	}
+}
+
+// haravan renders its own template, whose JobPosting states the place as a list.
+func TestFreshteamReadsAListOfPlaces(t *testing.T) {
+	page := strings.Replace(
+		ftDetailHTML("Sales Consultant", "&lt;p&gt;x&lt;/p&gt;", " ", "Hanoi", "Vietnam", false),
+		`"jobLocation":{"@type":"Place","address":{"addressRegion":"Hanoi","addressCountry":"Vietnam"}}`,
+		`"jobLocation":[{"@type":"Place","address":{"addressRegion":"Hanoi","addressCountry":"Vietnam"}}]`, 1)
+	fake := (&routedHTTP{}).route("/jobs/QoKuMjUOa6Oq", page)
+	job, err := (freshteam{http: fake}).detail(context.Background(), CompanyEntry{}, "QoKuMjUOa6Oq", "https://haravan.freshteam.com/jobs/QoKuMjUOa6Oq")
+	if err != nil || job.Location != "Hanoi, Vietnam" {
+		t.Fatalf("job = %+v, err = %v", job, err)
+	}
+}
+
 // A detail request the crawl could not READ must not look like a posting that is not there.
-// The detail page is freshteam's only source for a posting, and it is re-fetched on every
-// run, so a dropped one leaves the posting missing from a crawl that reported no failure at
-// all — and the stale-job sweep closes a live vacancy once the grace window elapses.
+// The detail page is freshteam's only source for a posting, so a dropped one leaves it missing
+// from a crawl that reported no failure at all.
 func TestFreshteamUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 	d := ftDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-06-17 20:44:40 UTC", "Oslo", "Norway", false)
 	fake := (&routedHTTP{}).
@@ -182,7 +220,8 @@ func TestFreshteamUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 
 // The other half of the distinction: 404 is the platform's own answer that the posting is
 // gone, so the crawl drops it and the board's evidence stays complete — otherwise a board
-// whose listing has gone stale could never retire anything.
+// whose listing has gone stale could never retire anything. It is an answer even when it is the
+// only new posting: the board does not fail.
 func TestFreshteamGoneDetailDropsThePosting(t *testing.T) {
 	d := ftDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-06-17 20:44:40 UTC", "Oslo", "Norway", false)
 	gone := "https://b.freshteam.com/jobs/bbbbbbbbbbbb"
@@ -194,29 +233,32 @@ func TestFreshteamGoneDetailDropsThePosting(t *testing.T) {
 		route("/jobs/aaaaaaaaaaaa", d).
 		routeErr("/jobs/bbbbbbbbbbbb", &StatusError{Method: "GET", Code: 404, URL: gone})
 
-	jobs, err := NewFreshteam(fake).Fetch(context.Background(), CompanyEntry{Company: "B", Board: "b"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "aaaaaaaaaaaa" {
-		t.Fatalf("got %v, want only the kept posting — a 404 is evidence, not a hole", jobs)
+	for _, stored := range []string{"", "aaaaaaaaaaaa"} {
+		jobs, err := NewFreshteam(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Company: "B", Board: "b"},
+			func(id string) bool { return id == stored })
+		if err != nil {
+			t.Fatalf("stored %q: FetchNew: %v", stored, err)
+		}
+		if len(jobs) != 1 || jobs[0].ExternalID != "aaaaaaaaaaaa" {
+			t.Fatalf("stored %q: got %v, want only the kept posting — a 404 is evidence, not a hole", stored, jobs)
+		}
 	}
 }
 
 func TestFreshteamReadsRenderedDetailWhenTemplateBreaksJSONLD(t *testing.T) {
 	page := `<div id="job-details-header"><h1 class="brand-color">Technical Product Manager</h1><div class="stick-hide-in-mobile">Noida, Uttar Pradesh<div>Work Type: Full Time</div></div></div><div class="job-details-content content"><div><p>Build product tools with List&lt;T&gt;.</p></div><p>Requirements: Go.</p><div>Liquid error: undefined method public_fields</div></div>`
 	fake := (&routedHTTP{}).route("/jobs/QjrN6azL0OS-", page)
-	job, ok := (freshteam{http: fake}).detail(context.Background(), CompanyEntry{Company: "10times"}, "https://10times.freshteam.com/jobs/QjrN6azL0OS-/technical-product-manager")
-	if !ok || job.Title != "Technical Product Manager" || !strings.Contains(job.Description, "Build product tools") || strings.Contains(job.Description, "Liquid error") || !strings.Contains(job.Description, "List&lt;T&gt;") || !strings.Contains(job.Description, "Requirements: Go.") || job.Location != "Noida, Uttar Pradesh" || job.PostedAt != nil {
-		t.Fatalf("rendered posting = %+v, readable=%v", job, ok)
+	job, err := (freshteam{http: fake}).detail(context.Background(), CompanyEntry{Company: "10times"}, "QjrN6azL0OS-", "https://10times.freshteam.com/jobs/QjrN6azL0OS-/technical-product-manager")
+	if err != nil || job.Title != "Technical Product Manager" || !strings.Contains(job.Description, "Build product tools") || strings.Contains(job.Description, "Liquid error") || !strings.Contains(job.Description, "List&lt;T&gt;") || !strings.Contains(job.Description, "Requirements: Go.") || job.Location != "Noida, Uttar Pradesh" || job.PostedAt != nil {
+		t.Fatalf("rendered posting = %+v, err = %v", job, err)
 	}
 }
 
 func TestFreshteamRenderedMarkupWithoutTextIsUnreadable(t *testing.T) {
 	page := `<div id="job-details-header"><h1 class="brand-color">Engineer</h1></div><div class="job-details-content"><div></div></div>`
 	fake := (&routedHTTP{}).route("/jobs/abcdefghijkl/engineer", page)
-	job, ok := NewFreshteam(fake).(freshteam).detail(context.Background(), CompanyEntry{Board: "acme", Company: "Acme"}, "https://acme.freshteam.com/jobs/abcdefghijkl/engineer")
-	if !ok || !job.Unreadable {
-		t.Fatalf("empty rendered posting accepted: ok=%v unreadable=%v", ok, job.Unreadable)
+	job, err := (freshteam{http: fake}).detail(context.Background(), CompanyEntry{Board: "acme", Company: "Acme"}, "abcdefghijkl", "https://acme.freshteam.com/jobs/abcdefghijkl/engineer")
+	if !errors.Is(err, errNoPosting) {
+		t.Fatalf("empty rendered posting accepted: job = %+v, err = %v", job, err)
 	}
 }

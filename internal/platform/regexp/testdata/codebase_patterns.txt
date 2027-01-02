@@ -271,13 +271,13 @@
 /organizations/([^/]+)/jobs/([^/]+)$
 /properties/([A-Za-z0-9_.-]+)
 /public-vacancies/(\d+)
+/publications/[^/]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?$
 /remote-jobs/j/[a-z0-9-]*-([a-z0-9]+)$
 /search/(\d+)
 /sitemap-jobs/\d+\.xml$
 /sitemap-listings-([a-z0-9-]+)-hu\.xml$
 /tfwp_(\d{4})q([1-4])_pos_en\.xlsx$
 /vacancies/(\d+)
-/vacancies/[^/]+/(\d+)
 /vacancies/[a-z0-9_-]+/(\d+)(?:[/?#]|$)
 /vacancy/([0-9a-f]{24})(?:$|[?#])
 /vagas/v(\d+)
@@ -498,7 +498,7 @@ Zona:\s*</b>([^<]*)
 ^ on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?) (?:through|to|-|–|and |or )
 ^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b
 ^#\d+\s+
-^(.*) at (.+?)(?: \([^)]*\))? \| SpainJobs\.io$
+^(.*) at (.+?)(?: \([^)]*\))?(?: \| SpainJobs\.io)?$
 ^(.+),\s*([A-Za-z]{2})$
 ^(.+?) - (?:Trabalhe Conosco|Trabaja con nosotros) \| Pandap
 ^(.+?) - .+? - \d{4,5} (.+)$
@@ -828,7 +828,7 @@ alt="([^"]*)"
 angielsk\w*[^.\n]{0,20}\.?[^.\n]{0,10}\b([abc][12])\b
 apiKey:"([^"]+)"
 apiKey:\s*"([A-Za-z0-9]{16,64})"\s*,\s*appId:\s*"([A-Za-z0-9]{6,16})"
-board no longer exists|status 404|status 410|no such host
+board no longer exists|board moved to another address|status 404|status 410|no such host
 bullets\[\d+\]$
 class="base-card__full-link[^"]*"[^>]*href="([^"]+)"
 class="base-search-card__subtitle"[^>]*>([\s\S]*?)</h4>
@@ -899,7 +899,6 @@ window\.allOffers\s*=\s*
 wpbdp-field-website[^>]*>\s*<span class="field-label">[^<]*</span>\s*<div class="value">([^<]*)</div>
 £([\d,]+)
 Всего:\s*(\d+)
-в городе\s+(.+?)\s*$
 全\s*([\d,]+)\s*件
 신입\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*경력|경력\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*신입|신입\s*(?:도\s*)?(?:가능|환영|무관|경단)|대리점|대리운전|대리인|신입생|주차장
 ^https://www\.freelancermap\.com/project/([a-z0-9][a-z0-9.-]*)/?$
