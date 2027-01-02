@@ -38,8 +38,8 @@ import (
 //
 // The detail endpoint rate-limits under sustained load (a 403 after a few hundred requests on a
 // cold start). So hydration is GRADUAL: the first 403 latches off further detail requests for the
-// rest of the run, and an un-hydrated posting is left un-ingested (not stored description-less) so
-// it stays unseen and a later run hydrates it once the limit has cooled. In steady state only the
+// rest of the run, and an un-hydrated posting is deferred by its identity (not stored
+// description-less), so a later run hydrates it once the limit has cooled. In steady state only the
 // daily delta needs a detail request.
 type tyomarkkinatori struct {
 	http JSONGetPoster
@@ -56,6 +56,9 @@ const (
 	// still, so a shard always pages to exhaustion before either bound bites.
 	tmtPageSize = 90
 	tmtMaxPage  = 100
+	// tmtMinShare is how much of a stated total a listing must name: each region of its own, and all
+	// of them together of the portal's, 48 of whose 8,459 postings had no region on 2027-01-02.
+	tmtMinShare = 0.95
 	// tmtDetailWorkers bounds the detail fan-out. It is gentler than the shared default because
 	// the detail endpoint rate-limits (403) under sustained load; a lower concurrency hydrates
 	// more postings before the 403 latch trips, and the latch stops the rest for the run.
@@ -63,8 +66,8 @@ const (
 )
 
 // tmtRegions is the fixed set of Finnish region (maakunta) codes the search filters on: the
-// mainland regions plus Åland (21). The two vacant codes (03, 20) are omitted; a live-but-empty
-// region would merely return no postings. A posting is matched into a region via its municipality,
+// mainland regions plus Åland (21). The two vacant codes (03, 20) are omitted: a region with no
+// posting fails the crawl (see listRegion). A posting is matched into a region via its municipality,
 // so the shards over-cover the catalogue (a multi-region posting appears in several), which the
 // id-dedup in listAll collapses.
 var tmtRegions = []string{
@@ -82,6 +85,12 @@ func (tyomarkkinatori) Boardless() {}
 
 // tyomarkkinatori aggregates postings from many employers, so it stays in the source facet.
 func (tyomarkkinatori) Aggregator() {}
+
+// fullCatalog: listAll fails unless every region shard was read to its end and the shards together
+// reach the portal's stated total, so a posting it did not see is gone. On 2027-01-02 the portal had
+// archived all 95 sampled postings unseen for over two days, and none of 12 listed ones; the
+// company-scoped close alone had left 7,755 such rows open.
+func (tyomarkkinatori) FullCatalog() {}
 
 // tmtLang is a Finnish public-sector multilingual value: a map of ISO-639-1 code → text, present
 // for whichever languages the employer filled in ("fi", "sv", "en", commonly just one).
@@ -141,10 +150,12 @@ type tmtPaging struct {
 	PageSize   int `json:"pageSize"`
 }
 
-// tmtSearchResponse is one search page: content is the postings, lastPage bounds pagination.
+// tmtSearchResponse is one search page: content is the postings, lastPage is how many pages the
+// query has (the first is page 0).
 type tmtSearchResponse struct {
-	Content  []tmtListItem `json:"content"`
-	LastPage int           `json:"lastPage"`
+	Content       []tmtListItem `json:"content"`
+	LastPage      int           `json:"lastPage"`
+	TotalElements int           `json:"totalElements"`
 }
 
 // tmtListItem is one list posting. It carries the id, a multilingual title, the employer, the
@@ -217,14 +228,17 @@ func (s tyomarkkinatori) FetchNew(ctx context.Context, _ CompanyEntry, seen func
 
 // hydrate maps one list item to a Job. A seen posting is refreshed (SeenRefresh, no detail
 // request). An unseen posting is hydrated with its detail — except once the detail endpoint has
-// rate-limited this run (limited latched by an earlier 403), an unseen posting is SKIPPED
-// (ok=false) so it is left un-ingested and stays unseen for a later run to hydrate. A non-403
+// rate-limited this run (limited latched by an earlier 403), an unseen posting is DEFERRED for a
+// later run to hydrate. Its stored row, if any, still counts as listed: one stored list-only reads
+// as unseen here, and would close while the portal names it. A non-403
 // detail failure falls back to list-only so a genuinely broken detail does not lose the posting.
 // A nil seen forces hydration for every posting (the Fetch path).
 func (s tyomarkkinatori) hydrate(ctx context.Context, it tmtListItem, seen func(string) bool, limited *atomic.Bool) (Job, bool) {
 	base, ok := it.toJob()
 	if !ok {
-		return Job{}, false
+		// 24 of 8,409 listed postings showed no employer on 2027-01-02. There is nothing to store,
+		// but a row stored before the employer was hidden is still open.
+		return deferredDetail(it.ID, "", ""), true
 	}
 	if seen != nil && seen(it.ID) {
 		// Already ingested: refresh liveness only. Re-upserting content would wipe the
@@ -234,14 +248,12 @@ func (s tyomarkkinatori) hydrate(ctx context.Context, it tmtListItem, seen func(
 		return base, true
 	}
 	if limited.Load() {
-		// The detail endpoint pushed back earlier this run; leave this posting unseen so a
-		// later run hydrates it with a real description rather than storing it description-less.
-		return Job{}, false
+		return deferredDetail(base.ExternalID, base.URL, base.Company), true
 	}
 	d, ok, rateLimited := s.detail(ctx, it.ID)
 	if rateLimited {
 		limited.Store(true)
-		return Job{}, false // skip; a later run hydrates it once the limit has cooled
+		return deferredDetail(base.ExternalID, base.URL, base.Company), true
 	}
 	if !ok {
 		log.Printf("tyomarkkinatori: detail %q failed; ingesting list-only", it.ID)
@@ -251,55 +263,92 @@ func (s tyomarkkinatori) hydrate(ctx context.Context, it tmtListItem, seen func(
 }
 
 // listAll pages every region shard and returns the deduplicated list items. A multi-region
-// posting is kept once (first shard wins). A first-shard failure aborts the crawl (the API is
-// down); a later shard failing ends enumeration with what was gathered, so one region's outage
-// does not lose the rest.
+// posting is kept once (first shard wins). Any shard failing fails the crawl, and so does a set of
+// shards short of the portal's own total: the source is swept by source, so a listing missing a
+// region would close every posting in it.
 func (s tyomarkkinatori) listAll(ctx context.Context) ([]tmtListItem, error) {
+	whole, err := s.search(ctx, []string{}, 0)
+	if err != nil {
+		return nil, err
+	}
 	var items []tmtListItem
 	seen := make(map[string]bool)
-	for i, region := range tmtRegions {
+	for _, region := range tmtRegions {
 		shard, err := s.listRegion(ctx, region)
 		if err != nil {
-			if i == 0 {
-				return nil, err
-			}
-			break
+			return nil, err
 		}
-		for _, it := range shard {
-			if it.ID == "" || seen[it.ID] {
-				continue
-			}
-			seen[it.ID] = true
-			items = append(items, it)
-		}
+		items = append(items, tmtUnseen(shard, seen)...)
+	}
+	if tmtShort(len(items), whole.TotalElements) {
+		return nil, fmt.Errorf("tyomarkkinatori: the region shards name %d of the %d postings the portal states", len(items), whole.TotalElements)
 	}
 	return items, nil
 }
 
-// listRegion pages one region's slice freshest-first, stopping on an empty page or the last page.
-// Every region is smaller than the deep-paging window, so the loop always terminates on content
-// rather than the tmtMaxPage backstop.
+// tmtUnseen returns the items whose ids are not in seen yet, and adds them to it.
+func tmtUnseen(items []tmtListItem, seen map[string]bool) []tmtListItem {
+	var fresh []tmtListItem
+	for _, it := range items {
+		if it.ID == "" || seen[it.ID] {
+			continue
+		}
+		seen[it.ID] = true
+		fresh = append(fresh, it)
+	}
+	return fresh
+}
+
+// tmtShort reports a listing that misses too much of the total its search states, or states none.
+func tmtShort(named, stated int) bool {
+	return stated == 0 || float64(named) < tmtMinShare*float64(stated)
+}
+
+// listRegion pages one region's slice freshest-first to its last page, each posting once. It fails
+// on a slice short of the region's own total, so a small region's loss is not hidden by the
+// portal's: on 2027-01-02 all 19 regions named exactly what they stated, from 100 postings (Åland)
+// to 2,998. One page is under that tolerance in a large region, so a page that names nothing new
+// before the last one, repeated or empty, fails it too.
 func (s tyomarkkinatori) listRegion(ctx context.Context, region string) ([]tmtListItem, error) {
 	var items []tmtListItem
+	seen := make(map[string]bool)
+	total := 0
 	for page := 0; page <= tmtMaxPage; page++ {
-		body := tmtSearchBody{
-			Filters: tmtFilters{Regions: []string{region}},
-			Paging:  tmtPaging{PageNumber: page, PageSize: tmtPageSize},
-			Sorting: "LATEST",
+		resp, err := s.search(ctx, []string{region}, page)
+		if err != nil {
+			return nil, err
 		}
-		var resp tmtSearchResponse
-		if err := s.http.PostJSON(ctx, tmtSearchURL, body, &resp); err != nil {
-			return nil, fmt.Errorf("tyomarkkinatori: search region %s page %d: %w", region, page, err)
+		if page == 0 {
+			total = resp.TotalElements
 		}
-		if len(resp.Content) == 0 {
-			break
+		fresh := tmtUnseen(resp.Content, seen)
+		items = append(items, fresh...)
+		if page+1 < resp.LastPage {
+			if len(fresh) == 0 {
+				return nil, fmt.Errorf("tyomarkkinatori: region %s page %d names no posting not already read", region, page)
+			}
+			continue
 		}
-		items = append(items, resp.Content...)
-		if page >= resp.LastPage {
-			break
+		if tmtShort(len(items), total) {
+			return nil, fmt.Errorf("tyomarkkinatori: region %s names %d of its %d postings", region, len(items), total)
 		}
+		return items, nil
 	}
-	return items, nil
+	return nil, fmt.Errorf("tyomarkkinatori: region %s reaches past the search's %d pages", region, tmtMaxPage)
+}
+
+// search reads one page of the catalogue, or of the given regions' part of it.
+func (s tyomarkkinatori) search(ctx context.Context, regions []string, page int) (tmtSearchResponse, error) {
+	body := tmtSearchBody{
+		Filters: tmtFilters{Regions: regions},
+		Paging:  tmtPaging{PageNumber: page, PageSize: tmtPageSize},
+		Sorting: "LATEST",
+	}
+	var resp tmtSearchResponse
+	if err := s.http.PostJSON(ctx, tmtSearchURL, body, &resp); err != nil {
+		return resp, fmt.Errorf("tyomarkkinatori: search regions %v page %d: %w", regions, page, err)
+	}
+	return resp, nil
 }
 
 // toJob maps a list item to the list-only Job (no body): the identity, title, employer, location,

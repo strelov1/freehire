@@ -57,6 +57,13 @@ func (cbop) Boardless() {}
 // Thousands of employers, each named per offer.
 func (cbop) Aggregator() {}
 
+// fullCatalog: list fails on a walk that falls short of the stated total, so an offer it did not
+// see is gone. On 2027-01-02 a walk named all 11,169 offers stated, and the portal knew none of 95
+// sampled offers unseen for over two days; the company-scoped close alone had left 12,134 such rows
+// open. A refused row does not hold the close back: it may stay refused for weeks (5 of 18,290 did on
+// 2026-10-29), and the offer behind it reopens once the service can show it again.
+func (cbop) FullCatalog() {}
+
 // cbopResponse is one search answer. A row the service cannot render fails the whole page with
 // "status": 500 and a null payload under HTTP 200.
 type cbopResponse struct {
@@ -103,13 +110,15 @@ func (s cbop) list(ctx context.Context) ([]cbopOffer, error) {
 	seen := make(map[string]bool)
 	var out []cbopOffer
 	unread := 0
-	add := func(rows []cbopOffer) {
+	add := func(rows []cbopOffer) (added int) {
 		for _, o := range rows {
 			if o.ID != "" && !seen[o.ID] {
 				seen[o.ID] = true
 				out = append(out, o)
+				added++
 			}
 		}
+		return added
 	}
 	first, err := s.page(ctx, 0, cbopPageSize)
 	if err != nil {
@@ -133,18 +142,24 @@ func (s cbop) list(ctx context.Context) ([]cbopOffer, error) {
 		}
 		unread += lost
 		read += len(rows) + lost
-		add(rows)
+		added := add(rows)
 		if len(rows)+lost < cbopPageSize {
 			break
 		}
+		// One page is under the tolerance on the total below, so a full one that only repeats what
+		// was read, and so hides its own offers, is caught here.
+		if added == 0 && len(rows) > 0 {
+			return nil, fmt.Errorf("cbop: search page %d only repeats offers already read", p)
+		}
 	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("cbop: search names no offer")
+	if len(out) == 0 || total == 0 {
+		return nil, fmt.Errorf("cbop: search names %d offers and states %d", len(out), total)
 	}
-	// A page that answered short in the middle ends the walk early; the count read against the
-	// stated total is what catches it. The total moves by a few dozen during a walk.
-	if float64(read) < (1-cbopMaxShortShare)*float64(total) {
-		return nil, fmt.Errorf("cbop: walk ended after %d of %d offers", read, total)
+	// A page that answered short in the middle ends the walk early, and one that partly repeats
+	// another hides what it should have named; the count of distinct offers against the stated total
+	// is what catches both. The total moves by a few dozen during a walk.
+	if named := len(out) + unread; float64(named) < (1-cbopMaxShortShare)*float64(total) {
+		return nil, fmt.Errorf("cbop: walk named %d of %d offers", named, total)
 	}
 	if float64(unread) > cbopMaxUnreadShare*float64(total) {
 		return nil, fmt.Errorf("cbop: %d of %d offers could not be read", unread, total)
@@ -196,12 +211,13 @@ func (s cbop) page(ctx context.Context, p, size int) (*cbopResponse, error) {
 }
 
 // job maps an offer, or ok=false for one whose employer is withheld ("kontakt przez PUP" — the
-// labour office takes the applications; every offer reserved for registered jobseekers is one)
-// or that has no title or body.
+// labour office takes the applications; every offer reserved for registered jobseekers is one): a
+// row kept open would go on naming it. One with no title, employer or body cannot be stored but is
+// listed, so it is deferred, and a row stored before it lost them stays open.
 func (o cbopOffer) job() (Job, bool) {
 	title := strings.Join(strings.Fields(o.Title), " ")
 	employer := strings.Join(strings.Fields(o.Employer), " ")
-	if title == "" || employer == "" || strings.HasPrefix(strings.ToLower(employer), "kontakt przez") {
+	if strings.HasPrefix(strings.ToLower(employer), "kontakt przez") {
 		return Job{}, false
 	}
 	var body strings.Builder
@@ -212,8 +228,8 @@ func (o cbopOffer) job() (Job, bool) {
 	}
 	section("Zakres obowiązków", o.Duties)
 	section("Wymagania", o.Requirements)
-	if body.Len() == 0 {
-		return Job{}, false
+	if title == "" || employer == "" || body.Len() == 0 {
+		return deferredDetail(o.ID, cbopOfferURL+o.ID, employer), true
 	}
 	var facts []string
 	for _, f := range [][2]string{{"Rodzaj umowy", o.Contract}, {"Wymiar etatu", o.Hours}, {"Wynagrodzenie brutto", o.Pay}} {

@@ -31,8 +31,10 @@ const (
 	// jobdanmarkSearchURL is the POST search, paged in the path. An empty filter body returns
 	// the whole catalogue freshest-first.
 	jobdanmarkSearchURL = "https://jobdanmark.dk/api/jobsearch/search/%d"
-	// jobdanmarkMaxPages bounds pagination so a wrong or missing totalPages cannot loop; the empty
-	// page the API returns past the end is the real terminator.
+	// jobdanmarkPageSize is how many items the search puts on a page.
+	jobdanmarkPageSize = 30
+	// jobdanmarkMaxPages is a runaway guard; the walk ends at the page count the search states
+	// (468 on 2027-01-02).
 	jobdanmarkMaxPages = 1000
 )
 
@@ -47,6 +49,12 @@ func (jobdanmark) Boardless() {}
 // jobdanmark aggregates postings from many employers, so it stays in the source facet.
 func (jobdanmark) Aggregator() {}
 
+// fullCatalog: the walk reads every page the search states and fails on any it cannot read, so a
+// posting it did not see is gone. On 2027-01-02 all 94 sampled postings unseen for over two days had
+// expired or been removed, and all 12 listed ones were open; the company-scoped close alone had left
+// 11,847 such rows open.
+func (jobdanmark) FullCatalog() {}
+
 // jobdanmarkSearchBody is the POST search request. An empty JobTypes/Filters with the Text
 // location mode returns the unfiltered catalogue.
 type jobdanmarkSearchBody struct {
@@ -60,6 +68,7 @@ type jobdanmarkSearchBody struct {
 type jobdanmarkSearchResponse struct {
 	Items      []jobdanmarkItem `json:"items"`
 	TotalPages int              `json:"totalPages"`
+	TotalItems int              `json:"totalItems"`
 }
 
 // jobdanmarkItem is one list posting. The list omits the body; CompanyAddress is a free-text
@@ -74,8 +83,7 @@ type jobdanmarkItem struct {
 }
 
 // Fetch pages the whole catalogue, then fetches each item's detail page concurrently for the
-// description (bounded worker pool). A first-page failure is a board error; a later page failing
-// ends enumeration with the items gathered so far.
+// description (bounded worker pool).
 func (s jobdanmark) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	items, err := s.list(ctx)
 	if err != nil {
@@ -86,41 +94,51 @@ func (s jobdanmark) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	}), nil
 }
 
-// list pages the POST search freshest-first, stopping on an empty page or when the last page is
-// reached.
+// list pages the POST search freshest-first over the pages it states and returns each posting once.
+// Any page failing fails the crawl, and so does a walk a page or more short of the total the first
+// page states: the source is swept by source, so a short listing would close the postings it did not
+// reach. On 2027-01-02 a walk named all 14,031 postings stated.
 func (s jobdanmark) list(ctx context.Context) ([]jobdanmarkItem, error) {
 	body := jobdanmarkSearchBody{JobTypes: []string{}, Filters: []any{}, LocationMode: "Text", Distance: 50}
 	var items []jobdanmarkItem
-	for page := 1; page <= jobdanmarkMaxPages; page++ {
+	listed := map[string]bool{}
+	pages, total := 1, 0
+	for page := 1; page <= pages; page++ {
 		var resp jobdanmarkSearchResponse
 		if err := s.http.PostJSON(ctx, fmt.Sprintf(jobdanmarkSearchURL, page), body, &resp); err != nil {
-			if page == 1 {
-				return nil, fmt.Errorf("jobdanmark: search page %d: %w", page, err)
+			return nil, fmt.Errorf("jobdanmark: search page %d: %w", page, err)
+		}
+		if page == 1 {
+			total = resp.TotalItems
+		}
+		// New postings push the oldest onto a page more; an answer that states fewer pages than an
+		// earlier one does not shorten the walk.
+		pages = max(pages, resp.TotalPages)
+		if pages > jobdanmarkMaxPages {
+			return nil, fmt.Errorf("jobdanmark: search states %d pages, over the limit of %d", pages, jobdanmarkMaxPages)
+		}
+		for _, it := range resp.Items {
+			if !listed[it.URL] {
+				listed[it.URL] = true
+				items = append(items, it)
 			}
-			break // a later page failing ends enumeration with the items gathered so far
 		}
-		if len(resp.Items) == 0 {
-			break
-		}
-		items = append(items, resp.Items...)
-		if resp.TotalPages > 0 && page >= resp.TotalPages {
-			break
-		}
+	}
+	if total == 0 || len(items) <= total-jobdanmarkPageSize {
+		return nil, fmt.Errorf("jobdanmark: search names %d of the %d postings it states", len(items), total)
 	}
 	return items, nil
 }
 
-// toJob maps a list item plus its detail page to a Job, returning ok=false for an item with no
-// title, employer (which would break the company slug), or url to key on. The detail supplies the
+// toJob maps a list item plus its detail page to a Job, returning ok=false for an item with no url
+// to key on. One with no title or employer (which would break the company slug) cannot be stored but
+// is listed, so it is deferred: a row stored before it lost them stays open. The detail supplies the
 // body and a clean datePosted; a failed detail leaves the description empty and falls back to the
 // list's date rather than dropping the (otherwise complete) posting.
 func (s jobdanmark) toJob(ctx context.Context, it jobdanmarkItem) (Job, bool) {
 	// Strip any query/fragment for both the slug and the stored URL; trim a trailing slash so a
 	// directory-style path still yields the last segment as the id.
 	path := strings.TrimRight(trimURLSuffix(it.URL), "/")
-	if it.Title == "" || it.CompanyName == "" || path == "" {
-		return Job{}, false
-	}
 	slug := path[strings.LastIndex(path, "/")+1:]
 	if slug == "" {
 		return Job{}, false
@@ -128,6 +146,9 @@ func (s jobdanmark) toJob(ctx context.Context, it jobdanmarkItem) (Job, bool) {
 	jobURL := path
 	if !strings.HasPrefix(jobURL, "http") {
 		jobURL = jobdanmarkBaseURL + jobURL
+	}
+	if it.Title == "" || it.CompanyName == "" {
+		return deferredDetail(slug, jobURL, it.CompanyName), true
 	}
 	desc, posted := s.detail(ctx, jobURL)
 	if posted == nil {

@@ -194,11 +194,11 @@ func TestDevGlobalJobsDetailFailure(t *testing.T) {
 
 	routed := (&routedHTTP{}).
 		route("offset=0", listJSON).
-		// 101 fails with 500: transport/server failure -> Unreadable marker
+		// 101 fails with 500: transport/server failure -> deferred to a later run
 		routeErr("/api/v1/jobs/101", &StatusError{Method: "GET", Code: http.StatusInternalServerError, URL: "https://devglobaljobs.com/api/v1/jobs/101"}).
 		// 102 fails with 404: gone -> dropped (not returned)
 		routeErr("/api/v1/jobs/102", &StatusError{Method: "GET", Code: http.StatusNotFound, URL: "https://devglobaljobs.com/api/v1/jobs/102"}).
-		// 103 answers 200 with empty description -> Unreadable marker
+		// 103 answers 200 with an empty description -> deferred too
 		route("/api/v1/jobs/103", `{"id":103,"description":"  "}`)
 
 	jobs, err := NewDevGlobalJobs(routed).Fetch(context.Background(), CompanyEntry{})
@@ -206,25 +206,49 @@ func TestDevGlobalJobsDetailFailure(t *testing.T) {
 		t.Fatalf("Fetch: %v", err)
 	}
 
-	// 102 was dropped on 404; 101 and 103 yield Unreadable markers
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (102 dropped on 404)", len(jobs))
 	}
+	for id, company := range map[string]string{"101": "CompanyA", "103": "CompanyC"} {
+		if j, ok := jobByID(jobs, id); !ok || !j.Deferred || j.Company != company || j.Description != "" {
+			t.Errorf("job %s = %+v, want it deferred by its identity", id, j)
+		}
+	}
+}
 
-	j101 := jobs[0]
-	if !j101.Unreadable {
-		t.Errorf("job 101 should be marked Unreadable: %+v", j101)
-	}
-	if j101.ExternalID != "101" || j101.Company != "CompanyA" {
-		t.Errorf("unexpected identity for unreadable job 101: %+v", j101)
-	}
+// A run buys a bounded number of details, newest first, and defers the rest by identity: the
+// listing names up to 10,000 postings, and a crawl that outlives its budget stores nothing.
+func TestDevGlobalJobsReadsUpToItsBudget(t *testing.T) {
+	routed := (&routedHTTP{}).route("offset=0", `{"jobs": [
+		{"id": 5, "title": "Newest", "organization": "Acme"},
+		{"id": 4, "title": "Stored", "organization": "Acme"},
+		{"id": 3, "title": "Second", "organization": "Acme"},
+		{"id": 5, "title": "Newest", "organization": "Acme"},
+		{"id": 2, "title": "Third", "organization": "Acme"}
+	]}`).
+		route("/api/v1/jobs/5", `{"id":5,"description":"five"}`).
+		route("/api/v1/jobs/3", `{"id":3,"description":"three"}`)
 
-	j103 := jobs[1]
-	if !j103.Unreadable {
-		t.Errorf("job 103 should be marked Unreadable: %+v", j103)
+	s := NewDevGlobalJobs(routed).(devglobaljobs)
+	s.maxNewPerRun = 2
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == "4" })
+	if err != nil {
+		t.Fatalf("FetchNew: %v", err)
 	}
-	if j103.ExternalID != "103" || j103.Company != "CompanyC" {
-		t.Errorf("unexpected identity for unreadable job 103: %+v", j103)
+	got := map[string]string{}
+	for _, j := range jobs {
+		switch {
+		case j.SeenRefresh:
+			got[j.ExternalID] += "refreshed"
+		case j.Deferred:
+			got[j.ExternalID] += "deferred"
+		default:
+			got[j.ExternalID] += j.Description
+		}
+	}
+	want := map[string]string{"5": "five", "4": "refreshed", "3": "three", "2": "deferred"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

@@ -138,8 +138,8 @@ func TestDynamiteJobsBudgetDefersTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 1 {
-		t.Errorf("got %d jobs, want 1 under a budget of 1", len(jobs))
+	if len(jobs) != 2 || jobs[0].Deferred || !jobs[1].Deferred {
+		t.Errorf("got %+v, want one posting read under a budget of 1 and the other deferred", jobs)
 	}
 }
 
@@ -150,28 +150,50 @@ func TestDynamiteJobsSitemapFailureFailsTheCrawl(t *testing.T) {
 	}
 }
 
+// A block must not read as a quiet day, however few postings the run asked for.
 func TestDynamiteJobsReadingNoneOfWhatItListedFails(t *testing.T) {
+	for _, links := range [][]string{{dynamiteJobA}, {dynamiteJobA, dynamiteJobB}} {
+		fake := (&routedHTTP{}).
+			route("jobs-of-company.xml", urlsetXML(links...)).
+			route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
+			routeErr("/company/", &StatusError{Code: 403})
+		if _, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Errorf("every one of %d pages refused: want an error", len(links))
+		}
+	}
+}
+
+// One page that never reads is deferred by its identity, so it does not hold back the source's
+// close for good.
+func TestDynamiteJobsDefersAnUnreadPosting(t *testing.T) {
+	for name, page := range map[string]func(*routedHTTP){
+		"refused":     func(f *routedHTTP) { f.routeErr("/company/globex/", &StatusError{Code: 403}) },
+		"no posting":  func(f *routedHTTP) { f.route("/company/globex/", "<html></html>") },
+		"no employer": func(f *routedHTTP) { f.route("/company/globex/", dynamiteDetailHTML("Support Lead", "", `[]`, "")) },
+	} {
+		fake := (&routedHTTP{}).
+			route("jobs-of-company.xml", urlsetXML(dynamiteJobA, dynamiteJobB)).
+			route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
+			route("/company/acme/", dynamiteDetailHTML("Account Executive", "Acme Inc", `[]`, "FULL_TIME"))
+		page(fake)
+		jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{})
+		if err != nil {
+			t.Fatalf("%s: Fetch: %v", name, err)
+		}
+		if left := jobsByID(jobs)["globex/support-lead"]; len(jobs) != 2 || !left.Deferred {
+			t.Errorf("%s: got %+v, want the unread posting deferred", name, jobs)
+		}
+	}
+}
+
+// A 404 is the site's own "gone": the posting is dropped, neither stored nor kept open.
+func TestDynamiteJobsDropsAGonePosting(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("jobs-of-company.xml", urlsetXML(dynamiteJobA)).
 		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 		routeErr("/company/acme/", &StatusError{Code: 404})
-	// A 404 is the site's own "gone": nothing to read, nothing wrong.
-	if _, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
-		t.Fatal("want error when every listed posting dropped")
-	}
-}
-
-func TestDynamiteJobsUnreadablePageIsAMarkerNotADrop(t *testing.T) {
-	fake := (&routedHTTP{}).
-		route("jobs-of-company.xml", urlsetXML(dynamiteJobA)).
-		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
-		routeErr("/company/acme/", errors.New("timeout"))
-	jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{Company: "Dynamite Jobs"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 || !jobs[0].Unreadable {
-		t.Fatalf("got %+v, want one Unreadable marker", jobs)
+	if jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{}); err != nil || len(jobs) != 0 {
+		t.Fatalf("got %+v, err %v; want no posting and no error", jobs, err)
 	}
 }
 
