@@ -186,6 +186,32 @@ func TestUmantisReadsARedirectedPostingAtDefault(t *testing.T) {
 	}
 }
 
+// An employer's own page can carry the vendor's mark on something smaller than the posting, such as
+// the heading a "skip to content" link leads to.
+func TestUmantisTakesAnEmployersPageWhole(t *testing.T) {
+	page := `<html><body><h1 id="maincontent">Nurse</h1><p>Care for patients.</p></body></html>`
+	if got := umBody(parseHTML(t, page)); !strings.Contains(got, "Care for patients.") {
+		t.Errorf("umBody = %q, want the whole page", got)
+	}
+}
+
+// A 404 is the site's own answer that the posting is gone, so it is dropped. Even as the only new
+// posting it does not fail the board, whose stored postings are refreshed.
+func TestUmantisDropsAGonePosting(t *testing.T) {
+	const host = "recruitingapp-1.umantis.com"
+	const gone = "https://" + host + "/Vacancies/2/Description/2"
+	f := &umFake{
+		pages: map[string]string{"https://" + host + "/Jobs/All": umListing("",
+			umRowHTML("1", "Stored", "X", "01.01.2026"), umRowHTML("2", "Gone", "Y", "01.01.2026"))},
+		errs: map[string]error{gone: &StatusError{Method: "GET", Code: 404, URL: gone}},
+	}
+	jobs, err := NewUmantis(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: host},
+		func(id string) bool { return id == "1" })
+	if err != nil || len(jobs) != 1 || !jobs[0].SeenRefresh {
+		t.Fatalf("jobs = %+v, err = %v; want the stored posting alone, refreshed", jobs, err)
+	}
+}
+
 func TestUmantisMarksUnreadableDetail(t *testing.T) {
 	const host = "recruitingapp-1.umantis.com"
 	f := &umFake{pages: map[string]string{

@@ -54,40 +54,36 @@ func (f freshteam) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 	}
 
 	// Each new job's posting comes from its own page fetch, fanned out under a bounded pool.
-	var wanted, read atomic.Int64
+	var wanted, answered atomic.Int64
+	var failure atomic.Pointer[error]
 	jobs := fetchDetails(urls, defaultDetailWorkers, func(u string) (Job, bool) {
-		if id := ftJobID(u); seen(id) {
+		id := ftJobID(u)
+		if seen(id) {
 			return Job{ExternalID: id, URL: u, Company: e.Company, SeenRefresh: true}, true
 		}
 		wanted.Add(1)
-		j, ok := f.detail(ctx, e, u)
-		if ok && !j.Unreadable {
-			read.Add(1)
+		j, err := f.detail(ctx, e, id, u)
+		if err == nil || isGone(err) { // "gone" is the site's own answer: the posting is dropped
+			answered.Add(1)
+			return j, err == nil
 		}
-		return j, ok
+		failure.Store(&err)
+		return unreadableDetail(id, u, e.Company), true
 	})
-	if wanted.Load() > 0 && read.Load() == 0 {
-		return nil, fmt.Errorf("freshteam: %s: listed %d new postings and read none of their pages", e.Board, wanted.Load())
+	if wanted.Load() > 0 && answered.Load() == 0 {
+		return nil, fmt.Errorf("freshteam: %s: listed %d new postings and read none of their pages: %w",
+			e.Board, wanted.Load(), *failure.Load())
 	}
 	return jobs, nil
 }
 
-// detail fetches one job page for its JobPosting ld+json block, mapping it to a Job. A page
-// the platform reports gone (404/410) is dropped, as is a link carrying no parseable id; any
-// other read failure — including a 200 carrying neither structured nor rendered job data —
-// comes back as an unreadableDetail marker, since the page is the posting's only source and a dropped posting
-// would be indistinguishable from one taken down.
-func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (Job, bool) {
-	id := ftJobID(jobURL)
-	if id == "" {
-		return Job{}, false // no native id → would collide on the dedup key; skip it
-	}
+// detail fetches one job page and maps its JobPosting ld+json block to a Job. A page carrying
+// neither structured nor rendered job data is an error (errNoPosting): the page is the posting's
+// only source, and a dropped posting would be indistinguishable from one taken down.
+func (f freshteam) detail(ctx context.Context, e CompanyEntry, id, jobURL string) (Job, error) {
 	root, err := f.http.GetHTML(ctx, jobURL)
 	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(id, jobURL, e.Company), true
-		}
-		return Job{}, false
+		return Job{}, err
 	}
 	var p ftPosting
 	rendered := false
@@ -96,7 +92,7 @@ func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (J
 		var ok bool
 		p, ok = ftRenderedPosting(root)
 		if !ok {
-			return unreadableDetail(id, jobURL, e.Company), true
+			return Job{}, errNoPosting
 		}
 	}
 
@@ -124,7 +120,7 @@ func (f freshteam) detail(ctx context.Context, e CompanyEntry, jobURL string) (J
 		Remote:      remote,
 		WorkMode:    workModeFromRemote(remote),
 		PostedAt:    parseSpaceTime(p.DatePosted),
-	}, true
+	}, nil
 }
 
 // ftJobIDPattern captures the native posting id from a job URL's /jobs/<id> segment. The

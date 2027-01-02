@@ -105,7 +105,7 @@ var detailFieldAdded = map[string]struct {
 	"infostud": {time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 4},
 	// Some posting links led to the employer's career page, whose text then stood as the description
 	// of every opening: some 2,700 of 19,900. A seventh is 80 minutes a day at the site's pace.
-	"umantis": {time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC), 7},
+	"umantis": {time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), 7},
 }
 
 // WithDetailReread stops after three passes so a detail that keeps failing does not come

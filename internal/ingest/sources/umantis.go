@@ -96,7 +96,7 @@ func (s umantis) FetchNew(ctx context.Context, e CompanyEntry, seen func(externa
 		}
 		next = umNextPage(base, root)
 	}
-	var wanted, read atomic.Int64
+	var wanted, answered atomic.Int64
 	var failure atomic.Pointer[error]
 	jobs := fetchDetails(rows, defaultDetailWorkers, func(r umRow) (Job, bool) {
 		if seen(r.id) {
@@ -104,17 +104,14 @@ func (s umantis) FetchNew(ctx context.Context, e CompanyEntry, seen func(externa
 		}
 		wanted.Add(1)
 		j, err := s.detail(ctx, e, r)
-		if err == nil {
-			read.Add(1)
-			return j, true
+		if err == nil || isGone(err) { // "gone" is the site's own answer: the posting is dropped
+			answered.Add(1)
+			return j, err == nil
 		}
 		failure.Store(&err)
-		if detailUnreadable(err) {
-			return unreadableDetail(r.id, r.url, e.Company), true
-		}
-		return Job{}, false // 404/410: the posting is gone
+		return unreadableDetail(r.id, r.url, e.Company), true
 	})
-	if wanted.Load() > 0 && read.Load() == 0 {
+	if wanted.Load() > 0 && answered.Load() == 0 {
 		// The cause goes along: by it the pipeline tells a run out of time (limiterRefused) from a
 		// board that fails.
 		return nil, fmt.Errorf("umantis: %s: listed %d new postings and read none of their pages: %w",
@@ -344,11 +341,11 @@ func umNextPage(base *url.URL, root *html.Node) string {
 }
 
 // umBody renders a posting page's content without scripts, styles, forms and the page chrome that
-// is not the posting. The vendor's own page marks the posting as #maincontent; an employer's design
-// has no such mark and is taken whole.
+// is not the posting. The vendor's own page holds the posting in div#maincontent; an employer's
+// design has no such container and is taken whole.
 func umBody(root *html.Node) string {
 	body := firstByID(root, "maincontent")
-	if body == nil {
+	if body == nil || body.Data != "div" {
 		body = firstByTag(root, "body")
 	}
 	if body == nil {
