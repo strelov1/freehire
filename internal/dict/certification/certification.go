@@ -97,7 +97,7 @@ func Canonicalize(tokens []string) []string { return canonicalize(tokens, aliase
 // holds the catalogue's slugs to its names. The talent network keeps to Canonicalize until
 // its cards can label the rest.
 func CanonicalizeListed(tokens []string) []string {
-	return canonicalize(tokens, aliases, catalogueAliases)
+	return canonicalize(tokens, aliases, catalogueAliases, microsoftAliases)
 }
 
 func canonicalize(tokens []string, tables ...map[string]string) []string {

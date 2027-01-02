@@ -663,6 +663,33 @@ type ConversationReport struct {
 	ResolvedBy     pgtype.Int8        `json:"resolved_by"`
 }
 
+type Course struct {
+	ID             int64              `json:"id"`
+	Slug           string             `json:"slug"`
+	Source         string             `json:"source"`
+	ExternalID     string             `json:"external_id"`
+	Title          string             `json:"title"`
+	Provider       string             `json:"provider"`
+	URL            string             `json:"url"`
+	Summary        string             `json:"summary"`
+	Level          string             `json:"level"`
+	Language       string             `json:"language"`
+	DurationHours  pgtype.Float8      `json:"duration_hours"`
+	IsFree         pgtype.Bool        `json:"is_free"`
+	ImageUrl       string             `json:"image_url"`
+	Skills         []string           `json:"skills"`
+	Certifications []string           `json:"certifications"`
+	FirstSeenAt    pgtype.Timestamptz `json:"first_seen_at"`
+	ClosedAt       pgtype.Timestamptz `json:"closed_at"`
+	Search         interface{}        `json:"search"`
+}
+
+type CourseSighting struct {
+	Source     string             `json:"source"`
+	ExternalID string             `json:"external_id"`
+	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
+}
+
 type CoverLetter struct {
 	UserID              int64              `json:"user_id"`
 	JobID               int64              `json:"job_id"`

@@ -1,0 +1,31 @@
+{
+ "count": 3,
+ "next": null,
+ "results": [
+  {
+   "id": 2683,
+   "title": "Discovering and Implementing Your Leadership Strengths",
+   "description": "<p>A three-week online course for technical professionals that will empower you with the essential skills needed to solve problems, innovate, and drive change.</p>",
+   "url": "https://xpro.mit.edu/courses/course-v1:xPRO+LASERx4/",
+   "free": false,
+   "published": true,
+   "test_mode": false,
+   "offered_by": {
+    "code": "xpro",
+    "name": "MIT xPRO",
+    "channel_url": "https://learn.mit.edu/c/unit/xpro",
+    "display_facet": true
+   },
+   "image": {
+    "id": 4521,
+    "url": "https://ol-xpro-app-production.s3.amazonaws.com/original_images/NEW-LP-Course-4_New.jpg",
+    "description": null,
+    "alt": null
+   },
+   "min_weeks": null,
+   "max_weeks": null,
+   "min_weekly_hours": null,
+   "max_weekly_hours": null
+  }
+ ]
+}

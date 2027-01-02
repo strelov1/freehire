@@ -9,6 +9,8 @@ import {
   contributorPaths,
   blogPaths,
   certificationSitemapPaths,
+  courseSitemapOffsets,
+  courseSitemapPaths,
   eventSitemapPaths,
   roleLandingPaths,
   skillGlossaryPaths,
@@ -264,5 +266,22 @@ describe('eventSitemapPaths', () => {
   // No events is still a section worth listing.
   it('keeps the landings when nothing is open', () => {
     expect(eventSitemapPaths(['/events/ctf'], [])).toEqual([{ path: '/events/ctf' }]);
+  });
+});
+
+describe('course sitemaps', () => {
+  it('opens one file per chunk, and none for an empty catalogue', () => {
+    expect([courseSitemapOffsets(0), courseSitemapOffsets(31040), courseSitemapOffsets(40001)]).toEqual([
+      [],
+      [0],
+      [0, 40000],
+    ]);
+  });
+
+  // The day a course was first listed is not the day its page last changed.
+  it('lists each course page undated', () => {
+    const entry = { slug: 'go', lastmod: '2027-01-01T00:00:00Z' };
+
+    expect(courseSitemapPaths([entry])).toEqual([{ path: '/courses/go' }]);
   });
 });

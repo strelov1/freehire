@@ -1,0 +1,39 @@
+{
+ "learningPaths": [
+  {
+   "uid": "learn.languages.fsharp-first-steps",
+   "title": "Take your first steps with F#",
+   "summary": "F# is an open-source, cross-platform programming language that makes it easy to write succinct, performant, robust, and practical code. It's a general-purpose language that enables you to create many different types of applications like Web API, Desktop, IoT, Gaming and more.",
+   "url": "https://learn.microsoft.com/en-us/training/paths/fsharp-first-steps/?WT.mc_id=api_CatalogApi",
+   "levels": [
+    "beginner"
+   ],
+   "duration_in_minutes": 102,
+   "icon_url": "https://learn.microsoft.com/en-us/training/achievements/fsharp-first-steps-path.svg"
+  },
+  {
+   "uid": "learn.wwl.microsoft-azure-architect-design-prerequisites",
+   "title": "AZ-305 Microsoft Azure Architect Design Prerequisites",
+   "summary": "Learn the basic Azure concepts you'll need to know as an Azure infrastructure architect. This path gives you the knowledge to be successful as you begin studying for AZ-305: Designing Microsoft Azure Infrastructure Solutions.",
+   "url": "https://learn.microsoft.com/en-us/training/paths/microsoft-azure-architect-design-prerequisites/?WT.mc_id=api_CatalogApi",
+   "levels": [
+    "intermediate"
+   ],
+   "duration_in_minutes": 265,
+   "icon_url": "https://learn.microsoft.com/en-us/training/achievements/microsoft-azure-architect-design-prerequisites.svg"
+  }
+ ],
+ "courses": [
+  {
+   "uid": "course.az-305t00",
+   "title": "Design Microsoft Azure Infrastructure Solutions",
+   "summary": "<p>This course teaches Azure Solution Architects how to design infrastructure solutions. Course topics cover governance, compute, application architecture, storage, data integration, authentication, networks, business continuity, and migrations. The course combines lecture with case studies to demonstrate basic architect design principles.</p>\n<h4 id=\"audience-profile\">Audience</p>",
+   "url": "https://learn.microsoft.com/en-us/training/courses/az-305t00/?WT.mc_id=api_CatalogApi",
+   "levels": [
+    "advanced"
+   ],
+   "duration_in_hours": 96,
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/course.svg"
+  }
+ ]
+}

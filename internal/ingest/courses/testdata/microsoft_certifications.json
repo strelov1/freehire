@@ -1,0 +1,34 @@
+{
+ "certifications": [
+  {
+   "uid": "certification.azure-solutions-architect",
+   "title": "Microsoft Certified: Azure Solutions Architect Expert",
+   "exams": [
+    "exam.az-305"
+   ],
+   "study_guide": [
+    {
+     "uid": "learn.wwl.microsoft-azure-architect-design-prerequisites",
+     "type": "learningPath"
+    }
+   ]
+  }
+ ],
+ "exams": [
+  {
+   "uid": "exam.az-305",
+   "courses": [
+    "course.az-305t00"
+   ]
+  },
+  {
+   "uid": "exam.az-104",
+   "study_guide": [
+    {
+     "uid": "learn.wwl.microsoft-azure-architect-design-prerequisites",
+     "type": "learningPath"
+    }
+   ]
+  }
+ ]
+}

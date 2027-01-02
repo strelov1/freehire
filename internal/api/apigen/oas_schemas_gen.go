@@ -8201,6 +8201,220 @@ func (s *CountThreadsOK) SetData(val ThreadCount) {
 	s.Data = val
 }
 
+// An online course or learning path from a public course catalogue.
+// Ref: #/components/schemas/Course
+type Course struct {
+	// Stable URL key of the course page (`/courses/{slug}`).
+	Slug string `json:"slug"`
+	// Catalogue it was read from: `coursera`, `mit-learn` or `microsoft-learn`.
+	Source string `json:"source"`
+	Title  string `json:"title"`
+	// The course's own page on its catalogue.
+	URL string `json:"url"`
+	// The organisation that teaches it.
+	Provider OptString `json:"provider"`
+	// Plain-text summary, at most a few hundred characters.
+	Summary OptString `json:"summary"`
+	// `beginner`, `intermediate` or `advanced`; absent when the source does not say.
+	Level OptString `json:"level"`
+	// ISO 639-1 teaching language, absent when unknown.
+	Language OptString `json:"language"`
+	// Total study time in hours, when the source states one figure.
+	DurationHours NilFloat64 `json:"duration_hours"`
+	// Whether the course can be taken for free; null when the source does not say.
+	IsFree   NilBool   `json:"is_free"`
+	ImageURL OptString `json:"image_url"`
+	// Canonical skill slugs, the same vocabulary as job skills.
+	Skills []string `json:"skills"`
+	// Certifications the source says the course prepares for.
+	Certifications []string `json:"certifications"`
+	// Set once the source stopped listing the course; its page still answers.
+	ClosedAt NilDateTime `json:"closed_at"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *Course) GetSlug() string {
+	return s.Slug
+}
+
+// GetSource returns the value of Source.
+func (s *Course) GetSource() string {
+	return s.Source
+}
+
+// GetTitle returns the value of Title.
+func (s *Course) GetTitle() string {
+	return s.Title
+}
+
+// GetURL returns the value of URL.
+func (s *Course) GetURL() string {
+	return s.URL
+}
+
+// GetProvider returns the value of Provider.
+func (s *Course) GetProvider() OptString {
+	return s.Provider
+}
+
+// GetSummary returns the value of Summary.
+func (s *Course) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetLevel returns the value of Level.
+func (s *Course) GetLevel() OptString {
+	return s.Level
+}
+
+// GetLanguage returns the value of Language.
+func (s *Course) GetLanguage() OptString {
+	return s.Language
+}
+
+// GetDurationHours returns the value of DurationHours.
+func (s *Course) GetDurationHours() NilFloat64 {
+	return s.DurationHours
+}
+
+// GetIsFree returns the value of IsFree.
+func (s *Course) GetIsFree() NilBool {
+	return s.IsFree
+}
+
+// GetImageURL returns the value of ImageURL.
+func (s *Course) GetImageURL() OptString {
+	return s.ImageURL
+}
+
+// GetSkills returns the value of Skills.
+func (s *Course) GetSkills() []string {
+	return s.Skills
+}
+
+// GetCertifications returns the value of Certifications.
+func (s *Course) GetCertifications() []string {
+	return s.Certifications
+}
+
+// GetClosedAt returns the value of ClosedAt.
+func (s *Course) GetClosedAt() NilDateTime {
+	return s.ClosedAt
+}
+
+// SetSlug sets the value of Slug.
+func (s *Course) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetSource sets the value of Source.
+func (s *Course) SetSource(val string) {
+	s.Source = val
+}
+
+// SetTitle sets the value of Title.
+func (s *Course) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetURL sets the value of URL.
+func (s *Course) SetURL(val string) {
+	s.URL = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *Course) SetProvider(val OptString) {
+	s.Provider = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *Course) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetLevel sets the value of Level.
+func (s *Course) SetLevel(val OptString) {
+	s.Level = val
+}
+
+// SetLanguage sets the value of Language.
+func (s *Course) SetLanguage(val OptString) {
+	s.Language = val
+}
+
+// SetDurationHours sets the value of DurationHours.
+func (s *Course) SetDurationHours(val NilFloat64) {
+	s.DurationHours = val
+}
+
+// SetIsFree sets the value of IsFree.
+func (s *Course) SetIsFree(val NilBool) {
+	s.IsFree = val
+}
+
+// SetImageURL sets the value of ImageURL.
+func (s *Course) SetImageURL(val OptString) {
+	s.ImageURL = val
+}
+
+// SetSkills sets the value of Skills.
+func (s *Course) SetSkills(val []string) {
+	s.Skills = val
+}
+
+// SetCertifications sets the value of Certifications.
+func (s *Course) SetCertifications(val []string) {
+	s.Certifications = val
+}
+
+// SetClosedAt sets the value of ClosedAt.
+func (s *Course) SetClosedAt(val NilDateTime) {
+	s.ClosedAt = val
+}
+
+// One course page in the sitemap.
+// Ref: #/components/schemas/CourseSitemapEntry
+type CourseSitemapEntry struct {
+	Slug string `json:"slug"`
+	// When the course was first listed.
+	Lastmod time.Time `json:"lastmod"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *CourseSitemapEntry) GetSlug() string {
+	return s.Slug
+}
+
+// GetLastmod returns the value of Lastmod.
+func (s *CourseSitemapEntry) GetLastmod() time.Time {
+	return s.Lastmod
+}
+
+// SetSlug sets the value of Slug.
+func (s *CourseSitemapEntry) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetLastmod sets the value of Lastmod.
+func (s *CourseSitemapEntry) SetLastmod(val time.Time) {
+	s.Lastmod = val
+}
+
+// A single item: `{"data": ...}`.
+type CourseSitemapOK struct {
+	Data []CourseSitemapEntry `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CourseSitemapOK) GetData() []CourseSitemapEntry {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CourseSitemapOK) SetData(val []CourseSitemapEntry) {
+	s.Data = val
+}
+
 // A single item: `{"data": ...}`.
 type CreateApiKeyCreated struct {
 	Data ApiKeyCreated `json:"data"`
@@ -14294,6 +14508,21 @@ func (s *GetCertificationOK) SetData(val Certification) {
 }
 
 // A single item: `{"data": ...}`.
+type GetCourseOK struct {
+	Data Course `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *GetCourseOK) GetData() Course {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *GetCourseOK) SetData(val Course) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
 type GetDataJobOK struct {
 	Data jx.Raw `json:"data"`
 }
@@ -18430,6 +18659,32 @@ func (s *ListConversationsOK) SetData(val []Conversation) {
 	s.Data = val
 }
 
+// A list: `{"data": [...], "meta": {...}}`.
+type ListCoursesOK struct {
+	Data []Course `json:"data"`
+	Meta ListMeta `json:"meta"`
+}
+
+// GetData returns the value of Data.
+func (s *ListCoursesOK) GetData() []Course {
+	return s.Data
+}
+
+// GetMeta returns the value of Meta.
+func (s *ListCoursesOK) GetMeta() ListMeta {
+	return s.Meta
+}
+
+// SetData sets the value of Data.
+func (s *ListCoursesOK) SetData(val []Course) {
+	s.Data = val
+}
+
+// SetMeta sets the value of Meta.
+func (s *ListCoursesOK) SetMeta(val ListMeta) {
+	s.Meta = val
+}
+
 // A single item: `{"data": ...}`.
 type ListDismissedSlugsOK struct {
 	Data []string `json:"data"`
@@ -21363,6 +21618,51 @@ func (s *MyProcessReportsOK) GetData() []string {
 // SetData sets the value of Data.
 func (s *MyProcessReportsOK) SetData(val []string) {
 	s.Data = val
+}
+
+// NewNilBool returns new NilBool with value set to v.
+func NewNilBool(v bool) NilBool {
+	return NilBool{
+		Value: v,
+	}
+}
+
+// NilBool is nullable bool.
+type NilBool struct {
+	Value bool
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilBool) SetTo(v bool) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilBool) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilBool) SetToNull() {
+	o.Null = true
+	var v bool
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilBool) Get() (v bool, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
 }
 
 // NewNilBuddyCounterpart returns new NilBuddyCounterpart with value set to v.
