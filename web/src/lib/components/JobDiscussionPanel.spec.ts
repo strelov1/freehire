@@ -15,6 +15,6 @@ it('reads the discussion again when Retry follows a failed read', async () => {
 
   await fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
 
-  expect(await screen.findByText('No topics yet — be the first to start one.')).not.toBeNull();
+  expect(await screen.findByText('No topics yet. Be the first to start one.')).not.toBeNull();
   expect(listThreads).toHaveBeenCalledTimes(2);
 });

@@ -210,7 +210,7 @@
     } catch (err) {
       // 409 means the URL is already awaiting review or already in the catalogue;
       // surface the backend message.
-      formError = err instanceof ApiError ? err.message : 'Could not submit the job. Please try again.';
+      formError = err instanceof ApiError ? err.message : 'Could not submit the job. Try again.';
     } finally {
       submitting = false;
     }
@@ -227,8 +227,8 @@
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">Post your opening</h1>
       <p class="max-w-2xl text-sm text-muted-foreground">
-        Add the skills, location, work format and salary — the right candidates find it faster. A moderator reviews
-        every submission before it goes live in the catalogue.
+        Add skills, location, work format and salary so candidates find it faster. A moderator reviews every submission
+        before it goes live.
       </p>
     </header>
 
@@ -236,9 +236,9 @@
       <div class="flex items-start gap-3 rounded-lg border border-border bg-secondary/40 p-4 text-sm" role="status">
         <CheckCircle2 class="mt-0.5 size-5 shrink-0 text-brand-strong" />
         <div>
-          Thanks — <span class="font-medium">{submitted.title}</span> at
-          <span class="font-medium">{submitted.company}</span> was submitted and is awaiting review. You can track it
-          under <a href={resolve('/my/contributions/vacancies')} class="underline">My submissions</a>.
+          Thanks. <span class="font-medium">{submitted.title}</span> at
+          <span class="font-medium">{submitted.company}</span> is awaiting review. Track it under
+          <a href={resolve('/my/contributions/vacancies')} class="underline">My submissions</a>.
         </div>
       </div>
     {/if}
@@ -317,18 +317,16 @@
             </div>
             {#if existingSlug}
               <p class="text-xs text-muted-foreground">
-                This job is already on freehire —
+                This job is already on freehire:
                 <a
                   href={resolve('/jobs/[slug]', { slug: existingSlug })}
                   class="font-medium text-foreground underline underline-offset-4 hover:no-underline"
                 >
                   open it
-                </a>. There is no need to submit it again.
+                </a>.
               </p>
             {:else if prefillMiss}
-              <p class="text-xs text-muted-foreground">
-                Couldn't find anything to fill in from that link — no problem, just fill in the rest below.
-              </p>
+              <p class="text-xs text-muted-foreground">Nothing to fill in from that link. Fill in the form below.</p>
             {/if}
           </div>
           <div class="flex flex-col gap-4 sm:flex-row">
