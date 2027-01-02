@@ -16,22 +16,22 @@
     {
       n: '01',
       title: 'Maps the real form',
-      body: 'Every question on the page, custom dropdowns that are not real select elements included, read off the live DOM and shown as a checklist. It counts the required ones, because those are what gate submission.',
+      body: 'It reads every question from the live page, custom dropdowns included, and shows a checklist with a count of required ones.',
     },
     {
       n: '02',
       title: 'Answers from your profile',
-      body: 'The values come from what your freehire profile already says. Nothing is invented to fill a box, and a question your profile cannot answer stays unanswered and visible.',
+      body: 'Values come from your freehire profile. Nothing is invented, and unanswered questions stay visible.',
     },
     {
       n: '03',
-      title: 'Walks the form, in front of you',
-      body: 'One question at a time, with a pause between them: the page scrolls to each field and outlines it as the value lands. The walk is the audit — you are not handed a filled form to proofread against nothing.',
+      title: 'Fills it in front of you',
+      body: 'One question at a time, with a pause between them. The page scrolls to each field and outlines it, so you check as it goes.',
     },
     {
       n: '04',
       title: 'Stops before Submit',
-      body: 'The panel never presses it. What goes to the employer goes because you read the form and sent it.',
+      body: 'The panel never presses it. You read the form and send it.',
     },
   ];
 
@@ -44,17 +44,17 @@
     {
       key: 'panel',
       title: 'Only while the panel is open',
-      body: 'The channel a page read travels over belongs to the side panel and dies with it. Close the panel and there is nothing left listening.',
+      body: 'Page reads travel over a channel that closes with the side panel.',
     },
     {
       key: 'scheme',
       title: 'Web pages only, checked first',
-      body: 'A read is refused for any tab that is not http or https, decided from the address before the page is touched — the extension is the only side that sees a URL before anything is scraped.',
+      body: 'Tabs that are not http or https are refused by their address, before the page is touched.',
     },
     {
       key: 'account',
       title: 'Yours to read and delete',
-      body: 'A page the agent read stays in that conversation, on your freehire account. Read it on the web, delete it, and the panel quietly starts a fresh one.',
+      body: 'A read page stays in that conversation on your freehire account. You can read or delete it on the web. Deleting it makes the panel start a fresh one.',
     },
   ];
 
@@ -62,17 +62,17 @@
     {
       n: '01',
       title: 'Add it to your browser',
-      body: 'One click from the Chrome Web Store or Firefox Add-ons. The panel lives behind the toolbar icon and opens beside whatever tab you are on.',
+      body: 'Install from the Chrome Web Store or Firefox Add-ons. Open the panel from the toolbar icon.',
     },
     {
       n: '02',
       title: 'Sign in with freehire',
-      body: 'The panel hands you to freehire to sign in once, and works from your profile after that. Free account; no key to copy anywhere.',
+      body: 'Sign in once with a free account. There is no key to copy.',
     },
     {
       n: '03',
       title: 'Open it on a posting',
-      body: 'Any posting, on any site. The match card appears, and the agent is there to argue with about whether the job is worth the hour.',
+      body: 'On any site, the match card appears and you can ask the agent about the job.',
     },
   ];
 </script>
@@ -86,9 +86,8 @@
         Apply where you already are.
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-        A job-application agent in your browser's side panel, sitting next to the posting you are reading. It reads that
-        page itself, tells you where you fall short of it, and fills the application form from your profile — on any
-        site, not just the ones freehire tracks.
+        A job-application agent in your browser's side panel. It reads the posting, shows where you fall short and fills
+        the application form from your profile, on any site.
       </p>
       <div class="mt-8 flex flex-wrap gap-2">
         {#each EXTENSION_CLAIMS as claim (claim)}
@@ -109,9 +108,9 @@
         <Button href={resolve('/jobs')} variant="outline" size="lg">Browse jobs</Button>
       </div>
       <p class="mt-4 max-w-xl text-sm text-muted-foreground">
-        Free to install. A free account gets the match card and basic autofill of standard fields such as your name,
-        email and phone. The AI agent, which reads the page with you and fills the rest of the form your profile can
-        answer, comes with Pro. Chrome, Chromium browsers with a side panel, and Firefox.
+        Free to install. A free account gets the match card and autofill of standard fields such as name, email and
+        phone. Pro adds the AI agent, which reads the page and fills what else your profile can answer. Works in Chrome,
+        Chromium browsers with a side panel, and Firefox.
       </p>
     </div>
 
@@ -127,14 +126,12 @@
           Know whether you fit, before you apply.
         </h2>
         <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-          The panel scores the posting against your freehire profile and names both halves of the answer: the
-          requirements your history covers, and the ones it does not. Not a model's impression of your chances — a
-          coverage count you can read line by line and disagree with.
+          The panel scores the posting against your profile and lists the requirements your history covers and misses.
+          It is a coverage count you can check line by line.
         </p>
         <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-          It works on a posting freehire has never seen, too. On a page outside the catalogue the card still scores; the
-          actions that need a catalogue entry — saving it, running the full match analysis — are simply not shown rather
-          than offered and then failing.
+          Postings outside the catalogue get a score too. Saving and the full match analysis need a catalogue entry, so
+          they are hidden there.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button href={EXTENSION_STORE_URL} target="_blank" variant="primary" size="lg">
@@ -196,8 +193,7 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">It reads the form and fills it in. You send it.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        The thirty-first time you type your own phone number, the application stops being about the job. The panel takes
-        that part — and does it slowly enough that you can watch, which is the point rather than a limitation.
+        Stop retyping your phone number. The panel fills the form slowly enough for you to watch.
       </p>
     </div>
     <NumberedGrid items={autofill} class="mt-10 sm:grid-cols-2" />
@@ -238,14 +234,11 @@
       <div>
         <h3 class="text-2xl font-semibold tracking-tight">It knows what is not an application.</h3>
         <p class="mt-4 leading-relaxed text-muted-foreground">
-          The filler only engages on a page carrying the marks of a real application — a CV upload among them. That is
-          what stops a newsletter box or a job-alert signup from being written into on a careers page that happens to
-          have one.
+          It fills only pages that look like a real application, for example with a CV upload. Newsletter boxes and
+          job-alert signups stay empty.
         </p>
         <p class="mt-4 leading-relaxed text-muted-foreground">
-          The checklist appears on a looser test, because the screening questions on step two of an ATS form have no
-          upload and are exactly where the count is most wanted. Nothing is ever typed on the strength of that looser
-          test.
+          The checklist appears on more pages, such as a screening step with no upload. Nothing is typed there.
         </p>
       </div>
     </div>
@@ -258,13 +251,11 @@
       <div>
         <h2 class="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Ask about the page in front of you.</h2>
         <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-          You do not hand the posting over, and there is no "read this page" button to remember. Ask whether it is a fit
-          and the agent reads the tab itself, because the question needed it.
+          Ask whether the job is a fit and the agent reads the tab itself. There is no "read this page" button.
         </p>
         <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-          Every read is named in the conversation as it happens, so a read you did not expect is one you can see. The
-          address is shown without its query or fragment — that is where session tokens live, and they have no business
-          in a transcript.
+          The conversation names every read as it happens. Addresses appear without query or fragment, where session
+          tokens live.
         </p>
       </div>
 
@@ -307,9 +298,8 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">On the page you are on.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        Applications live on arbitrary hosts, so the panel works against the tab you opened it over rather than a list
-        of sites we recognise. The form reader works off the live DOM — which makes an unfamiliar career page the same
-        case as a familiar vendor, not a gap.
+        The panel works on the open tab, not a list of known sites. It reads the live page, so unfamiliar career pages
+        work like familiar vendors.
       </p>
     </div>
     <div class="mt-8 flex flex-wrap gap-2">
@@ -330,8 +320,7 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Nothing is read in the background.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        An extension that can see every page is worth being suspicious of. These three bounds are properties of how it
-        is built, which is why they are worth stating rather than promising.
+        Be suspicious of extensions that can see every page. These three limits are built in.
       </p>
     </div>
     <div class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
@@ -343,8 +332,7 @@
       {/each}
     </div>
     <p class="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-      Everything the extension sends goes to freehire and nowhere else. There is no analytics endpoint on the side, and
-      no second host in the manifest.
+      The extension sends data only to freehire. There is no analytics endpoint and no second host in the manifest.
     </p>
   </section>
 
@@ -362,7 +350,7 @@
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
       <h2 class="text-2xl font-semibold tracking-tight">Put it beside the next posting you open.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        Free to install, and it works on whatever page you are already on, including the ones freehire does not track.
+        Free to install. Works on pages freehire does not track too.
       </p>
       <div class="flex flex-wrap gap-3">
         <Button href={EXTENSION_STORE_URL} target="_blank" variant="primary" size="lg">

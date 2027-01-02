@@ -25,24 +25,24 @@
     {
       icon: MailCheck,
       title: 'Find the right invitation',
-      text: 'The agent starts when it recognizes an interview invitation and can link the email to a single tracked application.',
+      text: 'The agent starts on an interview invitation it can link to one tracked application.',
     },
     {
       icon: MessagesSquare,
       title: 'Offer times in the same thread',
-      text: 'The agent checks your availability in Google Calendar and replies from your Gmail with open times. It hands unclear replies back to you.',
+      text: 'It checks Google Calendar and replies from your Gmail with open times. Unclear replies come back to you.',
     },
     {
       icon: CalendarCheck,
       title: 'Book the agreed time',
-      text: 'Once the recruiter clearly picks a time, the agent books it in Google Calendar, sends a calendar invite with Google Meet, and confirms by email.',
+      text: 'When the recruiter picks a time, it books it, sends a Google Meet invite and confirms by email.',
     },
   ];
 </script>
 
 <Seo
   title="Interview scheduling agent | freehire"
-  description="In a limited Freehire pilot, the interview scheduling agent proposes times in Gmail and books the agreed slot in Google Calendar with Google Meet."
+  description="Limited pilot: Freehire's interview scheduling agent proposes times in Gmail and books the slot in Google Calendar with Meet."
   canonical={page.url.origin + path}
 />
 
@@ -64,8 +64,7 @@
         Turn recruiter emails into booked interviews.
       </h1>
       <p class="mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground">
-        Freehire offers times from your calendar in the recruiter’s email thread and books the interview once the
-        recruiter picks a slot.
+        Freehire offers your free times in the recruiter’s thread and books the slot they pick.
       </p>
       <div class="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2">
         {@render setupButton()}
@@ -140,8 +139,7 @@
       <div>
         <h3 class="font-semibold">A daily summary in your inbox</h3>
         <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
-          The daily digest brings together the agent’s replies, booked interviews, and conversations that need your
-          attention.
+          A daily digest of replies, booked interviews and threads that need you.
         </p>
       </div>
     </div>
@@ -152,9 +150,9 @@
       <div>
         <h2 class="text-3xl font-semibold tracking-tight">Set up interview scheduling</h2>
         <p class="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-          If your account has access, open Integrations and choose
-          <strong class="text-foreground">Turn on with Google</strong>. Allow access to Gmail and Google Calendar to
-          enable the agent. You can turn it off from the same settings.
+          With access, open Integrations and choose
+          <strong class="text-foreground">Turn on with Google</strong> and allow Gmail and Google Calendar. Turn it off
+          in the same place.
         </p>
         <div class="mt-5">
           {@render setupButton()}
@@ -165,16 +163,14 @@
           <ProviderIcon provider="google" class="mt-0.5 size-4 shrink-0" />
           <div>
             <dt class="text-sm font-medium">Gmail</dt>
-            <dd class="mt-1 text-sm text-muted-foreground">
-              Find interview invitations and reply in the original thread.
-            </dd>
+            <dd class="mt-1 text-sm text-muted-foreground">Finds invitations and replies in the thread.</dd>
           </div>
         </div>
         <div class="flex items-start gap-3 py-4">
           <CalendarDays class="mt-0.5 size-4 shrink-0 text-brand-strong" aria-hidden="true" />
           <div>
             <dt class="text-sm font-medium">Google Calendar</dt>
-            <dd class="mt-1 text-sm text-muted-foreground">Check free time and create an event with Google Meet.</dd>
+            <dd class="mt-1 text-sm text-muted-foreground">Checks free time and creates a Meet event.</dd>
           </div>
         </div>
       </dl>

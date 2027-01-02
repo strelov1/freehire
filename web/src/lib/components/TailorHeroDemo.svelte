@@ -89,7 +89,7 @@
           ? 'opacity-100'
           : 'invisible opacity-0'}"
       >
-        {ASKED_LABEL}: not in your history — asked you first.
+        {ASKED_LABEL}: not in your history. It asked you first.
       </p>
     </div>
     <div class="relative bg-background p-4 sm:col-span-3">
