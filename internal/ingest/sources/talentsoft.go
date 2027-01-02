@@ -344,7 +344,8 @@ func talentsoftNoResult(root *html.Node) bool {
 
 // talentsoftRows reads a listing page's postings: each li.ts-offer-list-item names its posting
 // in a.ts-offer-list-item__title-link and lists reference, date, contract and place in its
-// description items, in an order the tenant configures.
+// description items, in an order the tenant configures. A row that prints a cut-off tag
+// ("BOURBON SHIPS MARINE</") loses the end of its list, which nests the rows after it inside.
 func talentsoftRows(base *url.URL, root *html.Node) []talentsoftPosting {
 	var out []talentsoftPosting
 	walk(root, func(n *html.Node) bool {
@@ -362,7 +363,7 @@ func talentsoftRows(base *url.URL, root *html.Node) []talentsoftPosting {
 		p := talentsoftPosting{id: id, url: u, title: collapseSpace(textContent(link))}
 		if desc := firstByClass(n, "ts-offer-list-item__description"); desc != nil {
 			for c := desc.FirstChild; c != nil; c = c.NextSibling {
-				if c.Type != html.ElementNode || c.Data != "li" {
+				if c.Type != html.ElementNode || c.Data != "li" || HasClass(c, "ts-offer-list-item") {
 					continue
 				}
 				item := collapseSpace(textContent(c))
@@ -376,7 +377,7 @@ func talentsoftRows(base *url.URL, root *html.Node) []talentsoftPosting {
 			}
 		}
 		out = append(out, p)
-		return false
+		return true
 	})
 	return out
 }

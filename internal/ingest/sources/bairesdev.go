@@ -3,7 +3,9 @@ package sources
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -19,24 +21,19 @@ import (
 // the public per-job endpoint (/api/JobPosting?JobPostingId=<id>) — the same schema.org JSON-LD
 // the linksource adapter reads, giving a clean title, description, date, and remote flag.
 // Single-company (every posting is BairesDev) and boardless, so its config entry is a placeholder.
+// A posting the catalogue holds is refreshed from the listing, with no request (see FetchNew).
 //
 // Outbound links are attributable: BairesDev pays a bounty for a referred candidate who is
 // hired and stays, and it is earned only when the candidate arrives carrying a referrer code.
 // See applyURL.
 type bairesdev struct {
-	http bairesDevHTTP
+	site TextGetter // the talent listing
+	api  JSONGetter // the per-job endpoints, which count every request against a quota
 	// referral is the BairesDev referrer code outbound links are attributed to, from
 	// BAIRESDEV_REFERRER_CODE (see registry.go). Empty means unattributed: the URL stays the
 	// plain apply link, which is what an installation that is not a BairesDev referrer —
 	// including every fork of this repository — gets.
 	referral string
-}
-
-// bairesDevHTTP is the transport bairesdev needs: the talent site's raw HTML (to read the embedded
-// widget config) plus the JSON per-job endpoint.
-type bairesDevHTTP interface {
-	TextGetter
-	JSONGetter
 }
 
 const (
@@ -48,15 +45,19 @@ const (
 	// (JobPosting's is truncated to a blurb), but no date/location, so the two are merged.
 	bairesDevJobDetailURL = "https://applicants.bairesdev.com/api/Job?JobOfferId=%s"
 	bairesDevApplyURL     = "https://applicants.bairesdev.com/job/%s/%s/apply"
+	// bairesDevMaxNewPerRun keeps a run, two requests a posting, under the API's quota: an address gets
+	// about 230 answers an hour, then 429 with a Retry-After to the end of it (2027-01-02).
+	bairesDevMaxNewPerRun = 100
 )
 
-// NewBairesDev builds the BairesDev adapter over the given HTTP client, attributing outbound
-// links to the given referrer code (empty = unattributed, see bairesdev.referral).
-func NewBairesDev(c bairesDevHTTP, referral string) Source {
+// NewBairesDev builds the BairesDev adapter over the given clients, attributing outbound links to the
+// given referrer code (empty = unattributed, see bairesdev.referral). The API's client must not ask
+// again by itself: past the quota it would wait out the run.
+func NewBairesDev(site TextGetter, api JSONGetter, referral string) Source {
 	if !bairesDevReferrerCodePattern.MatchString(referral) {
 		referral = "" // absent or malformed: crawl unattributed rather than emit a broken link
 	}
-	return bairesdev{http: c, referral: referral}
+	return bairesdev{site: site, api: api, referral: referral}
 }
 
 // bairesDevReferrerCodePattern is the shape of a BairesDev referrer code: the opaque
@@ -98,8 +99,14 @@ var bairesDevWidgetConfig = regexp.MustCompile(`data-widget-config="([A-Za-z0-9+
 // bairesDevApplyPath captures the career-site id and job id from an apply URL.
 var bairesDevApplyPath = regexp.MustCompile(`/job/(\d+)/(\d+)/apply`)
 
-func (b bairesdev) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
-	page, err := b.http.GetText(ctx, bairesDevListURL)
+func (b bairesdev) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+	return b.FetchNew(ctx, e, func(string) bool { return false })
+}
+
+// FetchNew reads the per-job endpoint only for the postings the catalogue lacks. Read whole on every
+// run, the list of ~530 spent the hour's quota on the same first 110 and never reached the rest.
+func (b bairesdev) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
+	page, err := b.site.GetText(ctx, bairesDevListURL)
 	if err != nil {
 		return nil, fmt.Errorf("bairesdev: fetch talent listing: %w", err)
 	}
@@ -108,11 +115,17 @@ func (b bairesdev) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("bairesdev: %w", err)
 	}
 	// The listing carries only the apply id; the clean title, description, date, and remote flag
-	// come from the per-job endpoint, so each ref is hydrated (skipped on a per-job failure so one
-	// bad id never aborts the crawl).
-	return fetchDetails(refs, defaultDetailWorkers, func(r bairesDevRef) (Job, bool) {
-		return b.detail(ctx, r)
-	}), nil
+	// come from the per-job endpoint. A posting it did not read waits for a later run.
+	return hydrateNew(ctx, hydration{Provider: "bairesdev", Noun: "posting", Plural: "postings", Unit: "postings",
+		MaxNewPerRun: bairesDevMaxNewPerRun, Workers: defaultDetailWorkers, DeferIdentities: true}, refs, seen, DetailGate{}, nil,
+		func(r bairesDevRef) Job { return Job{ExternalID: r.jobID, URL: b.postingURL(r)} },
+		func(r bairesDevRef) any { return r.jobID },
+		b.detail)
+}
+
+// postingURL is the posting's apply link, as the linksource adapter stores it.
+func (b bairesdev) postingURL(r bairesDevRef) string {
+	return b.applyURL(fmt.Sprintf(bairesDevApplyURL, r.careerID, r.jobID))
 }
 
 // parseBairesDevListing decodes the talent site's embedded widget config and returns each distinct
@@ -200,20 +213,27 @@ type bairesDevPosting struct {
 // detail hydrates one posting: the JobPosting endpoint supplies the clean title, real date, and
 // remote flag; the Job endpoint supplies the full description (JobPosting's is truncated). The
 // external id and URL match the linksource adapter exactly, so a job crawled here and one followed
-// from a Telegram link dedup into a single row. ok=false (skip) when the id no longer resolves to a
-// live posting.
-func (b bairesdev) detail(ctx context.Context, r bairesDevRef) (Job, bool) {
+// from a Telegram link dedup into a single row. ok=false with a nil error is the answer that the id
+// no longer resolves to a live posting; an error leaves the posting for a later run.
+func (b bairesdev) detail(ctx context.Context, r bairesDevRef) (Job, bool, error) {
+	// Asked first, as the JobPosting endpoint answers 500 to an id it does not know.
+	desc, err := b.fullDescription(ctx, r.jobID)
+	var se *StatusError
+	if errors.As(err, &se) && se.Code == http.StatusBadRequest {
+		return Job{}, false, nil // no such posting
+	}
+	if err != nil {
+		return Job{}, false, err
+	}
 	var p bairesDevPosting
-	if err := b.http.GetJSON(ctx, fmt.Sprintf(bairesDevJobPostingURL, r.jobID), &p); err != nil {
-		return Job{}, false
+	if err := b.api.GetJSON(ctx, fmt.Sprintf(bairesDevJobPostingURL, r.jobID), &p); err != nil {
+		return Job{}, false, err
 	}
 	if strings.TrimSpace(p.Title) == "" {
-		return Job{}, false // no live posting under this id
+		return Job{}, false, nil // no live posting under this id
 	}
-
-	// The full description lives on the apply-flow endpoint; fall back to the JobPosting teaser
-	// when it is unavailable, so a Job-endpoint hiccup degrades the text instead of dropping the job.
-	desc := b.fullDescription(ctx, r.jobID)
+	// The JobPosting teaser stands in only for an answer without the text. A stored posting is not read
+	// again, so one whose text was refused must not be stored with it.
 	if desc == "" {
 		desc = p.Description
 	}
@@ -233,7 +253,7 @@ func (b bairesdev) detail(ctx context.Context, r bairesDevRef) (Job, bool) {
 	}
 	return Job{
 		ExternalID:  r.jobID,
-		URL:         b.applyURL(fmt.Sprintf(bairesDevApplyURL, r.careerID, r.jobID)),
+		URL:         b.postingURL(r),
 		Title:       p.Title,
 		Company:     company,
 		Location:    r.location,
@@ -241,22 +261,22 @@ func (b bairesdev) detail(ctx context.Context, r bairesDevRef) (Job, bool) {
 		Remote:      mode == "remote",
 		WorkMode:    mode,
 		PostedAt:    posted,
-	}, true
+	}, true, nil
 }
 
 // fullDescription reads the full HTML description from the apply-flow endpoint
-// (jobResults[0].description), or "" when the endpoint fails or carries no result.
-func (b bairesdev) fullDescription(ctx context.Context, jobID string) string {
+// (jobResults[0].description), or "" when the answer carries no result.
+func (b bairesdev) fullDescription(ctx context.Context, jobID string) (string, error) {
 	var resp struct {
 		JobResults []struct {
 			Description string `json:"description"`
 		} `json:"jobResults"`
 	}
-	if err := b.http.GetJSON(ctx, fmt.Sprintf(bairesDevJobDetailURL, jobID), &resp); err != nil {
-		return ""
+	if err := b.api.GetJSON(ctx, fmt.Sprintf(bairesDevJobDetailURL, jobID), &resp); err != nil {
+		return "", err
 	}
 	if len(resp.JobResults) == 0 {
-		return ""
+		return "", nil
 	}
-	return resp.JobResults[0].Description
+	return resp.JobResults[0].Description, nil
 }

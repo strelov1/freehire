@@ -473,7 +473,7 @@ type njoynPosting struct {
 // njoynDetail opens one posting page and fills the listing row's job from it. Any error defers
 // this new posting to the next crawl — the listing, not this page, says whether the posting
 // exists: the page could not be fetched, it is the site's refusal (errNjoynRefused), or it
-// carries no JobPosting or no body (which is also what a removed posting's id answers).
+// carries no posting or no body (which is also what a removed posting's id answers).
 func njoynDetail(ctx context.Context, get HTMLGetter, e CompanyEntry, b njoynBoard, r njoynRow) (Job, error) {
 	root, err := get.GetHTML(ctx, b.detailURL(r.id, r.brid))
 	if err != nil {
@@ -484,7 +484,7 @@ func njoynDetail(ctx context.Context, get HTMLGetter, e CompanyEntry, b njoynBoa
 	}
 	var ld njoynPosting
 	content := njoynPostingContent(root)
-	if !ldJobPosting(root, &ld) || content == nil {
+	if content == nil || !ldJobPosting(root, &ld) && !njoynHeaderPosting(content, r.id, &ld) {
 		return Job{}, errNjoynNoPosting
 	}
 	description := sanitizeHTML(innerHTML(content))
@@ -545,7 +545,7 @@ var (
 	errNjoynRefused = errors.New("the site refused this client (an XWP code, its firewall or Radware's bot wall)")
 	// errNjoynNoListing is a listing page without the results table.
 	errNjoynNoListing = errors.New("no results table")
-	// errNjoynNoPosting is a posting page with no JobPosting or no body.
+	// errNjoynNoPosting is a posting page with no posting or no body.
 	errNjoynNoPosting = errors.New("the page carries no posting")
 )
 

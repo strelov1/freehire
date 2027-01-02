@@ -4,7 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,11 +17,15 @@ import (
 
 // bairesDevFake routes the calls the adapter makes: GetText → the talent listing HTML, GetJSON →
 // the JobPosting endpoint (keyed by JobPostingId, for meta) and the Job endpoint (keyed by
-// JobOfferId, for the full description).
+// JobOfferId, for the full description). An id it does not hold is refused, as past the quota. One it
+// holds with no body is unknown to the API, which answers 400 or, for the JobPosting, 500.
 type bairesDevFake struct {
 	listing string
 	jobs    map[string]string // JobPostingId → JSON-LD body
 	details map[string]string // JobOfferId → Job body (full description)
+
+	mu    sync.Mutex
+	asked []string // the id of every API request
 }
 
 func (f *bairesDevFake) GetText(context.Context, string) (string, error) {
@@ -25,17 +33,22 @@ func (f *bairesDevFake) GetText(context.Context, string) (string, error) {
 }
 
 func (f *bairesDevFake) GetJSON(_ context.Context, url string, v any) error {
-	for id, body := range f.jobs {
-		if strings.Contains(url, "JobPostingId="+id) {
-			return json.Unmarshal([]byte(body), v)
-		}
+	endpoint, id, _ := strings.Cut(url, "Id=")
+	bodies, unknown := f.jobs, http.StatusInternalServerError
+	if strings.HasSuffix(endpoint, "JobOffer") {
+		bodies, unknown = f.details, http.StatusBadRequest
 	}
-	for id, body := range f.details {
-		if strings.Contains(url, "JobOfferId="+id) {
-			return json.Unmarshal([]byte(body), v)
-		}
+	f.mu.Lock()
+	f.asked = append(f.asked, id)
+	f.mu.Unlock()
+	switch body, ok := bodies[id]; {
+	case !ok:
+		return &StatusError{Method: http.MethodGet, URL: url, Code: http.StatusTooManyRequests}
+	case body == "":
+		return &StatusError{Method: http.MethodGet, URL: url, Code: unknown}
+	default:
+		return json.Unmarshal([]byte(body), v)
 	}
-	return fmt.Errorf("bairesDevFake: no route for %s", url)
 }
 
 // bairesDevListingHTML wraps a widget config (built from the given {applyURL, jobTitle} rows) in the
@@ -71,10 +84,11 @@ func TestBairesDevCrawlsListingDedupsAndHydrates(t *testing.T) {
 		details: map[string]string{
 			"284579": `{"jobResults":[{"description":"<h3>Own it.</h3><p>The full role text.</p>` +
 				`<script>evil()</script>"}]}`,
+			"176816": `{"jobResults":[]}`,
 		},
 	}
 
-	jobs, err := NewBairesDev(fake, "").Fetch(context.Background(), CompanyEntry{})
+	jobs, err := NewBairesDev(fake, fake, "").Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -120,24 +134,88 @@ func TestBairesDevCrawlsListingDedupsAndHydrates(t *testing.T) {
 	}
 }
 
-func TestBairesDevSkipsPostingThatNoLongerResolves(t *testing.T) {
-	// The listing references 999999, but the endpoint returns an empty body (id gone) → skipped.
-	fake := &bairesDevFake{
-		listing: bairesDevListingHTML([2]string{"https://applicants.bairesdev.com/job/97/999999/apply", "Ghost | Remote Work | Brazil"}),
-		jobs:    map[string]string{"999999": `{}`},
+// A posting the API no longer knows is an answer. Counted as a failure, it would fail every run in which
+// it is the only new one.
+func TestBairesDevSkipsAPostingTheAPIDoesNotKnow(t *testing.T) {
+	for name, answer := range map[string]struct{ posting, text string }{
+		"unknown to the API": {"", ""},
+		"without a title":    {`{}`, `{"jobResults":[]}`},
+	} {
+		fake := &bairesDevFake{
+			listing: bairesDevListingHTML([2]string{"https://applicants.bairesdev.com/job/97/999999/apply", "Ghost | Remote Work | Brazil"}),
+			jobs:    map[string]string{"999999": answer.posting},
+			details: map[string]string{"999999": answer.text},
+		}
+		if jobs, err := NewBairesDev(fake, fake, "").Fetch(context.Background(), CompanyEntry{}); err != nil || len(jobs) != 0 {
+			t.Errorf("%s: got %+v, err %v; want no posting and no error", name, jobs, err)
+		}
 	}
-	jobs, err := NewBairesDev(fake, "").Fetch(context.Background(), CompanyEntry{})
+}
+
+// A posting the catalogue holds costs no request, so the hour's quota goes to the ones it lacks.
+func TestBairesDevReadsNewPostingsWithinTheQuota(t *testing.T) {
+	const listed = 130
+	fake := &bairesDevFake{jobs: map[string]string{}, details: map[string]string{}}
+	var rows [][2]string
+	for i := range listed {
+		id := strconv.Itoa(1000 + i)
+		rows = append(rows, [2]string{"https://applicants.bairesdev.com/job/97/" + id + "/apply", "Developer | Remote Work | Brazil"})
+		fake.jobs[id], fake.details[id] = `{"title":"Developer"}`, `{"jobResults":[{"description":"Build it."}]}`
+	}
+	fake.listing = bairesDevListingHTML(rows...)
+	stored := func(id string) bool { return id == "1000" }
+
+	jobs, err := NewBairesDev(fake, fake, "").(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, stored)
+	if err != nil {
+		t.Fatalf("FetchNew: %v", err)
+	}
+	var refreshed, read, deferred int
+	for _, j := range jobs {
+		switch {
+		case j.SeenRefresh:
+			refreshed++
+		case j.Deferred:
+			deferred++
+		case j.Title != "":
+			read++
+		}
+	}
+	if refreshed != 1 || read != 100 || deferred != 29 {
+		t.Errorf("refreshed %d, read %d, deferred %d; want 1, 100 and 29", refreshed, read, deferred)
+	}
+	if len(fake.asked) > 200 || slices.Contains(fake.asked, "1000") {
+		t.Errorf("%d requests, the stored posting among them: %v; want at most 200 and none for it",
+			len(fake.asked), slices.Contains(fake.asked, "1000"))
+	}
+}
+
+// A stored posting is not read again, so one whose full text was refused waits: with the teaser it
+// would keep the teaser.
+func TestBairesDevDefersAPostingWhoseTextIsRefused(t *testing.T) {
+	fake := &bairesDevFake{
+		listing: bairesDevListingHTML(
+			[2]string{"https://applicants.bairesdev.com/job/97/1/apply", "Developer | Remote Work | Brazil"},
+			[2]string{"https://applicants.bairesdev.com/job/97/2/apply", "Tester | Remote Work | Brazil"},
+		),
+		jobs:    map[string]string{"1": `{"title":"Developer","description":"Teaser."}`, "2": `{"title":"Tester"}`},
+		details: map[string]string{"2": `{"jobResults":[{"description":"Test it."}]}`},
+	}
+	jobs, err := NewBairesDev(fake, fake, "").Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 0 {
-		t.Fatalf("got %d jobs, want 0 (stale id skipped)", len(jobs))
+	byID := jobsByID(jobs)
+	if len(jobs) != 2 || !byID["1"].Deferred || byID["1"].Description != "" || byID["2"].Title != "Tester" {
+		t.Errorf("got %+v, want 1 deferred and 2 read", jobs)
+	}
+	if got, want := byID["1"].URL, "https://applicants.bairesdev.com/job/97/1/apply"; got != want {
+		t.Errorf("deferred under %q, want %q", got, want)
 	}
 }
 
 func TestBairesDevErrorsWhenNoWidget(t *testing.T) {
 	fake := &bairesDevFake{listing: "<html>no widget here</html>"}
-	if _, err := NewBairesDev(fake, "").Fetch(context.Background(), CompanyEntry{}); err == nil {
+	if _, err := NewBairesDev(fake, fake, "").Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("want error when the talent listing has no job widget")
 	}
 }
@@ -156,7 +234,7 @@ func TestBairesDevApplyURLCarriesTheReferrerCode(t *testing.T) {
 		t.Errorf("applyURL() = %q, want the apply link unchanged", got)
 	}
 	// A malformed code would be interpolated into a URL, so the constructor drops it.
-	if s := NewBairesDev(nil, "not a code&x=1").(bairesdev); s.referral != "" {
+	if s := NewBairesDev(nil, nil, "not a code&x=1").(bairesdev); s.referral != "" {
 		t.Errorf("referral = %q, want it dropped as malformed", s.referral)
 	}
 }

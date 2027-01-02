@@ -58,12 +58,18 @@ const (
 	// clearancejobsRequestInterval paces every request of a run, three a second: a courtesy
 	// ceiling toward a site that served six back-to-back reads without a refusal.
 	clearancejobsRequestInterval     = 330 * time.Millisecond
-	clearancejobsDetailWorkers       = 3
+	clearancejobsDetailWorkers       = 8 // an exit takes about two seconds over a page
 	clearancejobsBoundaryProbeWindow = 8
-	// clearancejobsMaxNewPerRun bounds the pages one run reads: 4,000 at three a second is ~22
-	// minutes of the scheduler's crawl budget, beside the sitemaps and the ~17 boundary probes. A
-	// cold start reads the ~55k live backlog over ~14 runs, newest first; a day adds ~1.5k.
+	// clearancejobsRequestTimeout ends a request to an exit that took it and went silent: the client
+	// waits fifteen minutes for a sitemap file, more than half the run.
+	clearancejobsRequestTimeout = 2 * time.Minute
+	// clearancejobsMaxNewPerRun bounds the pages one run reads, newest first. About 3,300 fit the
+	// scheduler's crawl budget before the margin below, and a day adds ~1.5k, so the backlog of ~50k
+	// live postings takes about a month.
 	clearancejobsMaxNewPerRun = 4000
+	// clearancejobsDeadlineMargin ends the reads before the run's own end does: a run cut in the
+	// middle of them closes nothing.
+	clearancejobsDeadlineMargin = 5 * time.Minute
 )
 
 // NewClearanceJobs builds the ClearanceJobs adapter over the given client.
@@ -132,7 +138,7 @@ func (s clearancejobs) FetchNew(ctx context.Context, _ CompanyEntry, seen func(e
 		return nil, err
 	}
 	return hydrateNew(ctx, hydration{Provider: "clearancejobs", Noun: "posting", Plural: "postings", Unit: "posting pages",
-		MaxNewPerRun: s.maxNewPerRun, Workers: clearancejobsDetailWorkers, MarkUnreadable: true}, live, seen, DetailGate{}, nil,
+		MaxNewPerRun: s.maxNewPerRun, Workers: clearancejobsDetailWorkers, Deadline: clearancejobsDeadlineMargin, MarkUnreadable: true}, live, seen, DetailGate{}, nil,
 		func(p clearancejobsPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
 		func(p clearancejobsPosting) any { return p.id },
 		s.detail)
@@ -205,8 +211,8 @@ func (s clearancejobs) livePostings(ctx context.Context, asc []clearancejobsPost
 	return out, nil
 }
 
-// sitemap fetches and decodes one sitemap file, plain or gzip.
-// A removed URL has no date, so probe past it before choosing the live boundary.
+// probeBoundary reports whether the first posting with a date is live. A removed URL has no date, so
+// it probes past it.
 func (s clearancejobs) probeBoundary(ctx context.Context, postings []clearancejobsPosting) (bool, error) {
 	for _, p := range postings[:min(len(postings), clearancejobsBoundaryProbeWindow)] {
 		ld, live, err := s.read(ctx, p)
@@ -220,23 +226,36 @@ func (s clearancejobs) probeBoundary(ctx context.Context, postings []clearancejo
 	return false, fmt.Errorf("no dated posting near ID %d", postings[0].id)
 }
 
+// sitemap fetches and decodes one sitemap file, plain or gzip.
 func (s clearancejobs) sitemap(ctx context.Context, loc string) (sitemapDoc, error) {
-	if err := s.limiter.Wait(ctx); err != nil {
-		return sitemapDoc{}, err
-	}
 	var doc sitemapDoc
-	err := s.http.GetStream(ctx, loc, "application/xml, application/x-gzip", func(r io.Reader) error {
-		body, err := io.ReadAll(io.LimitReader(r, clearancejobsMaxSitemapBytes+1))
-		if err != nil {
+	err := s.ask(ctx, func(ctx context.Context) error {
+		return s.http.GetStream(ctx, loc, "application/xml, application/x-gzip", func(r io.Reader) error {
+			body, err := io.ReadAll(io.LimitReader(r, clearancejobsMaxSitemapBytes+1))
+			if err != nil {
+				return err
+			}
+			if len(body) > clearancejobsMaxSitemapBytes {
+				return fmt.Errorf("sitemap exceeds %d bytes", clearancejobsMaxSitemapBytes)
+			}
+			doc, err = decodeSitemapBody(body, sitemapMaxUncompressed)
 			return err
-		}
-		if len(body) > clearancejobsMaxSitemapBytes {
-			return fmt.Errorf("sitemap exceeds %d bytes", clearancejobsMaxSitemapBytes)
-		}
-		doc, err = decodeSitemapBody(body, sitemapMaxUncompressed)
-		return err
+		})
 	})
 	return doc, err
+}
+
+// ask makes one paced request, and makes it again when it is refused or lost: every one goes out
+// through another exit, and one sitemap file or boundary probe lost costs the run.
+func (s clearancejobs) ask(ctx context.Context, request func(context.Context) error) error {
+	return retryWhile(ctx, clearancejobsRetries, s.retryBackoff, isRefusedOrTransient, func() error {
+		if err := s.limiter.Wait(ctx); err != nil {
+			return err
+		}
+		ctx, stop := context.WithTimeout(ctx, clearancejobsRequestTimeout)
+		defer stop()
+		return request(ctx)
+	})
 }
 
 // clearancejobsLD is the part of the posting page's schema.org JobPosting the adapter reads.
@@ -267,10 +286,7 @@ type clearancejobsLD struct {
 // posting; an error is the absence of an answer.
 func (s clearancejobs) read(ctx context.Context, p clearancejobsPosting) (clearancejobsLD, bool, error) {
 	var root *html.Node
-	err := retryWhile(ctx, clearancejobsRetries, s.retryBackoff, isRefused, func() error {
-		if err := s.limiter.Wait(ctx); err != nil {
-			return err
-		}
+	err := s.ask(ctx, func(ctx context.Context) error {
 		var err error
 		root, err = s.http.GetHTML(ctx, p.url)
 		return err
