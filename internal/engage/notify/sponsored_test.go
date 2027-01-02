@@ -186,6 +186,39 @@ func TestEmailDigestDoesNotRepeatASponsoredJob(t *testing.T) {
 	}
 }
 
+type looseSemanticsSearcher struct {
+	hits  []search.JobDocument
+	calls []search.SearchParams
+}
+
+func (s *looseSemanticsSearcher) Search(_ context.Context, p search.SearchParams) (search.SearchResult, error) {
+	s.calls = append(s.calls, p)
+	if !p.AllWords || !p.Prefix {
+		return search.SearchResult{Hits: s.hits}, nil
+	}
+	return search.SearchResult{}, nil
+}
+
+func TestEmailDigestSponsoredLookupKeepsSavedQuerySemantics(t *testing.T) {
+	s := &looseSemanticsSearcher{hits: []search.JobDocument{adHit(50)}}
+	n := &fakeNotifier{}
+	r := New(emailStore("q=account+manager+berlin&remote=remote&q_prefix=true"), s, n, DefaultConfig()).
+		WithSponsored(serving{50: 500}, adKey, nil)
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.calls) != 1 {
+		t.Fatalf("searches = %d, want 1", len(s.calls))
+	}
+	p := s.calls[0]
+	if p.Query != "account manager berlin" || !p.AllWords || !p.Prefix {
+		t.Errorf("sponsored search = %+v, want all words and prefix", p)
+	}
+	if len(n.sent) != 1 || n.sent[0].Sponsored != nil {
+		t.Errorf("sent = %+v, want one plain digest", n.sent)
+	}
+}
+
 // A watchlist alert is scoped to its owner's companies; the sponsored lookup does not
 // apply that scope, so it gets no slot at all.
 func TestWatchlistAlertGetsNoSponsoredSlot(t *testing.T) {
