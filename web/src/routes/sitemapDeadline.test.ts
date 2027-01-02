@@ -8,6 +8,7 @@ vi.mock('#lib/server/insights.js', () => ({ loadInsightsGate: () => deadline() }
 
 const routes = {
   '/sitemap.xml': await import('./sitemap.xml/+server.js'),
+  '/sitemap-certifications.xml': await import('./sitemap-certifications.xml/+server.js'),
   '/sitemap-companies.xml': await import('./sitemap-companies.xml/+server.js'),
   '/sitemap-events.xml': await import('./sitemap-events.xml/+server.js'),
   '/sitemap-insights.xml': await import('./sitemap-insights.xml/+server.js'),
@@ -19,7 +20,7 @@ const routes = {
 describe('a sitemap whose API read passes the SSR deadline', () => {
   it.each(Object.entries(routes))('%s asks the crawler to retry instead of answering 500', async (path, route) => {
     const event = { url: new URL(path, 'https://freehire.me'), fetch };
-    // `never`: each route types its event by its own id, and no one type is all seven.
+    // `never`: each route types its event by its own id, and no one type is all of them.
     const res = await route.GET(event as never);
 
     expect(res.status).toBe(503);

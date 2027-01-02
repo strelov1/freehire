@@ -91,11 +91,23 @@ var aliases = map[string]string{
 // sorted and deduplicated, returning nil when none resolve. A token that does not
 // match a known certification exactly is dropped, never guessed at and never passed
 // through as a pseudo-canonical.
-func Canonicalize(tokens []string) []string {
+func Canonicalize(tokens []string) []string { return canonicalize(tokens, aliases) }
+
+// CanonicalizeListed also knows every programme the certifications catalogue lists, and
+// holds the catalogue's slugs to its names. The talent network keeps to Canonicalize until
+// its cards can label the rest.
+func CanonicalizeListed(tokens []string) []string {
+	return canonicalize(tokens, aliases, catalogueAliases)
+}
+
+func canonicalize(tokens []string, tables ...map[string]string) []string {
 	out := make(map[string]struct{}, len(tokens))
 	for _, tok := range tokens {
-		if c, ok := aliases[normalize(tok)]; ok {
-			out[c] = struct{}{}
+		for _, table := range tables {
+			if c, ok := table[normalize(tok)]; ok {
+				out[c] = struct{}{}
+				break
+			}
 		}
 	}
 	return slices.Sorted(maps.Keys(out))

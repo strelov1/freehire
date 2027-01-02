@@ -15,6 +15,7 @@ import { isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
 import { jobsApi } from './api-methods/jobs';
 import { companiesApi } from './api-methods/companies';
 import { eventsApi } from './api-methods/events';
+import { certificationsApi } from './api-methods/certifications';
 import { mentorsApi } from './api-methods/mentors';
 import { insightsApi } from './api-methods/insights';
 import { authApi } from './api-methods/auth';
@@ -158,6 +159,7 @@ export function createApi(
     ...jobsApi(http),
     ...companiesApi(http),
     ...eventsApi(http),
+    ...certificationsApi(http),
     ...mentorsApi(http),
     ...insightsApi(http),
     ...authApi(http),
