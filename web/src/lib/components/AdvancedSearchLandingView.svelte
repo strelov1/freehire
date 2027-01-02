@@ -81,37 +81,37 @@
     {
       title: 'Role & skill',
       params: 'role · category · seniority · skills · ai_archetype',
-      body: 'Search by title, the broader discipline it sits in, seniority band, tech stack, or one of six AI-specific skill signatures.',
+      body: 'Title, discipline, seniority, tech stack or one of six AI skill signatures.',
       chips: ['Backend', 'Senior', 'Go', 'RAG Application Builder'],
     },
     {
       title: 'Where',
       params: 'regions · countries · cities · work_mode · relocation',
-      body: 'A macro region, a specific country or city, remote versus hybrid versus on-site, and whether the company relocates people at all.',
+      body: 'Region, country or city, remote, hybrid or on-site, and relocation support.',
       chips: ['Remote', 'Europe', 'Berlin', 'Relocation supported'],
     },
     {
       title: 'Company',
       params: 'company_type · company_slug · domains',
-      body: 'One named employer, or the shape of the company — in-house team versus agency, and the industry it sells into.',
+      body: 'A named employer, in-house or agency, and industry.',
       chips: ['In-house', 'FinTech', 'DevTools'],
     },
     {
       title: 'Terms',
       params: 'employment_type · salary_currency · english_level',
-      body: 'Full-time or part-time, the currency a salary is quoted in, and the English level a posting actually asks for.',
+      body: 'Full-time or part-time, salary currency and required English level.',
       chips: ['Full-time', 'USD', 'B2'],
     },
     {
       title: 'Trust & language',
       params: 'reality · posting_language · source',
-      body: 'Postings that look freshly filled versus ones that read as evergreen or stale, the language a listing is written in, and which board it came from.',
+      body: 'Fresh versus evergreen or stale postings, listing language and source board.',
       chips: ['Fresh', 'Likely evergreen', 'English'],
     },
     {
       title: 'Curated',
       params: 'collections',
-      body: "Editorial and credential-based lists that don't map to one field — remote-worldwide roles, YC companies, verified certifications.",
+      body: 'Lists that fit no single field: remote-worldwide roles, YC companies, verified certifications.',
       chips: ['Remote Worldwide', 'YC-backed'],
     },
   ];
@@ -120,22 +120,22 @@
     {
       n: '01',
       title: 'Save this search',
-      body: 'One click turns your current filters into a saved search, listed under My filters right in the panel. Save more than one and switch between them — no separate setup screen.',
+      body: 'One click saves your filters under My filters in the panel. Save several and switch between them.',
     },
     {
       n: '02',
       title: 'Pick a channel',
-      body: 'Telegram, email, or push to your phone. Turn on as many as you want, per saved search.',
+      body: 'Telegram, email or push, any number per saved search.',
     },
     {
       n: '03',
-      title: 'Get matches, not a feed',
-      body: "When a new job matches, freehire sends it the moment it's indexed. Nothing to refresh, nothing to remember to check.",
+      title: 'Get matches',
+      body: "freehire sends a matching job the moment it's indexed.",
     },
   ];
 
   const cliCommands = [
-    { cmd: 'facets', desc: "Every filter's live values and counts — the vocabulary to filter by." },
+    { cmd: 'facets', desc: "Every filter's live values and counts." },
     { cmd: 'search "golang" --remote --region eu', desc: 'List matching jobs from a terminal or a script.' },
   ];
 </script>
@@ -151,9 +151,8 @@
         Cut the list down to the jobs you'd actually take.
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-        Role, seniority, stack, region, company type, salary currency, even whether a posting looks real — twenty
-        filters, and almost every one can also mean <span class="text-foreground">"not this."</span> Build the search
-        once, save it to your profile, and let freehire keep running it for you.
+        Twenty filters, including role, stack, region, salary currency and whether a posting looks real. Almost every
+        one can also mean <span class="text-foreground">"not this."</span> Save a search and freehire keeps running it.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>
@@ -196,7 +195,7 @@
       <div
         class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:px-5"
       >
-        <span>Click a pill — off → include → exclude → off</span>
+        <span>Click a pill: off → include → exclude → off</span>
         <span class="font-mono tabular-nums">{demoIncluded} in · {demoExcluded} out</span>
       </div>
     </figure>
@@ -206,8 +205,7 @@
   <section class="border-t border-border py-14 sm:py-16">
     <SectionLabel text="What you can filter by" />
     <p class="mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Every group below is a real cluster of filter panel sections — the mono line under each title is the exact
-      parameter name the filter panel, the API and the CLI all use.
+      The mono line under each title gives the parameter names used by the filter panel, API and CLI.
     </p>
     <div
       class="mt-8 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3"
@@ -234,10 +232,8 @@
     <SectionLabel text="Include, exclude, or leave alone" />
     <div class="mt-6 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
       <p class="max-w-xl text-sm leading-relaxed text-muted-foreground">
-        Nineteen of the twenty filters cycle through three states on a single click: off, then include, then exclude,
-        then back to off. Exclude isn't a separate control to go find — it's the same pill, one more click. Rule out a
-        source you don't trust, a stack you're done with, or a company you already applied to, without leaving the field
-        empty — which would only mean "don't care."
+        Nineteen of the twenty filters cycle on click: off, include, exclude. Exclude a source you don't trust, a stack
+        you're done with or a company you applied to.
       </p>
       <div class="flex flex-col items-center gap-5 rounded-xl border border-border bg-card p-6 sm:p-8">
         <button
@@ -262,7 +258,7 @@
           <span class="text-muted-foreground/50">→</span>
           <span class="text-muted-foreground">Off</span>
         </div>
-        <p class="text-center text-xs text-muted-foreground">Click the pill — same three states as the panel above.</p>
+        <p class="text-center text-xs text-muted-foreground">Click the pill. It has the same three states.</p>
       </div>
     </div>
   </section>
@@ -274,12 +270,12 @@
     <div class="mt-6 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
       <div>
         <h2 class="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-          Or skip the setup — apply my profile.
+          Or skip the setup and apply my profile.
         </h2>
         <p class="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Everything you filled in becomes a starting set of filters, one click, right in the panel: your specialization
-          and skills go in as includes, the skills you're avoiding go in as excludes, and your work-location preferences
-          — remote regions, on-site countries and cities, whether you'd relocate — come along too. Nothing to re-type.
+          One click in the panel turns your profile into filters. Specialization and skills are included, skills you
+          avoid are excluded, and location preferences (remote regions, on-site countries and cities, relocation) carry
+          over.
         </p>
       </div>
       <div class="rounded-xl border border-border bg-card p-6 sm:p-8">
@@ -312,7 +308,7 @@
   <section class="border-t border-border py-14 sm:py-16">
     <SectionLabel text="Save it once" />
     <h2 class="mt-6 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-      Set the filters up once. They'll keep working after you close the tab.
+      Set the filters once. They keep working after you close the tab.
     </h2>
     <NumberedGrid items={saveSteps} class="mt-10 sm:grid-cols-3" />
     <div class="mt-8 flex flex-wrap gap-3">
@@ -329,10 +325,10 @@
     <SectionLabel text="From the terminal" />
     <div class="mt-6 grid gap-10 lg:grid-cols-[1fr_1fr]">
       <p class="max-w-xl text-sm leading-relaxed text-muted-foreground">
-        Every parameter name on this page — <code class="font-mono text-foreground">role</code>,
+        Parameter names such as <code class="font-mono text-foreground">role</code>,
         <code class="font-mono text-foreground">regions</code>, <code class="font-mono text-foreground">skills</code>,
-        <code class="font-mono text-foreground">company_type</code> — is the same one the public API and the freehire
-        CLI use. Start from the live vocabulary, then filter from a script instead of a browser tab.
+        <code class="font-mono text-foreground">company_type</code> work in the public API and CLI. Get the live values,
+        then filter from a script.
       </p>
       <div class="rounded-lg border border-border bg-secondary/40 p-4">
         <dl class="space-y-3">
@@ -357,9 +353,9 @@
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
-      <h2 class="text-2xl font-semibold tracking-tight">Stop scrolling past the same noise.</h2>
+      <h2 class="text-2xl font-semibold tracking-tight">Stop scrolling past noise.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        Filter down to what you'd actually apply to, save it, and let freehire watch for the rest.
+        Filter to what you'd apply to, save it and let freehire watch for more.
       </p>
       <div class="flex flex-wrap gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>

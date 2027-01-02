@@ -10,16 +10,16 @@
   const matchesOn = matchesEnabled({ PUBLIC_MATCHES });
   const canonical = $derived(`${page.url.origin}${resolve('/features/matches')}`);
   const actions = [
-    { icon: Bookmark, title: 'Save', detail: 'Keep a vacancy so you can come back to it later.' },
-    { icon: EyeOff, title: 'Hide or skip', detail: 'Remove this vacancy from your feed.' },
-    { icon: ExternalLink, title: 'Apply', detail: 'Open the application on freehire or the site hosting it.' },
-    { icon: Building2, title: 'Hide company', detail: 'Remove all vacancies from that employer from your feed.' },
+    { icon: Bookmark, title: 'Save', detail: 'Keep a vacancy for later.' },
+    { icon: EyeOff, title: 'Hide or skip', detail: 'Remove it from your feed.' },
+    { icon: ExternalLink, title: 'Apply', detail: 'Apply on freehire or the host site.' },
+    { icon: Building2, title: 'Hide company', detail: 'Remove all of that employer’s vacancies.' },
   ];
 </script>
 
 <Seo
   title="Job Matches — a personal job feed | freehire"
-  description="Use your job preferences or a saved search to find relevant openings, see why each role might fit, and decide what to save, skip, or apply for."
+  description="Find openings from your job preferences or a saved search, see why each might fit, then save, skip or apply."
   {canonical}
 />
 
@@ -28,8 +28,7 @@
     <div>
       <h1 id="matches-title" class="text-4xl font-semibold tracking-tight sm:text-5xl">Job Matches</h1>
       <p class="mt-4 max-w-xl text-lg text-muted-foreground">
-        A personal job feed based on your profile or a saved search. See why a role might fit and what to check before
-        you apply.
+        A job feed from your profile or a saved search. See why a role fits and what to check before applying.
       </p>
       <p class="mt-4 text-sm font-medium">
         {matchesOn ? 'Included in Pro.' : 'Matches is currently unavailable.'}
@@ -72,20 +71,20 @@
       <li>
         <h3 class="font-semibold">Choose a source</h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          Use the job preferences in your profile or pick a saved search. Matches respects the search filters.
+          Use your profile preferences or a saved search. Its filters apply.
         </p>
       </li>
       <li>
         <h3 class="font-semibold">See what’s new first</h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          Jobs added since you last reviewed new matches come first. Your profile helps rank the results. Without enough
-          skills to rank by match, the feed sorts by date.
+          Jobs added since your last review come first, ranked by your profile. With too few skills, the feed sorts by
+          date.
         </p>
       </li>
       <li>
         <h3 class="font-semibold">Review at your pace</h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          Scan the list or switch to Swipe to review one vacancy at a time. You can undo a skip or save in Swipe.
+          Scan the list or switch to Swipe for one vacancy at a time, with undo.
         </p>
       </li>
     </ol>
