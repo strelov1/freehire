@@ -9,15 +9,11 @@ tags:
 draft: false
 ---
 
-Saved searches already alert you by email or Telegram when a new job matches.
-Now there is a third option: a webhook.
+Saved searches already alert you by email or Telegram. Now there is a webhook too.
 
-Open *Webhook* in your account settings and give it a URL. Turn the webhook
-on for any saved search from its alert settings, and every new match arrives
-as a plain HTTP POST — wire it straight into your own script, a Zapier/Make
-flow, or anything else you run yourself.
+Open *Webhook* in your account settings, give it a URL and turn it on in any saved search's
+alert settings. Every new match arrives as a plain HTTP POST to your script, a Zapier/Make
+flow or anything else you run.
 
-It rides the same delivery pipeline as email and Telegram — the same
-dedup, the same retries. If your endpoint ever answers with `410 Gone`, we
-take that as "stop sending" and turn the webhook off; flip it back on
-whenever you're ready.
+It uses the same dedup and retries as email and Telegram. If your endpoint answers
+`410 Gone`, we turn the webhook off until you turn it back on.

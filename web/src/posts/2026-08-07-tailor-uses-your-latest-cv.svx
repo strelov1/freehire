@@ -1,7 +1,7 @@
 ---
 title: Tailor picks up your latest CV — and stops quiet edits
 date: 2026-08-07
-summary: Fresh tailor after upload, chronological work history, an explicit profile-skills control, Reset from your résumé, Continue for interrupted assistant turns, and no more silent bullet truncation.
+summary: Fresh tailoring after upload, chronological work history, explicit profile skills, Reset from your résumé, Continue for interrupted turns, and no silent bullet truncation.
 type: changelog
 tags:
   - cv
@@ -11,56 +11,45 @@ tags:
 draft: false
 ---
 
-Several tailor fixes landed together. None of them rewrite an open tailored CV behind
-your back — each one either starts you from the right document, or asks before a lasting
-change.
+Several tailor fixes shipped together. None of them rewrites an open tailored CV without
+asking.
 
 ### Your latest résumé on a new job
 
-Uploading a new PDF used to leave a quiet trap: tailor for a *new* job could still
-copy an older base CV until you found *Reset Changes*. That first open now checks
-whether your base is behind the upload. When it is, freehire refreshes the base from
-your current résumé seed, then opens the tailored copy from that — so the workspace
-matches what you just uploaded without an extra step.
+After you uploaded a new PDF, tailoring for a *new* job could still copy an older base CV
+until you found *Reset Changes*. Now, when your base is behind the upload, the first open
+refreshes it from your current résumé and copies that.
 
-An open tailor for a job you already started still behaves as before. Upload alone does
-not rewrite it.
+Upload alone does not rewrite a tailored CV you already started.
 
 ### Reset Changes
 
-*Reset Changes* (History tab) rebuilds the open tailored CV — and your base — from the
-current uploaded résumé / experience-bank seed. Template and typography stay. It is not
-“undo the last agent edit” alone; History undo still covers that. Reset does not touch
-your search profile.
+*Reset Changes* (History tab) rebuilds the open tailored CV, and your base, from the
+current uploaded résumé and experience bank. Template and typography stay. To undo only the
+last agent edit, use History undo. Reset does not touch your search profile.
 
 ### Work history in real date order
 
-Roles seeded from your experience bank are ordered by real time — current roles first,
-then newest to oldest — even when the printed dates are free-form labels like
-`October 2018` and `2024`. Existing tailored CVs pick up the order on Reset (or on that
-fresh first bootstrap after upload).
+Roles from your experience bank are ordered by date, current first, then newest to oldest,
+even when the printed dates are free-form like `October 2018` and `2024`. Existing tailored
+CVs pick up the order on Reset, or on the first tailoring after an upload.
 
 ### Skills go to the profile only when you say so
 
-Skills you add while tailoring stay on that CV until you choose otherwise. When the open
-document lists skills that are not yet on your search profile, the preview toolbar
-(next to zoom) offers *Add N skills to profile*. Confirm, and they merge into the
-profile that drives filters and match. Saving, downloading the PDF, and Reset never do
-that quietly.
+Skills you add while tailoring stay on that CV. When it lists skills that are not on your
+search profile, the preview toolbar (next to zoom) offers *Add N skills to profile*.
+Confirm, and they join the profile that drives filters and match. Saving, downloading the
+PDF and Reset never do that.
 
 ### No more silent bullet truncation
 
-If a role or project is already at the per-role bullet ceiling, a new insert past that
-cap is *refused* instead of Sanitize quietly dropping the oldest bullets. The tailor
-UI surfaces the cap when that happens. The default ceiling stays *20* bullets per
-role; deployments can raise it with `CV_MAX_BULLETS`.
+A role or project at the bullet limit now *refuses* a new bullet, where Sanitize used to
+drop the oldest ones. The tailor UI shows the limit when that happens. The default is still
+*20* bullets per role; deployments can raise it with `CV_MAX_BULLETS`.
 
 ### Continue an interrupted assistant turn
 
-If a tailor assistant turn stops mid-flight (connection drop, closed tab), the chat can
-*Continue* from where it left off instead of stranding a half-applied run. Continue
-does *not* append another copy of your request — the transcript already holds the
-prompt and any partial tool work — so the model is not asked the same thing twice.
-Half-finished tool calls from the interrupted turn are healed on the next history
-rebuild (the same path every other turn uses). You still own Undo for anything already
-written to the CV.
+If a tailor assistant turn stops midway (connection drop, closed tab), *Continue* resumes
+it. It does not add another copy of your request, so the model is not asked twice.
+Half-finished tool calls are repaired on the next history rebuild. Undo still works for
+anything already written to the CV.
