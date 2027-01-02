@@ -39,7 +39,7 @@
   <div class="mt-6">
     <h3 class="text-sm font-medium">Contract terms</h3>
     <p class="mt-1 text-xs text-muted-foreground">
-      Employee or own business, in each market's own terms — as the posting states it.
+      Employee or own business, in each market's terms, as the posting states it.
     </p>
     {#each engagementGroups as g (g.market)}
       <div class="mt-4">

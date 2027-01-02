@@ -148,7 +148,7 @@ describe('Weekly application summary settings', () => {
         }),
       ),
     );
-    expect(screen.getByText(/Every Monday at the digest time/)).toBeTruthy();
+    expect(screen.getByText(/Mondays at the digest time/)).toBeTruthy();
   });
 
   it('allows withdrawing consent after a subscription ends and notifications are disabled', async () => {
@@ -199,7 +199,7 @@ describe('Search alert frequency', () => {
     expect(daily.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /Instant/ }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByLabelText('Daily digest time')).toBeTruthy();
-    expect(screen.getByText(/Free accounts get new matches in one daily digest/)).toBeTruthy();
+    expect(screen.getByText(/Free accounts get one daily digest/)).toBeTruthy();
 
     await fireEvent.click(screen.getByRole('switch', { name: 'Enable quiet hours' }));
     await vi.waitFor(() =>
@@ -248,6 +248,6 @@ describe('Search alert frequency', () => {
       ),
     );
     expect(navigation.goto).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Free accounts get new matches/)).toBeNull();
+    expect(screen.queryByText(/Free accounts get one daily digest/)).toBeNull();
   });
 });

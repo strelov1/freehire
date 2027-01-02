@@ -2,6 +2,8 @@ package boardcatalog
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
@@ -43,5 +45,26 @@ func TestInsertCanonicalisesAndRefusesOracleSite(t *testing.T) {
 	b, err = ins.Insert(context.Background(), in, StatusPending)
 	if err != nil || b.Status != StatusRejected || b.RejectedReason == "" {
 		t.Errorf("unlisted site: %+v, %v", b, err)
+	}
+}
+
+// repeating is an adapter whose boards all list what the live ones list.
+type repeating struct{ sources.Source }
+
+func (repeating) RepeatedOn(_ context.Context, _ string, live []string) []string { return live }
+
+// Two sites of one tenant come in one harvest; the second lists nothing new once the first is in.
+func TestInsertRefusesABoardThatRepeatsLiveOnes(t *testing.T) {
+	reg := map[string]sources.Source{"greenhouse": repeating{sources.Taxonomy()["greenhouse"]}}
+	ins := NewInserter(&recordRepo{}, reg)
+	in := InsertInput{Provider: "greenhouse", Company: "Acme", Board: "acme"}
+
+	if b, err := ins.Insert(context.Background(), in, StatusPending); err != nil || b.Status != StatusPending {
+		t.Fatalf("first board: %+v, %v", b, err)
+	}
+	in.Board = "acmecareers"
+	b, err := ins.Insert(context.Background(), in, StatusPending)
+	if !errors.Is(err, ErrRepeatedBoard) || !strings.HasSuffix(err.Error(), ": acme") || b.Board != "" {
+		t.Errorf("repeating board: %+v, %v; want ErrRepeatedBoard naming acme", b, err)
 	}
 }

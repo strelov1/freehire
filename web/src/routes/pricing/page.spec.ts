@@ -328,9 +328,9 @@ describe('/pricing — the App Store price', () => {
     expect(
       await screen.findByText(/Pro in the iPhone app is sold through the App Store at its own price/),
     ).toBeTruthy();
-    expect(screen.getByText(/The prices on this page are for the web\./)).toBeTruthy();
-    expect(screen.getByText(/App Store subscriptions are managed and refunded through\s+Apple\./)).toBeTruthy();
+    expect(screen.getByText(/These prices are for the web\./)).toBeTruthy();
+    expect(screen.getByText(/Apple manages and refunds App Store subscriptions\./)).toBeTruthy();
     // Our own refund promise names the web, so it is not read as covering an App Store purchase.
-    expect(screen.getByText(/Bought on the web and not what you expected\? Email us within 14 days/)).toBeTruthy();
+    expect(screen.getByText(/For\s+web purchases, email us within 14 days for a refund/)).toBeTruthy();
   });
 });

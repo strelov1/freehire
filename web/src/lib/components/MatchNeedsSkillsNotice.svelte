@@ -31,7 +31,7 @@
     <div class="min-w-0">
       <p class="font-semibold text-foreground">See your best matches first</p>
       <p class="mt-1 text-sm text-muted-foreground">
-        Add your skills or CV and every job is ranked by how well it fits you. Until then, the newest jobs come first.
+        Add skills or a CV to rank jobs by fit. Until then, newest come first.
       </p>
     </div>
   </div>

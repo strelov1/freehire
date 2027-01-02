@@ -28,7 +28,7 @@
 
 <Seo
   title="Job promotion pilot for tech vacancies — freehire"
-  description="Tell freehire which tech vacancy you want more candidates to see. Apply for the job promotion pilot with a work email and a job link."
+  description="Apply for the job promotion pilot with a work email and a link to the tech vacancy you want more candidates to see."
   canonical={page.url.origin + path}
 />
 
@@ -47,15 +47,15 @@
         Put a tech vacancy in front of more candidates.
       </h1>
       <p class="max-w-xl text-lg leading-relaxed text-muted-foreground">
-        We’re exploring ways to give individual roles more visibility on freehire. Share the vacancy you want to promote
-        and we’ll follow up by email about the pilot.
+        We’re exploring ways to give single roles more visibility. Share your vacancy and we’ll email you about the
+        pilot.
       </p>
     </div>
 
     <section class="min-w-0 rounded-xl bg-muted p-6 sm:p-8 lg:row-span-2" aria-labelledby="pilot-request-title">
       <h2 id="pilot-request-title" class="text-2xl font-semibold tracking-tight">Apply for the promotion pilot</h2>
       <p id="pilot-email-hint" class="mt-2 text-sm leading-relaxed text-muted-foreground">
-        The button opens a draft in your email app. Review it and send it from there.
+        The button opens a draft in your email app. Review and send it.
       </p>
       <form
         class="mt-6 flex flex-col items-start gap-5"
@@ -92,9 +92,7 @@
             aria-describedby="pilot-url-hint"
             class="w-full bg-background"
           />
-          <p id="pilot-url-hint" class="text-xs text-muted-foreground">
-            Use a public link starting with https:// or http://.
-          </p>
+          <p id="pilot-url-hint" class="text-xs text-muted-foreground">Public https:// or http:// link.</p>
         </div>
         <Button type="submit" variant="primary" size="lg">
           Open email draft <Mail class="size-4" aria-hidden="true" />
@@ -110,13 +108,13 @@
       <div class="py-4">
         <dt class="font-semibold">Which vacancies can I share?</dt>
         <dd class="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Send a public link to an open tech role on freehire, your careers site, or your applicant tracking system.
+          Open tech roles with a public link on freehire, your careers site or your ATS.
         </dd>
       </div>
       <div class="py-4">
         <dt class="font-semibold">What happens after I email?</dt>
         <dd class="mt-1 text-sm leading-relaxed text-muted-foreground">
-          We review the role and get in touch about pilot availability and terms.
+          We review the role and contact you about availability and terms.
         </dd>
       </div>
     </dl>

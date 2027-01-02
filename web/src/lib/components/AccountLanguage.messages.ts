@@ -5,7 +5,7 @@ export const messages = defineMessages(
   {
     heading: 'Language',
     description:
-      'The language of these account pages and of the assistant’s replies. CVs and cover letters follow each vacancy’s own language. The account interface is available in English and Russian.',
+      'Language of account pages (English or Russian) and assistant replies. CVs and cover letters follow each vacancy’s language.',
     saving: 'Saving…',
     saved: 'Saved',
     saveFailed: 'Could not save.',
@@ -31,7 +31,7 @@ export const messages = defineMessages(
     ru: {
       heading: 'Язык',
       description:
-        'Язык страниц аккаунта и ответов ассистента. Резюме и сопроводительные письма пишутся на языке вакансии. Интерфейс аккаунта доступен на английском и русском.',
+        'Язык страниц аккаунта (английский или русский) и ответов ассистента. Резюме и сопроводительные письма пишутся на языке вакансии.',
       saving: 'Сохраняем…',
       saved: 'Сохранено',
       saveFailed: 'Не удалось сохранить.',

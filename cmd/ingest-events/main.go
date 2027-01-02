@@ -74,7 +74,7 @@ func pick(all []events.Source, only string) []events.Source {
 func dry(ctx context.Context, srcs []events.Source) int {
 	code := 0
 	for _, s := range srcs {
-		evs, err := s.Fetch(ctx)
+		evs, err := events.Fetch(ctx, s)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%-18s ERROR %v\n", s.Provider(), err)
 			code = 1

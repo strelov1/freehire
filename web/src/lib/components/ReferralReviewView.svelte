@@ -68,6 +68,6 @@
     {/each}
   </ul>
   <p class="mt-4 text-xs text-muted-foreground">
-    Verify the proof shows the person works there — the only trust gate. No automated verification.
+    Check the proof shows the person works there. There is no automated verification.
   </p>
 {/if}

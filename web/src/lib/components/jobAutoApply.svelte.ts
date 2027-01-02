@@ -89,7 +89,7 @@ export class JobAutoApply {
         if (this.callerStatus) return;
       }
       if (this.job().public_slug !== slug) return;
-      this.error = err instanceof ApiError ? err.message : 'Something went wrong — please try again.';
+      this.error = err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
     } finally {
       this.submitting = false;
     }
