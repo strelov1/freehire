@@ -25,55 +25,48 @@ import (
 // The listing is the JSON search the site's own app calls (POST /search on the search gateway),
 // 200 rows a page, newest first. It carries no body, so this is a HydratingSource that reads a
 // posting's JSON from the same gateway (GET /job) only when the catalogue lacks it, up to
-// kariyernetDetailBudget a run. The body is read from the posting's own page: its server-rendered
-// Nuxt state carries the posting as the gateway's /job would answer it (kariyernet_page.go), and
-// /job refuses the crawl hosts. The page sits behind a bot wall and is read through the Scrapling
-// tier's browser (scraplingtier.go), while the search answers a plain client. See
-// providers/kariyernet.md.
+// kariyernetDetailBudget a run. A bot wall in front of /job refuses the crawl hosts' own addresses,
+// so it is read through the Scrapling tier's proxy (scraplingtier.go), while the search answers a
+// plain client. See providers/kariyernet.md.
 type kariyernet struct {
 	api kariyernetAPI
 	// detailBudget bounds one run's detail reads; non-positive takes kariyernetDetailBudget.
 	detailBudget int
-	// retryBackoff is the first wait before asking a refused page again; zero takes
-	// kariyernetRetryBackoff.
-	retryBackoff time.Duration
 }
 
-// kariyernetAPI is the two transports one crawl needs: the JSON search and the posting pages.
+// kariyernetAPI is what one crawl needs: the JSON search and the JSON of a posting.
 type kariyernetAPI interface {
 	JSONPoster
-	TextGetter
+	JSONGetter
 }
 
-// kariyernetSplit sends the search and the pages over different clients.
+// kariyernetSplit sends the search and the postings over different clients.
 type kariyernetSplit struct {
 	JSONPoster
-	TextGetter
+	JSONGetter
 }
 
 const (
 	kariyernetBase      = "https://www.kariyer.net"
 	kariyernetGateway   = "https://candidatesearchapigateway.kariyer.net"
 	kariyernetSearchURL = kariyernetGateway + "/search"
+	kariyernetDetailURL = kariyernetGateway + "/job?jobId="
 
 	// kariyernetPageSize is the largest page the search served (200 rows came back for size=200).
 	kariyernetPageSize = 200
 	// kariyernetMaxPages is the search's own deepest page: any currentPage above 100 is answered
 	// with page 100 again. A walk that reaches it has not seen the end of the slice and fails.
 	kariyernetMaxPages = 100
-	// kariyernetDetailBudget bounds one run's detail reads to what fits the scheduler's 2,400 s
-	// crawl budget beside the ~200 listing requests (~3.5 minutes). Through the browser the two
-	// workers read a posting every ~6.4 s, refused tries included, so 300 take ~32 minutes. A run
-	// the deadline cuts short closes nothing, and this source has no narrower scope to close by.
-	// Eight runs a day read 2,400 postings, newest and technical first, against the 700-1,700 a
-	// day the site publishes.
-	kariyernetDetailBudget = 300
-	// kariyernetPageRetries asks a refused page again this many times: the wall refuses more than
-	// a third of the browser's tries, and the fetch service answers each refusal with a fresh
-	// session. The first wait is kariyernetRetryBackoff, doubling.
-	kariyernetPageRetries    = 3
-	kariyernetRetryBackoff   = 2 * time.Second
-	kariyernetDetailWorkers  = 2
+	// kariyernetDetailBudget bounds one run's detail reads. A posting takes ~1.3 s, so the workers
+	// keep the pace of one request a second, and 1,500 take ~25 minutes beside the ~200 listing
+	// requests (~3.5 minutes) inside the scheduler's 2,400 s crawl budget. A run the deadline cuts
+	// short closes nothing, and this source has no narrower scope to close by. The site publishes
+	// 700-1,700 postings a day.
+	kariyernetDetailBudget = 1500
+	// kariyernetMaxUnread is how many postings in a row may go unread before the run leaves the
+	// rest to a later one: the wall has closed, and the next request would meet it too.
+	kariyernetMaxUnread      = 20
+	kariyernetDetailWorkers  = 4
 	kariyernetRequestPeriod  = time.Second
 	kariyernetRequestBurst   = 1
 	kariyernetCountryTurkiye = "Türkiye"
@@ -86,32 +79,31 @@ const (
 // so no posting is hinted technical.
 var kariyernetITAreas = []string{"78", "5", "55", "60", "54"}
 
-// NewKariyerNet builds the Kariyer.net adapter over api, which must reach the search gateway and
-// the posting pages.
+// NewKariyerNet builds the Kariyer.net adapter over api, which must reach the search gateway.
 func NewKariyerNet(api kariyernetAPI) Source {
 	return kariyernet{api: api}
 }
 
-// pacedKariyerNet holds the search and the page reads of a run to one limiter: search over the
-// search client, pages over the page client.
-func pacedKariyerNet(search JSONPoster, pages TextGetter) Source {
+// pacedKariyerNet holds the search and the detail reads of a run to one limiter, each over its own
+// client.
+func pacedKariyerNet(search JSONPoster, details JSONGetter) Source {
 	return NewKariyerNet(kariyernetPacer{
-		inner:   kariyernetSplit{JSONPoster: search, TextGetter: pages},
+		inner:   kariyernetSplit{JSONPoster: search, JSONGetter: details},
 		limiter: rate.NewLimiter(rate.Every(kariyernetRequestPeriod), kariyernetRequestBurst),
 	})
 }
 
-// kariyernetPacer shares one limiter between the POST search and the page reads.
+// kariyernetPacer shares one limiter between the POST search and the GET detail.
 type kariyernetPacer struct {
 	inner   kariyernetAPI
 	limiter waiter
 }
 
-func (p kariyernetPacer) GetText(ctx context.Context, url string) (string, error) {
+func (p kariyernetPacer) GetJSON(ctx context.Context, url string, v any) error {
 	if err := p.limiter.Wait(ctx); err != nil {
-		return "", err
+		return err
 	}
-	return p.inner.GetText(ctx, url)
+	return p.inner.GetJSON(ctx, url, v)
 }
 
 func (p kariyernetPacer) PostJSON(ctx context.Context, url string, body, v any) error {
@@ -136,7 +128,6 @@ type kariyernetItem struct {
 	Title        string `json:"title"`
 	CompanyName  string `json:"companyName"`
 	Confidential bool   `json:"confidential"`
-	JobURL       string `json:"jobUrl"`
 }
 
 type kariyernetSearchResponse struct {
@@ -258,7 +249,7 @@ func (s kariyernet) listArea(ctx context.Context, area string) ([]kariyernetItem
 // hydrate buys the posting JSON only for a posting the catalogue lacks, up to the budget taken in
 // listing (newest first) order. A confidential posting names no employer to file it under and is
 // skipped before any request. A detail that could not be read defers the posting to a later run
-// rather than storing it body-less.
+// rather than storing it body-less, and kariyernetMaxUnread of them in a row defer the rest.
 func (s kariyernet) hydrate(ctx context.Context, items []kariyernetItem, seen func(string) bool) ([]Job, error) {
 	budget := s.detailBudget
 	if budget <= 0 {
@@ -282,20 +273,27 @@ func (s kariyernet) hydrate(ctx context.Context, items []kariyernetItem, seen fu
 	if deferred > 0 {
 		log.Printf("kariyernet: hydration budget %d reached; %d new postings deferred to a later run", budget, deferred)
 	}
-	var wanted, read atomic.Int64
+	var asked, read, unread atomic.Int64
 	jobs := fetchDetails(picked, kariyernetDetailWorkers, func(it kariyernetItem) (Job, bool) {
 		id := strconv.FormatInt(it.ID, 10)
 		if seen(id) {
 			return Job{ExternalID: id, Title: strings.TrimSpace(it.Title), Company: strings.TrimSpace(it.CompanyName), SeenRefresh: true}, true
 		}
-		wanted.Add(1)
-		d, err := s.readPage(ctx, id, it.JobURL)
-		if err != nil {
+		if unread.Load() >= kariyernetMaxUnread {
+			return Job{}, false
+		}
+		asked.Add(1)
+		var d kariyernetDetail
+		if err := s.api.GetJSON(ctx, kariyernetDetailURL+id, &d); err != nil {
 			if detailUnreadable(err) {
 				log.Printf("kariyernet: detail %s failed; deferring: %v", id, err)
+				if unread.Add(1) == kariyernetMaxUnread {
+					log.Printf("kariyernet: %d postings in a row went unread; deferring the rest to a later run", kariyernetMaxUnread)
+				}
 			}
 			return Job{}, false
 		}
+		unread.Store(0)
 		job, ok := d.toJob(id)
 		if !ok {
 			log.Printf("kariyernet: detail %s carries no usable posting; deferring", id)
@@ -305,29 +303,10 @@ func (s kariyernet) hydrate(ctx context.Context, items []kariyernetItem, seen fu
 		return job, true
 	})
 	// A crawl that listed new postings and read none of them is broken, not quiet.
-	if wanted.Load() > 0 && read.Load() == 0 {
-		return nil, fmt.Errorf("kariyernet: listed %d new postings and read none of them", wanted.Load())
+	if asked.Load() > 0 && read.Load() == 0 {
+		return nil, fmt.Errorf("kariyernet: asked for %d new postings and read none of them", asked.Load())
 	}
 	return jobs, nil
-}
-
-// readPage reads a posting's page and the state it carries. A refused page (403/429) or a server
-// failure is asked again, the Scrapling client retrying nothing itself.
-func (s kariyernet) readPage(ctx context.Context, id, path string) (kariyernetDetail, error) {
-	backoff := s.retryBackoff
-	if backoff <= 0 {
-		backoff = kariyernetRetryBackoff
-	}
-	var d kariyernetDetail
-	err := retryWhile(ctx, kariyernetPageRetries, backoff, isRefused, func() error {
-		page, err := s.api.GetText(ctx, kariyernetPostingURL(id, path))
-		if err != nil {
-			return err
-		}
-		d, err = kariyernetPageDetail(page)
-		return err
-	})
-	return d, err
 }
 
 // kariyernetPlace is one of a posting's locations.
