@@ -431,6 +431,26 @@ type CatalogSizeDaily struct {
 	ComputedAt    pgtype.Timestamptz `json:"computed_at"`
 }
 
+type Certification struct {
+	ID           int64              `json:"id"`
+	Slug         string             `json:"slug"`
+	Source       string             `json:"source"`
+	ExternalID   string             `json:"external_id"`
+	Name         string             `json:"name"`
+	Issuer       string             `json:"issuer"`
+	Category     string             `json:"category"`
+	Level        string             `json:"level"`
+	URL          string             `json:"url"`
+	Summary      string             `json:"summary"`
+	Skills       []string           `json:"skills"`
+	SearchPhrase string             `json:"search_phrase"`
+	JobCount     pgtype.Int8        `json:"job_count"`
+	JobCountAt   pgtype.Timestamptz `json:"job_count_at"`
+	FirstSeenAt  pgtype.Timestamptz `json:"first_seen_at"`
+	LastSeenAt   pgtype.Timestamptz `json:"last_seen_at"`
+	ClosedAt     pgtype.Timestamptz `json:"closed_at"`
+}
+
 type ChangeWebhook struct {
 	ID                  int64              `json:"id"`
 	UserID              int64              `json:"user_id"`
