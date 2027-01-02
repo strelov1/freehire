@@ -162,6 +162,10 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 			refusals++
 			return a.i, true
 		}
+		if a.v.verdict == liveness.Uncertain && ctx.Err() != nil {
+			s.skip([]candidate{c}) // the cancellation cut the request short: nothing was read
+			return a.i, false
+		}
 		refusals = 0
 		probed = append(probed, c.id)
 		// The posting counts as probed from here, so a cancelled run writes its verdict too.

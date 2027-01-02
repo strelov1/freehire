@@ -137,22 +137,21 @@ func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
 	}
 }
 
+// The probe a cancellation cuts short read nothing either, so it is left with the rest.
 func TestApplyPacedRecordsCandidatesLeftByACancelledRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var st stats
-	var probed int64
+	store := &fakeVerdictStore{}
 	p := pacedPass{source: "x", interval: time.Hour, maxPerRun: 10,
-		check: func(_ context.Context, c candidate) pacedVerdict {
-			probed = c.id
+		check: func(context.Context, candidate) pacedVerdict {
 			cancel()
 			return pacedVerdict{verdict: liveness.Uncertain}
 		}}
-	st.applyPaced(ctx, nil, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}, {id: 3, source: "x"}}, p)
+	st.applyPaced(ctx, store, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}, {id: 3, source: "x"}}, p)
 	got := st.skippedIDs()
 	slices.Sort(got)
-	want := slices.DeleteFunc([]int64{1, 2, 3}, func(id int64) bool { return id == probed })
-	if !slices.Equal(got, want) {
-		t.Fatalf("skipped = %v, want %v (everything but the probed %d)", got, want, probed)
+	if !slices.Equal(got, []int64{1, 2, 3}) || len(store.touched) != 0 {
+		t.Fatalf("skipped = %v, touched = %v; want all three left and none recorded as probed", got, store.touched)
 	}
 }
 
