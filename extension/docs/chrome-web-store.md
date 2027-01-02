@@ -61,7 +61,7 @@ Paste one per field in the dashboard.
 
 | Permission | Justification |
 | --- | --- |
-| `storage` | Stores the freehire session token issued by sign-in, plus nothing else. Local to the browser profile. |
+| `storage` | Stores the freehire session token issued by sign-in, a random analytics id and a reference to the current conversation and its page. Local to the browser profile. |
 | `tabs` | The panel needs the active tab's id and URL to know which page the user is asking about and to route the agent's read/fill calls to it. |
 | `sidePanel` | The entire UI is a side panel opened from the toolbar icon. |
 | `scripting` | Injects the reader into the active tab's frames on demand, so the agent can read the application form and fill the fields the user asked it to. |
@@ -95,8 +95,7 @@ Data collected — declare all four:
   is one they can see.
 
 - **User activity** — anonymous usage events (`extension/lib/analytics.ts`):
-  the panel opened, a sign-in, a chat message sent, Autofill run, a plan limit
-  shown and its upgrade link clicked. Sent to Google Analytics under a random
+  the panel opened, a sign-in, a chat message sent, Autofill run, answers saved, a job marked as applied, a plan limit shown and its upgrade link clicked. Sent to Google Analytics under a random
   per-install id, never the freehire account; no URL, page text, message or
   profile field is ever part of an event. This is the only request the
   extension makes to a host other than `freehire.me`.
