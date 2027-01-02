@@ -64,7 +64,7 @@ func flightJobPosting(flight string, v any) bool {
 	}
 	slices.Sort(ids)
 	for _, id := range ids {
-		msg, ok := jobPostingNode(flexjson.SanitizeControlChars([]byte(rows[id])))
+		msg, ok := jobPostingNode(flexjson.SanitizeStrings([]byte(rows[id])))
 		if !ok {
 			continue // not a JobPosting row (most rows are markup or props)
 		}

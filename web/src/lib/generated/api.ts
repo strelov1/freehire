@@ -554,6 +554,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List certifications by job demand.
+         * @description Professional certifications (cloud, security, project management, finance, safety and
+         *     more), each with the number of open postings that name it. Most asked for first;
+         *     `sort=name` orders alphabetically. Repeat a facet param to OR its values.
+         */
+        get: operations["listCertifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certifications/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List certification slugs for the sitemap.
+         * @description Every listed certification's slug with the last time its source named it, for the sitemap.
+         */
+        get: operations["certificationSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certifications/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one certification.
+         * @description One certification by slug, also after it is withdrawn (`closed_at` is then set). `404` when unknown.
+         */
+        get: operations["getCertification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies": {
         parameters: {
             query?: never;
@@ -8123,6 +8185,56 @@ export interface components {
         CategoryMeta: {
             category: string;
         };
+        /** @description A professional certification, with how many open postings name it. */
+        Certification: {
+            /** @description Stable URL key of the certification page (`/certifications/{slug}`). */
+            slug: string;
+            name: string;
+            /** @description Who awards it (`AWS`, `ISC2`, `PMI`, …). */
+            issuer: string;
+            /**
+             * @description `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,
+             *     `finance`, `safety` or `other`.
+             */
+            category: string;
+            /** @description `foundational`, `associate`, `professional` or `expert`; absent when it has no level. */
+            level?: string;
+            /** @description The issuer's own page. */
+            url: string;
+            summary?: string;
+            skills: string[];
+            /**
+             * @description The phrase the job search finds this certification by: `job_count` is the total of
+             *     `/jobs/search?q="<search_phrase>"`. Absent when the name cannot be searched reliably.
+             */
+            search_phrase?: string;
+            /** @description Open postings matching the phrase at the last count. Null when not counted. */
+            job_count: number | null;
+            job_count_at: string | null;
+            /** @description Set once its issuer's list stopped carrying it; its page still answers. */
+            closed_at: string | null;
+        };
+        /** @description One issuer of the list's filter. */
+        CertificationIssuer: {
+            name: string;
+            /**
+             * Format: int64
+             * @description How many certifications it has listed.
+             */
+            certifications: number;
+        };
+        /** @description A page of certifications, with the issuers a filter can name. */
+        CertificationList: {
+            data: components["schemas"]["Certification"][];
+            meta: components["schemas"]["ListMeta"];
+            issuers: components["schemas"]["CertificationIssuer"][];
+        };
+        /** @description One certification page in the sitemap. */
+        CertificationSitemapEntry: {
+            slug: string;
+            /** Format: date-time */
+            lastmod: string;
+        };
         /** @description A webhook subscription to the change feed. The secret is never part of it after creation. */
         ChangeWebhook: {
             /** Format: int64 */
@@ -13407,6 +13519,149 @@ export interface operations {
                      */
                     "application/json": {
                         data: components["schemas"]["CatalogueSnapshot"][];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listCertifications: {
+        parameters: {
+            query?: {
+                /** @description Words to match in the name, issuer, skills and summary. (e.g. `kubernetes`) */
+                q?: string;
+                /** @description Issuer name, any case; repeatable. (e.g. `AWS`) */
+                issuer?: string;
+                /**
+                 * @description `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,
+                 *     `finance`, `safety` or `other`; repeatable. (e.g. `security`)
+                 */
+                category?: string;
+                /** @description `foundational`, `associate`, `professional` or `expert`; repeatable. */
+                level?: string;
+                /** @description `demand` (default) or `name`. */
+                sort?: string;
+                /** @description Page size, 1–100. (e.g. `20`) */
+                limit?: string;
+                /** @description Rows to skip. (e.g. `0`) */
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "slug": "cissp",
+                     *           "name": "Certified Information Systems Security Professional (CISSP)",
+                     *           "issuer": "ISC2",
+                     *           "category": "security",
+                     *           "level": "expert",
+                     *           "url": "https://www.isc2.org/certifications/cissp",
+                     *           "skills": [
+                     *             "cybersecurity"
+                     *           ],
+                     *           "search_phrase": "CISSP",
+                     *           "job_count": 12000,
+                     *           "job_count_at": "2027-01-02T03:00:00Z",
+                     *           "closed_at": null
+                     *         }
+                     *       ],
+                     *       "meta": {
+                     *         "total": 1,
+                     *         "limit": 20,
+                     *         "offset": 0
+                     *       },
+                     *       "issuers": [
+                     *         {
+                     *           "name": "ISC2",
+                     *           "certifications": 6
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CertificationList"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    certificationSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CertificationSitemapEntry"][];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCertification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Certification"];
                     };
                 };
             };

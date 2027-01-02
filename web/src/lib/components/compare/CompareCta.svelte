@@ -10,8 +10,7 @@
 <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
   <h2 class="text-2xl font-semibold tracking-tight">Try the search. It is free.</h2>
   <p class="max-w-xl leading-relaxed text-muted-foreground">
-    You do not need an account to search, filter or read a posting. Sign up when you want alerts or a tracker; both stay
-    free.
+    Search, filter and read without an account. Alerts and the tracker are free after sign-up.
   </p>
   <div class="flex flex-wrap gap-3">
     <Button href={resolve('/jobs')} variant="primary" size="lg">Search {jobs} jobs</Button>

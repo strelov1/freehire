@@ -256,6 +256,12 @@ type Handler interface {
 	//
 	// GET /stats/catalog
 	CatalogScale(ctx context.Context) (*CatalogScaleOK, error)
+	// CertificationSitemap implements certificationSitemap operation.
+	//
+	// Every listed certification's slug with the last time its source named it, for the sitemap.
+	//
+	// GET /certifications/sitemap
+	CertificationSitemap(ctx context.Context) (*CertificationSitemapOK, error)
 	// CheckUsername implements checkUsername operation.
 	//
 	// Public: a name picker probes before the caller is signed in.
@@ -897,6 +903,12 @@ type Handler interface {
 	//
 	// GET /me/cvs/{id}/tailor-context
 	GetCVTailorContext(ctx context.Context, params GetCVTailorContextParams) (*GetCVTailorContextOK, error)
+	// GetCertification implements getCertification operation.
+	//
+	// One certification by slug, also after it is withdrawn (`closed_at` is then set). `404` when unknown.
+	//
+	// GET /certifications/{slug}
+	GetCertification(ctx context.Context, params GetCertificationParams) (*GetCertificationOK, error)
 	// GetDataJob implements getDataJob operation.
 	//
 	// The same answer as `GET /jobs/{slug}`, with the job's `url` and `source_url`. Needs a paid API plan
@@ -1544,6 +1556,14 @@ type Handler interface {
 	//
 	// GET /catalogue/snapshots
 	ListCatalogueSnapshots(ctx context.Context) (*ListCatalogueSnapshotsOK, error)
+	// ListCertifications implements listCertifications operation.
+	//
+	// Professional certifications (cloud, security, project management, finance, safety and more), each
+	// with the number of open postings that name it. Most asked for first; `sort=name` orders
+	// alphabetically. Repeat a facet param to OR its values.
+	//
+	// GET /certifications
+	ListCertifications(ctx context.Context, params ListCertificationsParams) (*CertificationList, error)
 	// ListChangeWebhooks implements listChangeWebhooks operation.
 	//
 	// The caller's subscriptions, oldest first, with their delivery state. Secrets are not included.

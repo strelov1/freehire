@@ -37,19 +37,28 @@ func TestLivenessProbeRequestQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A pending request is not rewritten.
-	if _, err := pool.Exec(ctx, `UPDATE liveness_probe_requests SET requested_at = now() - interval '1 hour' WHERE job_id = $1`, c); err != nil {
-		t.Fatal(err)
+	// Another view leaves a fresh pending request alone, and moves one older than an hour to the front.
+	viewedAgain := func(id int64, minutesAgo int) (minutes float64) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `UPDATE liveness_probe_requests SET requested_at = now() - make_interval(mins => $2) WHERE job_id = $1`, id, minutesAgo); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.RequestLivenessProbe(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT extract(epoch FROM now() - requested_at) / 60 FROM liveness_probe_requests WHERE job_id=$1`, id).Scan(&minutes); err != nil {
+			t.Fatal(err)
+		}
+		return minutes
 	}
-	if err := q.RequestLivenessProbe(ctx, c); err != nil {
-		t.Fatal(err)
+	if age := viewedAgain(a, 30); age < 29 {
+		t.Fatalf("a request pending for 30 minutes was rewritten: age=%v", age)
 	}
-	var age float64
-	if err := pool.QueryRow(ctx, `SELECT extract(epoch FROM now() - requested_at) FROM liveness_probe_requests WHERE job_id=$1`, c).Scan(&age); err != nil || age < 3000 {
-		t.Fatalf("pending request rewritten: age=%v err=%v", age, err)
+	if age := viewedAgain(c, 90); age > 1 {
+		t.Fatalf("a request pending for 90 minutes stayed behind: age=%v", age)
 	}
 
-	// Claim takes the oldest first, capped, and leases them without marking them probed.
+	// Claim takes the newest first, capped, and leases them without marking them probed.
 	ids, err := q.ClaimLivenessProbeRequests(ctx, 1)
 	if err != nil || len(ids) != 1 || ids[0] != c {
 		t.Fatalf("claim = %v err=%v, want [%d]", ids, err, c)
@@ -57,9 +66,14 @@ func TestLivenessProbeRequestQueue(t *testing.T) {
 	if !probedAt(c) {
 		t.Fatal("a claim alone marked the row probed")
 	}
+	// A view of a leased posting does not hand it to a second run.
+	viewedAgain(c, 90)
+	if again, _ := q.ClaimLivenessProbeRequests(ctx, 1); len(again) != 1 || again[0] != b {
+		t.Fatalf("claim after a view of the leased row = %v, want [%d]", again, b)
+	}
 	rest, err := q.ClaimLivenessProbeRequests(ctx, 500)
-	if err != nil || len(rest) != 2 {
-		t.Fatalf("second claim = %v err=%v", rest, err)
+	if err != nil || len(rest) != 1 || rest[0] != a {
+		t.Fatalf("last claim = %v err=%v, want [%d]", rest, err, a)
 	}
 	if again, _ := q.ClaimLivenessProbeRequests(ctx, 500); len(again) != 0 {
 		t.Fatalf("leased rows were claimed again: %v", again)

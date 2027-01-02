@@ -182,9 +182,10 @@ func All(c HTTPClient) map[string]Source {
 			// and no limit was observed, so it is unpaced.
 			NewRecruiterCoKR(c),
 			// Abacus Umantis: board is the careers host (recruitingapp-<n>.umantis.com or a customer's
-			// vanity domain). Paced provider-wide: the tenant hosts share one origin that rate-limits
+			// vanity domain). Paced provider-wide: the tenant hosts share two origins that rate-limit
 			// per client IP (see UmantisRequestInterval). See umantis.go.
-			NewUmantis(pacedHTMLGetter(c, UmantisRequestInterval, umantisRequestBurst)),
+			NewUmantis(pacedHTMLGetter(c, UmantisRequestInterval, umantisRequestBurst),
+				pacedHTMLGetter(withoutRetries(withoutRedirects(c)), umantisPostingInterval, 1)),
 			NewBetterteam(c),
 			// White-labelled ATS: the board is the full careers host, because the same tenant is
 			// served under the vendor's domain and under each reseller's.
