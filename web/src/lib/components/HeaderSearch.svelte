@@ -122,14 +122,17 @@
   // which kind of page it is on.
   const registered = $derived(listSearchTarget());
   const target = $derived<ListSearchTarget>(registered ?? launcher.target);
-  // The events section has no job geography to scope: its country filter lives in its
-  // own sidebar, and a launcher pick here would land on the job feed. Decided by route,
-  // not by registration, so the trigger never flashes in before the view mounts.
-  const showLocation = $derived(!page.route?.id?.startsWith('/events'));
+  // Events and certifications have no job geography to scope. Decided by route, not by
+  // registration, so the trigger never flashes in early.
+  const showLocation = $derived(!/^\/(events|certifications)/.test(page.route?.id ?? ''));
 
   // Fall back to the URL's `q` before the view registers (SSR + first paint), so a
   // shared /jobs?q=… link shows its query immediately.
-  const q = $derived(displayQuery(target.value.q || (page.url.searchParams.get('q') ?? '')));
+  // Certifications have their own box for `?q=`: it is not a job query.
+  const urlQuery = $derived(
+    page.route?.id?.startsWith('/certifications') ? '' : (page.url.searchParams.get('q') ?? ''),
+  );
+  const q = $derived(displayQuery(target.value.q || urlQuery));
 
   // What the box shows, which is only the committed query until someone types.
   //

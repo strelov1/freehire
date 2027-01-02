@@ -96,6 +96,7 @@ type contractHandlers struct {
 	*assistantHandlers
 	*companiesHandlers
 	*eventsHandlers
+	*certHandlers
 	*resumeHandlers
 	*cvHandlers
 	*inboxHandlers

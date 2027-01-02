@@ -84,6 +84,7 @@
   const navLinks = [
     NAV.collections,
     NAV.events,
+    NAV.certifications,
     NAV.talent,
     NAV.howItWorks,
     NAV.tools,
