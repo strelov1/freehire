@@ -31,7 +31,7 @@
     {
       n: '01',
       title: 'Straight from the source',
-      body: 'Most listings come straight from company ATS boards, the rest from job boards and aggregators. Each links to its source.',
+      body: 'Most listings come straight from company ATS boards. Others come from career sites, job boards and aggregators. Each links to its source.',
     },
     {
       n: '02',
@@ -146,7 +146,7 @@
     {
       n: '02',
       title: 'Normalize & dedupe',
-      body: 'Each posting gets one schema and is deduplicated, so copies across boards merge into one listing.',
+      body: 'Each posting gets one schema and is deduplicated, so matching copies across boards merge into one listing.',
     },
     {
       n: '03',

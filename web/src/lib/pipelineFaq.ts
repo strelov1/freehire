@@ -25,6 +25,6 @@ export const PIPELINE_FAQ: FaqItem[] = [
   },
   {
     question: 'Can search show a job that was already deleted?',
-    answer: 'For a short while, yes. The index is updated in batches, and the next one removes it.',
+    answer: 'For a while, yes. We first have to notice it is gone, and the index is then updated in batches.',
   },
 ];

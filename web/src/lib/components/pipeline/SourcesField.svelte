@@ -397,7 +397,7 @@
       <span class="text-muted-foreground">companies</span>
     </p>
     <p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
-      Most roles are crawled from the company's own board. Copies from aggregators merge into it.
+      Most roles are crawled from the company's own board. Matching copies from aggregators merge into it.
     </p>
   </div>
 </div>

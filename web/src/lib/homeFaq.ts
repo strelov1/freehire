@@ -23,7 +23,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: 'Where do the job listings come from?',
     answer:
-      'Mostly from companies’ public applicant tracking systems (ATS), such as Greenhouse, Lever, Ashby, Teamtailor and SuccessFactors. Some come from job boards and aggregators. Every posting is normalized to one schema, and copies of a role are merged.',
+      'Mostly from companies’ public applicant tracking systems (ATS), such as Greenhouse, Lever, Ashby, Teamtailor and SuccessFactors. Some come from job boards and aggregators. Every posting is normalized to one schema, and matching copies of a role are merged.',
   },
   {
     question: 'How is freehire different from other job boards?',
