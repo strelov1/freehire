@@ -92,7 +92,7 @@
 
 <Seo
   title="Dictionary · freehire"
-  description="Explore the specializations, skills, and company industries freehire recognizes. Request a term the dictionaries do not know yet."
+  description="Specializations, skills and company industries freehire recognizes. Request missing terms."
   canonical={`${page.url.origin}/dictionary`}
 />
 
@@ -129,8 +129,7 @@
   <header class="mb-6">
     <h1 class="text-2xl font-semibold tracking-tight">Explore the dictionaries</h1>
     <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Search the specializations and skills we recognize in job posts, or the industries we use to classify companies.
-      If a term is missing, request it for review.
+      Search specializations and skills from job posts, or company industries. Request missing terms.
     </p>
   </header>
 
@@ -154,7 +153,7 @@
     {:else}
       <h2 class="mb-1 text-sm font-semibold tracking-tight">Industries</h2>
       <p class="mb-3 text-xs text-muted-foreground">
-        These labels classify companies, not job posts; this dictionary has no counts.
+        These labels classify companies, not job posts, and have no counts.
       </p>
       <Input
         type="search"

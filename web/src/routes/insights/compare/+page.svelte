@@ -8,7 +8,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  const description = 'Compare how hiring demand changed for two specialties over the last 12 full weeks.';
+  const description = 'Hiring demand for two specialties over the last 12 full weeks.';
   const count = new Intl.NumberFormat('en-US');
   const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
   const change = new Intl.NumberFormat('en-US', {
@@ -198,9 +198,8 @@
       </div>
 
       <p class="mt-3 max-w-prose text-sm text-muted-foreground">
-        Counts include unique public jobs from sources tracked by freehire, including jobs that have since closed. Each
-        job counts in its publication week, or in the week freehire first found it if the source gave no date. Weeks
-        start on Monday in UTC. Changes in source coverage can affect the counts.
+        Counts unique public jobs from freehire's sources, closed ones included. A job counts in its publication week,
+        or the week freehire found it if undated. Weeks start Monday UTC. Source coverage changes can affect counts.
       </p>
     </section>
   {:else}

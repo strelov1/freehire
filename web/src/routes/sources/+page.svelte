@@ -13,7 +13,7 @@
 
 <Seo
   title="Sources — freehire"
-  description="Every source freehire reads: applicant tracking systems, job aggregators and company career pages, with how many jobs each carries and when we last read it."
+  description="Every source freehire reads: applicant tracking systems, job aggregators and company career pages, with job counts and last read times."
   {canonical}
 />
 
@@ -22,12 +22,11 @@
     <p class="font-mono text-xs text-muted-foreground">// sources</p>
     <h1 class="mt-4 text-4xl font-semibold tracking-tighter sm:text-5xl">Where the jobs come from.</h1>
     <p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-      Every place we read postings from, what each one currently carries, and when we last read it. For aggregators we
-      also show how much of what they carry we had already found at the employer's own applicant tracking system.
+      Every source we read, its job count and last read time. For aggregators we also show how much we had already found
+      on the employer's own applicant tracking system.
     </p>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Job counts are the de-duplicated figures search itself shows, so a source's number and the search it links to
-      agree. Crawl health in more detail lives on
+      Job counts are de-duplicated, as in search. For crawl health, see
       <a href={resolve('/status')} class="underline underline-offset-4">the status page</a>.
     </p>
   </header>
