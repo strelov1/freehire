@@ -20,7 +20,7 @@ export const ADVANCED_SEARCH_FAQ: FaqItem[] = [
   {
     question: 'What happens when I save a search?',
     answer:
-      'It appears under Saved searches & alerts on your profile. Turn on Telegram, email or push, and freehire messages you the moment a new job matches.',
+      'It appears under Saved searches & alerts on your profile. Turn on Telegram, email or push, and freehire sends new matches in a daily digest, or instantly on Pro.',
   },
   {
     question: 'Do the same filters work outside the browser?',

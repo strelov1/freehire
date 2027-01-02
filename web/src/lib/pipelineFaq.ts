@@ -25,7 +25,6 @@ export const PIPELINE_FAQ: FaqItem[] = [
   },
   {
     question: 'Can search show a job that was already deleted?',
-    answer:
-      'No. The index is rebuilt from the current catalogue and swapped in whole, never patched, so results match that rebuild.',
+    answer: 'For a short while, yes. The index is updated in batches, and the next one removes it.',
   },
 ];
