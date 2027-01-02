@@ -50,10 +50,10 @@ async function uploadRecording(path: string, audio: Blob, filename: string): Pro
         .json()
         .catch(() => null),
     );
-    throw new Error('Dictation is part of a paid plan — see /pricing.');
+    throw new Error('Dictation is part of a paid plan. See /pricing.');
   }
   if (res.status === 501) throw new TranscriptionUnavailable();
-  if (res.status === 429) throw new Error('Too many recordings just now — try again shortly.');
+  if (res.status === 429) throw new Error('Too many recordings just now. Try again shortly.');
   if (!res.ok) throw new Error(`Could not transcribe the recording (${res.status}).`);
 
   const body = (await res.json()) as { data?: { text?: string } };
