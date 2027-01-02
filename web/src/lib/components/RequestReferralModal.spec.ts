@@ -60,7 +60,7 @@ it('keeps the referral draft when the edge challenges a submission', async () =>
   window.addEventListener(BEFORE_EDGE_RELOAD, (event) => challengeEvents.push(event), { once: true });
   await fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
 
-  expect(await screen.findByText('Something went wrong. Please try again.')).toBeTruthy();
+  expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy();
   expect(challengeEvents.map((event) => event.defaultPrevented)).toEqual([true]);
   expect(screen.getByDisplayValue('person@example.test')).toBeTruthy();
   expect(screen.getByDisplayValue('My introduction')).toBeTruthy();

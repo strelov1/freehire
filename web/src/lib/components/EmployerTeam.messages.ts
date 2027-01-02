@@ -28,7 +28,7 @@ export const messages = defineMessages(
     invite: 'Send invitation',
     inviting: 'Sending…',
     invited: 'Invitation sent to {email}.',
-    actionError: 'Something went wrong. Please try again.',
+    actionError: 'Something went wrong. Try again.',
   },
   {
     ru: {

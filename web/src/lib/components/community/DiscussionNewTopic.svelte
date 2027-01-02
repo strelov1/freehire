@@ -67,7 +67,7 @@
 </a>
 
 <h1 class="title">Start a topic</h1>
-<p class="sub">Anonymous — you post under a pseudonym, not your name.</p>
+<p class="sub">You post under a pseudonym, not your name.</p>
 
 {#if isAuthenticated()}
   <form class="topic-form" onsubmit={submit}>

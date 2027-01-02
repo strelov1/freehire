@@ -51,8 +51,8 @@
   <header class="flex flex-col gap-1">
     <h1 class="text-2xl font-semibold">Mock interviews</h1>
     <p class="text-sm text-muted-foreground">
-      Practise with another member: sixty minutes on the host's own call link, booked at least twelve hours ahead. Book
-      someone below; members book you from your buddy page.
+      Sixty-minute practice on the host's call link, booked at least twelve hours ahead. Book someone below. Members
+      book you from your buddy page.
     </p>
   </header>
 
@@ -66,9 +66,7 @@
     <section class="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
       <h2 class="text-base font-semibold">Your upcoming mocks</h2>
       {#if mocks.upcoming.length === 0}
-        <p class="text-sm text-muted-foreground">
-          Nothing booked. Pick a host above, or wait for a member to book you.
-        </p>
+        <p class="text-sm text-muted-foreground">Nothing booked yet. Pick a host above or wait to be booked.</p>
       {:else}
         <BuddyMockList mocks={mocks.upcoming} upcoming onchange={refreshMocks} />
       {/if}
@@ -77,13 +75,12 @@
     <div id="hosting" class="flex scroll-mt-20 flex-col gap-4">
       <BuddyMockSettingsForm bind:settings />
       <p class="text-sm text-base-content/70">
-        These hours are shared with your mentorship and booking links, and a meeting in any of them blocks the same time
-        in the others.
+        Mentorship and booking links share these hours. A meeting in one blocks that time in all.
       </p>
       <MentorScheduleEditor
         bind:rules
         schedule={mockSchedule}
-        emptyMessage="No hours yet — until you add some, nobody can book a mock interview with you."
+        emptyMessage="No hours yet. Add some so members can book you."
       />
     </div>
 

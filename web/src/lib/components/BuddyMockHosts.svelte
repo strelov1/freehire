@@ -112,8 +112,8 @@
     {:else}
       <EmptyState
         class="py-8"
-        title="Nobody runs mocks yet — be the first"
-        description="Save a meeting link and a few weekly hours below, and other members can book a practice hour with you."
+        title="Nobody runs mocks yet. Be the first"
+        description="Save a meeting link and weekly hours below so members can book you."
       >
         {#snippet icon()}<UsersRound class="size-6" aria-hidden="true" />{/snippet}
         {#snippet action()}

@@ -79,7 +79,7 @@ describe('SignInMethods', () => {
     render(SignInMethods);
     await fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
     // Both {provider} slots in the note name the provider.
-    expect(screen.getByText(/You will sign in to GitHub and come back here\. Any GitHub account works/)).toBeTruthy();
+    expect(screen.getByText(/Sign in to GitHub, then return here\. Any GitHub account works/)).toBeTruthy();
     await fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Continue to GitHub' }));
     await vi.waitFor(() => expect(beginProviderLink).toHaveBeenCalledWith('github'));
@@ -104,7 +104,7 @@ describe('SignInMethods', () => {
   it('words a refusal from the server', async () => {
     pageState.url = new URL('http://localhost/my/account?link_error=identity_in_use');
     render(SignInMethods);
-    expect(await screen.findByText(/already signs in to a different freehire account/)).toBeTruthy();
+    expect(await screen.findByText(/signs in to another freehire account/)).toBeTruthy();
   });
 
   it('offers no Connect button until the account email is confirmed', async () => {
@@ -122,7 +122,7 @@ describe('SignInMethods', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
     await vi.waitFor(() => expect(unlinkIdentity).toHaveBeenCalledWith('google'));
     expect(reauthenticatePassword).toHaveBeenCalledWith('hunter2');
-    expect(await screen.findByText('Google is disconnected. You can no longer sign in with it.')).toBeTruthy();
+    expect(await screen.findByText('Google is disconnected.')).toBeTruthy();
     expect(beginProviderLink).not.toHaveBeenCalled();
   });
 

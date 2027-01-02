@@ -83,7 +83,7 @@
       pickerKey += 1;
       await load();
     } catch (e) {
-      addError = e instanceof ApiError ? e.message : 'Could not add the company. Please try again.';
+      addError = e instanceof ApiError ? e.message : 'Could not add the company. Try again.';
     }
   }
 
@@ -96,7 +96,7 @@
       size = Math.max(0, size - 1);
       if (items.length === 0 && hasMore) await load();
     } catch (e) {
-      notice = e instanceof ApiError ? e.message : 'Could not remove the company. Please try again.';
+      notice = e instanceof ApiError ? e.message : 'Could not remove the company. Try again.';
     }
   }
 </script>
@@ -109,7 +109,7 @@
   <div class="flex flex-col gap-1">
     <AccountPageHeading>Watchlist</AccountPageHeading>
     <p class="text-sm text-muted-foreground max-lg:sr-only">
-      Companies you follow. Filter the job list down to them, or get an alert when they post.
+      Filter jobs to companies you follow, or get alerts when they post.
     </p>
   </div>
 
@@ -160,11 +160,11 @@
     {:else if status === 'error'}
       <States state="error" message="Failed to load your watchlist." onRetry={() => void load()} />
     {:else if items.length === 0 && applied !== ''}
-      <States state="empty" message="No company on your watchlist matches that name." />
+      <States state="empty" message="No watched company matches that name." />
     {:else if items.length === 0}
       <States state="empty" message="Your watchlist is empty." />
       <p class="text-center text-sm text-muted-foreground">
-        Add a company above, import a list of names, or press Watch on any company page.
+        Add one above, import a list or press Watch on a company page.
       </p>
     {:else}
       <ul class="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">

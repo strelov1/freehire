@@ -89,7 +89,7 @@ it('warns that a support answer may be cut off when its stream drops', async () 
     kickoff: 'Where is my refund?',
     showSessionRail: false,
   });
-  expect(await findByText(/this answer may be cut off/)).toBeTruthy();
+  expect(await findByText(/the answer may be cut off/)).toBeTruthy();
 });
 
 it('keeps the cut-off warning up through a queued message and closes the cut answer', async () => {
@@ -138,7 +138,7 @@ it('keeps the cut-off warning up through a queued message and closes the cut ans
 
   // The queued message starts as the dropped turn ends; the warning outlives that.
   await waitFor(() => expect(messageCalls()).toBe(2));
-  expect(await findByText(/this answer may be cut off/)).toBeTruthy();
+  expect(await findByText(/the answer may be cut off/)).toBeTruthy();
   // What streamed stays on screen, closed rather than still streaming, and not marked failed.
   expect(await findByText(/Refunds take five days/)).toBeTruthy();
   expect(container.querySelector('details')?.hasAttribute('open')).toBe(false);
@@ -146,7 +146,7 @@ it('keeps the cut-off warning up through a queued message and closes the cut ans
 
   // The visitor's own next message is what removes it.
   composer.props?.onSubmit('Never mind');
-  await waitFor(() => expect(queryByText(/this answer may be cut off/)).toBeNull());
+  await waitFor(() => expect(queryByText(/the answer may be cut off/)).toBeNull());
 });
 
 it('opens a first chat without creating a session, and creates it with the first message', async () => {

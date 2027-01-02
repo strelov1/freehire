@@ -5,7 +5,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 // dictionary itself is written in until a separate change localizes it.
 export const messages = defineMessages(
   {
-    hint: 'All optional — used to tailor your job filters.',
+    hint: 'Optional. Used to tailor your job filters.',
     workFormat: 'Work format',
     whereBased: "Where you're based",
     cityOrCountry: 'City or country',
@@ -18,7 +18,7 @@ export const messages = defineMessages(
   },
   {
     ru: {
-      hint: 'Только для настройки фильтров вакансий — необязательно.',
+      hint: 'Необязательно. Нужно для настройки фильтров вакансий.',
       workFormat: 'Формат работы',
       whereBased: 'Где вы базируетесь',
       cityOrCountry: 'Город или страна',

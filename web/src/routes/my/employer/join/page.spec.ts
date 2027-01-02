@@ -31,8 +31,8 @@ describe('team invitation page', () => {
       .mockRejectedValueOnce(new ApiError(503, 'unavailable'))
       .mockResolvedValueOnce({ company_name: 'Acme', email: 'dev@acme.test' });
     render(Page);
-    expect(await screen.findByText(/Could not load this invitation/)).toBeTruthy();
-    expect(screen.queryByText(/invalid or has expired/)).toBeNull();
+    expect(await screen.findByText(/Could not load the invitation/)).toBeTruthy();
+    expect(screen.queryByText(/invalid or expired/)).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Join the team' })).toBeTruthy();
     expect(previewEmployerTeamInvitation).toHaveBeenCalledTimes(2);
@@ -41,7 +41,7 @@ describe('team invitation page', () => {
   it('says the link is dead when the server confirms it', async () => {
     previewEmployerTeamInvitation.mockRejectedValue(new ApiError(404, 'not found'));
     render(Page);
-    expect(await screen.findByText(/invalid or has expired/)).toBeTruthy();
+    expect(await screen.findByText(/invalid or expired/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
   it('explains how to accept when the signed-in email does not match', async () => {
@@ -53,9 +53,7 @@ describe('team invitation page', () => {
     joinEmployerTeam.mockRejectedValue(new ApiError(403, 'confirm and use the invited email to join'));
     render(Page);
     await fireEvent.click(await screen.findByRole('button', { name: 'Join the team' }));
-    expect(
-      await screen.findByText('Sign in with the invited work email and confirm that address to accept.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Sign in with the invited work email and confirm it.')).toBeTruthy();
   });
   it('shows that a company became inactive after a recruiter preview', async () => {
     previewEmployerTeamInvitation.mockResolvedValue({
