@@ -60,7 +60,7 @@ describe('/compare/[slug]', () => {
     renderPage('simplify');
     expect(screen.getByRole('heading', { level: 1, name: 'freehire vs Simplify' })).toBeTruthy();
     expect(screen.getByText(rival('simplify').verdict(text).short)).toBeTruthy();
-    expect(screen.getByText(/We make freehire, so read this as one side's account/).textContent).toContain(
+    expect(screen.getByText(/We make freehire, so this is one side's account/).textContent).toContain(
       '15 December 2026',
     );
   });
