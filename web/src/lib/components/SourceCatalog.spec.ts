@@ -242,7 +242,7 @@ describe('SourceCatalog', () => {
   it('renders an unavailable state rather than an empty page when the read failed', () => {
     render(SourceCatalog, { sources: null });
 
-    expect(screen.getByText(/unavailable right now/)).toBeTruthy();
+    expect(screen.getByText(/catalogue is unavailable/)).toBeTruthy();
     expect(screen.queryByLabelText('Search sources')).toBeNull();
   });
 });
