@@ -174,7 +174,7 @@
         </li>
       </ul>
       {#if full}
-        <p class="text-xs text-muted-foreground">Up to {MAX_MATCH_SKILLS} skills — remove one to add another.</p>
+        <p class="text-xs text-muted-foreground">Up to {MAX_MATCH_SKILLS} skills. Remove one to add another.</p>
       {/if}
     </div>
 

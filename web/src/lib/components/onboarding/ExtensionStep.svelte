@@ -12,8 +12,7 @@
 
 <h2 class="text-xl font-semibold tracking-tight text-balance">Fill any application from the side panel</h2>
 <p class="mt-1 text-sm text-muted-foreground text-pretty">
-  Our browser extension sits next to the job you're reading — on any site, not just the ones we list. It's free to
-  install; filling in application forms is part of Pro.
+  Our browser extension works on any site, not just the ones we list.
 </p>
 
 <div class="mt-6" aria-hidden="true" inert>
@@ -22,7 +21,7 @@
 
 <FeatureGrid
   items={[
-    { icon: ScanText, title: 'Reads the posting', body: 'Next to the job you are on, on any site.' },
+    { icon: ScanText, title: 'Reads the posting', body: 'Next to the job, on any site.' },
     { icon: ListChecks, title: 'Finds every question', body: 'Dropdowns included.', pro: true },
     { icon: Keyboard, title: 'Fills it from your profile', body: 'One field at a time, in front of you.', pro: true },
     { icon: MousePointerClick, title: 'You press Submit', body: 'It never sends anything itself.' },
