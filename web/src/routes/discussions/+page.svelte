@@ -20,7 +20,7 @@
 
 <Seo
   title="Discussions — freehire"
-  description="What job seekers are asking about companies and vacancies on freehire: is this posting real, does this employer reply, what is the process actually like."
+  description="Job seekers on companies and vacancies: is this posting real, does the employer reply, what is the process like."
   {canonical}
   {jsonLd}
 />

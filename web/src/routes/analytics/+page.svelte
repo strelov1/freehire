@@ -11,7 +11,7 @@
 
 <Seo
   title="Job market and salary analytics · freehire"
-  description="See how many tech vacancies match your criteria — counts by region, stack, seniority, work mode and more, and the median advertised salary for a role, grade and country."
+  description="How many tech vacancies match your criteria, by region, stack, seniority and work mode, with median advertised salaries."
   {canonical}
 />
 

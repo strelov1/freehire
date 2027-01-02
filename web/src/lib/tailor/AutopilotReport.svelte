@@ -80,8 +80,7 @@
     </p>
   {:else if rows.length === 0}
     <p class="text-sm text-muted-foreground">
-      Nothing has been run on this CV yet. A run goes through every requirement using your experience bank, then comes
-      back with what it could not close.
+      No run yet. A run checks every requirement against your experience bank and reports what it could not close.
     </p>
   {/if}
 </section>
