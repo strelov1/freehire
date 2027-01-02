@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/strelov1/freehire/internal/engage/sponsored"
@@ -48,11 +49,12 @@ func (r *Runner) sponsoredSlot(ctx context.Context, channel string, userID int64
 	if !search.Narrows(vals) || search.WantsWatchlist(vals) {
 		return nil
 	}
+	prefix, _ := strconv.ParseBool(vals.Get("q_prefix"))
 	ctx, cancel := context.WithTimeout(ctx, sponsoredSearchTimeout)
 	defer cancel()
 	now := r.now()
 	picks, err := sponsored.Find(ctx, r.searcher, r.ads.serving, search.SearchParams{
-		Query: vals.Get("q"), Filter: search.FilterFromValues(vals),
+		Query: vals.Get("q"), Prefix: prefix, AllWords: true, Filter: search.FilterFromValues(vals),
 	}, sponsoredPicks, now)
 	if err != nil {
 		log.Printf("notify: sponsored lookup for %q: %v", d.SavedSearchName, err)
