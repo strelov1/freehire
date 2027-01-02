@@ -65,7 +65,9 @@ a harvest that never resolved the tenant's name. Measured 2026-10-23: ~2,200 com
   Phenom reads the home page's `og:site_name` through `ExtractPhenomSiteName` (2026-12-31: 220 of
   230 unnamed boards; the rest refused us or carry no usable tag), gr8people the `/jobs` title
   `Search Careers at {Name}` (31 of 41; eight tenants answered 404, one refused us, one is the
-  vendor's own site).
+  vendor's own site), BrassRing the home page's `Search Jobs at | {Name}`, the phrase in the site's
+  language, through `ExtractBrassringTitle` (2027-01-02: 53 of 64; seven are one job board rather
+  than an employer, four state no clean name).
   Workday was tried and is absent on purpose; ADP is not in this registry either, because it
   states the employer nowhere but in the posting text — see below;
   the constructor's comment says why for each.
