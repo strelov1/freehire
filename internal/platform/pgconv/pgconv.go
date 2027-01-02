@@ -97,6 +97,14 @@ func BoolPtr(b pgtype.Bool) *bool {
 	return &v
 }
 
+// Float8 converts an optional *float64 into pgtype.Float8; nil is SQL NULL.
+func Float8(f *float64) pgtype.Float8 {
+	if f == nil {
+		return pgtype.Float8{}
+	}
+	return pgtype.Float8{Float64: *f, Valid: true}
+}
+
 // Text maps a string to the pgtype the generated params expect, treating the empty string
 // as NULL (for nullable text columns whose domain zero value is "").
 func Text(s string) pgtype.Text {

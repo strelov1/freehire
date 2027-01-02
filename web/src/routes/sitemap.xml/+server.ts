@@ -3,6 +3,7 @@ import { serverApi } from '#lib/server/api.js';
 import {
   JOB_SITEMAP_CHUNK,
   SITEMAP_CHUNK,
+  courseSitemapOffsets,
   sitemapIndexLocs,
   sitemapIndexXml,
   xmlResponse,
@@ -22,10 +23,15 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = ({ url, fetch }) =>
   retryableSitemap(async () => {
     const api = serverApi(fetch);
-    // Two independent boundary reads; run them together rather than in series.
-    const [companyOffsets, jobOffsets] = await Promise.all([
+    // Independent reads; run them together rather than in series.
+    const [companyOffsets, jobOffsets, courseTotal] = await Promise.all([
       api.sitemapCompanyBoundaries(SITEMAP_CHUNK),
       api.sitemapJobBoundaries(JOB_SITEMAP_CHUNK),
+      // The courses are a side section: their failure leaves out their files, not the site's.
+      api
+        .listCourses(new URLSearchParams(), 1, 0)
+        .then((courses) => courses.total ?? 0)
+        .catch(() => 0),
     ]);
 
     return xmlResponse(
@@ -35,6 +41,7 @@ export const GET: RequestHandler = ({ url, fetch }) =>
           roleCategorySlugs: landingCategories().map(({ slug }) => slug),
           jobOffsets,
           companyOffsets,
+          courseOffsets: courseSitemapOffsets(courseTotal),
         }),
       ),
     );

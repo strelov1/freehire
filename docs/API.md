@@ -18,6 +18,7 @@ Base URL: `https://freehire.me/api/v1`
 - [Filtering jobs](#filtering-jobs)
 - [Onboarding](#onboarding)
 - [Job removal](#job-removal)
+- [Courses](#courses)
 - [Booking links](#booking-links)
 - [Availability](#availability)
 - [Catalogue export](#catalogue-export)
@@ -338,6 +339,82 @@ posting, or when payments are not configured; 429 past ten tries a minute from o
 
 ```bash
 curl -X POST "https://freehire.me/api/v1/job-removals" -H 'Content-Type: application/json' -d '{"job":"https://freehire.me/jobs/senior-go-engineer-acme-bwbio6jg"}'
+```
+
+## Courses
+
+### `GET /courses`
+
+**Auth:** Public
+
+List online courses and learning paths.
+
+Online courses and learning paths from Coursera, MIT Learn and Microsoft Learn, read once
+a day. Best match first under `q`, else newest first. Repeat a facet param to OR its
+values.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Words to match in the title, provider, summary and skills; a course titled exactly so comes first, then titles holding the words. Only the first 200 characters are read. (e.g. `kubernetes`) |
+| `provider` | string | no | The teaching organisation, exactly as listed; repeatable. (e.g. `Microsoft`) |
+| `source` | string | no | `coursera`, `mit-learn` or `microsoft-learn`; repeatable. |
+| `language` | string | no | ISO 639-1 teaching language; repeatable. (e.g. `en`) |
+| `level` | string | no | `beginner`, `intermediate` or `advanced`; repeatable. |
+| `skill` | string | no | Canonical skill slug; repeatable. (e.g. `python`) |
+| `certification` | string | no | Canonical certification slug; repeatable. (e.g. `azure-solutions-architect`) |
+| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `offset` | string | no | Rows to skip. (e.g. `0`) |
+
+```bash
+curl "https://freehire.me/api/v1/courses"
+```
+
+```json
+{
+  "data": [
+    {
+      "slug": "take-your-first-steps-with-f-1a2b3c4d",
+      "source": "microsoft-learn",
+      "title": "Take your first steps with F#",
+      "url": "https://learn.microsoft.com/en-us/training/paths/fsharp-first-steps/",
+      "provider": "Microsoft",
+      "level": "beginner",
+      "language": "en",
+      "duration_hours": 1.7,
+      "is_free": true,
+      "skills": [
+        "fsharp"
+      ],
+      "certifications": [],
+      "closed_at": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  }
+}
+```
+
+### `GET /courses/{slug}`
+
+**Auth:** Public
+
+Get one course.
+
+One course by slug, also after it is closed (`closed_at` is then set). `404` when unknown.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes |  |
+
+```bash
+curl "https://freehire.me/api/v1/courses/<slug>"
 ```
 
 ## Booking links

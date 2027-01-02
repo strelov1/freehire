@@ -1,4 +1,4 @@
-# Worker commands: events and certifications
+# Worker commands: events, certifications and courses
 
 Part of the [worker index](../workers.md): what each `cmd/<name>` worker does, when it runs, what it needs, and the trap behind it. The public listings that are not job postings.
 
@@ -17,3 +17,9 @@ Part of the [worker index](../workers.md): what each `cmd/<name>` worker does, w
   and fifty requests to learn.microsoft.com. A source that fails, returns nothing or returns
   under half of what is open closes nothing, and the run exits 1 after writing the rest.
   `-dry-run` needs neither database nor search; `-source curated` reads one.
+- `ingest-courses` — crawls online courses (`courses.All` in `internal/ingest/courses`) into
+  the `courses` table. Once a day: about sixty requests, thirty thousand rows, several
+  minutes, most of them waiting on the catalogues. A source that errors, answers nothing or
+  answers under half of its open courses has nothing closed, and the run exits 1 after
+  writing the rest. `-dry-run` prints per-source counts without a database; `-source
+  coursera` crawls one.

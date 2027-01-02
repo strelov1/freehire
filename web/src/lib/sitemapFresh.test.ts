@@ -10,6 +10,7 @@ function locs(overrides: Partial<Parameters<typeof sitemapIndexLocs>[0]> = {}) {
     roleCategorySlugs: ['backend'],
     jobOffsets: [0, JOB_SITEMAP_CHUNK],
     companyOffsets: [0],
+    courseOffsets: [0],
     ...overrides,
   });
 }
@@ -66,6 +67,7 @@ describe('sitemapIndexLocs', () => {
     expect(all).toContain(`${ORIGIN}/sitemap-roles.xml?category=backend`);
     expect(all).toContain(`${ORIGIN}/sitemap-events.xml`);
     expect(all).toContain(`${ORIGIN}/sitemap-certifications.xml`);
+    expect(all).toContain(`${ORIGIN}/sitemap-courses.xml?offset=0`);
   });
 
   // Every entry must be an absolute URL on the given origin: a sitemap index naming a

@@ -32,6 +32,7 @@
   const searchWording = $derived.by(() => {
     if (page.url.pathname === '/companies') return { placeholder: 'Search companies…', label: 'Search companies' };
     if (eventList) return { placeholder: 'Search events…', label: 'Search events' };
+    if (page.route?.id === '/courses') return { placeholder: 'Search courses…', label: 'Search courses' };
     return { placeholder: 'Search jobs…', label: 'Search jobs' };
   });
 

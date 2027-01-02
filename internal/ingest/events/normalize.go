@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/dict/normalize"
@@ -76,19 +75,7 @@ func Country(v string) string {
 
 // Summarize turns an HTML or plain description into a short plain-text summary.
 func Summarize(s string) string {
-	s = strings.Join(strings.Fields(htmltext.ToText(s)), " ")
-	if len(s) <= maxSummary {
-		return s
-	}
-	cut := strings.LastIndexFunc(s[:maxSummary], unicode.IsSpace)
-	if cut <= 0 {
-		// No space to break at: cut on a character boundary, never inside one.
-		cut = maxSummary
-		for cut > 0 && !utf8.RuneStart(s[cut]) {
-			cut--
-		}
-	}
-	return s[:cut] + "…"
+	return htmltext.Excerpt(strings.Join(strings.Fields(htmltext.ToText(s)), " "), maxSummary)
 }
 
 var tagRe = regexp.MustCompile(`<[^>]*>`)
