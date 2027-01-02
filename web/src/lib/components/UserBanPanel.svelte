@@ -13,7 +13,7 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
 
-  const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+  const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
 
   async function run(action: () => Promise<ModeratedUser>, done?: string) {
     busy = true;

@@ -3,10 +3,9 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     intro:
-      'Applications sent on freehire to your vacancies. Every stage shows in the candidate’s own tracking (New as Applied); Interview, Offer and Rejected also email them, with your message if you write one.',
+      'Applications sent on freehire. Candidates see each stage in their tracking (New as Applied). Interview, Offer and Rejected also email them, with your message if you write one.',
     loadError: "Couldn't load applications.",
-    empty:
-      'No applications yet. They arrive here, and by email, when candidates apply on a vacancy that takes applications on freehire.',
+    empty: 'No applications yet. They arrive here and by email from vacancies that take applications on freehire.',
     emptyFiltered: 'No applications match this filter.',
     allVacancies: 'All vacancies',
     vacancyFilter: 'Vacancy',
@@ -40,7 +39,7 @@ export const messages = defineMessages(
     newOnly: 'Back to New: if you had moved the candidate on, their tracking returns to Applied. No email is sent.',
     save: 'Move',
     saving: 'Moving…',
-    moveError: 'Could not move the application. Please try again.',
+    moveError: 'Could not move the application. Try again.',
     movedNotified: 'Moved. The candidate was emailed.',
     movedMailFailed: 'Moved, but the email to the candidate failed. Reply to their application email instead.',
     moved: 'Moved.',
@@ -57,10 +56,9 @@ export const messages = defineMessages(
   {
     ru: {
       intro:
-        'Отклики, отправленные на freehire на ваши вакансии. Кандидат видит в своём трекинге каждую стадию («Новый» — как «Откликнулся»); при переводе в «Интервью», «Оффер» и «Отказ» ему также уходит письмо — с вашим сообщением, если вы его напишете.',
+        'Отклики, отправленные на freehire. Кандидат видит каждую стадию в своём трекинге («Новый» как «Откликнулся»). При «Интервью», «Оффере» и «Отказе» ему всегда уходит письмо. Если напишете сообщение, оно будет в письме.',
       loadError: 'Не удалось загрузить отклики.',
-      empty:
-        'Откликов пока нет. Они появляются здесь и приходят на почту, когда кандидаты откликаются на вакансию с откликом на freehire.',
+      empty: 'Откликов пока нет. Они появятся здесь и придут на почту с вакансий, принимающих отклики на freehire.',
       emptyFiltered: 'Нет откликов под этот фильтр.',
       allVacancies: 'Все вакансии',
       vacancyFilter: 'Вакансия',

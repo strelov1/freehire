@@ -156,10 +156,7 @@
     {:else if members.status === 'error'}
       <States state="error" message="Failed to load candidates." />
     {:else if members.items.length === 0}
-      <States
-        state="empty"
-        message="Nobody matches yet. Try widening the filters — the catalogue grows as candidates join."
-      />
+      <States state="empty" message="Nobody matches yet. Try wider filters." />
     {:else}
       <div class="flex flex-col gap-3">
         <!-- Keyed by handle: unique per member and stable across pages, unlike an index,
