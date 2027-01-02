@@ -256,7 +256,7 @@
     <div class="flex-1">
       {#if failed}
         <p class="text-muted-foreground text-sm">
-          We couldn't load the available hours just now. They'll reappear on the next refresh.
+          Couldn't load available hours. They'll reappear on the next refresh.
         </p>
       {:else if !selectedDay}
         <p class="text-muted-foreground text-sm">Pick a day to see the hours it offers.</p>

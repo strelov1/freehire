@@ -3,7 +3,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 export const messages = defineMessages(
   {
     title: 'Connected devices',
-    intro: 'MCP clients — like Claude, Grok Build, or ChatGPT — you have approved to act as your freehire account.',
+    intro: 'MCP clients you approved to act as your freehire account, such as Claude, Grok Build or ChatGPT.',
     ask: {
       title: 'What to ask your agent',
       intro: 'Once a client is connected, try one of these.',
@@ -17,14 +17,14 @@ export const messages = defineMessages(
     agentsMayApply: {
       label: 'Let connected agents apply for me',
       detail:
-        'A connected client can start auto-apply, answer the questions an application asks with your saved answers, approve it, and send it to the employer in your name.',
+        'A connected client can start auto-apply, answer its questions with your saved answers, then approve the application and send it to the employer in your name.',
     },
     errors: {
       permissionLoad: "Couldn't load this setting.",
-      permissionSave: "Couldn't save this setting. Please try again.",
+      permissionSave: "Couldn't save this setting. Try again.",
       confirmFirst: 'Confirm it is you before revoking a connection.',
       loadError: "Couldn't load your connected devices.",
-      revokeFailed: 'Could not revoke this connection. Please try again.',
+      revokeFailed: 'Could not revoke this connection. Try again.',
     },
     list: {
       empty: 'No connected devices yet.',
@@ -37,7 +37,7 @@ export const messages = defineMessages(
       // "Revoke "<client name>"?" — the component supplies the quoted name.
       titlePrefix: 'Revoke',
       titleSuffix: '?',
-      description: 'This client will no longer be able to act as your account.',
+      description: 'This client will lose access to your account.',
       confirmPrompt: 'Revoking access is a security change, so we check it is you.',
       confirmLabel: 'Revoke',
     },
@@ -46,7 +46,7 @@ export const messages = defineMessages(
     ru: {
       title: 'Подключённые устройства',
       intro:
-        'MCP-клиенты — например, Claude, Grok Build или ChatGPT — которым вы разрешили действовать от имени вашего аккаунта freehire.',
+        'MCP-клиенты, которым вы разрешили действовать от имени аккаунта freehire, например Claude, Grok Build или ChatGPT.',
       ask: {
         title: 'Что попросить у агента',
         intro: 'Когда клиент подключён, попробуйте один из запросов.',
@@ -60,7 +60,7 @@ export const messages = defineMessages(
       agentsMayApply: {
         label: 'Разрешить подключённым агентам откликаться за меня',
         detail:
-          'Подключённый клиент сможет запускать автоотклик, отвечать на вопросы анкеты вашими сохранёнными ответами, одобрять заявку и отправлять её работодателю от вашего имени.',
+          'Подключённый клиент сможет запускать автоотклик, отвечать на анкету вашими сохранёнными ответами, одобрять и отправлять заявку работодателю от вашего имени.',
       },
       errors: {
         permissionLoad: 'Не удалось загрузить эту настройку.',
@@ -79,7 +79,7 @@ export const messages = defineMessages(
       revokeDialog: {
         titlePrefix: 'Отозвать',
         titleSuffix: '?',
-        description: 'Этот клиент больше не сможет действовать от имени вашего аккаунта.',
+        description: 'Этот клиент потеряет доступ к вашему аккаунту.',
         confirmPrompt: 'Отзыв доступа — изменение настроек безопасности, поэтому мы проверяем, что это вы.',
         confirmLabel: 'Отозвать',
       },

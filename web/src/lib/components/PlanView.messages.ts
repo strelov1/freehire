@@ -10,7 +10,7 @@ export const messages = defineMessages(
     signedOut: 'Sign in to view your plan.',
     title: 'Your plan',
     description:
-      'Free covers reading your CV and AI search. Pro unlocks every AI feature for your job search, each with a daily allowance that starts over every night. An API plan is a separate product: it licenses our job data for use in your own software and does not need Pro.',
+      'Free covers CV reading and AI search. Pro unlocks every job-search AI feature, each with a daily allowance that resets nightly. An API plan is separate: it licenses our job data for your software and does not need Pro.',
     planStrip: {
       pro: 'Pro',
       ultra: 'Ultra',
@@ -57,8 +57,7 @@ export const messages = defineMessages(
       // Shown only when the provider reports more than one active subscription for this
       // customer at once — a state this page never creates going forward, but can still
       // describe for a customer it already happened to.
-      duplicateWarning:
-        'You have more than one active subscription, and are being charged for each of them. Use "Manage or cancel" to cancel the extra one.',
+      duplicateWarning: 'You are paying for more than one subscription. Cancel the extra one with "Manage or cancel".',
     },
     today: {
       heading: 'Today',
@@ -84,13 +83,12 @@ export const messages = defineMessages(
       tokens: plurals({ one: 'token', other: 'tokens' }),
       failedSuffix: 'failed',
       resetsPrefix: 'resets',
-      explanation:
-        'One message takes several calls — the assistant works in rounds. This counts the work, not what it costs you; the allowances above are what you spend.',
+      explanation: 'One message takes several calls. This counts work, not cost. You spend the allowances above.',
     },
     history: {
       heading: 'Recent activity',
       loadError: "Couldn't load your plan.",
-      empty: 'Nothing yet. What you do with the AI features will appear here.',
+      empty: 'Nothing yet. Your AI activity will appear here.',
     },
   },
   {
@@ -99,7 +97,7 @@ export const messages = defineMessages(
       signedOut: 'Войдите, чтобы посмотреть свой тариф.',
       title: 'Ваш тариф',
       description:
-        'На Free доступны разбор CV и AI-поиск. Pro открывает все AI-функции для поиска работы — у каждой свой дневной лимит, и каждую ночь он обнуляется. API-тариф — отдельный продукт: он даёт лицензию на наши данные о вакансиях для вашего софта, и Pro для него не нужен.',
+        'На Free доступны разбор CV и AI-поиск. Pro открывает все AI-функции для поиска работы, у каждой свой дневной лимит с обнулением каждую ночь. API-тариф отдельный: он даёт лицензию на наши данные о вакансиях для вашего софта, и Pro для него не нужен.',
       planStrip: {
         pro: 'Pro',
         ultra: 'Ultra',
@@ -171,12 +169,12 @@ export const messages = defineMessages(
         failedSuffix: 'с ошибкой',
         resetsPrefix: 'обнуляется',
         explanation:
-          'Одно сообщение — это несколько обращений: ассистент работает раундами. Здесь считается работа, а не то, во что она вам обходится; тратятся лимиты выше.',
+          'Одно сообщение требует нескольких обращений. Здесь считается работа, а не расход: тратятся лимиты выше.',
       },
       history: {
         heading: 'Недавняя активность',
         loadError: 'Не удалось загрузить ваш тариф.',
-        empty: 'Пока пусто. Здесь появится то, что вы сделаете с AI-функциями.',
+        empty: 'Пока пусто. Здесь появятся ваши действия с AI.',
       },
     },
   },

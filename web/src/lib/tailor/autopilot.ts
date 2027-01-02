@@ -21,7 +21,7 @@ export function openingActions(): OpeningAction[] {
     {
       label: 'Tailor it for me',
       kind: 'autopilot',
-      hint: 'Goes through every requirement using your experience bank, then asks about whatever it could not find.',
+      hint: 'Checks each requirement against your experience bank, then asks about gaps.',
     },
     {
       label: 'Walk me through it',

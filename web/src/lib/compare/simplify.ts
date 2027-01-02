@@ -9,12 +9,12 @@ export const simplify: Rival = {
   name: 'Simplify',
   summary: 'A free autofill extension and tracker, with paid auto-apply (Autopilot).',
   description:
-    'Simplify and freehire both index company career pages and both work in ChatGPT and Claude. Compare their prices, free plans, autofill, auto-apply and what each does better.',
+    'Simplify and freehire both index company career pages and work in ChatGPT and Claude. Compare prices, free plans, autofill and auto-apply.',
   verdict: (t) => ({
     short: 'Simplify is the stronger free form-filler; freehire is the cheaper all-in-one search.',
     rival:
-      'Pick Simplify if you want free autofill. Its Copilot extension fills forms on 100+ job sites at no cost, and Autopilot on Simplify+ sends up to 100 applications a week for jobs you pick.',
-    freehire: `Pick freehire if you want the paid tools for less: ${t.pro}, against $39.99 a month for Simplify+. It also has alerts by Telegram and push, ghost-job warnings and open-source code. Its auto-apply takes only the jobs you queue and never guesses a required answer.`,
+      'Pick Simplify if you want free autofill. Its Copilot extension fills forms on 100+ job sites. Autopilot on Simplify+ sends up to 100 applications a week for jobs you pick.',
+    freehire: `Pick freehire if you want cheaper paid tools: ${t.pro}, against $39.99 a month for Simplify+. It also has Telegram and push alerts, ghost-job warnings and open-source code. Its auto-apply takes only jobs you queue and never guesses a required answer.`,
   }),
   cells: {
     'price-shown': { text: 'No, its Simplify+ page asks you to sign in', sources: ['plus'] },
@@ -49,56 +49,56 @@ export const simplify: Rival = {
   differences: (t) => [
     {
       title: 'Who presses Submit',
-      body: "Simplify's free Copilot fills the form and you submit it; Autopilot submits without a review step. freehire's extension also fills the form and stops before Submit, but for free it fills only standard fields such as name, email and phone; its AI agent, which fills the rest, is part of Pro. freehire's auto-apply submits only the jobs you queue, and only when it knows every required answer. Otherwise it asks you. A setting makes it wait for your approval on every application.",
+      body: "Simplify's free Copilot fills the form and you submit it. Autopilot submits without a review step. freehire's free extension fills only standard fields such as name, email and phone, and stops before Submit. Its AI agent, on Pro, fills the rest. freehire's auto-apply submits only queued jobs, and only when it knows every required answer. Otherwise it asks you. A setting makes it wait for your approval every time.",
     },
     {
       title: 'Price',
-      body: `Simplify+ is $19.99 a week, $39.99 a month or $89.99 every three months. freehire Pro is ${t.proPrices}, and it includes CV tailoring, cover letters, the extension's AI agent that fills forms, and auto-apply.`,
+      body: `Simplify+ is $19.99 a week, $39.99 a month or $89.99 every three months. freehire Pro is ${t.proPrices} and includes CV tailoring, cover letters, the form-filling AI agent and auto-apply.`,
     },
     {
       title: 'How many applications',
-      body: `Autopilot comes with 100 credits a week. freehire's auto-apply works on Greenhouse, Lever, Ashby and other supported forms. It runs on Pro, ${t.autoApply}.`,
+      body: `Autopilot has 100 credits a week. freehire's auto-apply works on Greenhouse, Lever, Ashby and other supported forms. It runs on Pro, ${t.autoApply}.`,
     },
     {
       title: 'Alerts and ghost jobs',
-      body: 'freehire sends saved-search alerts by email, Telegram or push and marks postings that look like ghost jobs. Simplify recommends jobs from your preferences; we found neither alert channels nor ghost-job warnings on its pages.',
+      body: 'freehire sends saved-search alerts by email, Telegram or push and marks likely ghost jobs. Simplify recommends jobs from your preferences. We found no alert channels or ghost-job warnings on its pages.',
     },
   ],
   rivalBetter: [
     {
       title: 'Free autofill',
-      body: "Copilot fills application forms on 100+ job sites without a paid plan. freehire's extension fills only standard fields such as name, email and phone for free; its AI agent, which fills the rest of the form, needs Pro.",
+      body: "Copilot fills forms on 100+ job sites for free. freehire's free extension fills only standard fields such as name, email and phone. The rest needs its AI agent on Pro.",
     },
     {
       title: 'More auto-apply volume',
-      body: 'Simplify+ gives you 100 Autopilot credits a week, plus 5 more for each day you go through half of your matches.',
+      body: 'Simplify+ gives 100 Autopilot credits a week, plus 5 for each day you go through half of your matches.',
     },
     {
       title: 'A bigger, older product',
-      body: 'Simplify says over 2 million job seekers use it and that they have sent 200 million applications with Copilot.',
+      body: 'Simplify says over 2 million job seekers use it and have sent 200 million applications with Copilot.',
     },
   ],
   together:
-    "If you already use Simplify's free Copilot, freehire can find the jobs, keep alerts running and track the search while Copilot fills the forms. Both read company career pages, so the jobs overlap.",
+    "Let freehire find jobs, send alerts and track the search while Simplify's free Copilot fills the forms. Both read company career pages, so the jobs overlap.",
   faq: (t) => [
     {
       question: 'Is Simplify free?',
       answer:
-        "Partly. Job search, matches, the Copilot autofill extension and the tracker are free. AI tailoring, cover letters and Autopilot need Simplify+, at $19.99 a week, $39.99 a month or $89.99 every three months, by Simplify's own figures.",
+        "Partly. Job search, matches, Copilot autofill and the tracker are free. AI tailoring, cover letters and Autopilot need Simplify+ at $19.99 a week, $39.99 a month or $89.99 every three months, by Simplify's figures.",
     },
     {
       question: 'What is a cheaper alternative to Simplify+?',
-      answer: `freehire Pro, which is ${t.proPrices}. It adds CV tailoring, cover letters, the extension's AI agent that fills forms, and auto-apply on supported forms, and freehire's search, alerts and tracker are free.`,
+      answer: `freehire Pro, which is ${t.proPrices}. It adds CV tailoring, cover letters, a form-filling AI agent and auto-apply on supported forms. Search, alerts and tracker are free.`,
     },
     {
       question: 'Does Simplify Autopilot submit applications without asking?',
       answer:
-        "Yes, for the jobs you send it. Simplify says Autopilot submits without a review step and keeps a copy of everything it sent. freehire's auto-apply also submits on its own, but only for jobs you queued and only when it knows every required answer. Otherwise it stops to ask, and a setting makes it wait for your approval every time.",
+        "Yes, for the jobs you send it. Simplify says Autopilot skips review and keeps a copy of everything sent. freehire's auto-apply also submits on its own, but only queued jobs with every required answer known. Otherwise it asks, and a setting makes it wait for your approval every time.",
     },
     {
       question: 'Does Simplify work with LinkedIn Easy Apply?',
       answer:
-        'Autopilot does not. Simplify says it does not apply through LinkedIn Easy Apply or Indeed, but Copilot can fill those forms for you to submit. freehire does not automate LinkedIn Easy Apply either.',
+        'Autopilot does not. Simplify says it skips LinkedIn Easy Apply and Indeed, though Copilot can fill those forms for you to submit. freehire does not automate LinkedIn Easy Apply either.',
     },
   ],
   sources: {

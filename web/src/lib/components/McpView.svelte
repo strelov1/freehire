@@ -38,8 +38,8 @@
       Search jobs right inside your AI assistant.
     </h1>
     <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-      {MCP_CATALOG_PITCH} Find your next role inside Claude, ChatGPT or your coding assistant. Connect your freehire
-      account with OAuth to search, save your shortlist, track applications and manage alerts.
+      {MCP_CATALOG_PITCH} Use it in Claude, ChatGPT or your coding assistant. Connect your account with OAuth to search,
+      save, track applications and manage alerts.
     </p>
     <AgentSetupButton />
   </div>
@@ -68,14 +68,12 @@
 <section class="border-t border-border py-14 sm:py-16">
   <h2 class="text-2xl font-semibold tracking-tight">What the connector can reach</h2>
   <ul class="mt-6 max-w-2xl list-disc space-y-2 pl-5 leading-relaxed text-muted-foreground">
-    <li>Public job postings, employer profiles and market figures — the same catalogue the site shows.</li>
+    <li>Public job postings, employer profiles and market figures from the site's catalogue.</li>
+    <li>It connects only after you sign in and approve. Revoke it from Connected devices.</li>
     <li>
-      It connects only after you sign in to freehire and approve access, and you can revoke it from Connected devices.
-    </li>
-    <li>
-      With your account it reads your profile and tracked jobs, and saves, marks applied or moves jobs on your board —
-      never another person's. It can also manage alerts, suggest missing dictionary terms and report problems. Automatic
-      applications require your permission, a supported employer form and review before submission.
+      It reads only your own profile and tracked jobs, and saves, marks applied or moves jobs on your board. It can also
+      manage alerts, suggest dictionary terms and report problems. Automatic applications need your permission, a
+      supported employer form and your review.
     </li>
   </ul>
   <p class="mt-8 text-sm leading-relaxed text-muted-foreground">

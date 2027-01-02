@@ -90,7 +90,7 @@ describe('/pricing — the promo code box', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
 
     expect(
-      await screen.findByText('You have already used a promo code — your existing discount still applies.'),
+      await screen.findByText('You have already used a promo code. Your existing discount still applies.'),
     ).toBeTruthy();
     await waitFor(() => expect(billingCheckout).toHaveBeenCalledWith('price_pro'));
   });

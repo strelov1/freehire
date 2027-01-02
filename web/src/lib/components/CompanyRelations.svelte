@@ -93,7 +93,7 @@
        between the card and the tabs. -->
   <div class="flex justify-end">
     <button type="button" class="text-xs text-muted-foreground underline-offset-2 hover:underline" onclick={openForm}>
-      Same company listed twice, or part of a group? Suggest a correction
+      Listed twice, or part of a group? Suggest a correction
     </button>
   </div>
 </div>

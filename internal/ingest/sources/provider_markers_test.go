@@ -520,7 +520,7 @@ work180 aggregator hydrating coverageGated
 workable fullBoardListing emptyBoardListing companyDescriber
 workablemarketplace
 workatastartup boardless aggregator
-workday fullBoardListing emptyBoardListing hydrating
+workday boardValidator fullBoardListing emptyBoardListing hydrating
 workforceaustralia boardless aggregator fullCatalog
 workingnomads boardless aggregator
 workllama boardValidator fullBoardListing

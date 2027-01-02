@@ -40,7 +40,7 @@
       }
       drop(p.id);
     } catch (err) {
-      error = err instanceof ApiError ? err.message : 'Something went wrong. Please try again.';
+      error = err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
       announce(error, 'assertive');
     } finally {
       busy = null;
@@ -112,9 +112,8 @@
     {/each}
   </ul>
   <p class="mt-4 text-xs text-muted-foreground">
-    A merge moves the first company's jobs to the second, shows them under the second company's name and redirects the
-    first page there. It is recorded as a moderator decision, separate from the automatic merges. The search index
-    catches up shortly after.
+    A merge moves the first company's jobs to the second, under its name, and redirects the first company's page there.
+    It's recorded as a moderator decision, not an automatic merge. Search catches up shortly.
   </p>
 {/if}
 

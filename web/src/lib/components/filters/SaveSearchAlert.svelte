@@ -79,7 +79,7 @@
     try {
       await ensureSaved(query, savedSearches);
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not save. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not save. Try again.';
     } finally {
       busy = false;
     }

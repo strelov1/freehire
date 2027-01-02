@@ -60,7 +60,7 @@
       rows="3"
       maxlength="1000"
       class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
-      placeholder="A sentence is plenty — it helps them prepare."
+      placeholder="One sentence helps them prepare."
     ></textarea>
   </label>
 
@@ -68,9 +68,7 @@
     {booking ? 'Booking…' : 'Book this session'}
   </Button>
 {:else}
-  <p class="text-muted-foreground mt-3 text-sm">
-    Sign in to book. Your chosen hour is in the address, so it will still be here.
-  </p>
+  <p class="text-muted-foreground mt-3 text-sm">Sign in to book. We'll bring you back to this hour.</p>
   <Button class="mt-3" onclick={signInAndComeBack}>Sign in to book</Button>
 {/if}
 

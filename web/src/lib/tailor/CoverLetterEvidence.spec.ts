@@ -63,7 +63,7 @@ it('retains choices after a conflict and retries against the refreshed revision'
   render(CoverLetterEvidence, { cvId: 'cv', onwrite: vi.fn() });
   await screen.findByRole('checkbox', { name: 'Built a Go worker' });
   await fireEvent.click(screen.getByRole('button', { name: 'Save selection' }));
-  await screen.findByText(/saved selection changed in another tab/);
+  await screen.findByText(/Another tab changed the selection/);
   expect(screen.getByRole('checkbox', { name: 'Built a Go worker' })).toHaveProperty('checked', true);
   await fireEvent.click(screen.getByRole('button', { name: 'Save selection' }));
   await waitFor(() => expect(save).toHaveBeenLastCalledWith('cv', 2, ['one']));

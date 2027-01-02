@@ -43,9 +43,9 @@
     </div>
 
     <p class="mb-3 text-xs leading-snug text-muted-foreground">
-      Scored on your tailored CV as it renders now, against this vacancy.
+      Scores your current tailored CV against this vacancy.
       {#if view.partial}
-        Some categories could not be checked and were left out of the score rather than counted against you.
+        Categories we couldn't check are left out of the score.
       {/if}
     </p>
 
@@ -64,7 +64,7 @@
 
     {#if view.missingSkills.length}
       <div class="mt-3 rounded-lg bg-warning/10 px-2 py-1.5">
-        <p class="mb-1 text-xs font-medium text-warning-strong">Skills this vacancy names that your CV does not</p>
+        <p class="mb-1 text-xs font-medium text-warning-strong">Vacancy skills missing from your CV</p>
         <ul class="flex flex-wrap gap-1">
           {#each view.missingSkills as skill, i (i)}
             <li
@@ -81,7 +81,7 @@
          identical lines in one ledger would be duplicate keys and a render crash. -->
     {#if view.requirements.missing.length}
       <div class="mt-3">
-        <h4 class="mb-1 text-xs font-semibold text-foreground">Requirements your CV does not evidence</h4>
+        <h4 class="mb-1 text-xs font-semibold text-foreground">Requirements your CV doesn't show</h4>
         <ul class="space-y-1 text-xs text-muted-foreground">
           {#each view.requirements.missing as req, i (i)}
             <li class="flex items-start gap-1.5">
