@@ -115,7 +115,7 @@ avature hydrating
 aviasales boardless
 avito boardless
 awwwards boardless aggregator hydrating
-bairesdev boardless
+bairesdev boardless hydrating
 bamboohr fullBoardListing emptyBoardListing
 bayt aggregator fullBoardListing hydrating
 beehire fullBoardListing emptyBoardListing
@@ -307,7 +307,7 @@ jobdanmark boardless aggregator fullCatalog
 jobgether boardless aggregator fullCatalog hydrating
 jobicy boardless aggregator livenessProbed
 jobindex boardless aggregator
-jobkorea boardless aggregator hydrating sweepGrace=72h0m0s
+jobkorea boardless aggregator sliceBoardListing hydrating sweepGrace=72h0m0s
 jobleads aggregator hydrating sweepGrace=336h0m0s
 jobmesh boardless aggregator hydrating sweepGrace=336h0m0s
 jobnet boardless aggregator fullCatalog

@@ -110,7 +110,7 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	// jobkorea.co.kr drops the crawl host's IP at TCP connect, and since 2026-12-25 the fixed
 	// proxy exit gets no answer either; the rotating gateway is served the sitemaps, the posting
 	// pages and the body frames (see rotatingProxyProviders). The adapter paces itself.
-	"jobkorea": func(c HTTPClient) Source { return NewJobKorea(c) },
+	"jobkorea": func(c HTTPClient) Source { return NewJobKorea(withoutRetries(c)) },
 	// Computrabajo's AWS edge answers 403 to both crawl hosts' ranges, while the proxy is served.
 	// It refuses the project's bare User-Agent on any IP, so the compatible form is re-applied.
 	"computrabajo": func(c HTTPClient) Source {
@@ -118,9 +118,9 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	},
 	// api.oorwin.ai's AWS edge answers 403 to the crawl host's IP, while the proxy is served.
 	"oorwin": func(c HTTPClient) Source { return NewOorwin(limitedOorwinPoster(c)) },
-	// clearancejobs.com's CloudFront edge answers 403 to the crawl host's IP on every path,
-	// while the proxy is served.
-	"clearancejobs": func(c HTTPClient) Source { return NewClearanceJobs(c) },
+	// clearancejobs.com's CloudFront edge blocks an address that has read a few dozen pages, so the
+	// provider rides the rotating gateway (see rotatingProxyProviders). The adapter paces itself.
+	"clearancejobs": func(c HTTPClient) Source { return NewClearanceJobs(withoutRetries(c)) },
 	// unstop.com's CloudFront edge answers 403 to both crawl hosts' ranges, while the proxy is
 	// served. Its multi-megabyte pages need the longer timeout on this lane too.
 	"unstop": func(c HTTPClient) Source { return NewUnstop(pacedUnstopGetter(withLongTimeout(c))) },
@@ -153,9 +153,12 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 //
 // jobkorea (proxied): the site stopped answering the fixed exit. Every request is a stateless GET.
 //
+// clearancejobs (proxied): an exit is refused (403) from its 35th to 80th page on, even at one page
+// every two seconds, and a run reads thousands. Every request is a stateless GET.
+//
 // Every other provider keeps the fixed exit: a fresh IP per request would break any flow that
 // leans on a session.
-var rotatingProxyProviders = map[string]bool{"naukri": true, "workable": true, "cake": true, "netempregos": true, "jobkorea": true}
+var rotatingProxyProviders = map[string]bool{"naukri": true, "workable": true, "cake": true, "netempregos": true, "jobkorea": true, "clearancejobs": true}
 
 // proxyFor is the proxy a provider's proxy lane egresses through: the rotating gateway for the
 // rotatingProxyProviders when one is configured, the fixed exit otherwise.

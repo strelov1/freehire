@@ -226,7 +226,7 @@ func aggregatorSources(c HTTPClient) []Source {
 		NewHelixjobs(limitedHelixjobsGetter(c)),
 		NewTalentstorm(c),
 		NewMicro1(c, os.Getenv("MICRO1_REFERRAL_CODE")),
-		NewBairesDev(c, os.Getenv("BAIRESDEV_REFERRER_CODE")),
+		NewBairesDev(c, withoutRetries(c), os.Getenv("BAIRESDEV_REFERRER_CODE")),
 		// hh.ru: multi-company aggregator, enumerated by professional_role (board), reading the
 		// server-rendered search page's embedded state. Detail is paced (see hhDetailInterval).
 		NewHHWithDetailGetter(c, pacedHHDetail(c)),

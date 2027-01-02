@@ -93,3 +93,17 @@ func TestWorkdayRidesTheFingerprintTransport(t *testing.T) {
 		t.Errorf("workday transport = %T, want *fingerprintHTTP", wd.http)
 	}
 }
+
+// These pace every request or count it against a quota, so the client must not repeat one on its own.
+func TestSelfPacedSourcesSendARequestOnce(t *testing.T) {
+	c := NewClient()
+	for provider, got := range map[string]any{
+		"jobkorea":      proxiedProviders["jobkorea"](c).(jobkorea).http,
+		"clearancejobs": proxiedProviders["clearancejobs"](c).(clearancejobs).http,
+		"bairesdev":     All(c)["bairesdev"].(bairesdev).api,
+	} {
+		if client, ok := got.(*Client); !ok || client.maxRetries != 0 {
+			t.Errorf("%s reads through %T, want a client without retries", provider, got)
+		}
+	}
+}

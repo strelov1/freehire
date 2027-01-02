@@ -28,6 +28,25 @@ type jobkoreaFake struct {
 
 	mu   sync.Mutex
 	gets []string
+	lost map[string]int // how many requests to an address get no answer before one does
+
+	empty string // the address of a sitemap file that names nothing
+}
+
+// lose reports whether this request to u gets no answer.
+func (f *jobkoreaFake) lose(u string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lost[u]--
+	return f.lost[u] >= 0
+}
+
+// bounded fails a request that would wait longer than limit for an exit that went silent.
+func bounded(ctx context.Context, limit time.Duration) error {
+	if end, ok := ctx.Deadline(); !ok || time.Until(end) > limit {
+		return fmt.Errorf("a request with no end of its own within %v", limit)
+	}
+	return nil
 }
 
 func jobkoreaFixture(name string) []byte {
@@ -38,9 +57,18 @@ func jobkoreaFixture(name string) []byte {
 	return raw
 }
 
-func (f *jobkoreaFake) GetStream(_ context.Context, u string, accept string, fn func(io.Reader) error) error {
+func (f *jobkoreaFake) GetStream(ctx context.Context, u string, accept string, fn func(io.Reader) error) error {
+	if err := bounded(ctx, jobkoreaRequestTimeout); err != nil {
+		return err
+	}
 	if !strings.Contains(accept, "text/xml") {
 		return fmt.Errorf("JobKorea sitemap requires accepting text/xml, got %q", accept)
+	}
+	if f.lost != nil && f.lose(u) {
+		return io.ErrUnexpectedEOF
+	}
+	if u == f.empty {
+		return fn(strings.NewReader(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`))
 	}
 	names := map[string]string{
 		jobkoreaSitemapIndex: "index.xml",
@@ -58,6 +86,9 @@ func (f *jobkoreaFake) GetHTML(_ context.Context, u string) (*html.Node, error) 
 	f.mu.Lock()
 	f.gets = append(f.gets, u)
 	f.mu.Unlock()
+	if f.lost != nil && f.lose(u) {
+		return nil, context.DeadlineExceeded // the client's own timeout
+	}
 	var id int
 	var kind, tail string
 	if strings.Contains(u, "GI_Read_Comt_Ifrm") {
@@ -201,6 +232,36 @@ func TestJobKoreaKeepsDateOnlyDeadlineThroughItsKoreanCalendarDay(t *testing.T) 
 	}
 }
 
+// Each request goes out through another proxy exit, and some get no answer. Without its sitemap file
+// the run fails, and without its page or frame the posting waits for a later run.
+func TestJobKoreaAsksAgainForWhatWasLost(t *testing.T) {
+	f := &jobkoreaFake{lost: map[string]int{
+		jobkoreaSitemapIndex: jobkoreaRetries,
+		jobkoreaBase + "/content/sitemapindex/agi/agi_0002.xml": 1,
+		fmt.Sprintf(jobkoreaPostingURL, 50342033):               1,
+		fmt.Sprintf(jobkoreaBodyURL, 50342033):                  1,
+	}}
+	jobs, err := jobkoreaFetchAll(t, newJobKoreaForTest(f), func(id string) bool { return id != "50342033" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := jobsByID(jobs)["50342033"]; j.Title == "" || j.Unreadable {
+		t.Errorf("got %+v, want the posting read", j)
+	}
+}
+
+// A run cut in the middle of its reads closes nothing, so they stop before its end.
+func TestJobKoreaStopsNearTheEndOfTheRun(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	f := &jobkoreaFake{}
+	jobs, err := newJobKoreaForTest(f).FetchNew(ctx, CompanyEntry{}, func(id string) bool { return id == "50342033" })
+	got := jobsByID(jobs)
+	if err != nil || !got["50342033"].SeenRefresh || !got["50398006"].Deferred || len(f.gets) != 0 {
+		t.Errorf("got %+v, err %v, pages %v; want the stored posting refreshed, the new one deferred and no page read", jobs, err, f.gets)
+	}
+}
+
 func TestJobKoreaBoundsNewPostingsPerRun(t *testing.T) {
 	s := newJobKoreaForTest(&jobkoreaFake{})
 	s.maxNewPerRun = 1
@@ -208,8 +269,8 @@ func TestJobKoreaBoundsNewPostingsPerRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "50398006" {
-		t.Fatalf("want only the newest posting read, got %+v", jobs)
+	if got := jobsByID(jobs); len(jobs) != 2 || got["50398006"].Title == "" || !got["50342033"].Deferred {
+		t.Fatalf("want the newest posting read and the other deferred, got %+v", jobs)
 	}
 }
 
@@ -221,14 +282,14 @@ func TestJobKoreaBoundedRunsReachOlderPostingsBehindExpiredOnes(t *testing.T) {
 	s.now = func() time.Time { return now }
 
 	jobs, err := s.Fetch(context.Background(), CompanyEntry{})
-	if err != nil || len(jobs) != 0 || len(f.gets) != 1 || f.gets[0] != "https://www.jobkorea.co.kr/Recruit/GI_Read/50398006" {
+	if err != nil || len(jobs) != 1 || !jobs[0].Deferred || len(f.gets) != 1 || f.gets[0] != "https://www.jobkorea.co.kr/Recruit/GI_Read/50398006" {
 		t.Fatalf("first run should read only the expired page: jobs=%+v requests=%v err=%v", jobs, f.gets, err)
 	}
 
 	f.gets = nil
 	now = now.Add(time.Hour)
 	jobs, err = s.Fetch(context.Background(), CompanyEntry{})
-	if err != nil || len(jobs) != 1 || jobs[0].ExternalID != "50342033" || len(f.gets) != 2 {
+	if got := jobsByID(jobs); err != nil || got["50342033"].Title == "" || !got["50398006"].Deferred || len(f.gets) != 2 {
 		t.Fatalf("next run should hydrate only the older posting and its body: jobs=%+v requests=%v err=%v", jobs, f.gets, err)
 	}
 }
@@ -254,7 +315,8 @@ func TestJobKoreaDefersAPostingWhoseFrameFails(t *testing.T) {
 	}
 }
 
-func TestJobKoreaKeepsUnreadableIdentityWhenAnotherPostingExpired(t *testing.T) {
+// A stored row is refreshed by the identity, and the source's close is not held back by it.
+func TestJobKoreaDefersAnUnreadPostingByItsIdentity(t *testing.T) {
 	f := &jobkoreaFake{frameErr: &StatusError{Method: "GET", Code: 503, URL: "frame"}}
 	s := newJobKoreaForTest(f)
 	s.now = func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) }
@@ -264,8 +326,8 @@ func TestJobKoreaKeepsUnreadableIdentityWhenAnotherPostingExpired(t *testing.T) 
 	}
 	j := jobs[0]
 	if j.ExternalID != "50342033" || j.URL != "https://www.jobkorea.co.kr/Recruit/GI_Read/50342033" ||
-		!j.Unreadable || j.SeenRefresh {
-		t.Fatalf("unexpected unreadable marker: %+v", j)
+		!j.Deferred || j.SeenRefresh {
+		t.Fatalf("unexpected deferred marker: %+v", j)
 	}
 }
 
@@ -297,6 +359,20 @@ func TestJobKoreaGonePostingIsNotAnError(t *testing.T) {
 	jobs, err := jobkoreaFetchAll(t, s, func(string) bool { return false })
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs=%d err=%v; a 404 is the site saying the posting is gone", len(jobs), err)
+	}
+}
+
+// What the sitemaps do not name closes by source, so a file that is lost or names no posting must fail
+// the run.
+func TestJobKoreaFailsWithoutOneOfItsSitemapFiles(t *testing.T) {
+	second := jobkoreaBase + "/content/sitemapindex/agi/agi_0002.xml"
+	for name, f := range map[string]*jobkoreaFake{
+		"stays lost":       {lost: map[string]int{second: jobkoreaRetries + 1}},
+		"names no posting": {empty: second},
+	} {
+		if jobs, err := jobkoreaFetchAll(t, newJobKoreaForTest(f), func(string) bool { return true }); err == nil {
+			t.Errorf("the second file %s: got %d jobs and no error", name, len(jobs))
+		}
 	}
 }
 

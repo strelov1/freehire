@@ -54,8 +54,8 @@ const (
 	// jobkoreaMaxSitemapBytes bounds one sitemap file (5,000 URLs are ~700 KB).
 	jobkoreaMaxSitemapBytes = 16 << 20
 
-	// jobkoreaSweepGrace absorbs a sitemap generated before a posting reached it; a posting
-	// lives about a month.
+	// jobkoreaSweepGrace absorbs a sitemap that misses a posting for some of the day's six runs; a
+	// posting lives about a month.
 	jobkoreaSweepGrace = 3 * 24 * time.Hour
 
 	// A refused or failed page is asked again up to jobkoreaRetries times, doubling the wait.
@@ -65,12 +65,19 @@ const (
 	// jobkoreaRequestInterval paces every request of a run, sitemap, page and frame alike, at two
 	// a second — a courtesy ceiling toward a large site, not a measured limit.
 	jobkoreaRequestInterval = 500 * time.Millisecond
-	jobkoreaDetailWorkers   = 4
-	// jobkoreaMaxNewPerRun bounds how many unseen postings one run reads: 1,200 postings are 2,400
-	// requests, 20 minutes at the pace above, inside the scheduler's default 2,400 s crawl budget
-	// beside the 21 sitemap files and the writes after the fetch.
-	jobkoreaMaxNewPerRun = 1200
+	jobkoreaDetailWorkers   = 8 // an exit takes about three seconds over a request
+	// jobkoreaRequestTimeout ends a request to an exit that took it and went silent: the client waits
+	// fifteen minutes for a sitemap file, more than half the run.
+	jobkoreaRequestTimeout = 2 * time.Minute
+	// jobkoreaMaxNewPerRun bounds how many unseen postings one run reads: 1,100 postings are 2,200
+	// requests, 18 minutes at the pace above. With the 17 sitemap files that fits the 20 minutes the
+	// scheduler's crawl budget leaves before the margin below; past it the backlog lane, read last,
+	// would be the one cut.
+	jobkoreaMaxNewPerRun = 1100
 	jobkoreaBacklogLane  = 300
+	// jobkoreaDeadlineMargin ends the reads before the run's own end does: a run cut in the middle
+	// of them closes nothing.
+	jobkoreaDeadlineMargin = 5 * time.Minute
 )
 
 // jobkoreaZone is the time zone the site states its deadlines in, which carry no offset.
@@ -97,6 +104,11 @@ func (jobkorea) Boardless() {}
 func (jobkorea) Aggregator() {}
 
 func (jobkorea) SweepGrace() time.Duration { return jobkoreaSweepGrace }
+
+// SliceBoardListing: the sitemaps leave out a few open postings, and what is unseen past the grace
+// window closes by source. On 2027-01-02 the site had ended 113 of 120 sampled postings that they no
+// longer named, and the company-scoped close had left 12,145 such rows open.
+func (jobkorea) SliceBoardListing() {}
 
 // jobkoreaPosting is one sitemap entry.
 type jobkoreaPosting struct {
@@ -138,7 +150,7 @@ func (s jobkorea) FetchNew(ctx context.Context, _ CompanyEntry, seen func(extern
 	// terminal or unreadable postings cannot take every slot on every run.
 	return hydrateNew(ctx, hydration{Provider: "jobkorea", Noun: "posting", Plural: "postings", Unit: "posting pages",
 		MaxNewPerRun: s.maxNewPerRun, Backlog: jobkoreaBacklogLane, Now: s.now(),
-		Workers: jobkoreaDetailWorkers, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		Workers: jobkoreaDetailWorkers, Deadline: jobkoreaDeadlineMargin, DeferIdentities: true}, postings, seen, DetailGate{}, nil,
 		func(p jobkoreaPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
 		func(p jobkoreaPosting) any { return p.id },
 		s.detail)
@@ -165,6 +177,7 @@ func (s jobkorea) list(ctx context.Context) ([]jobkoreaPosting, error) {
 		if err != nil {
 			return nil, fmt.Errorf("jobkorea: sitemap %s: %w", loc, err)
 		}
+		before := len(out)
 		for _, u := range doc.URLs {
 			p, ok := jobkoreaParsePosting(u.Loc)
 			if !ok || ids[p.id] {
@@ -173,12 +186,13 @@ func (s jobkorea) list(ctx context.Context) ([]jobkoreaPosting, error) {
 			ids[p.id] = true
 			out = append(out, p)
 		}
+		// Passed over, the file's postings would close by source.
+		if len(out) == before {
+			return nil, fmt.Errorf("jobkorea: sitemap %s lists no posting of its own", loc)
+		}
 	}
 	if files == 0 {
 		return nil, fmt.Errorf("jobkorea: sitemap index names no %s file", jobkoreaPostingFiles)
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("jobkorea: the sitemaps list no posting")
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].id > out[j].id })
 	return out, nil
@@ -187,20 +201,19 @@ func (s jobkorea) list(ctx context.Context) ([]jobkoreaPosting, error) {
 // sitemap fetches and decodes one sitemap file. The body is read to EOF, so a truncated file
 // fails instead of reading as a short list.
 func (s jobkorea) sitemap(ctx context.Context, loc string) (sitemapDoc, error) {
-	if err := s.limiter.Wait(ctx); err != nil {
-		return sitemapDoc{}, err
-	}
 	var doc sitemapDoc
-	err := s.http.GetStream(ctx, loc, "application/xml, text/xml", func(r io.Reader) error {
-		body, err := io.ReadAll(io.LimitReader(r, jobkoreaMaxSitemapBytes+1))
-		if err != nil {
+	err := s.ask(ctx, func(ctx context.Context) error {
+		return s.http.GetStream(ctx, loc, "application/xml, text/xml", func(r io.Reader) error {
+			body, err := io.ReadAll(io.LimitReader(r, jobkoreaMaxSitemapBytes+1))
+			if err != nil {
+				return err
+			}
+			if len(body) > jobkoreaMaxSitemapBytes {
+				return fmt.Errorf("sitemap exceeds %d bytes", jobkoreaMaxSitemapBytes)
+			}
+			doc, err = decodeSitemapBody(body, sitemapMaxUncompressed)
 			return err
-		}
-		if len(body) > jobkoreaMaxSitemapBytes {
-			return fmt.Errorf("sitemap exceeds %d bytes", jobkoreaMaxSitemapBytes)
-		}
-		doc, err = decodeSitemapBody(body, sitemapMaxUncompressed)
-		return err
+		})
 	})
 	return doc, err
 }
@@ -267,18 +280,28 @@ func (s jobkorea) detail(ctx context.Context, p jobkoreaPosting) (Job, bool, err
 	return job, true, nil
 }
 
-// get reads one page, asking again after a refusal or a server failure.
+// get reads one page.
 func (s jobkorea) get(ctx context.Context, u string) (*html.Node, error) {
 	var root *html.Node
-	err := retryWhile(ctx, jobkoreaRetries, s.retryBackoff, isRefused, func() error {
-		if err := s.limiter.Wait(ctx); err != nil {
-			return err
-		}
+	err := s.ask(ctx, func(ctx context.Context) error {
 		var err error
 		root, err = s.http.GetHTML(ctx, u)
 		return err
 	})
 	return root, err
+}
+
+// ask makes one paced request, and makes it again when it is refused or lost: every one goes out
+// through another exit, and one sitemap file lost costs the run.
+func (s jobkorea) ask(ctx context.Context, request func(context.Context) error) error {
+	return retryWhile(ctx, jobkoreaRetries, s.retryBackoff, isRefusedOrTransient, func() error {
+		if err := s.limiter.Wait(ctx); err != nil {
+			return err
+		}
+		ctx, stop := context.WithTimeout(ctx, jobkoreaRequestTimeout)
+		defer stop()
+		return request(ctx)
+	})
 }
 
 // jobkoreaGone returns nil when err is the site saying the page does not exist, else err.
