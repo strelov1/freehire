@@ -60,6 +60,37 @@ func TestDeliver_LeasesOnlyDeliverableSubscriptions(t *testing.T) {
 	}
 }
 
+// A held message is counted once per person and channel even when several of their
+// subscriptions are held.
+func TestDeliver_HeldMessageCountedOnceAcrossSubscriptions(t *testing.T) {
+	now := time.Date(2026, 8, 14, 23, 0, 0, 0, time.UTC)
+	email := func(id int64) db.GetSubscriptionForDeliveryRow {
+		return db.GetSubscriptionForDeliveryRow{
+			ID: id, UserID: 42, Channel: ChannelEmail,
+			DigestFrequency: FrequencyInstant, Timezone: pgtype.Text{String: "UTC", Valid: true},
+			QuietHoursStart: pgTime(22, 0), QuietHoursEnd: pgTime(8, 0),
+			AccountEmail: "recipient@example.test",
+		}
+	}
+	store := &fakeStore{
+		claimed: []db.ClaimSubscriptionMatchesRow{
+			{SubscriptionID: 1, JobID: 10, UserID: 42, Channel: ChannelEmail},
+			{SubscriptionID: 2, JobID: 20, UserID: 42, Channel: ChannelEmail},
+		},
+		delivery: map[int64]db.GetSubscriptionForDeliveryRow{1: email(1), 2: email(2)},
+	}
+	r := New(store, &fakeSearcher{}, &fakeNotifier{}, DefaultConfig())
+	r.now = func() time.Time { return now }
+
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Deferred != 1 || len(store.claimParams) != 0 {
+		t.Errorf("deferred=%d claims=%d, want 1 and 0", stats.Deferred, len(store.claimParams))
+	}
+}
+
 // With nothing deliverable the claim statement is not issued at all.
 func TestDeliver_NothingDeliverableIssuesNoClaim(t *testing.T) {
 	store := &fakeStore{

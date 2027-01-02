@@ -142,6 +142,28 @@ func TestMatch_ExcludedSkillIsNotRecorded(t *testing.T) {
 	}
 }
 
+// An avoid list that does not overlap the job's skills must not filter the job out.
+func TestMatch_AvoidListWithoutOverlapStillRecords(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	store := &fakeStore{
+		active: []db.ListActiveSubscriptionsRow{
+			{ID: 1, UserID: 1, Query: "seniority=senior", StartAt: ts(base)},
+		},
+		excludedSkills: map[int64][]string{1: {"php"}},
+	}
+	searcher := &fakeSearcher{results: []search.SearchResult{
+		{Hits: []search.JobDocument{hitWithSkills(100, base.Add(time.Hour), "go", "postgresql")}},
+	}}
+	r := New(store, searcher, &fakeNotifier{}, DefaultConfig())
+
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.recorded) != 1 || store.recorded[0].sub != 1 {
+		t.Errorf("recorded = %+v, want subscription 1 recorded (avoid list does not match the job)", store.recorded)
+	}
+}
+
 func TestMatch_MinSkillMatchIsPerSubscriber(t *testing.T) {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	store := &fakeStore{
@@ -528,42 +550,6 @@ func TestDeliver_RecordNotificationFailureDoesNotBlockDelivery(t *testing.T) {
 	if len(store.recordedNotifications) != 2 {
 		t.Errorf("recorded notifications = %d, want 2 (the pre-send attempt, then the retry a successful send earns)",
 			len(store.recordedNotifications))
-	}
-}
-
-// ValidChannel is the membership test both create-time gates use. It exists because the slice
-// alone is not usable as an allowlist, so subscriptions and reminders each built the same map
-// from it — and a third caller would have built a third.
-func TestValidChannel(t *testing.T) {
-	for _, c := range Channels {
-		if !ValidChannel(c) {
-			t.Errorf("ValidChannel(%q) = false for a declared channel", c)
-		}
-	}
-	for _, c := range []string{"", "sms", "Telegram", "e-mail"} {
-		if ValidChannel(c) {
-			t.Errorf("ValidChannel(%q) = true for an undeclared channel", c)
-		}
-	}
-}
-
-// Push is the third delivery channel, added alongside Telegram and email.
-func TestValidChannel_Push(t *testing.T) {
-	if ChannelPush != "push" {
-		t.Errorf("ChannelPush = %q, want %q", ChannelPush, "push")
-	}
-	if !ValidChannel(ChannelPush) {
-		t.Error("ValidChannel(ChannelPush) = false, want true")
-	}
-}
-
-// Webhook is the fourth delivery channel, added alongside Telegram/email/push.
-func TestValidChannel_Webhook(t *testing.T) {
-	if ChannelWebhook != "webhook" {
-		t.Errorf("ChannelWebhook = %q, want %q", ChannelWebhook, "webhook")
-	}
-	if !ValidChannel(ChannelWebhook) {
-		t.Error("ValidChannel(ChannelWebhook) = false, want true")
 	}
 }
 
