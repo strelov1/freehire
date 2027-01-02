@@ -127,8 +127,8 @@ func TestLinkedInProbeRetriesRefusalOnlyWhenProxied(t *testing.T) {
 		refused   bool
 	}{
 		{false, 1, 1, true},
-		{true, 2, 3, false},
-		{true, 5, 3, true},
+		{true, 5, 6, false},
+		{true, 9, 6, true},
 	} {
 		calls := 0
 		client := &http.Client{Transport: linkedInTransport(func(r *http.Request) (*http.Response, error) {
@@ -148,10 +148,10 @@ func TestLinkedInProbeRetriesRefusalOnlyWhenProxied(t *testing.T) {
 // A proxied refusal names one exit, not the host: the pass waits it out and goes on, and
 // three in a row still end it. Without the proxy a refusal is the host's limit: stop at once.
 func TestLinkedInPassBacksOffOnlyThroughTheProxy(t *testing.T) {
-	if p := linkedInPass(nil, true); p.refusalPause != time.Minute || p.refusalLimit != 3 || !p.bothEnds {
-		t.Errorf("proxied pass pause=%s limit=%d bothEnds=%v, want 1m 3 true", p.refusalPause, p.refusalLimit, p.bothEnds)
+	if p := linkedInPass(nil, true); p.refusalPause != time.Minute || p.refusalLimit != 3 || !p.bothEnds || p.workers != 2 {
+		t.Errorf("proxied pass pause=%s limit=%d bothEnds=%v workers=%d, want 1m 3 true 2", p.refusalPause, p.refusalLimit, p.bothEnds, p.workers)
 	}
-	if p := linkedInPass(nil, false); p.refusalPause != 0 {
-		t.Errorf("direct pass pauses %s on a refusal, want none", p.refusalPause)
+	if p := linkedInPass(nil, false); p.refusalPause != 0 || p.workers != 0 {
+		t.Errorf("direct pass pauses %s on a refusal with %d workers, want none", p.refusalPause, p.workers)
 	}
 }
