@@ -52,6 +52,8 @@ import (
 //   - phenom: the home page's og:site_name (ExtractPhenomSiteName); its <title> is often a
 //     slogan ("Join Circle K and Discover Your Potential!").
 //   - gr8people: the job list titles itself "Search Careers at {Name}" (ExtractGr8PeopleTitle).
+//   - brassring: the site's home page titles itself "Search Jobs at | {Name}"
+//     (ExtractBrassringTitle).
 //
 // These resolvers only run for a board whose stored company exactly equals its board id
 // (ListPlaceholderCompanyBoards). The query excludes SuccessFactors hubs because their root
@@ -82,6 +84,7 @@ func NewPlaceholderRegistry(http httpGetter) Registry {
 		"catsone":   hostTitleResolver{newTitleResolver(http, "https://%s/careers", ExtractCatsoneTitle)},
 		"gr8people": hostTitleResolver{newTitleResolver(http, "https://%s/jobs", ExtractGr8PeopleTitle)},
 		"paycor":    newTitleResolver(http, "https://recruitingbypaycor.com/career/CareerHome.action?clientId=%s", ExtractPaycorTitle),
+		"brassring": brassringResolver{http: http},
 	}
 }
 
@@ -149,6 +152,34 @@ func ExtractGr8PeopleTitle(title string) string {
 	name, ok := cutPrefixFold(title, "Search Careers at ")
 	// AcceptPlaceholder decodes the name once more, so a pipe may still hide in it.
 	if !ok || strings.Contains(html.UnescapeString(name), "|") {
+		return ""
+	}
+	return name
+}
+
+// brassringResolver reads the title of a Talent Gateway site's home page. The board is
+// "<host>?partnerid=<n>&siteid=<n>", and the page takes that query as it stands.
+type brassringResolver struct{ http textGetter }
+
+func (r brassringResolver) Name(ctx context.Context, board string) (string, error) {
+	host, query, ok := strings.Cut(board, "?")
+	if !ok || !hostOnlyBoard(host) {
+		return "", nil
+	}
+	return newTitleResolver(r.http, "https://"+host+"/TGnewUI/Search/Home/Home?%s", ExtractBrassringTitle).Name(ctx, query)
+}
+
+var adjacentAlnum = regexp.MustCompile(`[\p{L}\p{N}]{2}`)
+
+// ExtractBrassringTitle reads the employer from a Talent Gateway <title>, "Search Jobs at | {Name}"
+// with the phrase in the site's language. Tenants fill the name in as loosely as Oracle's ("UBS -
+// Experienced professionals - job boards"). Two leftovers are refused: a name still joined to a
+// section ("GUESS?, LLC - Retail") and one of single letters, which is another company's as easily
+// ("A&O Careers" is the law firm A&O Shearman, and the page "A&O" is not).
+func ExtractBrassringTitle(title string) string {
+	_, name, _ := strings.Cut(html.UnescapeString(title), "|")
+	name = ExtractOracleSiteName(name)
+	if strings.Contains(name, " - ") || !adjacentAlnum.MatchString(name) {
 		return ""
 	}
 	return name

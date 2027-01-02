@@ -6,7 +6,10 @@ import HeaderSearch from './HeaderSearch.svelte';
 // a presentational caption, and an option is itself the interactive element — no
 // focusable button nested inside it — while the input keeps the keyboard.
 
-const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
+const { goto, current } = vi.hoisted(() => ({
+  goto: vi.fn(),
+  current: { data: {}, url: new URL('http://localhost/'), params: {}, route: { id: '/' } },
+}));
 
 vi.mock('$app/navigation', () => ({
   goto,
@@ -16,9 +19,7 @@ vi.mock('$app/navigation', () => ({
   replaceState: () => {},
   pushState: () => {},
 }));
-vi.mock('$app/state', () => ({
-  page: { data: {}, url: new URL('http://localhost/'), params: {} },
-}));
+vi.mock('$app/state', () => ({ page: current }));
 // `$app/env` has no stub in the components project, so the two modules HeaderSearch
 // reaches it through are replaced; this panel test drives neither.
 // Plain functions stand in for the classes: something only has to be extendable.
@@ -108,5 +109,21 @@ describe('HeaderSearch autofocus ring', () => {
     await fireEvent.keyDown(input, { key: 'a' });
     expect(frame().className).toContain('focus-within:ring-2');
     vi.unstubAllGlobals();
+  });
+});
+
+// The certifications list has its own `?q=` box: the header's stays the job launcher.
+// The events list is different, its `q` is what the header box searches.
+describe('HeaderSearch on a section with its own `?q=`', () => {
+  it.each([
+    ['/certifications', ''],
+    ['/events', 'kube'],
+  ])('on %s shows %o in the box before the list registers', (id, shown) => {
+    current.url = new URL(`http://localhost${id}?q=kube`);
+    current.route = { id };
+    render(HeaderSearch, { props: { placeholder: 'Search jobs', label: 'Search jobs' } });
+    expect((screen.getByRole('combobox', { name: 'Search jobs' }) as HTMLInputElement).value).toBe(shown);
+    current.url = new URL('http://localhost/');
+    current.route = { id: '/' };
   });
 });

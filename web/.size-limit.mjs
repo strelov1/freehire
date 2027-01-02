@@ -86,7 +86,9 @@ const ROUTE_LIMITS = {
   // plus ~1 kB of room.
   // 2026-12-26: 101 more country codes (contracts.ts) add 300 B and leave 70 B of that room;
   // 322.9 kB: the measured 321.93 kB plus ~1 kB of room.
-  '/my/tracking': 322_900,
+  // 2027-01-01: the certifications section (shared API client, header, footer); 324 kB: the
+  // measured 322.99 kB plus ~1 kB of room.
+  '/my/tracking': 324_000,
   '/agents': 312_200,
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.
@@ -98,7 +100,9 @@ const ROUTE_LIMITS = {
   // 184.16 kB plus ~1 kB of room.
   // 2026-12-26: 45 finance skill labels; 186.1 kB: the measured 185.09 kB plus ~1 kB of room.
   // 2026-12-26: Financial Services, as on /jobs; 186.9 kB: the measured 185.86 kB plus ~1 kB of room.
-  '/docs/api': 186_900,
+  // 2027-01-01: the certifications section (its endpoints in the reference, header, footer);
+  // 188.2 kB: the measured 187.2 kB plus ~1 kB of room.
+  '/docs/api': 188_200,
 };
 
 function fail(message) {

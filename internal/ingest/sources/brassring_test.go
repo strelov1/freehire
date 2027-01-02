@@ -27,6 +27,7 @@ type fakeBrassring struct {
 	details   map[string]string   // reqid -> JobDetails response body
 	detailErr map[string]error    // reqid -> transport error
 	titles    map[string]string   // reqid -> listed jobtitle
+	sites     map[string]string   // reqid -> the siteid its row states, and the only one its detail answers to
 	headers   []map[string]string // headers of every POST
 	detailReq []string
 }
@@ -59,6 +60,9 @@ func (f *fakeBrassring) PostJSONWithHeaders(_ context.Context, url string, heade
 				if id != "" {
 					qs = append(qs, map[string]string{"QuestionName": "reqid", "Value": id})
 				}
+				if site := f.sites[id]; site != "" {
+					qs = append(qs, map[string]string{"QuestionName": "siteid", "Value": site})
+				}
 				jobs = append(jobs, map[string]any{"Questions": qs})
 			}
 			resp["Jobs"] = map[string]any{"Job": jobs}
@@ -70,6 +74,9 @@ func (f *fakeBrassring) PostJSONWithHeaders(_ context.Context, url string, heade
 		f.detailReq = append(f.detailReq, id)
 		if err := f.detailErr[id]; err != nil {
 			return err
+		}
+		if site := f.sites[id]; site != "" && req["jobSiteId"] != site {
+			return json.Unmarshal([]byte(`{"ServiceResponse":{"Jobdetails":null}}`), v)
 		}
 		return json.Unmarshal([]byte(f.details[id]), v)
 	}
@@ -218,6 +225,28 @@ func TestBrassringSeenPostingsAreNotHydrated(t *testing.T) {
 	}
 	if len(f.detailReq) != 1 || f.detailReq[0] != "2" {
 		t.Errorf("detail requests = %v; want only the unseen posting", f.detailReq)
+	}
+}
+
+// A board lists the partner's other sites' postings beside its own, and the platform answers a
+// detail only under the site the posting belongs to (UBS's German board lists 493 postings of the
+// English one among its 548).
+func TestBrassringReadsAnotherSitesPostings(t *testing.T) {
+	f := newFakeBrassring()
+	f.total = 2
+	f.pages[1] = []string{"1", "2"}
+	f.titles["1"], f.titles["2"] = "Own", "Sister's"
+	f.sites = map[string]string{"1": "5496", "2": "5012"}
+	f.details["1"] = brassringDetailBody("Own", [3]string{"Body", "own text", "textarea"})
+	f.details["2"] = brassringDetailBody("Sister's", [3]string{"Body", "sister text", "textarea"})
+
+	jobs, err := NewBrassring(f).Fetch(context.Background(), CompanyEntry{Company: "UBS", Board: brassringBoardID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := jobsByID(jobs)
+	if len(jobs) != 2 || !strings.Contains(byID["1"].Description, "own text") || !strings.Contains(byID["2"].Description, "sister text") {
+		t.Fatalf("jobs = %+v; want both postings read", jobs)
 	}
 }
 

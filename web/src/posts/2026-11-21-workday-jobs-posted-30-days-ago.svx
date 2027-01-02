@@ -1,7 +1,7 @@
 ---
 title: "Workday jobs: what \"Posted 30+ Days Ago\" hides, in 842,756 postings"
 date: 2026-11-21
-summary: Workday is the hiring system behind more open postings than any other we crawl. Two in three of them are older than the "30+ days" its career sites stop counting at. How old they really are, how long they stay up, and what the posting does not tell you.
+summary: Two in three open Workday postings are older than the "30+ days" its career sites stop counting at. How old they are, how long they stay up and what they leave out.
 type: article
 tags:
   - ats
@@ -10,18 +10,15 @@ tags:
 draft: false
 ---
 
-If you have looked for a job at a large company, you have probably filled in a Workday
-form. It is the hiring system behind more open postings than any other we crawl:
-*842,756* of them right now, at *5,424* employers. This is the first in a series on
-what the big hiring systems look like from the job seeker's side, and it starts with the
-biggest.
+Workday is behind more open postings than any other hiring system we crawl: *842,756* right
+now, at *5,424* employers. This is the first in a series on what the big hiring systems look
+like to a job seeker.
 
 ## "Posted 30+ Days Ago" is most of the board
 
-A Workday career site does not show the date a job was posted. It shows "Posted Today",
-"Posted 3 Days Ago", and after a month, "Posted 30+ Days Ago" — whether the posting is
-five weeks old or two years. Behind that label, Workday's own data carries the real date,
-and we keep it.
+A Workday career site shows "Posted Today", "Posted 3 Days Ago" and, after a month,
+"Posted 30+ Days Ago", whether the posting is five weeks old or two years. Workday's own
+data carries the real date, and we keep it.
 
 | open Workday postings older than | share |
 | --- | --- |
@@ -33,8 +30,7 @@ and we keep it.
 
 *Two in three* open Workday postings are past the point where the label stops counting.
 The median one is *50 days* old; across all the other sources we can date, it is 40, and
-59% are past 30 days. One Workday posting in twenty has been up for more than a year, and
-on the career site it looks the same as one posted five weeks ago.
+59% are past 30 days. One Workday posting in twenty has been up for more than a year.
 
 ## How long a Workday posting stays up
 
@@ -42,34 +38,23 @@ Of the *1,295,156* Workday postings we saw come down since June, half were gone 
 *42 days*. A quarter came down within 20 days, three in four within 76. Only 5% closed in
 their first week, and 19% stayed up three months or more.
 
-That is slower than the market: across all sources, half of closed postings were gone
-within 32 days. Workday is used mostly by large employers, and they tend to hire slowly:
-more approvals, more interview rounds, and more postings kept open to fill the same role
-many times over.
-
-Those two numbers explain each other. A posting that closes in a month is on the board for a
-month; one that stays up for a year is there every day of that year. So the board fills up
-with old postings, and a 42-day median to close becomes a board where two thirds of what you
-see is past the 30-day mark.
+Across all sources, half of closed postings were gone within 32 days. Workday's users are
+mostly large employers, who tend to hire slowly. Old postings pile up on the board, so a
+42-day median to close leaves two thirds of it past 30 days.
 
 ## What a Workday posting tells you, and what it does not
 
-Workday gives every employer the same fields, but several are optional, and many
-employers leave them empty.
+Many employers leave Workday's optional fields empty.
 
-- *The date.* Always there in the data: every open Workday posting we hold has one. The
-  career site just rounds it off.
-- *Remote or not.* Workday has a field for it, yet for *84%* of open postings neither
-  that field nor the description gave us an answer. Of the rest, hybrid is the most common answer (7.5% of all postings),
-  then on-site (5.0%) and remote (3.9%). For the rest, the answer is somewhere in the
-  description, or nowhere.
-- *Full or part time.* Workday's own field only knows those two. Contracts, internships
-  and fixed-term roles have to be read out of the title or the text: 9% of open postings are
-  contracts and 3% internships by our reading, and for 39% we could not tell.
-- *Pay.* The posting data Workday career sites give out has no pay field. Where there is a
-  range, it is in the description. In the United States *35%* of open Workday postings
-  name a dollar figure there, against 22% for everything else we crawl — and where the law
-  asks for it, about half do.
+- *The date.* Every open Workday posting we hold has one. The career site rounds it off.
+- *Remote or not.* Despite a field for it, *84%* of open postings gave no answer there or in
+  the description. Hybrid is the most common answer (7.5% of all postings), then on-site
+  (5.0%) and remote (3.9%).
+- *Full or part time.* The field knows only those two. From titles and text, 9% of open
+  postings are contracts, 3% internships and 39% unknown.
+- *Pay.* There is no pay field, so a range is in the description if anywhere. In the United
+  States *35%* of open Workday postings name a dollar figure there, against 22% elsewhere,
+  and about half where the law asks for it.
 
 | state | Workday postings with a dollar figure |
 | --- | --- |
@@ -82,10 +67,9 @@ employers leave them empty.
 | Pennsylvania | 20.9% |
 | Florida | 20.6% |
 
-The first four require a pay range in job postings; the last four have no statewide law. Even under the
-law, half the postings show no dollar figure. Some state the range in another form, and
-some fall outside a law that covers only employers above a certain size; we cannot tell
-those apart from the ones that simply leave pay out.
+The first four states require a pay range in job postings; the last four have no statewide
+law. Half the postings under a law show no dollar figure. Some use another form, and some
+employers are too small to be covered; we cannot tell them apart.
 
 ## When Workday postings go up
 
@@ -95,24 +79,23 @@ market. Tuesday is the busiest day across the market too.
 
 ## What it means for your search
 
-- *Treat "30+ Days Ago" as "unknown, probably much older".* Of the postings with that
-  label, two in three are more than two months old, and one in five more than six months.
-- *Find the real date before you spend an hour on the form.* freehire shows the date the
-  employer gave the posting, so a Workday job posted 14 months ago says so.
-- *Apply early, but do not rule out an old posting.* Postings at large employers stay
-  open for a long time, and some of the old ones are roles that hire continuously. An old
-  posting is worth a check, not an automatic skip.
-- *Expect one account per employer.* Each company's Workday site is separate, so applying
-  to five companies means five sign-ups. A password manager saves a lot of time.
+- *Treat "30+ Days Ago" as "unknown, probably much older".* Two in three such postings are
+  more than two months old, and one in five more than six months.
+- *Find the real date before you fill in the form.* freehire shows the employer's date, so a
+  Workday job posted 14 months ago says so.
+- *Apply early, but check an old posting before skipping it.* Some roles are hired
+  continuously.
+- *Expect one account per employer.* Five companies mean five sign-ups, so use a password
+  manager.
 
 ## How we counted
 
 Open postings are those live on employers' Workday career sites as of 21 November 2026,
 counted once each, from public career sites only. The posting date is the start date
-Workday gives for the posting. Pay is counted from a sample of open US postings: a posting
-counts if its description names a dollar amount, so a sign-on bonus counts too, and states
-are read from the location where it names one. Closed postings are those that disappeared from the
-employer's site between mid-June, when we started watching, and mid-November; the time is
-measured from the posting date to the day it disappeared, and postings we stopped tracking
-for our own reasons (a board we could not reach, for example) are left out. A posting
-coming down does not mean someone was hired.
+Workday gives. Pay is counted from a sample of open US postings: a posting counts if its
+description names a dollar amount, so a sign-on bonus counts too, and states are read from
+the location where it names one. Closed postings are those that disappeared from the
+employer's site between mid-June, when we started watching, and mid-November. The time runs
+from the posting date to the day it disappeared. We leave out postings we stopped tracking
+for our own reasons, such as a board we could not reach. A posting coming down does not
+mean someone was hired.

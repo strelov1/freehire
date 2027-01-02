@@ -26,6 +26,7 @@ Base URL: `https://freehire.me/api/v1`
 - [Fit](#fit)
 - [Companies](#companies)
 - [Events](#events)
+- [Certifications](#certifications)
 - [Search](#search)
 - [Company feedback](#company-feedback)
 - [Auth](#auth)
@@ -1706,6 +1707,87 @@ One event by slug, also after it is over (`closed_at` is then set). `404` when u
 
 ```bash
 curl "https://freehire.me/api/v1/events/<slug>"
+```
+
+## Certifications
+
+Public reads of professional certifications and how many open postings name each. Gathered from the issuers' own programme lists; free of partner links.
+
+### `GET /certifications`
+
+**Auth:** Public
+
+List certifications by job demand.
+
+Professional certifications (cloud, security, project management, finance, safety and
+more), each with the number of open postings that name it. Most asked for first;
+`sort=name` orders alphabetically. Repeat a facet param to OR its values.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Words to match in the name, issuer, skills and summary. (e.g. `kubernetes`) |
+| `issuer` | string | no | Issuer name, any case; repeatable. (e.g. `AWS`) |
+| `category` | string | no | `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`, `finance`, `safety` or `other`; repeatable. (e.g. `security`) |
+| `level` | string | no | `foundational`, `associate`, `professional` or `expert`; repeatable. |
+| `sort` | string | no | `demand` (default) or `name`. |
+| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `offset` | string | no | Rows to skip. (e.g. `0`) |
+
+```bash
+curl "https://freehire.me/api/v1/certifications"
+```
+
+```json
+{
+  "data": [
+    {
+      "slug": "cissp",
+      "name": "Certified Information Systems Security Professional (CISSP)",
+      "issuer": "ISC2",
+      "category": "security",
+      "level": "expert",
+      "url": "https://www.isc2.org/certifications/cissp",
+      "skills": [
+        "cybersecurity"
+      ],
+      "search_phrase": "CISSP",
+      "job_count": 12000,
+      "job_count_at": "2027-01-02T03:00:00Z",
+      "closed_at": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  },
+  "issuers": [
+    {
+      "name": "ISC2",
+      "certifications": 6
+    }
+  ]
+}
+```
+
+### `GET /certifications/{slug}`
+
+**Auth:** Public
+
+Get one certification.
+
+One certification by slug, also after it is withdrawn (`closed_at` is then set). `404` when unknown.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes |  |
+
+```bash
+curl "https://freehire.me/api/v1/certifications/<slug>"
 ```
 
 ## Search

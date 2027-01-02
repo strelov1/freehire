@@ -1,0 +1,121 @@
+{
+ "certifications": [
+  {
+   "uid": "certification.mcsa-web-applications-certification",
+   "title": "MCSA: Web Applications",
+   "subtitle": "<div class=\"WARNING\">\n<p>Warning</p>\n<p>This certification has been retired. For currently available options, please refer to the <a href=\"/credentials/browse/\">Browse Certifications and Exams page</a>.</p>\n</div>\n<p> </p>\n<p>Demonstrate your expertise at implementing modern web apps.</p>\n<p>To earn",
+   "url": "https://learn.microsoft.com/en-us/credentials/certifications/mcsa-web-applications-certification/?WT.mc_id=api_CatalogApi",
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/badges/mcsa-badge.svg",
+   "last_modified": "2025-02-05T01:17:00+00:00",
+   "type": "cert",
+   "certification_type": "mcsa",
+   "exams": [
+    "exam.70-480",
+    "exam.70-483",
+    "exam.70-486"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "roles": [
+    "developer"
+   ],
+   "study_guide": []
+  },
+  {
+   "uid": "certification.supply-chain-management-ai-consultant-associate",
+   "title": "Microsoft Certified: Supply Chain Management AI Consultant Associate (beta)",
+   "subtitle": "<p>As a candidate for this Microsoft Certification, you have hands‑on expertise in implementing and managing end‑to‑end supply chain processes in Dynamics 365 Supply Chain Management and AI-enabled capabilities. You translate customer requirements into practical configurations that align to the busi",
+   "url": "https://learn.microsoft.com/en-us/credentials/certifications/supply-chain-management-ai-consultant-associate/?WT.mc_id=api_CatalogApi",
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/badges/microsoft-certified-associate-badge.svg",
+   "last_modified": "2026-10-22T20:15:00+00:00",
+   "type": "cert",
+   "certification_type": "role-based",
+   "exams": [],
+   "levels": [
+    "intermediate"
+   ],
+   "roles": [
+    "functional-consultant"
+   ],
+   "study_guide": []
+  },
+  {
+   "uid": "certification.cybersecurity-business-professional",
+   "title": "Microsoft Certified: Cybersecurity Business Professional (beta)",
+   "subtitle": "<p>As a candidate for this Microsoft Certification, you’re a business professional who works with digital tools and connected systems to perform your daily tasks, but you’re not a security professional. You typically work as an administrative staff member, analyst, project manager, marketer, or sale",
+   "url": "https://learn.microsoft.com/en-us/credentials/certifications/cybersecurity-business-professional/?WT.mc_id=api_CatalogApi",
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/badges/microsoft-certified-fundamentals-badge.svg",
+   "last_modified": "2026-07-09T18:04:00+00:00",
+   "type": "cert",
+   "certification_type": "role-based",
+   "exams": [],
+   "levels": [
+    "beginner"
+   ],
+   "roles": [
+    "business-analyst"
+   ],
+   "study_guide": []
+  },
+  {
+   "uid": "certification.azure-administrator",
+   "title": "Microsoft Certified: Azure Administrator Associate",
+   "subtitle": "<p>As a candidate for this certification, you should have subject matter expertise in implementing, managing, and monitoring an organization’s Microsoft Azure environment, including virtual networks, storage, compute, identity, security, and governance.</p>\n<p>As an Azure administrator, you often se",
+   "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/?WT.mc_id=api_CatalogApi",
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/badges/microsoft-certified-associate-badge.svg",
+   "last_modified": "2026-11-03T00:40:00+00:00",
+   "type": "cert",
+   "certification_type": "role-based",
+   "exams": [],
+   "levels": [
+    "intermediate"
+   ],
+   "roles": [
+    "administrator"
+   ],
+   "study_guide": []
+  },
+  {
+   "uid": "certification.azure-security-engineer",
+   "title": "Microsoft Certified: Azure Security Engineer Associate",
+   "subtitle": "<div class=\"WARNING\">\n<p>Warning</p>\n<p>This certification, related exam, and renewal assessments was retired on August 31, 2026. You will no longer be able to earn or renew this certification after this date. <a href=\"https://techcommunity.microsoft.com/blog/skills-hub-blog/the-ai-job-boom-is-here-",
+   "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-security-engineer/?WT.mc_id=api_CatalogApi",
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/badges/microsoft-certified-associate-badge.svg",
+   "last_modified": "2026-08-31T23:53:00+00:00",
+   "type": "cert",
+   "certification_type": "role-based",
+   "exams": [],
+   "levels": [
+    "intermediate"
+   ],
+   "roles": [
+    "security-engineer"
+   ],
+   "study_guide": []
+  },
+  {
+   "uid": "certification.agentic-ai-business-professional",
+   "title": "GitHub Certified: Agentic AI Business Professional (beta)",
+   "subtitle": "<p>As a candidate for this certification, you are in business professional roles including, but not limited to, product manager, program manager, technical project manager, and business analyst. You use GitHub and GitHub Copilot to improve the quality, speed, and scale of daily work. You accelerate ",
+   "url": "https://learn.microsoft.com/en-us/credentials/certifications/agentic-ai-business-professional/?WT.mc_id=api_CatalogApi",
+   "icon_url": "https://learn.microsoft.com/en-us/media/learn/certification/badges/github-actions.svg",
+   "last_modified": "2026-12-22T00:19:00+00:00",
+   "type": "cert",
+   "certification_type": "fundamentals",
+   "exams": [],
+   "levels": [
+    "intermediate"
+   ],
+   "roles": [
+    "maker",
+    "business-analyst",
+    "business-leader",
+    "business-user",
+    "functional-consultant",
+    "technology-manager"
+   ],
+   "study_guide": []
+  }
+ ]
+}
