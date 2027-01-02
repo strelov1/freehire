@@ -15,7 +15,7 @@
 
 <Seo
   title="Recruiter contacts — write to the person who hires | freehire"
-  description="On any job page, see who recruits at that company and their work email, and draft a short personal note from your CV. A lookup that finds nobody is not counted. Part of Pro."
+  description="See who recruits at a company, with their work email, and draft a short note from your CV. Empty lookups are not counted. Part of Pro."
   {canonical}
   {jsonLd}
 />

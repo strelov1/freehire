@@ -26,7 +26,7 @@
 
 <Seo
   title="freehire for Chrome and Firefox — a job-application agent in the side panel"
-  description="Open the freehire side panel on any job posting: it reads the page itself, scores it against your CV, and fills the application form from your profile. Greenhouse, Lever, Workday, Ashby — or a career page nobody has heard of. You press Submit."
+  description="Fills Greenhouse, Lever, Workday, Ashby and other application forms from your profile, and scores the job against your CV. You press Submit."
   {canonical}
   {jsonLd}
 />

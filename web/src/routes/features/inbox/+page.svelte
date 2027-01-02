@@ -13,7 +13,7 @@
 
 <Seo
   title="Inbox — recruiter replies, sorted onto your board | freehire"
-  description="freehire reads your job mail and tags what it says — received, rejected, interview, information requested — then attaches each reply to the application it belongs to and moves the card forward. Connect Gmail read-only, or claim a freehire address and apply with it."
+  description="freehire reads your job mail, tags rejections and invites, and moves the application forward. Use Gmail read-only or a freehire address."
   {canonical}
   {jsonLd}
 />

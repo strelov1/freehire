@@ -13,7 +13,7 @@
 
 <Seo
   title="Ghost jobs — which postings are not being filled, and why we think so | freehire"
-  description="Between 18% and 27% of listings are jobs nobody is working to fill. freehire watches how a posting behaves and what happened to people who applied, then shows the facts behind every warning — never a claim about an employer's intent."
+  description="18% to 27% of listings are jobs nobody is working to fill. freehire shows the facts behind each warning, never a guess about intent."
   {canonical}
   {jsonLd}
 />
