@@ -161,13 +161,14 @@ func (w *turnWaiter) enter(ctx context.Context, cancel context.CancelFunc) (*tur
 	defer w.leave()
 
 	for {
+		w.registry.mu.Lock()
 		// Checked before taking the slot as well as while waiting: the turn ending and the wait being
-		// cancelled can happen in either order.
+		// cancelled can happen in either order. Under the lock, because cancel holds it: a check
+		// made before it can go stale while we wait for the lock.
 		if err := ctx.Err(); err != nil {
+			w.registry.mu.Unlock()
 			return nil, err
 		}
-
-		w.registry.mu.Lock()
 		current, running := w.registry.turns[w.session]
 		if !running {
 			slot := w.registry.take(w.session, cancel)
