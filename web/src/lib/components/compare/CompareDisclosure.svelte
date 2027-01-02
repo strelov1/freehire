@@ -9,8 +9,7 @@
 </script>
 
 <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-  We make freehire, so read this as one side's account. The facts about {subject} come from official pages, or from the
-  third parties we name, all read on {checkedLabel(checked)}. The numbers in the tables lead to
-  <a href="#sources" class="underline">the sources</a>. If something is wrong or out of date,
-  <a href={resolve('/support')} class="underline">tell us</a> and we will fix it.
+  We make freehire, so this is one side's account. Facts about {subject} come from official pages or named third
+  parties, read on {checkedLabel(checked)}. Table numbers link to <a href="#sources" class="underline">the sources</a>.
+  Spot a mistake? <a href={resolve('/support')} class="underline">Tell us</a> and we will fix it.
 </p>
