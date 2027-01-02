@@ -61,6 +61,19 @@ func withoutRedirects(c HTTPClient) HTTPClient {
 	return &guarded
 }
 
+// withoutRetries returns c sending one request a call, for a site that counts a retry against the
+// pace like any other request: the caller's limiter then admits every one. A client that is not a
+// *Client (the taxonomy's nil, a test double) comes back unchanged.
+func withoutRetries(c HTTPClient) HTTPClient {
+	direct, ok := c.(*Client)
+	if !ok || direct == nil {
+		return c
+	}
+	single := *direct
+	single.maxRetries = 0
+	return &single
+}
+
 // withReferer returns c naming referer in every request but a streamed one, for a site that
 // refuses a page to a request that does not say where it came from.
 func withReferer(c *Client, referer string) *Client {

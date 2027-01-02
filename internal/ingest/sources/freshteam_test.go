@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,10 +150,46 @@ func TestFreshteamPaginatesUntilNoNewLinks(t *testing.T) {
 	}
 }
 
+// A stored posting costs no request: its page fails here, and it is refreshed all the same.
+func TestFreshteamReadsOnlyNewPostings(t *testing.T) {
+	d := ftDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-06-17 20:44:40 UTC", "Oslo", "Norway", false)
+	fake := (&routedHTTP{}).
+		route("page=1", ftListingHTML(
+			"https://b.freshteam.com/jobs/aaaaaaaaaaaa",
+			"https://b.freshteam.com/jobs/bbbbbbbbbbbb")).
+		route("page=2", ftListingHTML()).
+		route("/jobs/aaaaaaaaaaaa", d).
+		routeErr("/jobs/bbbbbbbbbbbb", errors.New("429"))
+	fetch := func(stored ...string) ([]Job, error) {
+		return NewFreshteam(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Company: "B", Board: "b"},
+			func(id string) bool { return slices.Contains(stored, id) })
+	}
+	jobs, err := fetch("bbbbbbbbbbbb")
+	if err != nil || len(jobs) != 2 || jobs[0].Title != "Role" || jobs[0].SeenRefresh ||
+		!jobs[1].SeenRefresh || jobs[1].ExternalID != "bbbbbbbbbbbb" {
+		t.Fatalf("jobs = %+v, err = %v; want the new posting read and the stored one refreshed", jobs, err)
+	}
+	if _, err = fetch("aaaaaaaaaaaa"); err == nil {
+		t.Error("a crawl that read none of its new postings must fail")
+	}
+}
+
+// haravan renders its own template, whose JobPosting states the place as a list.
+func TestFreshteamReadsAListOfPlaces(t *testing.T) {
+	page := strings.Replace(
+		ftDetailHTML("Sales Consultant", "&lt;p&gt;x&lt;/p&gt;", " ", "Hanoi", "Vietnam", false),
+		`"jobLocation":{"@type":"Place","address":{"addressRegion":"Hanoi","addressCountry":"Vietnam"}}`,
+		`"jobLocation":[{"@type":"Place","address":{"addressRegion":"Hanoi","addressCountry":"Vietnam"}}]`, 1)
+	fake := (&routedHTTP{}).route("/jobs/QoKuMjUOa6Oq", page)
+	job, ok := (freshteam{http: fake}).detail(context.Background(), CompanyEntry{}, "https://haravan.freshteam.com/jobs/QoKuMjUOa6Oq")
+	if !ok || job.Unreadable || job.Location != "Hanoi, Vietnam" {
+		t.Fatalf("job = %+v, ok = %v", job, ok)
+	}
+}
+
 // A detail request the crawl could not READ must not look like a posting that is not there.
-// The detail page is freshteam's only source for a posting, and it is re-fetched on every
-// run, so a dropped one leaves the posting missing from a crawl that reported no failure at
-// all — and the stale-job sweep closes a live vacancy once the grace window elapses.
+// The detail page is freshteam's only source for a posting, so a dropped one leaves it missing
+// from a crawl that reported no failure at all.
 func TestFreshteamUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 	d := ftDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-06-17 20:44:40 UTC", "Oslo", "Norway", false)
 	fake := (&routedHTTP{}).

@@ -61,11 +61,11 @@ func TestProbeDeadlineDuringIdentityCheckFails(t *testing.T) {
 	}
 }
 
-// The Umantis probe keeps the crawl's provider-wide pace: its tenants share one origin.
+// The Umantis probe keeps the crawl's provider-wide pace for listing pages: its tenants share an origin.
 func TestUmantisProbeIsRateCapped(t *testing.T) {
 	p, _ := proberFor("umantis")
-	if got := effectivePace(p, 0); got != 2 {
-		t.Fatalf("effectivePace = %v, want 2 requests a second", got)
+	if got := effectivePace(p, 0); got != 4 {
+		t.Fatalf("effectivePace = %v, want 4 requests a second", got)
 	}
 }
 
