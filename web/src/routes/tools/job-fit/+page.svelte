@@ -15,7 +15,7 @@
   import { Button } from '#lib/ui/index.js';
 
   const title = 'Review your CV for a job';
-  const description = 'See which lines to highlight and where to add an example before you apply.';
+  const description = 'See which lines to highlight and where to add examples before applying.';
   const sampleResume =
     'Backend Engineer\nBuilt payment APIs in Go and cut response times by 30%.\nSkills: Go, PostgreSQL, Docker';
   const slug = $derived(page.url.searchParams.get('job'));
@@ -143,9 +143,7 @@
       <Button class="mt-4" type="submit" variant="primary" disabled={!resume.trim()}>Review CV</Button>
     </form>
   {:else if job}
-    <p class="mt-6 text-sm text-muted-foreground">
-      This posting has no named skills. In Tailor, you can review the full description.
-    </p>
+    <p class="mt-6 text-sm text-muted-foreground">This posting names no skills. Review the description in Tailor.</p>
   {/if}
 
   {#if reviewed && job}
@@ -199,11 +197,11 @@
               <blockquote class="rounded-md bg-muted px-3 py-2 text-foreground">“{finding.snippet}”</blockquote>
             {/if}
             {#if kind === 'example'}
-              <p>Move this bullet up under the relevant role so it’s easy to find.</p>
+              <p>Move this bullet up under its role.</p>
             {:else if kind === 'mention'}
               <p>If you used {skillLabel(finding.skill)} on a project, say what you did and what changed.</p>
             {:else}
-              <p>If you’ve used {skillLabel(finding.skill)}, add a real example. Otherwise, check if it’s essential.</p>
+              <p>If you’ve used {skillLabel(finding.skill)}, add a real example. If not, check if it’s essential.</p>
             {/if}
           </li>
         {/each}

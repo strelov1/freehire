@@ -170,7 +170,7 @@
 
 <Seo
   title="Free CV Roast — freehire"
-  description="Upload your CV for a free, instant ATS-readiness score and see how many open roles your skills actually reach. No account needed."
+  description="Upload your CV for a free, instant ATS-readiness score and see how many open roles your skills reach. No account."
   {canonical}
 />
 
@@ -178,7 +178,7 @@
   <header class="flex flex-col items-center gap-3 text-center">
     <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Roast my CV</h1>
     <p class="max-w-xl text-balance text-muted-foreground">
-      Drop your CV for an instant, no-account ATS score — and see how many open roles your skills actually reach.
+      Get an instant ATS score and see how many open roles your skills cover. No account.
     </p>
   </header>
 
@@ -232,7 +232,7 @@
           </p>
         {:else}
           <p data-testid="roast-role-unscoped" class="text-sm text-muted-foreground">
-            We couldn't tell which role this CV is for — this reading covers the whole catalogue.
+            We couldn't tell the role, so this covers the whole catalogue.
           </p>
         {/if}
         <label class="flex items-center gap-2 text-xs text-muted-foreground">
@@ -272,16 +272,16 @@
         </div>
       {:else}
         <p data-testid="roast-market-unavailable" class="text-xs text-muted-foreground">
-          Market reading is unavailable right now — the score above is unaffected.
+          Market reading is unavailable. The score above is unaffected.
         </p>
       {/if}
 
       <!-- The call to action: everything above is free and account-free by design; the
            model-written review and CV tailoring are what the account is for. -->
       <div class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
-        <p class="text-sm font-medium">Want a model-written review and CV tailoring?</p>
+        <p class="text-sm font-medium">Want an AI review and CV tailoring?</p>
         <p class="text-sm text-muted-foreground">
-          {signedIn ? 'Get' : 'Sign in to get'} an AI review of your CV's content and tailor it to a specific job.
+          {signedIn ? 'Get' : 'Sign in to get'} an AI review of your CV and tailor it to a job.
         </p>
         <Button variant="primary" disabled={status === 'busy'} onclick={() => void onSignIn()}>
           {signedIn ? 'Get an AI review' : 'Sign in'}
