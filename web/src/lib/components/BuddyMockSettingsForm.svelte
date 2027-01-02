@@ -90,8 +90,8 @@
     >
       <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />
       <span>
-        Your guest may see your name through this link — for example the name on your Zoom or Google account. Only the
-        member who books you sees the link, and only after booking.
+        Your guest may see your name through this link, for example from your Zoom or Google account. Only whoever books
+        you sees the link, after booking.
       </span>
     </p>
 

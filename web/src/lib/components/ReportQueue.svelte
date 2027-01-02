@@ -88,9 +88,8 @@
   <div class="flex flex-col gap-1">
     <h2 class="text-xl font-semibold tracking-tight">Reported jobs</h2>
     <p class="text-sm text-muted-foreground">
-      Reports awaiting review. Closing removes the vacancy from listings, but its page stays and links to the source.
-      Removing it as a scam takes the page down too, for good. Dismissing leaves it live. Either way the reporter can be
-      emailed what you decided.
+      Closing removes the vacancy from listings but keeps its page with a source link. Removing it as a scam also takes
+      the page down for good. Dismissing leaves it live. You can email the reporter your decision.
     </p>
   </div>
 
@@ -106,7 +105,7 @@
   {:else if status === 'error'}
     <States state="error" message="Couldn't load the reports." />
   {:else if queue.length === 0}
-    <States state="empty" message="No reported jobs — nothing to review." />
+    <States state="empty" message="No reported jobs to review." />
   {:else}
     <ul class="flex flex-col divide-y divide-border rounded-lg border border-border">
       {#each queue as r (r.id)}

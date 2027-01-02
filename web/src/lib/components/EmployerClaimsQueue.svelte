@@ -86,8 +86,8 @@
     {/each}
   </ul>
   <p class="mt-4 text-xs text-muted-foreground">
-    Explanations reflect the current company website and work email. Approving checks the work email is plausibly this
-    company's own and, if the company's website was unknown, records the confirmed domain.
+    Explanations use the current website and work email. Approving checks the email is plausibly the company's own and
+    records the domain if the website was unknown.
   </p>
 {/if}
 
