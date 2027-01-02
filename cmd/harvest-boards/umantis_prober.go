@@ -39,8 +39,8 @@ func (umantisProber) probe(ctx context.Context, c httpClient, board string) (str
 	return "", len(ids), nil
 }
 
-// maxRequestsPerSecond holds the probe to the crawl's own pace: the tenant hosts share one
-// origin that answers a burst with 429 per client IP (see sources.UmantisRequestInterval).
+// maxRequestsPerSecond holds the probe to the crawl's own pace for listing pages: the tenant hosts
+// share an origin that meters a client across all of them (see sources.UmantisRequestInterval).
 func (umantisProber) maxRequestsPerSecond() float64 {
 	return float64(time.Second) / float64(sources.UmantisRequestInterval)
 }
