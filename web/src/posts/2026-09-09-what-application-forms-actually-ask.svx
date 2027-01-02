@@ -1,7 +1,7 @@
 ---
 title: What 647,795 application forms actually ask
 date: 2026-09-09
-summary: We keep a copy of the application form behind every posting we crawl. Counting them shows how much a form asks of you, and how much that depends on your employer's ATS.
+summary: We keep copies of the application forms behind postings on five hiring platforms. Counting them shows how much a form asks of you, and how much that depends on your employer's ATS.
 type: article
 tags:
   - ats
@@ -18,8 +18,8 @@ does.
 
 What we do have is the forms.
 
-freehire captures the application form behind every posting it crawls, because our
-auto-apply feature has to fill them in. As of 2026-09-09 that is *647,795 forms*
+freehire captures application forms, because our auto-apply feature has to fill them
+in. As of 2026-09-09 that is *647,795 forms*
 across five platforms, in the employers' own wording, stored as the platform sent them.
 
 | platform | forms |
