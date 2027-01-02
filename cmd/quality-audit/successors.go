@@ -86,11 +86,11 @@ func renamedTenant(m successorMove) bool {
 		goneEvidence.MatchString(m.LastError)
 }
 
-// goneEvidence is the platform itself saying the board is gone: the adapters' ErrBoardGone text,
-// a 404/410 on the board's listing, or its host no longer resolving.
+// goneEvidence is the platform itself saying the board is gone: the adapters' ErrBoardGone or
+// ErrBoardMoved text, a 404/410 on the board's listing, or its host no longer resolving.
 // shortcut: matches board_health.last_error text; a structured gone reason on board_health would
 // be sturdier if an adapter's wording changes.
-var goneEvidence = regexp.MustCompile(`board no longer exists|status 404|status 410|no such host`)
+var goneEvidence = regexp.MustCompile(`board no longer exists|board moved to another address|status 404|status 410|no such host`)
 
 // moveApplier retires one move's old board if, at the moment of the write, the move still holds.
 type moveApplier interface {

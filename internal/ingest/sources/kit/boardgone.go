@@ -19,3 +19,9 @@ import "errors"
 // otherwise read as its whole fleet dying at once, and retirement is a decision a
 // measurement should inform rather than take.
 var ErrBoardGone = errors.New("board no longer exists on the platform")
+
+// ErrBoardMoved reports that the platform now serves this board under another address: the tenant
+// was renamed. Its postings are still open there, so it is kept apart from ErrBoardGone, whose
+// boards' postings cmd/close-chronic-boards may close. The successor pass (cmd/quality-audit)
+// retires the old board once the catalogue crawls the new one.
+var ErrBoardMoved = errors.New("board moved to another address")

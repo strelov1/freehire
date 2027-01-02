@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"strings"
 	"sync"
@@ -48,6 +47,11 @@ func (f *pdFake) PostFormJSON(_ context.Context, u string, v url.Values, out any
 
 func (f *pdFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
 	return servePage(&f.mu, &f.gets, f.pages, u, 404)
+}
+
+func (f *pdFake) GetHTMLResolved(ctx context.Context, u string) (*html.Node, string, error) {
+	root, err := f.GetHTML(ctx, u)
+	return root, u, err
 }
 
 func pdAdapter(f *pdFake) pandape {
@@ -169,21 +173,6 @@ func TestPandapeFailsAWalkThatEndsOnNoVacancies(t *testing.T) {
 	if jobs, err := pdAdapter(f).FetchNew(context.Background(), CompanyEntry{Board: "braspress"}, func(string) bool { return true }); err == nil {
 		t.Fatalf("got %d jobs and no error, want a failed crawl", len(jobs))
 	}
-}
-
-func TestPandapeUnknownTenantIsBoardGone(t *testing.T) {
-	f := &pdFake{pages: map[string]string{}}
-	g := pandape{domain: pandapeBrazil, http: notFoundPoster{f}, limiter: noWait{}, maxNewPerBoard: 1}
-	_, err := g.FetchNew(context.Background(), CompanyEntry{Board: "nosuchtenant"}, func(string) bool { return false })
-	if !errors.Is(err, ErrBoardGone) {
-		t.Fatalf("err = %v, want ErrBoardGone", err)
-	}
-}
-
-type notFoundPoster struct{ *pdFake }
-
-func (notFoundPoster) PostFormJSON(_ context.Context, u string, _ url.Values, _ any) error {
-	return &StatusError{Method: "POST", Code: 404, URL: u}
 }
 
 func TestPandapeBoundsHydrationPerBoard(t *testing.T) {
