@@ -54,6 +54,10 @@ backfills, and `internal/ai/enrich`, `matchanalysis`, `resumeextract`, `atscheck
   reports it only as `unexpected status code: 400: <provider text>`, and a bare 400 is also what a
   malformed request (our bug) gets, so the mark keys on the filter's own wording, not the status.
   Callers decide what a refusal means; enrichment counts it as the posting's fault.
+- **A refused `ReasoningNone` is re-sent once at `ReasoningLow`** (reasoning.go, `refusesNoReasoning`).
+  z.ai answers "none" with a 400 "cannot be disabled" (code 1210) for models that always think,
+  per key and per routed model, so the same call can pass and then fail. Only that wording
+  triggers the retry; any other 400 reaches the caller untouched.
 - **Background work never re-credentials.** Only calls made FOR a signed-in user go through
   `As`; enrichment, Telegram, and embeddings keep the service credential. See
   internal/ai/llmkey/AGENTS.md for the credential-resolution side (lazy minting, feature tags,

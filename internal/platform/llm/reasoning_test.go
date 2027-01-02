@@ -156,6 +156,73 @@ func TestANonJSONBodyIsPassedThrough(t *testing.T) {
 	}
 }
 
+// refusingRecorder answers the first request that asks for no reasoning the way z.ai does
+// for a model that always thinks, and every other request with a fixed reply.
+func refusingRecorder(t *testing.T, refusal string) (*httptest.Server, *[]string) {
+	t.Helper()
+	var mu sync.Mutex
+	var efforts []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		raw, _ := io.ReadAll(req.Body)
+		fields := map[string]json.RawMessage{}
+		_ = json.Unmarshal(raw, &fields)
+		mu.Lock()
+		efforts = append(efforts, string(fields["reasoning_effort"]))
+		first := len(efforts) == 1
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		if first && string(fields["reasoning_effort"]) == `"none"` {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, refusal)
+			return
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"{\"ok\":true}"}}]}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv, &efforts
+}
+
+// A provider that will not turn reasoning off for the model it picked must not fail the call: it
+// failed most CV readings at sign-up. The request goes once more at the lowest effort it accepts.
+func TestARefusedNoReasoningIsRetriedAtLowEffort(t *testing.T) {
+	srv, efforts := refusingRecorder(t, `{"error":{"code":"1210","message":"This model always engages in thinking and cannot be disabled; please use low, high, or max"}}`)
+	c, err := New(srv.URL, "service-key", "model-x")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	out, err := c.GenerateJSON(context.Background(), "sys", "usr", WithReasoning(ReasoningNone))
+	if err != nil {
+		t.Fatalf("GenerateJSON: %v", err)
+	}
+	if out != `{"ok":true}` {
+		t.Errorf("output = %q, want the retried answer", out)
+	}
+	if got := strings.Join(*efforts, ","); got != `"none","low"` {
+		t.Errorf("efforts sent = %s, want \"none\" then \"low\"", got)
+	}
+}
+
+// Any other 400 is ours (a malformed request) or a content refusal; neither gets a second
+// call, and the caller still sees the provider's text.
+func TestAnotherBadRequestIsNotRetried(t *testing.T) {
+	srv, efforts := refusingRecorder(t, `{"error":{"code":"1301","message":"System detected potentially unsafe or sensitive content"}}`)
+	c, err := New(srv.URL, "service-key", "model-x")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	_, err = c.GenerateJSON(context.Background(), "sys", "usr", WithReasoning(ReasoningNone))
+	if err == nil || !strings.Contains(err.Error(), "unsafe or sensitive") {
+		t.Fatalf("err = %v, want the provider's refusal text", err)
+	}
+	if len(*efforts) != 1 {
+		t.Errorf("sent %d requests, want 1", len(*efforts))
+	}
+}
+
 // The effort must survive being bound to a caller's credential: attribution rebuilds the
 // client, and a rebuild that dropped the transport would take the option with it — the
 // exact shape of the bug that made this necessary in the first place.
