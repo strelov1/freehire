@@ -7,26 +7,25 @@ export const PIPELINE_FAQ: FaqItem[] = [
   {
     question: 'How fresh is a posting when I see it?',
     answer:
-      'Each source is crawled on its own schedule, several times a day for most boards. A posting typically clears ingest, tagging and dedup within the same day it goes up on the source.',
+      'Each source has its own schedule, several times a day for most boards. A posting typically clears ingest, tagging and dedup the day it goes up.',
   },
   {
     question: 'Why do some postings have more detail than others?',
-    answer:
-      'Enrichment runs from a queue and reads the full posting text, so the depth of detail depends on how much the source itself wrote. A one-line listing stays a one-line listing — nothing here is invented to fill a gap.',
+    answer: 'Detail depends on how much the source wrote. Enrichment reads the full text and invents nothing.',
   },
   {
     question: 'If a job is on three boards, which one do I see?',
     answer:
-      "One listing, picked by preferring an employer's own ATS or careers page over an aggregator's copy of the same role. The listing still tells you where it's actually hosted.",
+      "One listing. The employer's own ATS or careers page wins over an aggregator's copy, and the listing says where it is hosted.",
   },
   {
     question: 'Does deduplication ever merge two different jobs by mistake?',
     answer:
-      'It clusters on role and company together, not on title text alone, so two different openings with the same title at the same company stay separate. The clustering is re-run periodically as new postings arrive, which is also how a wrongly split pair gets caught and merged later.',
+      'It clusters on role and company, not title text alone, so two openings with the same title at one company stay separate. Periodic re-clustering merges pairs that were wrongly split.',
   },
   {
     question: 'Can search show a job that was already deleted?',
     answer:
-      'No — the index is rebuilt from the current catalogue and swapped in as a whole, never patched in place, so a search can only return what was true at that rebuild.',
+      'No. The index is rebuilt from the current catalogue and swapped in whole, never patched, so results match that rebuild.',
   },
 ];

@@ -13,7 +13,7 @@
 
 <Seo
   title="Notifications — job alerts and tracking nudges, on your channel | freehire"
-  description="Save a search and get a daily digest of new matches, or sooner with Pro, over email, Telegram or push. The same settings carry your tracking nudges — a saved job you haven't applied to, an application gone quiet, an interview coming up — with quiet hours to keep it out of your evening."
+  description="Daily job alerts for saved searches, faster with Pro, by email, Telegram or push. Plus tracking nudges and quiet hours."
   {canonical}
   {jsonLd}
 />

@@ -84,7 +84,7 @@
       }
     } catch (e) {
       if (target !== slug) return;
-      error = e instanceof ApiError ? e.message : 'Could not update the watchlist. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not update the watchlist. Try again.';
       announce(error, 'assertive');
     } finally {
       busy = false;

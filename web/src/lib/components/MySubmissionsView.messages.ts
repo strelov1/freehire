@@ -31,7 +31,7 @@ export const messages = defineMessages(
       descriptionPrefix: 'Вакансии, которые вы отправили на проверку.',
       submitAnother: 'Отправить ещё',
       loadError: 'Не удалось загрузить ваши вакансии.',
-      empty: 'Пока ничего нет. Отправьте вакансию — она появится здесь.',
+      empty: 'Пока ничего нет. Отправьте вакансию, и она появится здесь.',
       submittedPrefix: 'отправлено',
       rejectionReasonPrefix: 'Причина:',
       viewVacancy: 'Открыть вакансию →',

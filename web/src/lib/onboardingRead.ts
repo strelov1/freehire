@@ -67,7 +67,7 @@ export function readTitle(parse: OnboardingParse | null): string {
 /** The line under it: the headline and country the read found. */
 export function readLine(parse: OnboardingParse | null): string | undefined {
   if (!parse) return undefined;
-  if (!parse.structured_available) return 'We read your skills and level; the rest of the CV did not come through.';
+  if (!parse.structured_available) return 'We could read only your skills and level.';
   return [parse.headline, parse.country ? countryLabel(parse.country) : ''].filter(Boolean).join(' · ') || undefined;
 }
 
@@ -84,10 +84,10 @@ export async function readPhrase(text: string): Promise<Interpretation> {
 /** What a phrase that did not turn into a search tells the visitor. */
 export function phraseFailure(e: unknown): string {
   if (e instanceof PhraseNotUnderstood) {
-    return 'We couldn’t turn that into a search. Name a role, a skill or a place — or paste your CV.';
+    return 'We couldn’t turn that into a search. Name a role, skill or place, or paste your CV.';
   }
   if (e instanceof ApiError && e.status === 429) {
-    return 'You’ve described a lot of searches this hour. Drop your CV as a PDF, or try again later.';
+    return 'Too many searches this hour. Drop your CV as a PDF or try later.';
   }
-  return 'That didn’t go through. Try again, or drop your CV as a PDF.';
+  return 'That failed. Try again or drop your CV as a PDF.';
 }
