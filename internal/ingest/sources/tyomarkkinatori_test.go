@@ -25,6 +25,8 @@ type tmtFake struct {
 	// regionTotal a region's, by default its postings; a negative one leaves it out.
 	total       int
 	regionTotal int
+	// repeatPage answers that page of a region with the postings of the one before it.
+	repeatPage int
 	// failRegion fails a region's search.
 	failRegion string
 	// details maps a posting id to its detail JSON; a missing id fails the GET.
@@ -65,6 +67,9 @@ func (f *tmtFake) PostJSON(_ context.Context, _ string, body, v any) error {
 			resp.TotalElements = max(f.regionTotal, 0)
 		}
 		resp.LastPage = (len(items) + tmtPageSize - 1) / tmtPageSize
+		if f.repeatPage > 0 && page == f.repeatPage {
+			page--
+		}
 		if from := page * tmtPageSize; from < len(items) {
 			resp.Content = items[from:min(from+tmtPageSize, len(items))]
 		}
@@ -193,6 +198,22 @@ func TestTyomarkkinatoriFailsOnAnIncompleteListing(t *testing.T) {
 	} {
 		if _, err := fetch(f); err == nil {
 			t.Errorf("%s: FetchNew succeeded, want an error", name)
+		}
+	}
+	// A page repeated in place of another hides its postings. In a large region they are under the
+	// tolerance, except for the last page, which the listing may leave with nothing new as it moves.
+	var large []tmtListItem
+	for i := range 30*tmtPageSize + 1 {
+		large = append(large, listItem(fmt.Sprintf("c%d", i), "01", "Kokki", "Ravintola Oy"))
+	}
+	for _, c := range []struct {
+		items  []tmtListItem
+		repeat int
+		whole  bool
+	}{{many, 1, false}, {large, 7, false}, {large, 30, true}} {
+		src := tyomarkkinatori{http: &tmtFake{regions: map[string][]tmtListItem{"01": c.items}, repeatPage: c.repeat}}
+		if _, err := src.listRegion(context.Background(), "01"); (err == nil) != c.whole {
+			t.Errorf("page %d of %d postings repeated: err %v, want it to pass: %v", c.repeat, len(c.items), err, c.whole)
 		}
 	}
 	// What a small region loses fits the tolerance of the whole, so each region answers for its own.

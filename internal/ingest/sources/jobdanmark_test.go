@@ -142,8 +142,9 @@ func TestJobdanmarkFetchKeepsJobWhenDetailMissing(t *testing.T) {
 	}
 }
 
-// An item with no title, employer, or url to key on is dropped rather than emitted.
-func TestJobdanmarkFetchDropsIncompleteItems(t *testing.T) {
+// An item with no url to key on is dropped. One that lost its title or employer cannot be stored,
+// but the row stored before is still open, so it must not read as unlisted.
+func TestJobdanmarkIncompleteItems(t *testing.T) {
 	fake := &jobdanmarkHTTP{pages: map[int]string{1: `{"totalPages":1,"totalItems":1,"items":[
 		{"title":"","companyName":"Acme","url":"/job/a"},
 		{"title":"No company","companyName":"","url":"/job/b"},
@@ -154,8 +155,15 @@ func TestJobdanmarkFetchDropsIncompleteItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "ok" {
-		t.Fatalf("got %v, want only the complete item", jobs)
+	byID := jobsByID(jobs)
+	if len(jobs) != 3 || byID["ok"].Title != "Good" || byID["ok"].Deferred {
+		t.Fatalf("got %+v, want the complete item and the two that carry an id", jobs)
+	}
+	if !byID["a"].Deferred || !byID["b"].Deferred {
+		t.Errorf("got %+v, want the items without a title or an employer deferred by their identity", jobs)
+	}
+	if len(fake.gotDetails) != 1 {
+		t.Errorf("read details %v, want only the complete item's", fake.gotDetails)
 	}
 }
 

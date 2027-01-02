@@ -278,13 +278,7 @@ func (s tyomarkkinatori) listAll(ctx context.Context) ([]tmtListItem, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, it := range shard {
-			if it.ID == "" || seen[it.ID] {
-				continue
-			}
-			seen[it.ID] = true
-			items = append(items, it)
-		}
+		items = append(items, tmtUnseen(shard, seen)...)
 	}
 	if tmtShort(len(items), whole.TotalElements) {
 		return nil, fmt.Errorf("tyomarkkinatori: the region shards name %d of the %d postings the portal states", len(items), whole.TotalElements)
@@ -292,16 +286,32 @@ func (s tyomarkkinatori) listAll(ctx context.Context) ([]tmtListItem, error) {
 	return items, nil
 }
 
+// tmtUnseen returns the items whose ids are not in seen yet, and adds them to it.
+func tmtUnseen(items []tmtListItem, seen map[string]bool) []tmtListItem {
+	var fresh []tmtListItem
+	for _, it := range items {
+		if it.ID == "" || seen[it.ID] {
+			continue
+		}
+		seen[it.ID] = true
+		fresh = append(fresh, it)
+	}
+	return fresh
+}
+
 // tmtShort reports a listing that misses too much of the total its search states, or states none.
 func tmtShort(named, stated int) bool {
 	return stated == 0 || float64(named) < tmtMinShare*float64(stated)
 }
 
-// listRegion pages one region's slice freshest-first to its last page. It fails on a slice short of
-// the region's own total, so a small region's loss is not hidden by the portal's: on 2027-01-02 all
-// 19 regions named exactly what they stated, from 100 postings (Åland) to 2,998.
+// listRegion pages one region's slice freshest-first to its last page, each posting once. It fails
+// on a slice short of the region's own total, so a small region's loss is not hidden by the
+// portal's: on 2027-01-02 all 19 regions named exactly what they stated, from 100 postings (Åland)
+// to 2,998. One page is under that tolerance in a large region, so a page that names nothing new
+// before the last one, repeated or empty, fails it too.
 func (s tyomarkkinatori) listRegion(ctx context.Context, region string) ([]tmtListItem, error) {
 	var items []tmtListItem
+	seen := make(map[string]bool)
 	total := 0
 	for page := 0; page <= tmtMaxPage; page++ {
 		resp, err := s.search(ctx, []string{region}, page)
@@ -311,8 +321,12 @@ func (s tyomarkkinatori) listRegion(ctx context.Context, region string) ([]tmtLi
 		if page == 0 {
 			total = resp.TotalElements
 		}
-		items = append(items, resp.Content...)
+		fresh := tmtUnseen(resp.Content, seen)
+		items = append(items, fresh...)
 		if page+1 < resp.LastPage {
+			if len(fresh) == 0 {
+				return nil, fmt.Errorf("tyomarkkinatori: region %s page %d names no posting not already read", region, page)
+			}
 			continue
 		}
 		if tmtShort(len(items), total) {

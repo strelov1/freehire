@@ -21,8 +21,8 @@ import (
 type cbopFake struct {
 	// shortPage answers that page with a single row, as a service that broke mid-walk might.
 	shortPage int
-	// repeatPage answers that page with the rows of the one before it.
-	repeatPage int
+	// repeatPage answers that page starting repeatRows earlier, with rows of the one before it.
+	repeatPage, repeatRows int
 	// noTotal leaves the catalogue's size out of the answer.
 	noTotal bool
 	rows    []cbopOffer
@@ -57,10 +57,11 @@ func (f *cbopFake) PostJSON(_ context.Context, raw string, _, v any) error {
 	if f.shortPage > 0 && p == f.shortPage && size > 1 {
 		size = 1
 	}
+	from := p * size
 	if f.repeatPage > 0 && p == f.repeatPage {
-		p--
+		from -= f.repeatRows
 	}
-	for off := p * size; off < (p+1)*size && off < f.total; off++ {
+	for off := from; off < from+size && off < f.total; off++ {
 		if f.refuse[off] {
 			return json.Unmarshal([]byte(`{"status":500,"msg":"Błąd wewnętrzny systemu!","payload":null}`), v)
 		}
@@ -160,10 +161,14 @@ func TestCBOPFailsOnAnIncompleteListing(t *testing.T) {
 	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("losing more than 1% of the catalogue must fail the crawl")
 	}
-	f = newCBOPFake(t, 500)
-	f.repeatPage = 3
-	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
-		t.Fatal("a page that repeats another hides its own offers and must fail the crawl")
+	// A page of repeats hides the offers it should have named. At the catalogue's own size a whole
+	// one is still under the tolerance on the total.
+	for total, repeated := range map[int]int{500: cbopPageSize / 2, 11169: cbopPageSize} {
+		f = newCBOPFake(t, total)
+		f.repeatPage, f.repeatRows = 3, repeated
+		if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Fatalf("a page repeating %d offers of another, %d in all, must fail the crawl", repeated, total)
+		}
 	}
 	f = newCBOPFake(t, 101)
 	f.noTotal = true

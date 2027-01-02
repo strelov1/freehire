@@ -110,13 +110,15 @@ func (s cbop) list(ctx context.Context) ([]cbopOffer, error) {
 	seen := make(map[string]bool)
 	var out []cbopOffer
 	unread := 0
-	add := func(rows []cbopOffer) {
+	add := func(rows []cbopOffer) (added int) {
 		for _, o := range rows {
 			if o.ID != "" && !seen[o.ID] {
 				seen[o.ID] = true
 				out = append(out, o)
+				added++
 			}
 		}
+		return added
 	}
 	first, err := s.page(ctx, 0, cbopPageSize)
 	if err != nil {
@@ -140,17 +142,22 @@ func (s cbop) list(ctx context.Context) ([]cbopOffer, error) {
 		}
 		unread += lost
 		read += len(rows) + lost
-		add(rows)
+		added := add(rows)
 		if len(rows)+lost < cbopPageSize {
 			break
+		}
+		// One page is under the tolerance on the total below, so a full one that only repeats what
+		// was read, and so hides its own offers, is caught here.
+		if added == 0 && len(rows) > 0 {
+			return nil, fmt.Errorf("cbop: search page %d only repeats offers already read", p)
 		}
 	}
 	if len(out) == 0 || total == 0 {
 		return nil, fmt.Errorf("cbop: search names %d offers and states %d", len(out), total)
 	}
-	// A page that answered short in the middle ends the walk early, and one that repeats another
-	// hides what it should have named; the count of distinct offers against the stated total is what
-	// catches both. The total moves by a few dozen during a walk.
+	// A page that answered short in the middle ends the walk early, and one that partly repeats
+	// another hides what it should have named; the count of distinct offers against the stated total
+	// is what catches both. The total moves by a few dozen during a walk.
 	if named := len(out) + unread; float64(named) < (1-cbopMaxShortShare)*float64(total) {
 		return nil, fmt.Errorf("cbop: walk named %d of %d offers", named, total)
 	}

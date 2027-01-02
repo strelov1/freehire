@@ -138,8 +138,8 @@ func TestDynamiteJobsBudgetDefersTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 1 {
-		t.Errorf("got %d jobs, want 1 under a budget of 1", len(jobs))
+	if len(jobs) != 2 || jobs[0].Deferred || !jobs[1].Deferred {
+		t.Errorf("got %+v, want one posting read under a budget of 1 and the other deferred", jobs)
 	}
 }
 
@@ -150,26 +150,39 @@ func TestDynamiteJobsSitemapFailureFailsTheCrawl(t *testing.T) {
 	}
 }
 
-// Several new postings and none read is a block. One alone is not: failing on a page that never
-// reads would fail every run that lists nothing else new.
+// A block must not read as a quiet day, however few postings the run asked for.
 func TestDynamiteJobsReadingNoneOfWhatItListedFails(t *testing.T) {
-	crawl := func(links ...string) ([]Job, error) {
+	for _, links := range [][]string{{dynamiteJobA}, {dynamiteJobA, dynamiteJobB}} {
 		fake := (&routedHTTP{}).
 			route("jobs-of-company.xml", urlsetXML(links...)).
 			route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 			routeErr("/company/", &StatusError{Code: 403})
-		return NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{Company: "Dynamite Jobs"})
+		if _, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Errorf("every one of %d pages refused: want an error", len(links))
+		}
 	}
-	if _, err := crawl(dynamiteJobA, dynamiteJobB); err == nil {
-		t.Fatal("want an error when every page is refused")
-	}
-	jobs, err := crawl(dynamiteJobA)
-	if err != nil {
-		t.Fatalf("one unread page failed the crawl: %v", err)
-	}
-	// Deferred, so a page that never reads does not hold back the source's close for good.
-	if len(jobs) != 1 || !jobs[0].Deferred || jobs[0].ExternalID != "acme/account-executive" {
-		t.Fatalf("got %+v, want the posting deferred by its identity", jobs)
+}
+
+// One page that never reads is deferred by its identity, so it does not hold back the source's
+// close for good.
+func TestDynamiteJobsDefersAnUnreadPosting(t *testing.T) {
+	for name, page := range map[string]func(*routedHTTP){
+		"refused":     func(f *routedHTTP) { f.routeErr("/company/globex/", &StatusError{Code: 403}) },
+		"no posting":  func(f *routedHTTP) { f.route("/company/globex/", "<html></html>") },
+		"no employer": func(f *routedHTTP) { f.route("/company/globex/", dynamiteDetailHTML("Support Lead", "", `[]`, "")) },
+	} {
+		fake := (&routedHTTP{}).
+			route("jobs-of-company.xml", urlsetXML(dynamiteJobA, dynamiteJobB)).
+			route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
+			route("/company/acme/", dynamiteDetailHTML("Account Executive", "Acme Inc", `[]`, "FULL_TIME"))
+		page(fake)
+		jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{})
+		if err != nil {
+			t.Fatalf("%s: Fetch: %v", name, err)
+		}
+		if left := jobsByID(jobs)["globex/support-lead"]; len(jobs) != 2 || !left.Deferred {
+			t.Errorf("%s: got %+v, want the unread posting deferred", name, jobs)
+		}
 	}
 }
 

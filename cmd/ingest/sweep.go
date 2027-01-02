@@ -215,9 +215,10 @@ func sweepBoardScope(ctx context.Context, queries *db.Queries, provider string, 
 	return closed, failed
 }
 
-// sourceCloseBatch bounds one statement of a source-wide close. The production table takes 20 to 30
-// closes a second, so the first close of a source that leaked for months outlasts the run, and a
-// statement cut at the deadline closes nothing.
+// sourceCloseBatch bounds one statement of a source-wide close. Production closes from 7 to 600
+// postings a second (median 41 over 201 closes of 300 rows and more, 2027-01-01), so the first close
+// of a source that leaked for months can outlast the run, and a statement cut at the deadline closes
+// nothing.
 const sourceCloseBatch = 1000
 
 // sweepProvider closes one provider's unseen jobs: the bulk UPDATE (CloseUnseenJobs, or

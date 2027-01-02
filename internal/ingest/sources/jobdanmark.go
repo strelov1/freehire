@@ -130,17 +130,15 @@ func (s jobdanmark) list(ctx context.Context) ([]jobdanmarkItem, error) {
 	return items, nil
 }
 
-// toJob maps a list item plus its detail page to a Job, returning ok=false for an item with no
-// title, employer (which would break the company slug), or url to key on. The detail supplies the
+// toJob maps a list item plus its detail page to a Job, returning ok=false for an item with no url
+// to key on. One with no title or employer (which would break the company slug) cannot be stored but
+// is listed, so it is deferred: a row stored before it lost them stays open. The detail supplies the
 // body and a clean datePosted; a failed detail leaves the description empty and falls back to the
 // list's date rather than dropping the (otherwise complete) posting.
 func (s jobdanmark) toJob(ctx context.Context, it jobdanmarkItem) (Job, bool) {
 	// Strip any query/fragment for both the slug and the stored URL; trim a trailing slash so a
 	// directory-style path still yields the last segment as the id.
 	path := strings.TrimRight(trimURLSuffix(it.URL), "/")
-	if it.Title == "" || it.CompanyName == "" || path == "" {
-		return Job{}, false
-	}
 	slug := path[strings.LastIndex(path, "/")+1:]
 	if slug == "" {
 		return Job{}, false
@@ -148,6 +146,9 @@ func (s jobdanmark) toJob(ctx context.Context, it jobdanmarkItem) (Job, bool) {
 	jobURL := path
 	if !strings.HasPrefix(jobURL, "http") {
 		jobURL = jobdanmarkBaseURL + jobURL
+	}
+	if it.Title == "" || it.CompanyName == "" {
+		return deferredDetail(slug, jobURL, it.CompanyName), true
 	}
 	desc, posted := s.detail(ctx, jobURL)
 	if posted == nil {
