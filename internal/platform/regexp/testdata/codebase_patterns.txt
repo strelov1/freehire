@@ -498,7 +498,7 @@ Zona:\s*</b>([^<]*)
 ^ on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?) (?:through|to|-|–|and |or )
 ^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b
 ^#\d+\s+
-^(.*) at (.+?)(?: \([^)]*\))? \| SpainJobs\.io$
+^(.*) at (.+?)(?: \([^)]*\))?(?: \| SpainJobs\.io)?$
 ^(.+),\s*([A-Za-z]{2})$
 ^(.+?) - (?:Trabalhe Conosco|Trabaja con nosotros) \| Pandap
 ^(.+?) - .+? - \d{4,5} (.+)$

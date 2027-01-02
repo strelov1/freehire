@@ -53,11 +53,12 @@ const (
 	// echojobsSweepGrace widens the post-run unseen sweep to match echojobsFreshnessWindow — see
 	// the sweepGrace type doc in source.go.
 	echojobsSweepGrace = echojobsFreshnessWindow
-	// echojobsMaxNewPerRun is the default hydration budget. A posting page is a browser
-	// navigation through the Scrapling tier (~2 pages/s), so 2 000 is ~15 minutes against the
-	// unit's 50. The budget keeps up with the daily inflow and drains the backlog after an outage
-	// over several runs instead of pushing one run past its timeout with nothing written.
-	echojobsMaxNewPerRun = 2000
+	// echojobsMaxNewPerRun is the default hydration budget. The site refuses most of the proxy's
+	// exits, so a page takes two or three asks and a run reads 40 to 75 a minute (2027-01-02):
+	// 1 000 is at most 25 minutes against the unit's 50. The budget keeps up with the daily inflow
+	// (~1 900) and drains the backlog after an outage over several runs instead of pushing one run
+	// past its timeout with nothing written.
+	echojobsMaxNewPerRun = 1000
 )
 
 // NewEchoJobs builds the echojobs adapter over the given HTTP client.

@@ -228,10 +228,10 @@ func (s spainjobs) detail(ctx context.Context, p spainjobsPosting) (Job, bool, e
 	return job, ok, nil
 }
 
-// spainjobsTitleSuffix is the page title's shape: "<role> at <employer> | SpainJobs.io", with the
-// city in parentheses after the employer on some ("Emergency Nurse at Marlex Recruiting
-// (Valencia) | SpainJobs.io").
-var spainjobsTitleSuffix = regexp.MustCompile(`^(.*) at (.+?)(?: \([^)]*\))? \| SpainJobs\.io$`)
+// spainjobsPageTitle is the page title's shape: "<role> at <employer>", with the city in
+// parentheses after the employer on some ("Emergency Nurse at Marlex Recruiting (Valencia)") and,
+// until the end of 2026, " | SpainJobs.io" after it all.
+var spainjobsPageTitle = regexp.MustCompile(`^(.*) at (.+?)(?: \([^)]*\))?(?: \| SpainJobs\.io)?$`)
 
 // spainjobsFromPage reads an advert from a page that carries no JobPosting: the role from the
 // h1, the employer from the page title, the body from the advert's own section.
@@ -240,7 +240,7 @@ func spainjobsFromPage(root *html.Node) spainjobsLD {
 	if h1 := firstByTag(root, "h1"); h1 != nil {
 		ld.Title = textContent(h1)
 	}
-	if m := spainjobsTitleSuffix.FindStringSubmatch(strings.TrimSpace(titleText(root))); m != nil {
+	if m := spainjobsPageTitle.FindStringSubmatch(strings.TrimSpace(titleText(root))); m != nil {
 		ld.HiringOrganization.Name = m[2]
 	}
 	if advert := firstByID(root, "job-advert"); advert != nil {

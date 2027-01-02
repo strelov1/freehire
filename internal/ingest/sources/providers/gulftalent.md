@@ -10,3 +10,7 @@
   With the window fixed at the sitemap's head, 383 of each run's 500 detail pages were the same
   covered postings, day after day, while ~33.5k live postings further down were never read.
   So a run takes the newest 500 plus a backlog window of 1000 that moves every day.
+- **It is refused by address.** The tier's browser on the crawl host's own IP was served until
+  2026-12-25 and has timed out on the challenge since. Through the rotating proxy the impersonating
+  fetcher is served on about three asks in four, sitemap and pages alike, so a refused one is asked
+  for again (`nextExitSitemap`): on 2027-01-02 a crawl listed 17,637 postings and read 80 of 80.

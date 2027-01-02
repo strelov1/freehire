@@ -1,5 +1,8 @@
 **Halyk Bank traps** (`halyk`; checked 2026-11-16):
 
+- **Since 2026-12-29 the site refuses a plain client, and some addresses to any client.** The
+  Scrapling tier's fetcher over the rotating proxy is served on three asks in four, and a refused
+  page is asked for again (`nextExit`): 78 of 78 vacancies on 2027-01-02.
 - **The numeric URL is a list position, not a posting id.** `/vacancies-inner/32`
   and `/40` can change when the list is reordered. The application form's `data-id`
   is `69` on both pages, so it cannot identify either posting. Every crawl reads
