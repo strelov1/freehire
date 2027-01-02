@@ -31,7 +31,7 @@
     {
       n: '01',
       title: 'Straight from the source',
-      body: "Every listing comes from a company's own ATS and links to the original. No recruiter reposts or aggregator middlemen.",
+      body: 'Most listings come straight from company ATS boards. Others come from career sites, job boards and aggregators. Each links to its source.',
     },
     {
       n: '02',
@@ -120,7 +120,7 @@
     {
       href: resolve('/features/notifications'),
       title: 'Notifications',
-      body: 'Get new matches for a saved search instantly or daily, by email, Telegram or push. Tracking nudges use the same channels.',
+      body: 'Get new matches for a saved search daily, or instantly on Pro, by email, Telegram or push. Tracking nudges use the same channels.',
       cta: 'How notifications work',
     },
     {
@@ -146,7 +146,7 @@
     {
       n: '02',
       title: 'Normalize & dedupe',
-      body: 'Each posting gets one schema and is deduplicated, so a role never shows up twice across boards.',
+      body: 'Each posting gets one schema and is deduplicated, so matching copies across boards merge into one listing.',
     },
     {
       n: '03',
