@@ -12,7 +12,7 @@ import type { Company, Job, JobCard } from './types';
 export const SITE = 'freehire';
 // Site-level facts reused across the homepage WebSite/Organization schema.
 const SITE_DESCRIPTION =
-  'Freehire is an open-source search engine for tech jobs: it indexes millions of openings straight from company career boards, deduplicates them, and tags each with stack, seniority and location. Free and open source.';
+  'Freehire is a free, open-source search engine for tech jobs. It indexes millions of openings from company career boards, deduplicates them and tags stack, seniority and location.';
 const SITE_GITHUB = 'https://github.com/strelov1/freehire';
 // freehire's own profiles on other sites. LinkedIn is the page's canonical address: the
 // freehire-dev one the footer links redirects to it.

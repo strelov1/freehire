@@ -59,12 +59,12 @@
   <p class="mb-4 text-sm text-muted-foreground">
     {data.role.open_count.toLocaleString('en-US')} open {data.roleName} postings.
     {#if sample > 0}
-      The percentages below are measured over the {sample.toLocaleString('en-US')} of them that list skills at all.
+      Percentages cover the {sample.toLocaleString('en-US')} that list skills.
     {/if}
   </p>
 
   {#if skills.length === 0}
-    <p class="text-muted-foreground">Not enough of these postings list skills yet to rank what they ask for.</p>
+    <p class="text-muted-foreground">Too few of these postings list skills to rank them.</p>
   {:else}
     <Table>
       {#snippet header()}
@@ -102,17 +102,16 @@
          a posting, including in a nice-to-have list or a stack blurb, so every share here
          is an upper bound on what the role actually requires. -->
     <p class="mt-3 text-xs text-muted-foreground">
-      "Mentioned in" counts postings that name the skill anywhere — including as a nice-to-have — so treat it as the
-      ceiling, not the bar.
+      "Mentioned in" includes nice-to-haves, so it is the ceiling of what the role requires.
     </p>
   {/if}
 
   {#if coverage}
     <p class="mt-4 text-sm">
-      Your profile covers <strong>{coverage.exact_count} of {coverage.total}</strong> of these skills outright{#if
+      Your profile covers <strong>{coverage.exact_count} of {coverage.total}</strong> of these skills{#if
         coverage.adjacent_count > 0
       }
-        , plus {coverage.adjacent_count} you have a close match for
+        , plus {coverage.adjacent_count} close matches
       {/if}.
     </p>
   {/if}
@@ -131,7 +130,7 @@
     <section class="mt-8">
       <h2 class="mb-2 text-lg font-semibold">Across all {data.label} levels</h2>
       <p class="mb-3 text-sm text-muted-foreground">
-        Most {data.label} postings never state a level. This wider list covers them too.
+        Most {data.label} postings state no level. This list includes them.
       </p>
       <ul class="flex flex-wrap gap-2">
         {#each data.categorySkills as s (s.skill)}

@@ -110,7 +110,7 @@ describe('the copy', () => {
   it('opens with the counts, grouped the same way on the server and in the browser', () => {
     expect(atsHeading(greenhouse, measured)).toBe('Search Greenhouse jobs across 9,429 company job boards');
     expect(atsLead(greenhouse, measured)).toBe(
-      '165,971 open jobs from 9,429 Greenhouse job boards, in one search with filters for role, seniority, location, remote work and salary.',
+      '165,971 open jobs from 9,429 Greenhouse job boards, in one search. Filter by role, seniority, location, remote work and salary.',
     );
     expect(atsCta(greenhouse, measured)).toBe('Search 165,971 Greenhouse jobs');
     expect(atsLimits(greenhouse, measured)[1]).toMatch(/^489 of those job boards are paused/);

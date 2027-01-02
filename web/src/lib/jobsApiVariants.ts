@@ -22,28 +22,28 @@ export type JobsApiVariant = {
 const VARIANTS = {
   indeed: {
     headline: 'Looking for an Indeed API alternative?',
-    lead: 'Open job postings read from employers’ own applicant-tracking systems, de-duplicated and structured, behind one REST API. No publisher programme to join and no per-job fees — try it without a key.',
+    lead: 'Open jobs from employers’ own applicant-tracking systems, de-duplicated and structured, in one REST API. No publisher programme or per-job fees. Try it without a key.',
     playground: { q: 'nurse', country: 'us' },
   },
   linkedin: {
     headline: 'A jobs API without a partner programme.',
-    lead: 'Sign up, create a key and search millions of open postings by title, skills, place, work mode and salary. No approval to wait for, no sales call, one flat monthly price.',
+    lead: 'Sign up, create a key and search millions of open jobs by title, skills, place, work mode and salary. No approval or sales call, one flat monthly price.',
     playground: { q: 'product manager', country: 'us' },
   },
   ats: {
     headline: 'Workday, Greenhouse, Lever and the rest. One jobs API.',
-    lead: 'Stop maintaining a scraper per applicant-tracking system. We read the boards, de-duplicate the postings, close the ones that disappear and serve them all in one schema.',
+    lead: 'Stop maintaining a scraper per applicant-tracking system. We read the boards, de-duplicate postings, close removed ones and serve one schema.',
     playground: { q: 'engineer', country: 'us', sourceType: 'ats', source: 'workday' },
     pinnedSources: ['workday', 'greenhouse', 'lever', 'icims', 'smartrecruiters', 'ashby'],
   },
   google: {
     headline: 'A job search API, no results scraping.',
-    lead: 'Structured postings from employers’ own applicant-tracking systems instead of parsing a search engine’s job results — every filter a results page has, as a query parameter.',
+    lead: 'Structured postings from employers’ applicant-tracking systems instead of scraped search results. Every results-page filter is a query parameter.',
     playground: { q: 'data engineer', country: 'us' },
   },
   glassdoor: {
     headline: 'Job listings, not reviews.',
-    lead: 'Millions of open postings with title, skills, work mode and the salary range when the employer states it, behind one API and under a licence to show them in your product.',
+    lead: 'Millions of open jobs with title, skills, work mode and stated salary ranges, in one API, licensed to show in your product.',
     playground: { q: 'software engineer', country: 'us' },
   },
 } satisfies Record<string, JobsApiVariant>;

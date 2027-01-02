@@ -105,7 +105,7 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 id="role-country-heading" class="text-xl font-semibold text-foreground">Where each role is hiring</h2>
-        <p class="mt-0.5 text-sm text-muted-foreground">Open roles by country, and how that changed over 30 days.</p>
+        <p class="mt-0.5 text-sm text-muted-foreground">Open roles by country and their 30-day change.</p>
       </div>
       <div class="inline-flex rounded-md border border-border p-0.5 text-sm" role="group" aria-label="Shade cells by">
         {#each SHADINGS as [value, label] (value)}
@@ -127,7 +127,7 @@
     <div class="relative mt-4 overflow-x-auto rounded-lg border border-border">
       <table class="w-full border-collapse text-sm tabular-nums">
         <caption class="sr-only">
-          Open roles per role and country, each with its change over 30 days
+          Open roles and 30-day change by role and country
         </caption>
         <thead>
           <tr class="border-b border-border text-left text-xs text-muted-foreground">
@@ -222,11 +222,11 @@
       {shading === 'open'
         ? 'Darker means a larger share of that country’s open roles.'
         : 'Green grew, red shrank over 30 days.'}
-      Change compares postings by when they were published, and shows "—" when there were fewer than {GROWTH_MIN_BASE} a
-      month ago. These are postings on freehire, not the whole job market.
+      Change compares publication dates. "—" means fewer than {GROWTH_MIN_BASE} a month ago or a hidden change. Covers
+      postings on freehire, not the whole job market.
       {#if grid.coverageJumps.size > 0}
-        * postings freehire carries for that country grew {COVERAGE_JUMP_RATIO}× or more in 30 days — a jump that size
-        is usually new sources rather than hiring, and the two cannot be told apart, so its change is not shown.
+        * freehire's postings for that country grew {COVERAGE_JUMP_RATIO}× or more in 30 days. That usually means new
+        sources, not hiring, so the change is hidden.
       {/if}
     </p>
   </section>
