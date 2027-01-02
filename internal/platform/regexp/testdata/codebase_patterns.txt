@@ -828,7 +828,7 @@ alt="([^"]*)"
 angielsk\w*[^.\n]{0,20}\.?[^.\n]{0,10}\b([abc][12])\b
 apiKey:"([^"]+)"
 apiKey:\s*"([A-Za-z0-9]{16,64})"\s*,\s*appId:\s*"([A-Za-z0-9]{6,16})"
-board no longer exists|status 404|status 410|no such host
+board no longer exists|board moved to another address|status 404|status 410|no such host
 bullets\[\d+\]$
 class="base-card__full-link[^"]*"[^>]*href="([^"]+)"
 class="base-search-card__subtitle"[^>]*>([\s\S]*?)</h4>
