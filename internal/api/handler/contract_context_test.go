@@ -31,14 +31,20 @@ func TestWithUserContextAnswersBoth(t *testing.T) {
 	}
 }
 
-// A NUL byte reaching a query is a Postgres error, so a 500: the wrapper refuses it first.
-func TestContractRefusesNULBytes(t *testing.T) {
+// A NUL byte or invalid UTF-8 reaching a query is a Postgres error, so a 500: the wrapper
+// refuses it first. U+FFFD itself is valid text, and is what the web sends for a bad byte.
+func TestContractRefusesTextPostgresWouldNotStore(t *testing.T) {
 	app := talentCatalogApp(&fakeTalentCatalogStore{}, nil)
 	for target, want := range map[string]int{
-		"/api/v1/talent?skills=go%00x": fiber.StatusBadRequest,
-		"/api/v1/talent?sk%00ills=go":  fiber.StatusBadRequest,
-		"/api/v1/talent/a%00b":         fiber.StatusBadRequest,
-		"/api/v1/talent?skills=go":     fiber.StatusOK,
+		"/api/v1/talent?skills=go%00x":       fiber.StatusBadRequest,
+		"/api/v1/talent?sk%00ills=go":        fiber.StatusBadRequest,
+		"/api/v1/talent/a%00b":               fiber.StatusBadRequest,
+		"/api/v1/talent?skills=go%ffx":       fiber.StatusBadRequest,
+		"/api/v1/talent?sk%ffills=go":        fiber.StatusBadRequest,
+		"/api/v1/talent/a%ffb":               fiber.StatusBadRequest,
+		"/api/v1/talent?skills=go":           fiber.StatusOK,
+		"/api/v1/talent?skills=%D0%B3%D0%BE": fiber.StatusOK,
+		"/api/v1/talent?skills=%EF%BF%BD":    fiber.StatusOK,
 	} {
 		var fctx fasthttp.RequestCtx
 		fctx.Request.SetRequestURI(target)
