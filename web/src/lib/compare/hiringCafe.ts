@@ -3,14 +3,14 @@ import type { Rival } from '../compare';
 export const hiringCafe: Rival = {
   slug: 'hiring-cafe',
   name: 'Hiring Cafe',
-  summary: "A free search engine over employers' career pages that filters companies by funding, size and age.",
+  summary: "A free search over employers' career pages with company filters by funding, size and age.",
   description:
-    "Hiring Cafe and freehire are both free job search engines built on employers' own career pages. Compare what each costs, where its jobs come from, its alerts, auto-apply and access from AI agents.",
+    "Hiring Cafe and freehire are free job search engines built on employers' career pages. Compare cost, job sources, alerts, auto-apply and AI agent access.",
   verdict: (t) => ({
-    short: "Both are free search engines over employers' own career pages. Choose by what you want after the search.",
+    short: "Both search employers' own career pages for free. Choose by what you want after the search.",
     rival:
-      "Pick Hiring Cafe if search is all you need. It filters jobs by the employer's funding and founding year, which freehire does not, and it has no paid plan.",
-    freehire: `Pick freehire if you want more after the search: alerts by Telegram and push as well as email, warnings on postings that look like ghost jobs, an inbox that files employer replies, and an optional ${t.pro} that tailors your CV and applies on supported forms. freehire lists jobs at ${t.companies} companies, read from ${t.atsPlatforms} applicant-tracking systems and other job sources. Hiring Cafe's counter showed 115,829 companies.`,
+      "Pick Hiring Cafe if you only need search. It has no paid plan and filters by the employer's funding and founding year, which freehire does not.",
+    freehire: `Pick freehire if you want Telegram, push and email alerts, ghost-job warnings, an inbox for employer replies and an optional ${t.pro} that tailors your CV and applies on supported forms. freehire lists jobs at ${t.companies} companies from ${t.atsPlatforms} applicant-tracking systems and other sources. Hiring Cafe's counter showed 115,829 companies.`,
   }),
   cells: {
     'price-shown': { text: 'Free; no paid plan for job seekers found', sources: ['resumeup', 'dreamwork'] },
@@ -35,19 +35,19 @@ export const hiringCafe: Rival = {
   differences: (t) => [
     {
       title: 'What happens after you find a job',
-      body: `Hiring Cafe sends you to the employer's site and lets you mark the job applied. freehire does the same for free. Its ${t.pro} can also tailor your CV to the posting and, on supported forms, fill in and submit the application. It does that only for jobs you queue.`,
+      body: `Hiring Cafe sends you to the employer's site and lets you mark the job applied. freehire does the same for free. For jobs you queue, its ${t.pro} can also tailor your CV and, on supported forms, fill in and submit the application.`,
     },
     {
       title: 'Alerts',
-      body: 'Hiring Cafe emails a daily digest of your saved searches. freehire sends a daily digest by email, Telegram or push for free, and instant alerts on Pro.',
+      body: 'Hiring Cafe emails a daily digest of saved searches. freehire sends a free daily digest by email, Telegram or push, and instant alerts on Pro.',
     },
     {
       title: 'Ghost jobs',
-      body: "Hiring Cafe says it removes agency and fake postings. freehire keeps the posting and marks it as a likely ghost job when it has been up for months, was reposted, is missing from the company's own careers page, or people who applied heard nothing back. The warning lists the facts behind it.",
+      body: "Hiring Cafe says it removes agency and fake postings. freehire keeps a posting and marks it a likely ghost job if it has been up for months, was reposted, is missing from the company's careers page or applicants heard nothing back. The warning lists the facts.",
     },
     {
       title: 'Open code and data',
-      body: 'freehire is open source under the MIT licence, and anyone can read its catalogue for free through an API, an MCP server and a CLI. Hiring Cafe runs an MCP server too; its code is not public.',
+      body: 'freehire is MIT-licensed open source. Anyone can read its catalogue for free through an API, an MCP server and a CLI. Hiring Cafe runs an MCP server too, but its code is not public.',
     },
   ],
   rivalBetter: [
@@ -57,33 +57,33 @@ export const hiringCafe: Rival = {
     },
     {
       title: 'A bigger community',
-      body: 'Hiring Cafe has an active subreddit, r/hiringcafe, and the reviews we read point to its large following. freehire is younger and smaller.',
+      body: 'Hiring Cafe has an active subreddit, r/hiringcafe, and reviews point to its large following. freehire is younger and smaller.',
     },
     {
       title: 'Nothing to buy',
-      body: 'Hiring Cafe has no paid plan for job seekers, so it never asks you to upgrade.',
+      body: 'Hiring Cafe has no paid plan for job seekers and never asks you to upgrade.',
     },
   ],
   together:
-    "Use Hiring Cafe to explore companies with its filters, and freehire to keep alerts running and to track what you apply to. Both link to the employer's own application form, so it does not matter which one you apply from.",
+    "Explore companies with Hiring Cafe's filters. Use freehire for alerts and tracking. Both link to the employer's own application form.",
   faq: (t) => [
     {
       question: 'Is Hiring Cafe free?',
-      answer: `Yes, for job seekers. Its homepage shows no price, and reviews that checked its pricing in late 2026 found no paid tier. freehire's search, alerts and tracker are free as well; its ${t.pro} adds the AI tools.`,
+      answer: `Yes, for job seekers. Its homepage shows no price, and reviews from late 2026 found no paid tier. freehire's search, alerts and tracker are also free. Its ${t.pro} adds the AI tools.`,
     },
     {
       question: 'What is a good alternative to Hiring Cafe?',
-      answer: `freehire is the closest. It is another free search engine built on employers' own career pages, with jobs at ${t.companies} companies, Telegram and push alerts, ghost-job warnings and open-source code. The search is free on both, so pick by the extras.`,
+      answer: `freehire is the closest. It also searches employers' career pages for free, with jobs at ${t.companies} companies, Telegram and push alerts, ghost-job warnings and open-source code.`,
     },
     {
       question: 'Does Hiring Cafe apply to jobs for me?',
       answer:
-        "No. It links to the employer's application, and its Talent Agent recommends jobs rather than applying to them. freehire's Pro can fill in and submit applications on supported forms for jobs you queue.",
+        "No. It links to the employer's application, and its Talent Agent only recommends jobs. freehire's Pro can fill in and submit applications on supported forms for jobs you queue.",
     },
     {
       question: 'Can I use Hiring Cafe from Claude or ChatGPT?',
       answer:
-        "Yes. Hiring Cafe and freehire both publish an MCP server for searching jobs, and you can add either one to Claude, ChatGPT or another MCP client. Hiring Cafe's server is read-only. freehire's can also track jobs and apply for you on Pro.",
+        "Yes. Hiring Cafe and freehire both publish an MCP server you can add to Claude, ChatGPT or another MCP client. Hiring Cafe's is read-only. freehire's can also track jobs, and apply for you on Pro.",
     },
   ],
   sources: {

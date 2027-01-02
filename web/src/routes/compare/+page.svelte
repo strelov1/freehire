@@ -42,7 +42,7 @@
 
   const title = 'freehire compared with other job search tools';
   const description =
-    'Compare freehire, Hiring Cafe, Simplify, Jobright, AIApply and SimpleApply: what each costs, what is free, which apply for you and which work in ChatGPT and Claude, with a source for every claim.';
+    'Compare freehire, Hiring Cafe, Simplify, Jobright, AIApply and SimpleApply on price, free features, auto-apply and ChatGPT and Claude support, with sources.';
   const origin = $derived(page.url.origin);
   const canonical = $derived(`${origin}${comparePath()}`);
   const jsonLd = $derived(
@@ -76,8 +76,8 @@
       How freehire compares with other job search tools
     </h1>
     <p class="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-      This page compares six tools that find jobs or apply to them: what each costs, what you get without paying and who
-      each one suits best. Some of them do something better than freehire, and the pages say what.
+      Six tools that find jobs or apply to them: price, free features and who each suits. Each page also says where the
+      other tool beats freehire.
     </p>
     <div class="mt-6"><CompareDisclosure subject="the other products" /></div>
     <p class="mt-4 text-sm text-muted-foreground">
@@ -111,8 +111,7 @@
     <SectionLabel text="Side by side" />
     <h2 class="mt-6 text-3xl font-semibold tracking-tight">All six at a glance</h2>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      This table keeps to the essentials. Each product's own page also compares alerts, tracking, CV tailoring,
-      interview help and ghost jobs.
+      Each product's page also compares alerts, tracking, CV tailoring, interview help and ghost jobs.
     </p>
     <div class="mt-6 flex flex-col gap-4">
       <CompareLegend />
@@ -147,7 +146,7 @@
     <SectionLabel text="Sources" />
     <h2 class="mt-6 text-3xl font-semibold tracking-tight">Where the facts come from</h2>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Each product's sources are numbered as in the table. freehire's figures come from its live plans and catalogue.
+      Sources are numbered as in the table. freehire's figures come from its live plans and catalogue.
     </p>
     <div class="mt-8 grid gap-10 lg:grid-cols-2">
       {#each rivals as { rival, notes, anchor } (rival.slug)}

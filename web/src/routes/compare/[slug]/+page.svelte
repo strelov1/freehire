@@ -166,8 +166,8 @@
       </table>
     </div>
     <p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Each amount is the cheapest way to keep that plan for the whole search, renewing as often as needed, in US dollars
-      before tax. The plans do not include the same things; the feature table shows what each one covers.
+      The cheapest way to keep each plan for the whole search, renewals included, in US dollars before tax. Plans
+      differ. See the feature table.
       {#if data.ours.pro.length === 0}
         freehire Pro's current price is on <a href={resolve('/pricing')} class="underline">the pricing page</a>.
       {/if}
@@ -200,8 +200,8 @@
     <SectionLabel text="Sources" />
     <h2 class="mt-6 text-3xl font-semibold tracking-tight">Where the facts about {rival.name} come from</h2>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      We read every page on {checkedLabel()}. A date inside a note is the date that page gives. freehire's figures come
-      from its live plans and catalogue.
+      We read every page on {checkedLabel()}. Dates inside notes come from the page. freehire's figures come from its
+      live plans and catalogue.
     </p>
     <div class="mt-8"><CompareSources sources={notes.list} anchor="source" /></div>
   </section>
