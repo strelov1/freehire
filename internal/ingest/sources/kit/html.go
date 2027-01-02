@@ -116,7 +116,7 @@ func LDJobPosting(root *html.Node, v any) bool {
 		}
 		if n.Type == html.ElementNode && n.Data == "script" &&
 			Attr(n, "type") == "application/ld+json" {
-			if msg, ok := JobPostingNode(flexjson.SanitizeControlChars([]byte(TextContent(n)))); ok {
+			if msg, ok := JobPostingNode(flexjson.SanitizeStrings([]byte(TextContent(n)))); ok {
 				try := reflect.New(dst.Type())
 				try.Elem().Set(start)
 				if json.Unmarshal(msg, try.Interface()) == nil {
@@ -140,7 +140,7 @@ func LDJobPostings(root *html.Node) []json.RawMessage {
 	Walk(root, func(n *html.Node) bool {
 		if n.Type == html.ElementNode && n.Data == "script" &&
 			Attr(n, "type") == "application/ld+json" {
-			out = append(out, JobPostingNodes(flexjson.SanitizeControlChars([]byte(TextContent(n))))...)
+			out = append(out, JobPostingNodes(flexjson.SanitizeStrings([]byte(TextContent(n))))...)
 		}
 		return true
 	})
