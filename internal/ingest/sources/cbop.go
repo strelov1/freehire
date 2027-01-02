@@ -57,6 +57,13 @@ func (cbop) Boardless() {}
 // Thousands of employers, each named per offer.
 func (cbop) Aggregator() {}
 
+// fullCatalog: list fails on a walk that falls short of the stated total, so an offer it did not
+// see is gone. On 2027-01-02 a walk named all 11,169 offers stated, and the portal knew none of 95
+// sampled offers unseen for over two days; the company-scoped close alone had left 12,134 such rows
+// open. A refused row does not hold the close back: it may stay refused for weeks (5 of 18,290 did on
+// 2026-10-29), and the offer behind it reopens once the service can show it again.
+func (cbop) FullCatalog() {}
+
 // cbopResponse is one search answer. A row the service cannot render fails the whole page with
 // "status": 500 and a null payload under HTTP 200.
 type cbopResponse struct {
@@ -138,13 +145,14 @@ func (s cbop) list(ctx context.Context) ([]cbopOffer, error) {
 			break
 		}
 	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("cbop: search names no offer")
+	if len(out) == 0 || total == 0 {
+		return nil, fmt.Errorf("cbop: search names %d offers and states %d", len(out), total)
 	}
-	// A page that answered short in the middle ends the walk early; the count read against the
-	// stated total is what catches it. The total moves by a few dozen during a walk.
-	if float64(read) < (1-cbopMaxShortShare)*float64(total) {
-		return nil, fmt.Errorf("cbop: walk ended after %d of %d offers", read, total)
+	// A page that answered short in the middle ends the walk early, and one that repeats another
+	// hides what it should have named; the count of distinct offers against the stated total is what
+	// catches both. The total moves by a few dozen during a walk.
+	if named := len(out) + unread; float64(named) < (1-cbopMaxShortShare)*float64(total) {
+		return nil, fmt.Errorf("cbop: walk named %d of %d offers", named, total)
 	}
 	if float64(unread) > cbopMaxUnreadShare*float64(total) {
 		return nil, fmt.Errorf("cbop: %d of %d offers could not be read", unread, total)

@@ -2,10 +2,12 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -31,6 +33,11 @@ type dynamitejobs struct {
 
 const (
 	dynamitejobsSitemapIndexURL = "https://dynamitejobs.com/sitemap/index.xml"
+	// dynamitejobsSweepGrace is how long a posting may go unlisted before it closes. The sitemaps
+	// stop at 500 postings, which pushes open ones out within days: on 2027-01-02, 43 of 70 sampled
+	// postings unseen for two to 12 days were still open. The site closes a posting 30 days after
+	// it was posted (validThrough), so one unseen for longer is closed.
+	dynamitejobsSweepGrace = 30 * 24 * time.Hour
 	// dynamitejobsMaxNewPerRun bounds one run's detail requests. Measured 2026-11-17 the
 	// sitemaps list ~620 postings, so the first run fits at the pacer's 1s a page (~10
 	// minutes) and later runs hydrate only the handful posted since.
@@ -62,6 +69,12 @@ func (dynamitejobs) Provider() string { return "dynamitejobs" }
 func (dynamitejobs) Boardless() {}
 
 func (dynamitejobs) Aggregator() {}
+
+func (dynamitejobs) SweepGrace() time.Duration { return dynamitejobsSweepGrace }
+
+// The sitemaps are a slice with no board, so an employer that left them never returns to the
+// company-scoped close. What is unseen past the grace window closes by source.
+func (dynamitejobs) SliceBoardListing() {}
 
 func (d dynamitejobs) Fetch(ctx context.Context, ce CompanyEntry) ([]Job, error) {
 	return d.FetchNew(ctx, ce, func(string) bool { return false })
@@ -100,9 +113,10 @@ func (d dynamitejobs) FetchNew(ctx context.Context, ce CompanyEntry, seen func(e
 	hydrated := fetchDetails(fresh, defaultDetailWorkers, func(u string) (Job, bool) {
 		return d.detail(ctx, ce, u)
 	})
-	// A crawl that listed candidates and read none of them failed, whatever it reports:
-	// a quiet source is not a broken one, but "some candidates, none read" is.
-	if len(fresh) > 0 && len(hydrated) == 0 {
+	// Several pages and none read is a block, not a quiet day. One page proves nothing: it may be
+	// one that never reads, and failing on it would fail every run that lists nothing else new.
+	read := func(j Job) bool { return !j.Deferred }
+	if len(fresh) > 1 && !slices.ContainsFunc(hydrated, read) {
 		return nil, fmt.Errorf("dynamitejobs: listed %d new postings, read none", len(fresh))
 	}
 	return append(jobs, hydrated...), nil
@@ -160,28 +174,31 @@ type dynamitejobsPosting struct {
 }
 
 // detail maps one posting page to a Job. A 404/410 is the site's own "gone"; any other failure,
-// or a page with no usable JobPosting, is an unreadableDetail marker — the page is the posting's
-// only source.
+// or a page with no usable JobPosting, defers the posting by the identity its URL carries.
 func (d dynamitejobs) detail(ctx context.Context, ce CompanyEntry, link string) (Job, bool) {
 	id := dynamitejobsJobID(link)
 	if id == "" {
 		return Job{}, false
 	}
+	unread := func(reason error) (Job, bool) {
+		log.Printf("dynamitejobs: posting %s unread, deferring: %v", id, reason)
+		return deferredDetail(id, link, ce.Company), true
+	}
 	root, err := d.pages.GetHTML(ctx, link)
-	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(id, link, ce.Company), true
-		}
+	if isGone(err) {
 		return Job{}, false
+	}
+	if err != nil {
+		return unread(err)
 	}
 	var p dynamitejobsPosting
 	if !ldJobPosting(root, &p) {
-		return unreadableDetail(id, link, ce.Company), true
+		return unread(errNoPosting)
 	}
 	company := strings.TrimSpace(p.HiringOrg.Name)
 	title := dynamitejobsTitle(p.Title)
 	if company == "" || title == "" {
-		return unreadableDetail(id, link, ce.Company), true
+		return unread(errors.New("the page names no employer or title"))
 	}
 	if company == dynamitejobsTestEmployer {
 		// The site's own audit probe: it exists to be crawled and is not a vacancy. Dropped,

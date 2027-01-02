@@ -150,28 +150,37 @@ func TestDynamiteJobsSitemapFailureFailsTheCrawl(t *testing.T) {
 	}
 }
 
+// Several new postings and none read is a block. One alone is not: failing on a page that never
+// reads would fail every run that lists nothing else new.
 func TestDynamiteJobsReadingNoneOfWhatItListedFails(t *testing.T) {
+	crawl := func(links ...string) ([]Job, error) {
+		fake := (&routedHTTP{}).
+			route("jobs-of-company.xml", urlsetXML(links...)).
+			route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
+			routeErr("/company/", &StatusError{Code: 403})
+		return NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{Company: "Dynamite Jobs"})
+	}
+	if _, err := crawl(dynamiteJobA, dynamiteJobB); err == nil {
+		t.Fatal("want an error when every page is refused")
+	}
+	jobs, err := crawl(dynamiteJobA)
+	if err != nil {
+		t.Fatalf("one unread page failed the crawl: %v", err)
+	}
+	// Deferred, so a page that never reads does not hold back the source's close for good.
+	if len(jobs) != 1 || !jobs[0].Deferred || jobs[0].ExternalID != "acme/account-executive" {
+		t.Fatalf("got %+v, want the posting deferred by its identity", jobs)
+	}
+}
+
+// A 404 is the site's own "gone": the posting is dropped, neither stored nor kept open.
+func TestDynamiteJobsDropsAGonePosting(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("jobs-of-company.xml", urlsetXML(dynamiteJobA)).
 		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
 		routeErr("/company/acme/", &StatusError{Code: 404})
-	// A 404 is the site's own "gone": nothing to read, nothing wrong.
-	if _, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
-		t.Fatal("want error when every listed posting dropped")
-	}
-}
-
-func TestDynamiteJobsUnreadablePageIsAMarkerNotADrop(t *testing.T) {
-	fake := (&routedHTTP{}).
-		route("jobs-of-company.xml", urlsetXML(dynamiteJobA)).
-		route("/sitemap/index.xml", `<sitemapindex><sitemap><loc>`+dynamiteBase+`/sitemap/jobs-of-company.xml</loc></sitemap></sitemapindex>`).
-		routeErr("/company/acme/", errors.New("timeout"))
-	jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{Company: "Dynamite Jobs"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 || !jobs[0].Unreadable {
-		t.Fatalf("got %+v, want one Unreadable marker", jobs)
+	if jobs, err := NewDynamiteJobs(fake, fake).Fetch(context.Background(), CompanyEntry{}); err != nil || len(jobs) != 0 {
+		t.Fatalf("got %+v, err %v; want no posting and no error", jobs, err)
 	}
 }
 

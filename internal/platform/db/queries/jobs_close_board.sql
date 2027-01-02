@@ -333,6 +333,9 @@ SELECT count(*) FROM closed;
 -- otherwise mass-close everything it never reached); a partial run falls back to CloseUnseenJobs.
 -- Locking and freshness recheck, and the hit/cand split that keeps the unlocked prefilter
 -- index-only: see CloseUnseenJobs (jobs_close_unseen.sql).
+--
+-- batch_size bounds one statement; 0 closes everything at once. The caller repeats a batch until
+-- one closes nothing, so a close cut by the run's deadline keeps the batches it committed.
 WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
@@ -345,6 +348,7 @@ WITH hit AS MATERIALIZED (
          OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
          OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
       )
+    LIMIT NULLIF(sqlc.arg(batch_size)::int, 0)
 ), cand AS (
     SELECT j.id
     FROM hit

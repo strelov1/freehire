@@ -21,12 +21,16 @@ import (
 type cbopFake struct {
 	// shortPage answers that page with a single row, as a service that broke mid-walk might.
 	shortPage int
-	rows      []cbopOffer
-	total     int
-	refuse    map[int]bool
-	err       error
-	mu        sync.Mutex
-	asked     []string
+	// repeatPage answers that page with the rows of the one before it.
+	repeatPage int
+	// noTotal leaves the catalogue's size out of the answer.
+	noTotal bool
+	rows    []cbopOffer
+	total   int
+	refuse  map[int]bool
+	err     error
+	mu      sync.Mutex
+	asked   []string
 }
 
 func newCBOPFake(t *testing.T, total int) *cbopFake {
@@ -53,6 +57,9 @@ func (f *cbopFake) PostJSON(_ context.Context, raw string, _, v any) error {
 	if f.shortPage > 0 && p == f.shortPage && size > 1 {
 		size = 1
 	}
+	if f.repeatPage > 0 && p == f.repeatPage {
+		p--
+	}
 	for off := p * size; off < (p+1)*size && off < f.total; off++ {
 		if f.refuse[off] {
 			return json.Unmarshal([]byte(`{"status":500,"msg":"Błąd wewnętrzny systemu!","payload":null}`), v)
@@ -74,9 +81,11 @@ func (f *cbopFake) PostJSON(_ context.Context, raw string, _, v any) error {
 		m["dataDodaniaCbop"] = row.Added
 		content = append(content, m)
 	}
-	b, _ := json.Marshal(map[string]any{"status": 200, "msg": "OK", "payload": map[string]any{
-		"ofertyPracyPage": map[string]any{"content": content, "totalElements": f.total},
-	}})
+	page := map[string]any{"content": content}
+	if !f.noTotal {
+		page["totalElements"] = f.total
+	}
+	b, _ := json.Marshal(map[string]any{"status": 200, "msg": "OK", "payload": map[string]any{"ofertyPracyPage": page}})
 	return json.Unmarshal(b, v)
 }
 
@@ -150,6 +159,16 @@ func TestCBOPFailsOnAnIncompleteListing(t *testing.T) {
 	}
 	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("losing more than 1% of the catalogue must fail the crawl")
+	}
+	f = newCBOPFake(t, 500)
+	f.repeatPage = 3
+	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a page that repeats another hides its own offers and must fail the crawl")
+	}
+	f = newCBOPFake(t, 101)
+	f.noTotal = true
+	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a walk with no stated total to check against must fail the crawl")
 	}
 	f = newCBOPFake(t, 300)
 	f.err = errors.New("boom")
