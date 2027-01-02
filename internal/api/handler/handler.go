@@ -14,7 +14,6 @@ import (
 	"github.com/strelov1/freehire/internal/ai/llmkey"
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/application/jobtracking"
-	"github.com/strelov1/freehire/internal/application/mailrecall"
 	"github.com/strelov1/freehire/internal/candidate/answerbank"
 	"github.com/strelov1/freehire/internal/candidate/atscheck"
 	"github.com/strelov1/freehire/internal/candidate/coverletter"
@@ -201,17 +200,7 @@ func Register(app *fiber.App, cfg Config) {
 	cvH.llm = llmBinding{client: cfg.LLM, keys: llmKeys}
 	referralMessageH := newReferralMessageHandlers(queries, bank, resumeStore, fitSvc, letterDeps.chain, llmBinding{client: cfg.LLM, keys: llmKeys}, plans)
 	telegramH := newTelegramHandlers(queries, cfg.JWTSecret, cfg.TelegramBotToken, cfg.TelegramBotUsername, cfg.TelegramWebhookSecret, cfg.FrontendOrigin, contributionsH.intake)
-	inboxH := newConfiguredInboxHandlers(cfg, queries, plans)
-	// The pull direction is wired only where there is a model to ask; left nil, its endpoint
-	// reports the feature off.
-	if cfg.LLM != nil {
-		// The mailbox factory exists only where a Gmail client and token cipher both do (the
-		// cmd/gmail-sync condition); otherwise callers fall back to stored mail.
-		inboxH = inboxH.withRecall(
-			mailrecall.New(mailrecall.NewDBStore(queries), cfg.LLM),
-			llmBinding{client: cfg.LLM, keys: llmKeys},
-			newGmailMailboxes(queries, cfg.GmailCipher, cfg.GmailConnector), plans)
-	}
+	inboxH := newConfiguredInboxHandlers(cfg, queries, plans, llmKeys)
 	// Account deletion reaches past the FK cascade: cfg.Blob is nil when storage is
 	// unconfigured and the revoker is nil when Gmail is, and neither may stop a member from
 	// leaving.
@@ -393,6 +382,7 @@ func Register(app *fiber.App, cfg Config) {
 		jobsHandlers:                 jobsH,
 		searchHandlers:               searchH,
 		companiesHandlers:            companiesH,
+		coursesHandlers:              &coursesHandlers{queries},
 		eventsHandlers:               &eventsHandlers{queries: queries},
 		certHandlers:                 &certHandlers{queries: queries},
 		cvHandlers:                   cvH,

@@ -32,6 +32,7 @@
         // One link: the event kind landings under it are listed in sitemap-events.xml.
         { label: 'Events', href: resolve('/events') },
         { label: 'Certifications', href: resolve('/certifications') },
+        { label: 'Courses', href: resolve('/courses') },
         { label: 'Talent Network', href: resolve('/talent') },
         { label: 'Jobs by role', href: resolve('/roles') },
         { label: 'Pricing', href: resolve('/pricing') },

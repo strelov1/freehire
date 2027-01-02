@@ -1,11 +1,13 @@
 package sources
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -24,13 +26,18 @@ import (
 type dynamitejobs struct {
 	sitemap XMLGetter  // sitemap index + per-section urlsets
 	pages   HTMLGetter // per-posting detail pages, rate-paced
-	// maxNewPerRun bounds how many new postings one run hydrates; non-positive takes
+	// maxNewPerRun bounds how many new postings one run hydrates; zero takes
 	// dynamitejobsMaxNewPerRun. The rest are deferred to a later run.
 	maxNewPerRun int
 }
 
 const (
 	dynamitejobsSitemapIndexURL = "https://dynamitejobs.com/sitemap/index.xml"
+	// dynamitejobsSweepGrace is how long a posting may go unlisted before it closes. The sitemaps
+	// stop at 500 postings, which pushes open ones out within days: on 2027-01-02, 43 of 70 sampled
+	// postings unseen for two to 12 days were still open. The site closes a posting 30 days after
+	// it was posted (validThrough), so one unseen for longer is closed.
+	dynamitejobsSweepGrace = 30 * 24 * time.Hour
 	// dynamitejobsMaxNewPerRun bounds one run's detail requests. Measured 2026-11-17 the
 	// sitemaps list ~620 postings, so the first run fits at the pacer's 1s a page (~10
 	// minutes) and later runs hydrate only the handful posted since.
@@ -46,11 +53,6 @@ const (
 // Probe Job", empty body, no countries), which sits in the sitemaps like any other.
 const dynamitejobsTestEmployer = "DJ Audit Probe"
 
-// dynamitejobsTestEmployerSlug is that probe's company slug in its URL. The listing drops it
-// before it counts as new: a run whose only new candidate was the probe read nothing and failed
-// as "listed 1 new postings, read none" (production, 2026-11-21, every run).
-const dynamitejobsTestEmployerSlug = "djauditprobe"
-
 // NewDynamiteJobs builds the Dynamite Jobs adapter: sitemap fetches the sitemaps, pages the
 // posting pages (rate-paced, see dynamitejobsRequestInterval).
 func NewDynamiteJobs(sitemap XMLGetter, pages HTMLGetter) Source {
@@ -63,49 +65,32 @@ func (dynamitejobs) Boardless() {}
 
 func (dynamitejobs) Aggregator() {}
 
+func (dynamitejobs) SweepGrace() time.Duration { return dynamitejobsSweepGrace }
+
+// The sitemaps are a slice with no board, so an employer that left them never returns to the
+// company-scoped close. What is unseen past the grace window closes by source.
+func (dynamitejobs) SliceBoardListing() {}
+
 func (d dynamitejobs) Fetch(ctx context.Context, ce CompanyEntry) ([]Job, error) {
 	return d.FetchNew(ctx, ce, func(string) bool { return false })
 }
 
 // FetchNew fetches a posting's page only when the catalogue does not already have it; a stored
-// posting yields a liveness-refresh job with no request.
+// posting yields a liveness-refresh job with no request. One left unread is deferred by the identity
+// its URL carries, so a page that never reads does not hold the source's close back.
 func (d dynamitejobs) FetchNew(ctx context.Context, ce CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	urls, err := d.jobURLs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("dynamitejobs: sitemap: %w", err)
 	}
-	budget := d.maxNewPerRun
-	if budget <= 0 {
-		budget = dynamitejobsMaxNewPerRun
-	}
-	var jobs []Job
-	var fresh []string
-	deferred := 0
-	for _, u := range urls {
-		id := dynamitejobsJobID(u)
-		switch {
-		case strings.HasPrefix(id, dynamitejobsTestEmployerSlug+"/"):
-			continue
-		case seen(id):
-			jobs = append(jobs, Job{ExternalID: id, URL: u, Company: ce.Company, SeenRefresh: true})
-		case len(fresh) < budget:
-			fresh = append(fresh, u)
-		default:
-			deferred++
-		}
-	}
-	if deferred > 0 {
-		log.Printf("dynamitejobs: hydration budget %d reached; %d new postings deferred to a later run", budget, deferred)
-	}
-	hydrated := fetchDetails(fresh, defaultDetailWorkers, func(u string) (Job, bool) {
-		return d.detail(ctx, ce, u)
-	})
-	// A crawl that listed candidates and read none of them failed, whatever it reports:
-	// a quiet source is not a broken one, but "some candidates, none read" is.
-	if len(fresh) > 0 && len(hydrated) == 0 {
-		return nil, fmt.Errorf("dynamitejobs: listed %d new postings, read none", len(fresh))
-	}
-	return append(jobs, hydrated...), nil
+	return hydrateNew(ctx, hydration{Provider: "dynamitejobs", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: cmp.Or(d.maxNewPerRun, dynamitejobsMaxNewPerRun), Workers: defaultDetailWorkers, DeferIdentities: true},
+		urls, seen,
+		DetailGate{}, // the sitemaps name no employer
+		nil,
+		func(u string) Job { return Job{ExternalID: dynamitejobsJobID(u), URL: u, Company: ce.Company} },
+		func(u string) any { return dynamitejobsJobID(u) },
+		d.detail)
 }
 
 // jobURLs walks the sitemap index and returns every distinct posting URL across its
@@ -159,38 +144,33 @@ type dynamitejobsPosting struct {
 	ApplicantLocationRequirements schemaNamedAreas `json:"applicantLocationRequirements"`
 }
 
-// detail maps one posting page to a Job. A 404/410 is the site's own "gone"; any other failure,
-// or a page with no usable JobPosting, is an unreadableDetail marker — the page is the posting's
-// only source.
-func (d dynamitejobs) detail(ctx context.Context, ce CompanyEntry, link string) (Job, bool) {
-	id := dynamitejobsJobID(link)
-	if id == "" {
-		return Job{}, false
-	}
+// detail maps one posting page to a Job, or ok=false for a posting the site reports gone. A page
+// with no usable JobPosting is an error like one that did not answer.
+func (d dynamitejobs) detail(ctx context.Context, link string) (Job, bool, error) {
 	root, err := d.pages.GetHTML(ctx, link)
 	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(id, link, ce.Company), true
+		if isGone(err) {
+			return Job{}, false, nil
 		}
-		return Job{}, false
+		return Job{}, false, err
 	}
 	var p dynamitejobsPosting
 	if !ldJobPosting(root, &p) {
-		return unreadableDetail(id, link, ce.Company), true
+		return Job{}, false, errNoPosting
 	}
 	company := strings.TrimSpace(p.HiringOrg.Name)
 	title := dynamitejobsTitle(p.Title)
 	if company == "" || title == "" {
-		return unreadableDetail(id, link, ce.Company), true
+		return Job{}, false, errors.New("the page names no employer or title")
 	}
 	if company == dynamitejobsTestEmployer {
 		// The site's own audit probe: it exists to be crawled and is not a vacancy. Dropped,
-		// not marked unreadable - the page was read and is not a posting.
-		return Job{}, false
+		// not deferred - the page was read and is not a posting.
+		return Job{}, false, nil
 	}
 	names, countries := dynamitejobsEligibility(p.ApplicantLocationRequirements.Names())
 	return Job{
-		ExternalID:  id,
+		ExternalID:  dynamitejobsJobID(link),
 		URL:         link,
 		Title:       title,
 		Company:     company,
@@ -202,7 +182,7 @@ func (d dynamitejobs) detail(ctx context.Context, ce CompanyEntry, link string) 
 		EmploymentType: gemEmploymentType(p.EmploymentType),
 		Countries:      countries,
 		PostedAt:       parseRFC3339OrDate(p.DatePosted),
-	}, true
+	}, true, nil
 }
 
 // dynamitejobsTitle drops the ", Remote Job" suffix the site appends to every posting title.

@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,7 +74,7 @@ func jobdanmarkDetailHTML(datePosted, description string) string {
 
 func TestJobdanmarkFetchMapsJob(t *testing.T) {
 	fake := &jobdanmarkHTTP{
-		pages: map[int]string{1: `{"totalPages":1,"items":[
+		pages: map[int]string{1: `{"totalPages":1,"totalItems":1,"items":[
 			{"title":"Backend Developer","companyName":"Acme A/S",
 			 "companyAddress":"Storegade 25, 6261 Bredebro","url":"/job/acme-dev","publishedDate":"05-07-2026"}
 		]}`},
@@ -120,7 +121,7 @@ func TestJobdanmarkFetchMapsJob(t *testing.T) {
 // already has title/company/url/date) with an empty description and the list's date.
 func TestJobdanmarkFetchKeepsJobWhenDetailMissing(t *testing.T) {
 	fake := &jobdanmarkHTTP{
-		pages: map[int]string{1: `{"totalPages":1,"items":[
+		pages: map[int]string{1: `{"totalPages":1,"totalItems":1,"items":[
 			{"title":"Dev","companyName":"Acme","companyAddress":"København","url":"/job/nodetail","publishedDate":"05-07-2026"}
 		]}`},
 		failDetail: map[string]bool{"nodetail": true},
@@ -141,9 +142,10 @@ func TestJobdanmarkFetchKeepsJobWhenDetailMissing(t *testing.T) {
 	}
 }
 
-// An item with no title, employer, or url to key on is dropped rather than emitted.
-func TestJobdanmarkFetchDropsIncompleteItems(t *testing.T) {
-	fake := &jobdanmarkHTTP{pages: map[int]string{1: `{"totalPages":1,"items":[
+// An item with no url to key on is dropped. One that lost its title or employer cannot be stored,
+// but the row stored before is still open, so it must not read as unlisted.
+func TestJobdanmarkIncompleteItems(t *testing.T) {
+	fake := &jobdanmarkHTTP{pages: map[int]string{1: `{"totalPages":1,"totalItems":1,"items":[
 		{"title":"","companyName":"Acme","url":"/job/a"},
 		{"title":"No company","companyName":"","url":"/job/b"},
 		{"title":"No url","companyName":"Acme","url":""},
@@ -153,15 +155,22 @@ func TestJobdanmarkFetchDropsIncompleteItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "ok" {
-		t.Fatalf("got %v, want only the complete item", jobs)
+	byID := jobsByID(jobs)
+	if len(jobs) != 3 || byID["ok"].Title != "Good" || byID["ok"].Deferred {
+		t.Fatalf("got %+v, want the complete item and the two that carry an id", jobs)
+	}
+	if !byID["a"].Deferred || !byID["b"].Deferred {
+		t.Errorf("got %+v, want the items without a title or an employer deferred by their identity", jobs)
+	}
+	if len(fake.gotDetails) != 1 {
+		t.Errorf("read details %v, want only the complete item's", fake.gotDetails)
 	}
 }
 
 // A trailing slash or tracking query on the item URL must not defeat the id or leak into the
 // stored URL: the slug is the last real path segment and the URL is stripped of query/fragment.
 func TestJobdanmarkFetchNormalizesURL(t *testing.T) {
-	fake := &jobdanmarkHTTP{pages: map[int]string{1: `{"totalPages":1,"items":[
+	fake := &jobdanmarkHTTP{pages: map[int]string{1: `{"totalPages":1,"totalItems":1,"items":[
 		{"title":"A","companyName":"Acme","url":"/job/acme-dev/"},
 		{"title":"B","companyName":"Acme","url":"/job/other-role?utm=x#frag"}
 	]}`}}
@@ -181,21 +190,36 @@ func TestJobdanmarkFetchNormalizesURL(t *testing.T) {
 	}
 }
 
+// jobdanmarkPage is a search page stating pages and total, with the postings numbered from to to.
+func jobdanmarkPage(pages, total, from, to int) string {
+	var items []string
+	for i := from; i < to; i++ {
+		items = append(items, fmt.Sprintf(`{"title":"A","companyName":"Acme","url":"/job/%d"}`, i))
+	}
+	return fmt.Sprintf(`{"totalPages":%d,"totalItems":%d,"items":[%s]}`, pages, total, strings.Join(items, ","))
+}
+
+// A posting that moved to the next page is kept once. The walk follows a listing that grows onto
+// another page, and an answer stating fewer pages does not cut it short.
 func TestJobdanmarkFetchPaginates(t *testing.T) {
 	fake := &jobdanmarkHTTP{pages: map[int]string{
-		1: `{"totalPages":9999,"items":[{"title":"A","companyName":"Acme","url":"/job/a"}]}`,
+		1: jobdanmarkPage(3, 80, 0, 30),
+		2: jobdanmarkPage(2, 80, 29, 59),
+		3: jobdanmarkPage(4, 92, 59, 89),
+		4: jobdanmarkPage(4, 92, 89, 92),
 	}}
-	if _, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{Company: "JobiDanmark", Provider: "jobdanmark"}); err != nil {
+	jobs, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{Company: "JobiDanmark", Provider: "jobdanmark"})
+	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(fake.gotPages) != 2 || fake.gotPages[0] != 1 || fake.gotPages[1] != 2 {
-		t.Errorf("requested pages = %v, want [1 2] (page 2 empty terminates)", fake.gotPages)
+	if len(jobs) != 92 || len(fake.gotPages) != 4 {
+		t.Errorf("read %d jobs over pages %v, want 92 over [1 2 3 4]", len(jobs), fake.gotPages)
 	}
 }
 
 func TestJobdanmarkFetchStopsAtTotalPages(t *testing.T) {
 	fake := &jobdanmarkHTTP{pages: map[int]string{
-		1: `{"totalPages":1,"items":[{"title":"A","companyName":"Acme","url":"/job/a"}]}`,
+		1: `{"totalPages":1,"totalItems":1,"items":[{"title":"A","companyName":"Acme","url":"/job/a"}]}`,
 	}}
 	if _, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{Company: "JobiDanmark", Provider: "jobdanmark"}); err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -205,24 +229,31 @@ func TestJobdanmarkFetchStopsAtTotalPages(t *testing.T) {
 	}
 }
 
-func TestJobdanmarkFetchFirstPageErrorFails(t *testing.T) {
-	fake := &jobdanmarkHTTP{failPage: map[int]bool{1: true}}
-	if _, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{Company: "JobiDanmark", Provider: "jobdanmark"}); err == nil {
-		t.Fatal("Fetch: want error when the first page fails")
+// The source is swept by source, so a listing that stops short of the stated total must fail rather
+// than read as a smaller catalogue.
+func TestJobdanmarkFailsOnAnIncompleteListing(t *testing.T) {
+	first, third := jobdanmarkPage(3, 90, 0, 30), jobdanmarkPage(3, 90, 60, 90)
+	for name, fake := range map[string]*jobdanmarkHTTP{
+		"first page fails":              {failPage: map[int]bool{1: true}},
+		"first page empty":              {},
+		"later page fails":              {pages: map[int]string{1: first, 3: third}, failPage: map[int]bool{2: true}},
+		"a page inside the range empty": {pages: map[int]string{1: first, 3: third}},
+		"no total stated":               {pages: map[int]string{1: jobdanmarkPage(1, 0, 0, 30)}},
+		"more pages than the limit":     {pages: map[int]string{1: jobdanmarkPage(jobdanmarkMaxPages+1, 30, 0, 30)}},
+	} {
+		if _, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Errorf("%s: Fetch succeeded, want an error", name)
+		}
 	}
 }
 
-func TestJobdanmarkFetchLaterPageErrorKeepsJobs(t *testing.T) {
-	fake := &jobdanmarkHTTP{
-		pages:    map[int]string{1: `{"totalPages":9999,"items":[{"title":"A","companyName":"Acme","url":"/job/a"}]}`},
-		failPage: map[int]bool{2: true},
-	}
-	jobs, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{Company: "JobiDanmark", Provider: "jobdanmark"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 {
-		t.Errorf("got %d jobs, want the 1 gathered before the failing page", len(jobs))
+// The newest-first listing shrinks while it is walked, so its last page can be empty by the time
+// the walk gets there.
+func TestJobdanmarkLastPageMayEmptyDuringTheWalk(t *testing.T) {
+	fake := &jobdanmarkHTTP{pages: map[int]string{1: jobdanmarkPage(2, 31, 0, 30)}}
+	jobs, err := NewJobdanmark(fake).Fetch(context.Background(), CompanyEntry{})
+	if err != nil || len(jobs) != 30 {
+		t.Fatalf("read %d jobs, err %v; want the 30 postings left and no error", len(jobs), err)
 	}
 }
 

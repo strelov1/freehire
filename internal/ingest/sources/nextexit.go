@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"reflect"
 	"time"
 
 	"golang.org/x/net/html"
@@ -11,6 +12,12 @@ import (
 // of the rotating proxy's addresses and serves the rest: every ask leaves from other ones. A paced
 // site hands it the paced getter, so that every ask, and not only the first, waits its turn.
 type nextExit struct{ site HTMLResolvedGetter }
+
+// nextExitSitemap is nextExit for a site that refuses its sitemap the same way.
+type nextExitSitemap struct {
+	nextExit
+	sitemap XMLGetter
+}
 
 const (
 	// nextExitAsks bounds the asks for one page. Of the sites on it the strictest served two asks
@@ -32,13 +39,25 @@ func (n nextExit) GetHTML(ctx context.Context, url string) (*html.Node, error) {
 }
 
 func (n nextExit) GetHTMLResolved(ctx context.Context, url string) (root *html.Node, final string, err error) {
-	ctx, cancel := context.WithTimeout(ctx, nextExitBudget)
-	defer cancel()
-	start := time.Now()
-	again := func(err error) bool { return isRefusedOrTransient(err) && time.Since(start) < nextExitWindow }
-	err = retryWhile(ctx, nextExitAsks-1, 0, again, func() (err error) {
+	err = askUntilServed(ctx, func(ctx context.Context) (err error) {
 		root, final, err = n.site.GetHTMLResolved(ctx, url)
 		return err
 	})
 	return root, final, err
+}
+
+func (n nextExitSitemap) GetXML(ctx context.Context, url string, v any) error {
+	return askUntilServed(ctx, func(ctx context.Context) error {
+		reflect.ValueOf(v).Elem().SetZero() // the decoder appends to what a cut answer left
+		return n.sitemap.GetXML(ctx, url, v)
+	})
+}
+
+// askUntilServed repeats ask while the site refuses it, within nextExit's bounds.
+func askUntilServed(ctx context.Context, ask func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, nextExitBudget)
+	defer cancel()
+	start := time.Now()
+	again := func(err error) bool { return isRefusedOrTransient(err) && time.Since(start) < nextExitWindow }
+	return retryWhile(ctx, nextExitAsks-1, 0, again, func() error { return ask(ctx) })
 }

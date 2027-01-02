@@ -95,7 +95,8 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	// User-Agent the API requires is re-applied over the proxied client, and the pacer wraps it.
 	// api.cake.me answers a Cloudflare challenge to both crawl hosts' IPs, and caps one exit at
 	// ~40 requests a minute (429 with Retry-After). It rides the rotating exit; see
-	// rotatingProxyProviders.
+	// rotatingProxyProviders. This is the FALLBACK: since 2026-12-04 a plain client is refused
+	// through every exit, and production crawls it through the Scrapling tier.
 	"cake": func(c HTTPClient) Source { return NewCake(c) },
 	// net-empregos.com serves both crawl hosts' datacenter IPs its candidate LOGIN page (HTTP 200) in
 	// place of every posting page, whatever the User-Agent, while its feeds still answer. It walls an
@@ -106,8 +107,9 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	"naukri": func(c HTTPClient) Source {
 		return NewNaukri(pacedNaukriGetter(withUserAgent(c, naukriUserAgent)))
 	},
-	// jobkorea.co.kr drops the crawl host's IP at TCP connect, while the proxy is served the
-	// sitemaps, the posting pages and the body frames. The adapter paces itself.
+	// jobkorea.co.kr drops the crawl host's IP at TCP connect, and since 2026-12-25 the fixed
+	// proxy exit gets no answer either; the rotating gateway is served the sitemaps, the posting
+	// pages and the body frames (see rotatingProxyProviders). The adapter paces itself.
 	"jobkorea": func(c HTTPClient) Source { return NewJobKorea(c) },
 	// Computrabajo's AWS edge answers 403 to both crawl hosts' ranges, while the proxy is served.
 	// It refuses the project's bare User-Agent on any IP, so the compatible form is re-applied.
@@ -149,9 +151,11 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 // netempregos (proxied): the site answers an exit that has read too many postings (~40) with its
 // candidate login page instead of the posting. Every request is a stateless GET.
 //
+// jobkorea (proxied): the site stopped answering the fixed exit. Every request is a stateless GET.
+//
 // Every other provider keeps the fixed exit: a fresh IP per request would break any flow that
 // leans on a session.
-var rotatingProxyProviders = map[string]bool{"naukri": true, "workable": true, "cake": true, "netempregos": true}
+var rotatingProxyProviders = map[string]bool{"naukri": true, "workable": true, "cake": true, "netempregos": true, "jobkorea": true}
 
 // proxyFor is the proxy a provider's proxy lane egresses through: the rotating gateway for the
 // rotatingProxyProviders when one is configured, the fixed exit otherwise.
@@ -346,16 +350,11 @@ func ClientFor(provider string) (*Client, error) {
 //
 // bayt is absent, and gulftalent's entry is its FALLBACK rather than its live transport. Both are
 // 403 from the prod datacenter IP AND through SOURCES_PROXY_URL, whose exit their edge classifies as
-// datacenter too; no fingerprint helps, because the refusal precedes any handshake, and the chromedp
-// browser tier was shown a refusal, not a challenge. What answers both is the Scrapling tier's
-// browser, which solves the challenge their edge offers a real browser: see scraplingProviders
-// (scraplingtier.go), applied after this and overriding gulftalent's entry below. Without
-// SCRAPLING_FETCH_URL that override does not happen and gulftalent keeps the fingerprint transport,
-// refused but unchanged.
-//
-// echojobs is not named here: its obstacle is a JS challenge rather than an IP classification, and
-// the existing proxy serves that challenge. It needs a browser over that proxy, which the Scrapling
-// tier gives it; a fingerprint does not help.
+// datacenter too; no fingerprint helps, because the refusal precedes any handshake. What answers
+// both is the Scrapling tier over the rotating proxy, some of whose exits are served (nextExit): see
+// scraplingProviders (scraplingtier.go), applied after this and overriding gulftalent's entry below.
+// Without SCRAPLING_FETCH_URL that override does not happen and gulftalent keeps the fingerprint
+// transport, refused but unchanged.
 var proxiedFingerprintProviders = map[string]func(*fingerprintHTTP) Source{
 	"gulftalent": func(c *fingerprintHTTP) Source { return NewGulfTalent(c) },
 }

@@ -70,9 +70,9 @@ func TestApplyScraplingEgressRewiresOnlyRegisteredProviders(t *testing.T) {
 	}
 }
 
-// Each row's mode and proxy flag are what the spike measured; a wrong flag sends a provider
-// down a path that is refused (gulftalent's sitemap to http+proxy got a challenge). Nothing else is
-// in the table: a provider a plain client serves must not pay a browser for it.
+// Each row's mode and proxy flag are what a probe from the crawl host measured; a wrong flag sends
+// a provider down a path that is refused. Nothing else is in the table: a provider a plain client
+// serves must not pay a browser for it.
 func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 	want := map[string]scraplingRoute{
 		"clinch":         {scraplingfetch.ModeHTTP, true},
@@ -83,7 +83,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"spainjobs":      {scraplingfetch.ModeHTTP, true},
 		"infojobs":       {scraplingfetch.ModeBrowser, true},
 		"bayt":           {scraplingfetch.ModeHTTP, true},
-		"gulftalent":     {scraplingfetch.ModeBrowser, false},
+		"gulftalent":     {scraplingfetch.ModeHTTP, true},
 		"wellfound":      {scraplingfetch.ModeHTTP, true},
 		"hh":             {scraplingfetch.ModeHTTP, false},
 		"startupjobs":    {scraplingfetch.ModeHTTP, true},
@@ -100,7 +100,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"vagas":          {scraplingfetch.ModeHTTP, true},
 		"instahyre":      {scraplingfetch.ModeHTTP, false},
 		"epreselec":      {scraplingfetch.ModeHTTP, true},
-		"turijobs":       {scraplingfetch.ModeHTTP, false},
+		"turijobs":       {scraplingfetch.ModeHTTP, true},
 		"jobbankdk":      {scraplingfetch.ModeHTTP, false},
 		"cadremploi":     {scraplingfetch.ModeHTTP, false},
 		"clearedjobs":    {scraplingfetch.ModeHTTP, true},
@@ -122,6 +122,12 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"themuse":        {scraplingfetch.ModeHTTP, false},
 		"jobgether":      {scraplingfetch.ModeBrowser, true},
 		"sitemapldjson":  {scraplingfetch.ModeHTTP, false},
+		"instaffo":       {scraplingfetch.ModeHTTP, false},
+		"cake":           {scraplingfetch.ModeHTTP, true},
+		"devglobaljobs":  {scraplingfetch.ModeHTTP, true},
+		"skipthedrive":   {scraplingfetch.ModeHTTP, true},
+		"dsml":           {scraplingfetch.ModeHTTP, true},
+		"halyk":          {scraplingfetch.ModeHTTP, true},
 	}
 	if len(scraplingProviders) != len(want) {
 		t.Errorf("%d providers are routed, want %d", len(scraplingProviders), len(want))
@@ -412,8 +418,14 @@ func TestScraplingAggregatorBudgetsAndPacing(t *testing.T) {
 	if sl.Limit() != rate.Every(time.Second) || sl.Burst() != 1 || s.maxNewPerRun != 1500 || s.deadlineMargin != 5*time.Minute {
 		t.Fatal("SpainJobs pacing or hydration budget changed")
 	}
-	if c, ok := s.http.(*Client); !ok || !isScrapling(c) {
-		t.Fatal("SpainJobs bypasses Scrapling")
+	pages, sitemap := s.http.(nextExitSitemap).site.(rateLimitedResolvedGetter), s.http.(nextExitSitemap).sitemap.(rateLimitedXMLGetter)
+	if pages.limiter != sitemap.limiter || pages.limiter.(*rate.Limiter).Limit() != sl.Limit() {
+		t.Fatal("SpainJobs' repeated asks left the pace of its first ones")
+	}
+	for _, c := range []any{pages.inner, sitemap.inner} {
+		if c, ok := c.(*Client); !ok || !isScrapling(c) {
+			t.Fatal("SpainJobs bypasses Scrapling")
+		}
 	}
 	j := reg["jobgether"].(jobgether)
 	if j.maxNew != 700 {

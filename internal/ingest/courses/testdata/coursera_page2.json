@@ -1,0 +1,29 @@
+{
+ "elements": [
+  {
+   "id": "Zu4U6Dh2Ee-hvAr_8yolJQ",
+   "slug": "responsible-ai-for-developers-fairness-ptbr",
+   "name": "Responsible AI for Developers: Fairness & Bias - Português",
+   "description": "Neste curso, apresentamos conceitos de IA responsável e princípios de IA. Ele contém técnicas para identificar e reduzir o viés e aplicar a imparcialidade nas práticas de ML/IA. Vamos abordar ferramentas e métodos práticos para implementar as práticas recomendadas de IA responsável usando produtos do Google Cloud e ferramentas de código aberto.",
+   "primaryLanguages": [
+    "pt-BR"
+   ],
+   "workload": "",
+   "photoUrl": "https://d3njjcbhbojbot.cloudfront.net/api/utilities/v1/imageproxy/https://coursera-course-photos.s3.amazonaws.com/e5/1c627d97654e14b964246e86375d0e/Logo-Image_GC-Projects-1-.png",
+   "partnerIds": [
+    "443"
+   ]
+  }
+ ],
+ "linked": {
+  "partners.v1": [
+   {
+    "id": "443",
+    "name": "Google Cloud"
+   }
+  ]
+ },
+ "paging": {
+  "total": 3
+ }
+}

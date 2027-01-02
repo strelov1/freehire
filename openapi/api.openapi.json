@@ -16,6 +16,9 @@
       "name": "Job removal"
     },
     {
+      "name": "Courses"
+    },
+    {
       "name": "Booking links"
     },
     {
@@ -3362,6 +3365,287 @@
           "Company relations"
         ],
         "x-audience": "moderator"
+      }
+    },
+    "/courses": {
+      "get": {
+        "operationId": "listCourses",
+        "summary": "List online courses and learning paths.",
+        "description": "Online courses and learning paths from Coursera, MIT Learn and Microsoft Learn, read once\na day. Best match first under `q`, else newest first. Repeat a facet param to OR its\nvalues.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words to match in the title, provider, summary and skills; a course titled exactly so\ncomes first, then titles holding the words. Only the first 200 characters are read.\n(e.g. `kubernetes`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "description": "The teaching organisation, exactly as listed; repeatable. (e.g. `Microsoft`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "`coursera`, `mit-learn` or `microsoft-learn`; repeatable.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "ISO 639-1 teaching language; repeatable. (e.g. `en`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "`beginner`, `intermediate` or `advanced`; repeatable.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "skill",
+            "in": "query",
+            "required": false,
+            "description": "Canonical skill slug; repeatable. (e.g. `python`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "certification",
+            "in": "query",
+            "required": false,
+            "description": "Canonical certification slug; repeatable. (e.g. `azure-solutions-architect`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, 1–100. (e.g. `20`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip. (e.g. `0`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Course"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ListMeta"
+                    }
+                  },
+                  "description": "A list: `{\"data\": [...], \"meta\": {...}}`."
+                },
+                "example": {
+                  "data": [
+                    {
+                      "slug": "take-your-first-steps-with-f-1a2b3c4d",
+                      "source": "microsoft-learn",
+                      "title": "Take your first steps with F#",
+                      "url": "https://learn.microsoft.com/en-us/training/paths/fsharp-first-steps/",
+                      "provider": "Microsoft",
+                      "level": "beginner",
+                      "language": "en",
+                      "duration_hours": 1.7,
+                      "is_free": true,
+                      "skills": [
+                        "fsharp"
+                      ],
+                      "certifications": [],
+                      "closed_at": null
+                    }
+                  ],
+                  "meta": {
+                    "total": 1,
+                    "limit": 20,
+                    "offset": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courses"
+        ],
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/courses/sitemap": {
+      "get": {
+        "operationId": "courseSitemap",
+        "summary": "List open course slugs for the sitemap.",
+        "description": "Open course slugs, up to 40000 from `offset`: one sitemap file.",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CourseSitemapEntry"
+                      }
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courses"
+        ],
+        "security": [
+          {}
+        ],
+        "x-audience": "hidden"
+      }
+    },
+    "/courses/{slug}": {
+      "get": {
+        "operationId": "getCourse",
+        "summary": "Get one course.",
+        "description": "One course by slug, also after it is closed (`closed_at` is then set). `404` when unknown.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Course"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courses"
+        ],
+        "security": [
+          {}
+        ]
       }
     },
     "/cv-fonts": {
@@ -31277,6 +31561,126 @@
             "type": "string"
           }
         }
+      },
+      "Course": {
+        "type": "object",
+        "required": [
+          "slug",
+          "source",
+          "title",
+          "url",
+          "duration_hours",
+          "is_free",
+          "skills",
+          "certifications",
+          "closed_at"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Stable URL key of the course page (`/courses/{slug}`)."
+          },
+          "source": {
+            "type": "string",
+            "description": "Catalogue it was read from: `coursera`, `mit-learn` or `microsoft-learn`."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "The course's own page on its catalogue."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The organisation that teaches it."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Plain-text summary, at most a few hundred characters."
+          },
+          "level": {
+            "type": "string",
+            "description": "`beginner`, `intermediate` or `advanced`; absent when the source does not say."
+          },
+          "language": {
+            "type": "string",
+            "description": "ISO 639-1 teaching language, absent when unknown."
+          },
+          "duration_hours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "format": "double"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total study time in hours, when the source states one figure."
+          },
+          "is_free": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the course can be taken for free; null when the source does not say."
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Canonical skill slugs, the same vocabulary as job skills."
+          },
+          "certifications": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Certifications the source says the course prepares for."
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set once the source stopped listing the course; its page still answers."
+          }
+        },
+        "description": "An online course or learning path from a public course catalogue."
+      },
+      "CourseSitemapEntry": {
+        "type": "object",
+        "required": [
+          "slug",
+          "lastmod"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "lastmod": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the course was first listed.",
+            "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+          }
+        },
+        "description": "One course page in the sitemap."
       },
       "CreateReplyRequest": {
         "type": "object",

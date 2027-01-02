@@ -215,19 +215,27 @@ func sweepBoardScope(ctx context.Context, queries *db.Queries, provider string, 
 	return closed, failed
 }
 
-// sweepProvider closes one provider's unseen jobs: the bulk UPDATE (CloseUnseenJobs or
-// CloseUnseenJobsBySource) is the fast path; on error it falls back to sweepRowByRow so one
-// unwritable row doesn't block the provider. skipped is 0 unless the fallback ran.
+// sourceCloseBatch bounds one statement of a source-wide close. Production closes from 7 to 600
+// postings a second (median 41 over 201 closes of 300 rows and more, 2027-01-01), so the first close
+// of a source that leaked for months can outlast the run, and a statement cut at the deadline closes
+// nothing.
+const sourceCloseBatch = 1000
+
+// sweepProvider closes one provider's unseen jobs: the bulk UPDATE (CloseUnseenJobs, or
+// CloseUnseenJobsBySource in batches) is the fast path; on error it falls back to sweepRowByRow so
+// one unwritable row doesn't block the provider. skipped is 0 unless the fallback ran; closed is
+// what was committed, also beside an error.
 // skippedBoards (pipeline.Stats.SkippedBoards) are left out of either scope: the run did not
 // look at them, so their rows' age says nothing about whether they are still listed.
 func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
 	prefixes, patterns := externalid.SplitBoards(skippedBoards)
 	if bySource {
-		closed, err = queries.CloseUnseenJobsBySource(ctx, db.CloseUnseenJobsBySourceParams{
+		closed, err = closeBySource(ctx, queries, db.CloseUnseenJobsBySourceParams{
 			Source:               provider,
 			Cutoff:               cutoff,
 			SkippedBoardPrefixes: prefixes,
 			SkippedBoardPatterns: patterns,
+			BatchSize:            sourceCloseBatch,
 		})
 	} else {
 		closed, err = queries.CloseUnseenJobs(ctx, db.CloseUnseenJobsParams{
@@ -241,12 +249,30 @@ func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cu
 	if err == nil {
 		return closed, 0, nil
 	}
-	log.Printf("close stale jobs (%s): bulk close failed (%v), falling back to row-by-row", provider, err)
-	closed, skipped, err = sweepRowByRow(ctx, queries, provider, cutoff, companySlugs, skippedBoards, bySource)
+	log.Printf("close stale jobs (%s): bulk close failed after %d row(s) (%v), falling back to row-by-row", provider, closed, err)
+	rest, skipped, err := sweepRowByRow(ctx, queries, provider, cutoff, companySlugs, skippedBoards, bySource)
+	closed += rest
 	if err != nil {
-		return 0, 0, fmt.Errorf("row-by-row fallback failed: %w", err)
+		return closed, skipped, fmt.Errorf("closed %d, then the row-by-row fallback failed: %w", closed, err)
 	}
 	return closed, skipped, nil
+}
+
+// closeBySource repeats the batch until one closes nothing, or until the run's time would cut the
+// next one. closed counts the committed batches, also when a later one failed.
+func closeBySource(ctx context.Context, queries *db.Queries, batch db.CloseUnseenJobsBySourceParams) (closed int64, err error) {
+	for {
+		started := time.Now()
+		n, err := queries.CloseUnseenJobsBySource(ctx, batch)
+		if err != nil || n == 0 {
+			return closed, err
+		}
+		closed += n
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < 2*time.Since(started) {
+			log.Printf("close stale jobs (%s): the run's time is nearly over after %d row(s), the next run goes on", batch.Source, closed)
+			return closed, nil
+		}
+	}
 }
 
 // sweepRowByRow is the bulk sweep's fallback when the single-statement UPDATE fails: it
@@ -264,8 +290,11 @@ func sweepRowByRow(ctx context.Context, queries *db.Queries, provider string, cu
 	if err != nil {
 		return 0, 0, fmt.Errorf("list candidates: %w", err)
 	}
-	for _, id := range ids {
+	for i, id := range ids {
 		n, err := queries.CloseUnseenJobByID(ctx, db.CloseUnseenJobByIDParams{ID: id, Cutoff: cutoff})
+		if err != nil && ctx.Err() != nil {
+			return closed, skipped, fmt.Errorf("the run's time ended with %d row(s) left: %w", len(ids)-i, err)
+		}
 		if err != nil {
 			skipped++
 			log.Printf("close stale jobs (%s): skipping id=%d, still unclosable: %v", provider, id, err)

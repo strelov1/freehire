@@ -286,8 +286,8 @@ func aggregatorSources(c HTTPClient) []Source {
 		// bare User-Agent. See computrabajo.go.
 		compatibleUASource(c, NewComputrabajo),
 		// Cake: Taiwan's tech-leaning job board, enumerated through its search sliced by its own
-		// facets and hydrating each new posting from the detail API. The crawl hosts are
-		// Cloudflare-challenged, so it egresses through the rotating proxy (proxy.go). See cake.go.
+		// facets and hydrating each new posting from the detail API. Plain clients are
+		// Cloudflare-challenged, so production reaches it through the Scrapling tier. See cake.go.
 		NewCake(c),
 		// 104 Job Bank: Taiwan's largest job board, enumerated by the platform's own area code
 		// (board) and read from its search, whose rows carry the whole posting. Both crawl hosts

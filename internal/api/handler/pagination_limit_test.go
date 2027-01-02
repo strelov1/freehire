@@ -45,6 +45,12 @@ var limitedListRoutes = []struct {
 			h.register(api, newContract(contractHandlers{eventsHandlers: h}))
 		})
 	}, "/api/v1/events"},
+	{"GET /courses", func() *fiber.App {
+		h := &coursesHandlers{}
+		return mountWindowed(func(api fiber.Router, _ middleware) {
+			h.register(api, newContract(contractHandlers{coursesHandlers: h}))
+		})
+	}, "/api/v1/courses"},
 }
 
 func searchRegister(api fiber.Router, mw middleware) {

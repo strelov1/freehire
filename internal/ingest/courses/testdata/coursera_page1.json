@@ -1,0 +1,48 @@
+{
+ "elements": [
+  {
+   "id": "vLNth8slEfGf_RL_5W_m-Q",
+   "slug": "secure-repeatable-delivery-with-terraform-and-vault",
+   "name": "Secure, Repeatable Delivery with Terraform and Vault",
+   "description": "A deployment that only works when someone builds it by hand isn't ready for real use. In this course, you learn infrastructure as code with HashiCorp Terraform and secrets management with HashiCorp Vault, from the ground up. No prior Terraform or Vault experience is needed. You work with realistic Terraform code, plans, and Vault policies, and you judge what each change would really do.\nBy the",
+   "primaryLanguages": [
+    "en"
+   ],
+   "workload": "About 7.5 hours (about 2 weeks at 4 hours a week)",
+   "photoUrl": "https://d3njjcbhbojbot.cloudfront.net/api/utilities/v1/imageproxy/https://coursera-course-photos.s3.amazonaws.com/38/b650f53615415bb3dacbdb9b11adda/FDE_Logo_C4.png",
+   "partnerIds": [
+    "348"
+   ]
+  },
+  {
+   "id": "l31la3mKEe-zFg7heHyXOQ",
+   "slug": "googlecloud-getting-started-with-the-vertex-ai-gemini-1-5-pro-model-i43mr",
+   "name": "Getting started with the Vertex AI Gemini 1.5 Pro Model",
+   "description": "This is a self-paced lab that takes place in the Google Cloud console. This lab will provide an introductory, hands-on experience with Generative AI on Google Cloud.",
+   "primaryLanguages": [
+    "en"
+   ],
+   "workload": "1 hour 30 minutes",
+   "photoUrl": "https://d3njjcbhbojbot.cloudfront.net/api/utilities/v1/imageproxy/https://coursera-course-photos.s3.amazonaws.com/c5/e1dc34a146454fad3d65ce2304cb2b/Logo-Image_GC-Projects.png",
+   "partnerIds": [
+    "443"
+   ]
+  }
+ ],
+ "linked": {
+  "partners.v1": [
+   {
+    "id": "348",
+    "name": "IBM"
+   },
+   {
+    "id": "443",
+    "name": "Google Cloud"
+   }
+  ]
+ },
+ "paging": {
+  "total": 3,
+  "next": "1000"
+ }
+}

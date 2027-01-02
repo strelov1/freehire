@@ -119,6 +119,16 @@ func pacedResolvedGetter(c HTMLResolvedGetter, interval time.Duration, burst int
 	return rateLimitedResolvedGetter{inner: c, limiter: rate.NewLimiter(rate.Every(interval), burst)}
 }
 
+// rateLimitedXMLGetter is the sitemap counterpart of rateLimitedHTMLGetter.
+type rateLimitedXMLGetter struct {
+	inner   XMLGetter
+	limiter waiter
+}
+
+func (g rateLimitedXMLGetter) GetXML(ctx context.Context, url string, v any) error {
+	return gate{limiter: g.limiter}.call(ctx, func() error { return g.inner.GetXML(ctx, url, v) })
+}
+
 // rateLimitedTextGetter is the raw-body counterpart of rateLimitedHTMLGetter.
 type rateLimitedTextGetter struct {
 	inner   TextGetter

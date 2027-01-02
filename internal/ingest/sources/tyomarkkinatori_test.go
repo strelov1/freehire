@@ -2,7 +2,10 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,11 +15,20 @@ import (
 
 // tmtFake is a bespoke test client for the Job Market Finland adapter. The search URL is constant
 // (region and page live in the POST body), so it decodes the body to serve the right region's
-// page, and it serves details by the id in the GET URL. Unset regions/ids return an empty page /
-// a not-found error, exercising the shard-dedup and detail-fallback paths.
+// page, and it serves details by the id in the GET URL. Unset ids return a not-found error,
+// exercising the detail-fallback path.
 type tmtFake struct {
-	// regions maps a region code to its postings (a single page; page>0 returns empty).
+	// regions maps a region code to its postings. A region left out answers with those of the
+	// lowest code, which the shard-dedup collapses: the portal has no region without postings.
 	regions map[string][]tmtListItem
+	// total overrides the catalogue's stated size, by default the distinct postings of regions, and
+	// regionTotal a region's, by default its postings; a negative one leaves it out.
+	total       int
+	regionTotal int
+	// repeatPage answers that page of a region with the postings of the one before it.
+	repeatPage int
+	// failRegion fails a region's search.
+	failRegion string
 	// details maps a posting id to its detail JSON; a missing id fails the GET.
 	details map[string]string
 	// forbidden ids answer the detail GET with a 403 (the portal's rate-limit response).
@@ -29,9 +41,38 @@ func (f *tmtFake) PostJSON(_ context.Context, _ string, body, v any) error {
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return err
 	}
-	resp := tmtSearchResponse{LastPage: 0}
-	if req.Paging.PageNumber == 0 && len(req.Filters.Regions) == 1 {
-		resp.Content = f.regions[req.Filters.Regions[0]]
+	var resp tmtSearchResponse
+	if len(req.Filters.Regions) == 0 {
+		distinct := map[string]bool{}
+		for _, items := range f.regions {
+			for _, it := range items {
+				distinct[it.ID] = true
+			}
+		}
+		resp.TotalElements = len(distinct)
+		if f.total != 0 {
+			resp.TotalElements = max(f.total, 0)
+		}
+	} else {
+		region, page := req.Filters.Regions[0], req.Paging.PageNumber
+		if region == f.failRegion {
+			return errors.New("tmtFake: search boom")
+		}
+		items, ok := f.regions[region]
+		if !ok && len(f.regions) > 0 {
+			items = f.regions[slices.Min(slices.Collect(maps.Keys(f.regions)))]
+		}
+		resp.TotalElements = len(items)
+		if f.regionTotal != 0 {
+			resp.TotalElements = max(f.regionTotal, 0)
+		}
+		resp.LastPage = (len(items) + tmtPageSize - 1) / tmtPageSize
+		if f.repeatPage > 0 && page == f.repeatPage {
+			page--
+		}
+		if from := page * tmtPageSize; from < len(items) {
+			resp.Content = items[from:min(from+tmtPageSize, len(items))]
+		}
 	}
 	out, _ := json.Marshal(resp)
 	return json.Unmarshal(out, v)
@@ -131,6 +172,71 @@ func TestTyomarkkinatoriFetchShardsAndMaps(t *testing.T) {
 	}
 }
 
+// The source is swept by source, so a listing missing a region, or a page of one, must fail rather
+// than read as a smaller catalogue.
+func TestTyomarkkinatoriFailsOnAnIncompleteListing(t *testing.T) {
+	var many []tmtListItem
+	for i := range 2*tmtPageSize + 20 {
+		many = append(many, listItem(fmt.Sprintf("a%d", i), "01", "Kokki", "Ravintola Oy"))
+	}
+	regions := map[string][]tmtListItem{"01": many, "06": {listItem("b1", "06", "Kokki", "Ravintola Oy")}}
+	all := func(string) bool { return true }
+	fetch := func(f *tmtFake) (int, error) {
+		jobs, err := NewTyomarkkinatori(f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, all)
+		return len(jobs), err
+	}
+
+	if n, err := fetch(&tmtFake{regions: regions}); err != nil || n != len(many)+1 {
+		t.Fatalf("whole listing: %d postings, err %v; want %d and no error", n, err, len(many)+1)
+	}
+	for name, f := range map[string]*tmtFake{
+		"a later region fails":               {regions: regions, failRegion: "06"},
+		"a region answers with nothing":      {regions: map[string][]tmtListItem{"01": many, "06": {}}},
+		"the shards fall short of the total": {regions: regions, total: 2 * len(many)},
+		"the portal states no total":         {regions: regions, total: -1},
+		"nothing is listed":                  {},
+	} {
+		if _, err := fetch(f); err == nil {
+			t.Errorf("%s: FetchNew succeeded, want an error", name)
+		}
+	}
+	// A page repeated in place of another hides its postings. In a large region they are under the
+	// tolerance, except for the last page, which the listing may leave with nothing new as it moves.
+	var large []tmtListItem
+	for i := range 30*tmtPageSize + 1 {
+		large = append(large, listItem(fmt.Sprintf("c%d", i), "01", "Kokki", "Ravintola Oy"))
+	}
+	for _, c := range []struct {
+		items  []tmtListItem
+		repeat int
+		whole  bool
+	}{{many, 1, false}, {large, 7, false}, {large, 30, true}} {
+		src := tyomarkkinatori{http: &tmtFake{regions: map[string][]tmtListItem{"01": c.items}, repeatPage: c.repeat}}
+		if _, err := src.listRegion(context.Background(), "01"); (err == nil) != c.whole {
+			t.Errorf("page %d of %d postings repeated: err %v, want it to pass: %v", c.repeat, len(c.items), err, c.whole)
+		}
+	}
+	// What a small region loses fits the tolerance of the whole, so each region answers for its own.
+	small := map[string][]tmtListItem{"21": many[:20]}
+	for stated, whole := range map[int]bool{20: true, 21: true, 22: false, 100: false, -1: false} {
+		src := tyomarkkinatori{http: &tmtFake{regions: small, regionTotal: stated}}
+		if _, err := src.listRegion(context.Background(), "21"); (err == nil) != whole {
+			t.Errorf("a region naming 20 postings and stating %d: err %v, want it to pass: %v", stated, err, whole)
+		}
+	}
+}
+
+// A listed posting that stopped naming its employer cannot be stored, but the row stored before is
+// still open, so it must not read as unlisted.
+func TestTyomarkkinatoriDefersAPostingWithoutAnEmployer(t *testing.T) {
+	fake := &tmtFake{regions: map[string][]tmtListItem{"01": {listItem("a1", "01", "Kokki", "")}}}
+	all := func(string) bool { return true }
+	jobs, err := NewTyomarkkinatori(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, all)
+	if err != nil || len(jobs) != 1 || !jobs[0].Deferred || jobs[0].ExternalID != "a1" {
+		t.Fatalf("got %+v, err %v; want the posting deferred by its identity", jobs, err)
+	}
+}
+
 // TestTyomarkkinatoriFetchNewHydratesOnlyNew verifies the HydratingSource contract: a seen posting
 // is refreshed (SeenRefresh, no detail request, empty description), an unseen one is hydrated.
 func TestTyomarkkinatoriFetchNewHydratesOnlyNew(t *testing.T) {
@@ -162,12 +268,13 @@ func TestTyomarkkinatoriFetchNewHydratesOnlyNew(t *testing.T) {
 	}
 }
 
-// TestTyomarkkinatoriRateLimitedDetailSkipped verifies the 403 latch: the portal rate-limits the
-// detail endpoint under a cold-start crawl, so a 403'd unseen posting is SKIPPED (left un-ingested,
-// so it stays unseen and a later run hydrates it with a real description) rather than ingested
-// description-less. A seen posting is still refreshed. Contrast with a non-403 detail failure,
-// which falls back to list-only so the posting is not lost.
-func TestTyomarkkinatoriRateLimitedDetailSkipped(t *testing.T) {
+// TestTyomarkkinatoriRateLimitedDetailDeferred verifies the 403 latch: the portal rate-limits the
+// detail endpoint under a cold-start crawl, so a 403'd unseen posting is DEFERRED by its identity (a
+// later run hydrates it with a real description) rather than ingested description-less. A plain drop
+// would let the source's close retire a stored posting that reads as unseen while the portal lists
+// it. A seen posting is still refreshed. Contrast with a non-403 detail failure, which falls back to
+// list-only so the posting is not lost.
+func TestTyomarkkinatoriRateLimitedDetailDeferred(t *testing.T) {
 	fake := &tmtFake{
 		regions: map[string][]tmtListItem{
 			"01": {
@@ -184,12 +291,10 @@ func TestTyomarkkinatoriRateLimitedDetailSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	// The two rate-limited postings must not be ingested at all (neither hydrated nor list-only).
-	if _, ok := jobByID(jobs, "rl1"); ok {
-		t.Error("rate-limited posting rl1 must be skipped, not ingested")
-	}
-	if _, ok := jobByID(jobs, "rl2"); ok {
-		t.Error("rate-limited posting rl2 must be skipped, not ingested")
+	for id, company := range map[string]string{"rl1": "Beta Oy", "rl2": "Gamma Oy"} {
+		if j, ok := jobByID(jobs, id); !ok || !j.Deferred || j.Company != company {
+			t.Errorf("rate-limited posting %s = %+v, want it deferred by its identity", id, j)
+		}
 	}
 	// The seen posting is still refreshed (no detail request).
 	if s, ok := jobByID(jobs, "seen1"); !ok || !s.SeenRefresh {

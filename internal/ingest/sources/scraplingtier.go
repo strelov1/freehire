@@ -93,9 +93,10 @@ var scraplingProviders = map[string]scraplingProvider{
 		f.httpClient.CheckRedirect = sitemapldjsonTierRedirect
 		return NewSitemapLDJSON(sitemapldjsonHostSplit{plain: NewClient(), tier: f})
 	}},
-	// Cloudflare refuses direct egress; HTTP + proxy serves the sitemaps and posting bodies.
+	// Cloudflare refuses direct egress; HTTP + proxy serves the sitemaps and posting bodies, and
+	// since 2026-11-28 refuses some of the proxy's exits as well.
 	"spainjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewSpainJobs(f)
+		return NewSpainJobs(spainjobsPastTheWall(f))
 	}},
 	// 405 to the crawl host's IP; through the proxy, a GeeTest challenge from the sixth listing
 	// page on a plain client; a browser over the same proxy passes.
@@ -107,10 +108,10 @@ var scraplingProviders = map[string]scraplingProvider{
 	"bayt": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewBayt(nextExit{f})
 	}},
-	// Its sitemap answered a Cloudflare challenge to http + proxy; the browser reads sitemap and
-	// pages alike.
-	"gulftalent": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewGulfTalent(f)
+	// Challenged like bayt, the sitemap included. The crawl host's own browser was served until
+	// 2026-12-25 and times out since.
+	"gulftalent": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewGulfTalent(nextExitSitemap{nextExit{f}, f})
 	}},
 	// 403 to a plain request; the impersonating fetcher through the proxy is served. Its role
 	// slices are crawled concurrently, so the in-flight cap the hosted tier needed is kept.
@@ -150,11 +151,11 @@ var scraplingProviders = map[string]scraplingProvider{
 	"jobbankdk": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
 		return NewJobbankDK(f, f)
 	}},
-	// Only the posting pages: Akamai bot management holds a plain request open without
-	// answering, and the impersonating fetcher is served from the crawl host's own IP. The
-	// active-offers sitemap is not behind it and stays on a plain client.
-	"turijobs": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
-		return NewTurijobs(NewClient(), f)
+	// Akamai bot management holds a plain request for a posting page open without answering, and
+	// since 2026-12-25 refuses the crawl host's IP everything, the sitemap included. The
+	// impersonating fetcher through the proxy is served both.
+	"turijobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewTurijobs(f, f)
 	}},
 	// Cloudflare answers 403 to a plain client from the crawl host on every path, sitemap
 	// included; the impersonating fetcher is served from the crawl host's own IP, with an
@@ -188,11 +189,20 @@ var scraplingProviders = map[string]scraplingProvider{
 	"neogov": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewNeogov(f)
 	}},
-	// Vercel's bot firewall: 403 to the crawl host's IP in any client, and through the proxy a
-	// plain request draws the 429 "Security Checkpoint" about half the time. The browser over the
-	// proxy passes it.
+	// Vercel's bot firewall: 403 to the crawl host's IP in any client and, since 2026-10-25, to the
+	// browser over the proxy, so the source is dark. nextExit over http + proxy reads it (two asks
+	// in five are served, 2027-01-02) and is left out on purpose: the site now sells its apply links
+	// to paying members and lists a posting for 180 days, filled or not.
 	"echojobs": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
 		return NewEchoJobs(f)
+	}},
+	// The same firewall, on the posting pages only and since 2026-11-23; two asks in five are
+	// served. The 9 MB sitemap is not behind it and stays on a plain client.
+	"dsml": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewDSML(struct {
+			XMLGetter
+			HTMLGetter
+		}{NewClient(), nextExit{pacedResolvedGetter(f, dsmlRequestInterval, 1)}})
 	}},
 	// Cloudflare's "Just a moment..." challenge on the site and on
 	// api.wuzzuf.net too, to every plain request direct or proxied. The browser from the crawl
@@ -259,6 +269,29 @@ var scraplingProviders = map[string]scraplingProvider{
 	}},
 	"instahyre": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
 		return pacedInstahyre(NewClient(), f)
+	}},
+	// 403 to a plain client since 2026-11-26, sitemap included; the impersonating fetcher is
+	// served from the crawl host's own IP.
+	"instaffo": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewInstaffo(f)
+	}},
+	// Cloudflare refuses a plain client from every address, and the impersonating fetcher from the
+	// crawl host's own: cake since 2026-12-04, devglobaljobs since 2027-01-01. Through the proxy
+	// the fetcher is served. devglobaljobs stays paced.
+	"cake": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewCake(f)
+	}},
+	"devglobaljobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewDevGlobalJobs(pacedDevGlobalJobsGetter(f))
+	}},
+	// 403 to every plain client since 2026-11-24. Through the proxy the fetcher is served, but for
+	// a waiting page to about one ask in ten (skipthedriveSite). Still paced.
+	"skipthedrive": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewSkipTheDrive(skipthedriveSite{pacedSkipTheDrive(f)})
+	}},
+	// Since 2026-12-29 the bank's site refuses a plain client and some of the proxy's exits.
+	"halyk": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewHalyk(nextExit{f})
 	}},
 	// 403 to a plain Go client on every path, sitemap and robots.txt included; the impersonating
 	// fetcher is served 200, sitemap, newest-postings page and posting pages alike (measured
