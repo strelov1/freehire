@@ -371,6 +371,12 @@ type Handler interface {
 	//
 	// GET /threads/count
 	CountThreads(ctx context.Context, params CountThreadsParams) (*CountThreadsOK, error)
+	// CourseSitemap implements courseSitemap operation.
+	//
+	// Open course slugs, up to 40000 from `offset`: one sitemap file.
+	//
+	// GET /courses/sitemap
+	CourseSitemap(ctx context.Context, params CourseSitemapParams) (*CourseSitemapOK, error)
 	// CreateApiKey implements createApiKey operation.
 	//
 	// Creates a key and returns its plaintext token, this once. Behind the recent-auth gate.
@@ -909,6 +915,12 @@ type Handler interface {
 	//
 	// GET /certifications/{slug}
 	GetCertification(ctx context.Context, params GetCertificationParams) (*GetCertificationOK, error)
+	// GetCourse implements getCourse operation.
+	//
+	// One course by slug, also after it is closed (`closed_at` is then set). `404` when unknown.
+	//
+	// GET /courses/{slug}
+	GetCourse(ctx context.Context, params GetCourseParams) (*GetCourseOK, error)
 	// GetDataJob implements getDataJob operation.
 	//
 	// The same answer as `GET /jobs/{slug}`, with the job's `url` and `source_url`. Needs a paid API plan
@@ -1605,6 +1617,13 @@ type Handler interface {
 	//
 	// GET /me/conversations
 	ListConversations(ctx context.Context) (*ListConversationsOK, error)
+	// ListCourses implements listCourses operation.
+	//
+	// Online courses and learning paths from Coursera, MIT Learn and Microsoft Learn, read once a day.
+	// Best match first under `q`, else newest first. Repeat a facet param to OR its values.
+	//
+	// GET /courses
+	ListCourses(ctx context.Context, params ListCoursesParams) (*ListCoursesOK, error)
 	// ListDismissedSlugs implements listDismissedSlugs operation.
 	//
 	// The slugs you dismissed, so a client can hide them.

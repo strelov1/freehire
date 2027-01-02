@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
+	"github.com/strelov1/freehire/internal/ai/llmkey"
 	"github.com/strelov1/freehire/internal/ai/plan"
+	"github.com/strelov1/freehire/internal/application/mailrecall"
 	"github.com/strelov1/freehire/internal/candidate/answerbank"
 	"github.com/strelov1/freehire/internal/candidate/experience"
 	"github.com/strelov1/freehire/internal/candidate/headshot"
@@ -156,12 +158,22 @@ func (h *assistantHandlers) wireOptional(cfg Config, store *assistant.Store, ans
 	}
 }
 
-func newConfiguredInboxHandlers(cfg Config, q *db.Queries, plans *plan.Store) *inboxHandlers {
+func newConfiguredInboxHandlers(cfg Config, q *db.Queries, plans *plan.Store, llmKeys *llmkey.Resolver) *inboxHandlers {
 	h := newInboxHandlers(q, cfg.Pool, cfg.GmailConnector, cfg.GmailCipher, cfg.FrontendOrigin, cfg.CookieSecure, cfg.MailboxDomain)
 	h.scheduling = schedulingAccess{
 		enabled:     cfg.InterviewSchedulingEnabled && cfg.LLM != nil,
 		pilotUserID: cfg.InterviewSchedulingPilotUserID,
 		plans:       plans,
+	}
+	// The pull direction is wired only where there is a model to ask; left nil, its endpoint
+	// reports the feature off.
+	if cfg.LLM != nil {
+		// The mailbox factory exists only where a Gmail client and token cipher both do (the
+		// cmd/gmail-sync condition); otherwise callers fall back to stored mail.
+		h = h.withRecall(
+			mailrecall.New(mailrecall.NewDBStore(q), cfg.LLM),
+			llmBinding{client: cfg.LLM, keys: llmKeys},
+			newGmailMailboxes(q, cfg.GmailCipher, cfg.GmailConnector), plans)
 	}
 	return h
 }

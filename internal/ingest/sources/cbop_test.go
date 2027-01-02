@@ -21,12 +21,16 @@ import (
 type cbopFake struct {
 	// shortPage answers that page with a single row, as a service that broke mid-walk might.
 	shortPage int
-	rows      []cbopOffer
-	total     int
-	refuse    map[int]bool
-	err       error
-	mu        sync.Mutex
-	asked     []string
+	// repeatPage answers that page starting repeatRows earlier, with rows of the one before it.
+	repeatPage, repeatRows int
+	// noTotal leaves the catalogue's size out of the answer.
+	noTotal bool
+	rows    []cbopOffer
+	total   int
+	refuse  map[int]bool
+	err     error
+	mu      sync.Mutex
+	asked   []string
 }
 
 func newCBOPFake(t *testing.T, total int) *cbopFake {
@@ -53,7 +57,11 @@ func (f *cbopFake) PostJSON(_ context.Context, raw string, _, v any) error {
 	if f.shortPage > 0 && p == f.shortPage && size > 1 {
 		size = 1
 	}
-	for off := p * size; off < (p+1)*size && off < f.total; off++ {
+	from := p * size
+	if f.repeatPage > 0 && p == f.repeatPage {
+		from -= f.repeatRows
+	}
+	for off := from; off < from+size && off < f.total; off++ {
 		if f.refuse[off] {
 			return json.Unmarshal([]byte(`{"status":500,"msg":"Błąd wewnętrzny systemu!","payload":null}`), v)
 		}
@@ -74,9 +82,11 @@ func (f *cbopFake) PostJSON(_ context.Context, raw string, _, v any) error {
 		m["dataDodaniaCbop"] = row.Added
 		content = append(content, m)
 	}
-	b, _ := json.Marshal(map[string]any{"status": 200, "msg": "OK", "payload": map[string]any{
-		"ofertyPracyPage": map[string]any{"content": content, "totalElements": f.total},
-	}})
+	page := map[string]any{"content": content}
+	if !f.noTotal {
+		page["totalElements"] = f.total
+	}
+	b, _ := json.Marshal(map[string]any{"status": 200, "msg": "OK", "payload": map[string]any{"ofertyPracyPage": page}})
 	return json.Unmarshal(b, v)
 }
 
@@ -123,6 +133,22 @@ func TestCBOPMapsOffers(t *testing.T) {
 	}
 }
 
+// An offer that lost its text or its title cannot be stored, but it is still listed, so the row
+// stored before must not read as unlisted. One whose employer is withheld stays dropped.
+func TestCBOPDefersAnOfferItCannotStore(t *testing.T) {
+	f := newCBOPFake(t, 5)
+	f.rows[0].Duties, f.rows[0].Requirements = "", ""
+	f.rows[1].Title = ""
+	jobs, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := jobsByID(jobs)
+	if len(jobs) != 4 || !byID[f.rows[0].ID+"-0"].Deferred || !byID[f.rows[1].ID+"-1"].Deferred {
+		t.Fatalf("got %+v, want the two incomplete offers deferred and the withheld one dropped", jobs)
+	}
+}
+
 func TestCBOPReadsAroundARefusedRow(t *testing.T) {
 	f := newCBOPFake(t, 250)
 	f.refuse[137] = true
@@ -150,6 +176,20 @@ func TestCBOPFailsOnAnIncompleteListing(t *testing.T) {
 	}
 	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("losing more than 1% of the catalogue must fail the crawl")
+	}
+	// A page of repeats hides the offers it should have named. At the catalogue's own size a whole
+	// one is still under the tolerance on the total.
+	for total, repeated := range map[int]int{500: cbopPageSize / 2, 11169: cbopPageSize} {
+		f = newCBOPFake(t, total)
+		f.repeatPage, f.repeatRows = 3, repeated
+		if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Fatalf("a page repeating %d offers of another, %d in all, must fail the crawl", repeated, total)
+		}
+	}
+	f = newCBOPFake(t, 101)
+	f.noTotal = true
+	if _, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a walk with no stated total to check against must fail the crawl")
 	}
 	f = newCBOPFake(t, 300)
 	f.err = errors.New("boom")

@@ -85,6 +85,7 @@
     NAV.collections,
     NAV.events,
     NAV.certifications,
+    NAV.courses,
     NAV.talent,
     NAV.howItWorks,
     NAV.tools,

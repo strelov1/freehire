@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"log"
@@ -17,10 +18,13 @@ import (
 // posting's company from the feed.
 //
 // The /api/v1/jobs endpoint returns recent postings across all categories. Full descriptions are
-// fetched via /api/v1/jobs/<id> only for unseen postings that are not ATS-covered (CoverageGated).
-// Failed detail requests yield unreadableDetail markers rather than falling back to excerpts.
+// fetched via /api/v1/jobs/<id> only for unseen postings that are not ATS-covered (CoverageGated),
+// newest first and up to a budget. A posting left unread is deferred to a later run by its
+// identity, never stored with the listing's excerpt.
 type devglobaljobs struct {
-	http JSONGetter
+	http           JSONGetter
+	maxNewPerRun   int
+	deadlineMargin time.Duration
 }
 
 const (
@@ -30,12 +34,22 @@ const (
 	devglobaljobsDetailURL = "https://devglobaljobs.com/api/v1/jobs/%s"
 	// devglobaljobsSweepGrace is wide because the API clamps offset pagination at 10,000, which
 	// reaches only the newest day or two of the feed; older postings cannot be re-seen, and a
-	// short grace would let the sweep close them while still active.
+	// short grace would let the sweep close them while still active. The site drops a posting
+	// at 30 days: on 2027-01-02 all 64 sampled postings unseen for longer answered 404, and 24 of
+	// 25 unseen for three to 29 days were still served.
 	devglobaljobsSweepGrace = 30 * 24 * time.Hour
+	// devglobaljobsMaxNewPerRun bounds one run's detail requests. The listing names up to 10,000
+	// postings the catalogue may lack, 100 minutes of details at the pacer's rate against a run
+	// budget of 40, and a hydrating crawl stores nothing until it returns. 3,000 take half an
+	// hour, and a dozen runs a day read several times what the feed adds.
+	devglobaljobsMaxNewPerRun   = 3000
+	devglobaljobsDeadlineMargin = 5 * time.Minute
 )
 
 // NewDevGlobalJobs builds the Dev Global Jobs adapter over the given HTTP client.
-func NewDevGlobalJobs(c JSONGetter) Source { return devglobaljobs{http: c} }
+func NewDevGlobalJobs(c JSONGetter) Source {
+	return devglobaljobs{http: c, maxNewPerRun: devglobaljobsMaxNewPerRun, deadlineMargin: devglobaljobsDeadlineMargin}
+}
 
 func (devglobaljobs) Provider() string { return "devglobaljobs" }
 
@@ -44,6 +58,11 @@ func (devglobaljobs) Boardless() {}
 func (devglobaljobs) Aggregator() {}
 
 func (devglobaljobs) SweepGrace() time.Duration { return devglobaljobsSweepGrace }
+
+// A run reads only the newest slice of the feed, so an employer that left it never returns to
+// the company-scoped close: 56,562 of 58,206 open postings were past the grace window on
+// 2027-01-02. What is unseen for longer than the site keeps a posting closes by source.
+func (devglobaljobs) SliceBoardListing() {}
 
 type devglobaljobsPosting struct {
 	ID                 int64  `json:"id"`
@@ -96,74 +115,39 @@ func (s devglobaljobs) FetchNewGated(ctx context.Context, _ CompanyEntry, seen f
 		}
 	}
 
-	var covered map[string]bool
-	if gate.Covered != nil {
-		companies := make([]string, 0, len(postings))
-		for _, p := range postings {
-			if p.Organization != "" {
-				companies = append(companies, p.Organization)
-			}
-		}
-		covered = gate.Covered(companies)
-	}
-
-	var toHydrate []devglobaljobsPosting
-	var out []Job
-
+	// The feed moves while it is paged, so two pages can name the same posting.
+	listed := make(map[int64]bool, len(postings))
+	usable := postings[:0]
 	for _, p := range postings {
-		if p.ID == 0 || p.Organization == "" || p.Title == "" {
+		if p.ID == 0 || p.Organization == "" || p.Title == "" || listed[p.ID] {
 			continue
 		}
-		idStr := strconv.FormatInt(p.ID, 10)
-		url := p.URL
-		if url == "" {
-			url = fmt.Sprintf("https://devglobaljobs.com/jobs/detail/%s", idStr)
-		}
-		if seen(idStr) {
-			out = append(out, Job{
-				ExternalID:  idStr,
-				URL:         url,
-				Title:       p.Title,
-				Company:     p.Organization,
-				SeenRefresh: true,
-			})
-			continue
-		}
-
-		base := p.toJob(p.DescriptionExcerpt)
-		if covered[p.Organization] {
-			// Covered by first-party ATS or rejected by filter: yield without detail call.
-			out = append(out, base)
-			continue
-		}
-
-		toHydrate = append(toHydrate, p)
+		listed[p.ID] = true
+		usable = append(usable, p)
 	}
-
-	hydrated := fetchDetails(toHydrate, defaultDetailWorkers, func(p devglobaljobsPosting) (Job, bool) {
-		return s.detail(ctx, p)
-	})
-
-	return append(out, hydrated...), nil
+	return hydrateNew(ctx, hydration{Provider: "devglobaljobs", Noun: "posting", Plural: "postings", Unit: "posting details",
+		MaxNewPerRun: s.maxNewPerRun, Workers: defaultDetailWorkers, Deadline: s.deadlineMargin, DeferIdentities: true},
+		usable, seen, gate,
+		nil, // the feed lists its newest postings first
+		func(p devglobaljobsPosting) Job { return p.toJob(p.DescriptionExcerpt) },
+		func(p devglobaljobsPosting) any { return p.ID },
+		s.detail)
 }
 
-func (s devglobaljobs) detail(ctx context.Context, p devglobaljobsPosting) (Job, bool) {
-	idStr := strconv.FormatInt(p.ID, 10)
-	url := p.URL
-	if url == "" {
-		url = fmt.Sprintf("https://devglobaljobs.com/jobs/detail/%s", idStr)
-	}
+// detail reads a posting's full text, which the listing only excerpts. A posting the site no
+// longer carries answers 404 and is dropped.
+func (s devglobaljobs) detail(ctx context.Context, p devglobaljobsPosting) (Job, bool, error) {
 	var d devglobaljobsDetail
-	if err := s.http.GetJSON(ctx, fmt.Sprintf(devglobaljobsDetailURL, idStr), &d); err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(idStr, url, p.Organization), true
+	if err := s.http.GetJSON(ctx, fmt.Sprintf(devglobaljobsDetailURL, strconv.FormatInt(p.ID, 10)), &d); err != nil {
+		if isGone(err) {
+			return Job{}, false, nil
 		}
-		return Job{}, false
+		return Job{}, false, err
 	}
 	if strings.TrimSpace(d.Description) == "" {
-		return unreadableDetail(idStr, url, p.Organization), true
+		return Job{}, false, errors.New("the detail carries no description")
 	}
-	return p.toJob(d.Description), true
+	return p.toJob(d.Description), true, nil
 }
 
 func (p devglobaljobsPosting) toJob(desc string) Job {
