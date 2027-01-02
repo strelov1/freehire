@@ -386,8 +386,8 @@
       lastSent = ''; // the same panel may be tried again
       searchError =
         e instanceof ApiError && e.status === 429
-          ? 'Too many searches at once. Wait a moment, then try again.'
-          : "The search didn't go through. Change something or try again.";
+          ? 'Too many searches at once. Try again shortly.'
+          : 'Search failed. Change something or try again.';
     } finally {
       if (inflight === ctl) {
         inflight = null;
@@ -518,7 +518,7 @@
       onclick={(e) => void skip(e)}
       class="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
     >
-      {returnTo ? 'Skip for now' : 'I just want to browse jobs →'}
+      {returnTo ? 'Skip for now' : 'Browse jobs →'}
     </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
   {/if}
 {/snippet}
@@ -543,7 +543,7 @@
     <header class="flex flex-col gap-2 text-center">
       <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-4xl">Your matching jobs, in 30 seconds</h1>
       <p class="text-sm text-muted-foreground text-balance sm:text-base">
-        Drop your CV, paste it, or just say what you want. No account, no form.
+        Drop or paste your CV, or say what you want. No account needed.
       </p>
     </header>
 
@@ -600,7 +600,7 @@
             <p class="mr-auto text-xs text-muted-foreground text-pretty">
               {isAuthenticated()
                 ? 'Saving replaces your stored CV and search profile.'
-                : 'Free — your CV and answers come with you.'}
+                : 'Free. Your CV and answers carry over.'}
             </p>
             <Button variant="ghost" size="sm" onclick={() => void startOver()}>
               <RotateCcw class="size-3.5" aria-hidden="true" /> Start over
@@ -612,12 +612,7 @@
 
       {#if parse}
         <Card class="p-4 sm:p-5">
-          <FlowStep
-            icon={Gauge}
-            title="Your CV's ATS score"
-            subtitle="How well an applicant tracking system reads it."
-            state="done"
-          >
+          <FlowStep icon={Gauge} title="Your CV's ATS score" subtitle="How well an ATS reads it." state="done">
             <AtsScorecard report={parse.report} />
           </FlowStep>
         </Card>

@@ -51,8 +51,8 @@ export function decisionLabel(kind: DecisionKind): string {
  *  reporter reads it, because the note is emailed to them verbatim. */
 export function decisionNotePrompt(kind: DecisionKind): string {
   return kind === 'dismiss'
-    ? 'Why nothing changed — the reporter reads this'
-    : 'What you did about it — the reporter reads this';
+    ? 'Why nothing changed. The reporter reads this.'
+    : 'What you did. The reporter reads this.';
 }
 
 /** An example note, shaped like the decision it belongs to. */
@@ -82,7 +82,7 @@ export function decisionOutcome({ notifyRequested, notified, reporterEmail, jobT
   if (!notifyRequested || notified) return null;
   const who = reporterEmail ? ` to ${reporterEmail}` : ' to the reporter';
   const about = jobTitle ? ` about "${jobTitle}"` : '';
-  return `The decision was recorded, but the email${who}${about} did not go out. Follow up by hand if it matters.`;
+  return `Decision recorded, but the email${who}${about} did not go out. Follow up by hand if needed.`;
 }
 
 /** The queue after a decision: the decided report leaves it, and once a job is removed the other
@@ -151,9 +151,9 @@ interface AppliedOnInput {
  * reporter can act on, which is what this exists to say instead.
  */
 export function appliedOnError({ value, badInput, today }: AppliedOnInput): string | null {
-  if (badInput) return "That date doesn't exist — check the day and the month.";
+  if (badInput) return "That date doesn't exist. Check the day and month.";
   if (!value) return 'Pick the date you applied.';
   // Both sides are ISO days, so lexical order is calendar order.
-  if (value > today) return 'That date is in the future — pick the day you applied.';
+  if (value > today) return 'That date is in the future. Pick the day you applied.';
   return null;
 }
