@@ -52,6 +52,8 @@ What `up` does, in order:
    `cmd/ingest`; `VERIFY_SEED_PROVIDER` / `VERIFY_SEED_BOARD` choose it.
    `VERIFY_SEED_BOARD=` skips seeding. Fixture writes require a loopback `verify_`
    database; no model or external board request is needed.
+   `/courses` starts empty: fill it with `go run ./cmd/ingest-courses -source microsoft-learn`
+   (also `mit-learn`, seconds to a minute each, live requests) under `stack.sh env`.
 4. **API**: `go build ./cmd/server`, started on the api port with `JWT_SECRET`,
    `FRONTEND_ORIGIN` and `MEILI_*` set. Ready = `/health` says `"database":"up"`.
 5. **Web**: `pnpm install` in `design-system/` and `web/`, then `vite dev` on `api port + 1`,

@@ -11,6 +11,7 @@ const routes = {
   '/sitemap-certifications.xml': await import('./sitemap-certifications.xml/+server.js'),
   '/sitemap-companies.xml': await import('./sitemap-companies.xml/+server.js'),
   '/sitemap-events.xml': await import('./sitemap-events.xml/+server.js'),
+  '/sitemap-courses.xml?offset=0': await import('./sitemap-courses.xml/+server.js'),
   '/sitemap-insights.xml': await import('./sitemap-insights.xml/+server.js'),
   '/sitemap-jobs.xml?offset=8600000': await import('./sitemap-jobs.xml/+server.js'),
   '/sitemap-jobs-fresh.xml': await import('./sitemap-jobs-fresh.xml/+server.js'),

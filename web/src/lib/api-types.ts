@@ -163,3 +163,7 @@ export type TechEventSitemapEntry = components['schemas']['TechEventSitemapEntry
 export type Certification = components['schemas']['Certification'];
 export type CertificationList = components['schemas']['CertificationList'];
 export type CertificationSitemapEntry = components['schemas']['CertificationSitemapEntry'];
+/** An online course or learning path — the /courses pages. */
+export type Course = components['schemas']['Course'];
+/** One open course page for the sitemap. */
+export type CourseSitemapEntry = components['schemas']['CourseSitemapEntry'];

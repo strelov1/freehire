@@ -1,0 +1,56 @@
+{
+ "count": 3,
+ "next": "https://api.learn.mit.edu/api/v1/courses/?limit=100&offset=100",
+ "results": [
+  {
+   "id": 2737,
+   "title": "Design Thinking for Leading and Learning",
+   "description": "A hands-on course for education leaders to learn about design thinking and explore how it can transform classroom learning and school communities.",
+   "url": "https://openlearninglibrary.mit.edu/courses/course-v1:MITx+11.155x+1T2019/about",
+   "free": true,
+   "published": true,
+   "test_mode": false,
+   "offered_by": {
+    "code": "mitx",
+    "name": "MITx",
+    "channel_url": "https://learn.mit.edu/c/unit/mitx",
+    "display_facet": true
+   },
+   "image": {
+    "id": 12567,
+    "url": "https://openlearninglibrary.mit.edu/asset-v1:MITx+11.155x+1T2019+type@asset+block@course_image.jpg",
+    "description": null,
+    "alt": "Design Thinking for Leading and Learning"
+   },
+   "min_weeks": 6,
+   "max_weeks": 6,
+   "min_weekly_hours": 5,
+   "max_weekly_hours": 5
+  },
+  {
+   "id": 16612,
+   "title": "Quantitative Biology Workshop",
+   "description": "A workshop-style introduction to tools used in biological research. Discover how to analyze data using computational methods.",
+   "url": "https://learn.mit.edu/courses/course-v1:MITxT+7.QBWx",
+   "free": true,
+   "published": true,
+   "test_mode": true,
+   "offered_by": {
+    "code": "mitx",
+    "name": "MITx",
+    "channel_url": "https://learn.mit.edu/c/unit/mitx",
+    "display_facet": true
+   },
+   "image": {
+    "id": 13167,
+    "url": "https://mitxonline.mit.edu/media/original_images/7.QBW.jpg?v=dd86f473490ab0314418125d53131a025c37eb1f",
+    "description": null,
+    "alt": null
+   },
+   "min_weeks": null,
+   "max_weeks": null,
+   "min_weekly_hours": 4,
+   "max_weekly_hours": 8
+  }
+ ]
+}

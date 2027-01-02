@@ -20,6 +20,7 @@ import {
   ChartColumn,
   Compass,
   GalleryHorizontal,
+  GraduationCap,
   Info,
   Layers,
   ListChecks,
@@ -58,6 +59,8 @@ export const NAV = {
   // Hackathons, conferences, CTFs and contests — a catalogue beside the jobs one.
   events: { href: '/events', label: 'Events', icon: CalendarDays },
   certifications: { href: '/certifications', label: 'Certifications', icon: Award },
+  // Online courses, the other half of learning beside the jobs catalogue.
+  courses: { href: '/courses', label: 'Courses', icon: GraduationCap },
   talent: { href: '/talent', label: 'Talent Network', icon: Radar },
 
   // What this is and how it works — what a first-time visitor reads.

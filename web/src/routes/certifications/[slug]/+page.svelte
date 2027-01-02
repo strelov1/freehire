@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import Seo from '#lib/components/Seo.svelte';
   import { certificationJobsLabel, certificationJobsQuery, certificationMeta } from '#lib/certifications.js';
+  import { courseSourceLabel, formatDuration } from '#lib/courses.js';
   import { skillLabel } from '#lib/facetLabels.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { breadcrumbJsonLd, jsonLdScript, metaDescription } from '#lib/seo.js';
@@ -13,6 +14,7 @@
   let { data }: { data: PageData } = $props();
 
   const certification = $derived(data.certification);
+  const courses = $derived(data.courses);
   const origin = $derived(page.url.origin);
   const canonical = $derived(`${origin}/certifications/${certification.slug}`);
   const closed = $derived(certification.closed_at !== null);
@@ -80,6 +82,40 @@
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query on a resolved path -->
           <a href={`${resolve('/jobs')}?${certificationJobsQuery(certification.search_phrase)}`} class="underline">
             See the jobs
+          </a>
+        </p>
+      {/if}
+    </section>
+  {/if}
+
+  {#if !closed && courses && courses.items.length > 0}
+    <section class="mt-6">
+      <h2 class="text-base font-semibold">Courses for this certification</h2>
+      <ul class="mt-2 flex flex-col gap-2">
+        {#each courses.items as course (course.slug)}
+          <li>
+            <a
+              href={resolve('/courses/[slug]', { slug: course.slug })}
+              class="block rounded-lg border border-border px-4 py-2 transition-colors hover:bg-accent"
+            >
+              <span class="font-medium" dir="auto">{course.title}</span>
+              <span class="block text-sm text-muted-foreground" dir="auto">
+                {[course.provider, formatDuration(course.duration_hours), `via ${courseSourceLabel(course.source)}`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+      {#if courses.total > courses.items.length}
+        <p class="mt-2 text-sm">
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query on a resolved path -->
+          <a
+            href="{resolve('/courses')}?{new URLSearchParams({ certification: certification.slug })}"
+            class="underline"
+          >
+            See all {courses.total.toLocaleString(locale())} courses
           </a>
         </p>
       {/if}

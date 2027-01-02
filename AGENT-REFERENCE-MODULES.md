@@ -144,6 +144,7 @@ Keep new package instructions in the corresponding block below.
 | **Telegram** | [internal/ingest/telegram/AGENTS.md](internal/ingest/telegram/AGENTS.md) |
 | **Events** | [internal/ingest/events/AGENTS.md](internal/ingest/events/AGENTS.md) |
 | **Certifications** | [internal/ingest/certifications/AGENTS.md](internal/ingest/certifications/AGENTS.md) |
+| **Courses** | [internal/ingest/courses/AGENTS.md](internal/ingest/courses/AGENTS.md) |
 
 ## `internal/engage`
 
