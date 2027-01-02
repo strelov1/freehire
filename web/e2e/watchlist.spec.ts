@@ -176,7 +176,7 @@ test.describe('watchlist page', () => {
     await page.goto('/my/watchlist');
 
     await expect(page.getByText('Your watchlist is empty.')).toBeVisible();
-    await expect(page.getByText(/press Watch on any company page/)).toBeVisible();
+    await expect(page.getByText(/press Watch on a company page/)).toBeVisible();
   });
 
   test('imports a list of names and reports what did not match', async ({ page, baseURL }) => {

@@ -42,7 +42,7 @@
   const stageLabels: Record<string, string> = {
     select: 'Choosing your evidence',
     draft: 'Writing',
-    audit: 'Cutting what it cannot support',
+    audit: 'Cutting unsupported claims',
   };
 
   const letter = $derived(view?.letter ?? null);
@@ -106,7 +106,7 @@
       // The chain runs detached on the server and stores what it finishes, so a dropped
       // connection is not a lost letter. Saying "try again" would spend a second allowance on
       // work that may already be done.
-      error = 'The connection dropped while writing. Your letter may still have been saved — reopen this tab to check.';
+      error = 'The connection dropped. Your letter may still be saved, so reopen this tab to check.';
       announce(error, 'assertive');
     } finally {
       drafting = false;
@@ -184,7 +184,7 @@
   <header class="mb-3">
     <h3 class="text-sm font-semibold text-foreground">Cover letter</h3>
     <p class="mt-0.5 text-xs leading-snug text-muted-foreground">
-      Drafted from your confirmed experience. Review the facts before writing, and check the letter before sending.
+      Drafted from your confirmed experience. Check the facts first and the letter before sending.
     </p>
   </header>
 
@@ -213,13 +213,11 @@
       />
     {/if}
     {#if view?.evidence_blocked}
-      <p class="mb-3 text-xs text-muted-foreground">
-        Review your evidence and select at least one available, confirmed fact before writing.
-      </p>
+      <p class="mb-3 text-xs text-muted-foreground">Select at least one confirmed fact before writing.</p>
     {/if}
     {#if view?.evidence_changed}
       <p class="mb-3 rounded-lg border border-border p-3 text-xs text-muted-foreground">
-        Your evidence changed since this letter was written. Review it and write again when ready.
+        Your evidence changed since this letter. Review it and write again.
       </p>
     {/if}
     <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -273,8 +271,8 @@
       <!-- Shown, never hidden: a letter written by a retired model is still the letter the
            candidate may already have sent. -->
       <p class="mb-3 rounded-md border border-border bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground">
-        This letter was written before the current model or before the vacancy's language was re-read. It is still yours
-        to use — write again for a fresh one.
+        This letter predates the current model or the latest read of the vacancy's language. You can still use it or
+        write again.
       </p>
     {/if}
 
@@ -286,7 +284,7 @@
       </article>
 
       <section class="mt-3">
-        <h4 class="text-xs font-semibold text-foreground">What it stands on</h4>
+        <h4 class="text-xs font-semibold text-foreground">Evidence used</h4>
         {#if cited.length}
           <ul class="mt-1.5 space-y-1">
             <!-- Keyed on the atom id: it is unique by construction, where the claim text is not
@@ -305,15 +303,13 @@
           </ul>
         {:else}
           <p class="mt-1.5 text-xs leading-snug text-muted-foreground">
-            This draft names no specific achievement. Confirm a few in the Experience tab and write again — the letter
-            gets sharper the more it has to stand on.
+            This draft names no specific achievement. Confirm a few in the Experience tab and write again.
           </p>
         {/if}
       </section>
     {:else if !error}
       <p class="text-sm text-muted-foreground">
-        No letter yet for this vacancy. Writing one reads the fit analysis and your experience bank, then drafts and
-        edits it down.
+        No letter yet. We draft one from the fit analysis and your experience bank.
       </p>
     {/if}
   {/if}
