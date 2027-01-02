@@ -71,13 +71,12 @@ var (
 const pandapePageSize = 20
 
 // pandapeMaxPages is the pager's own window: it serves 500 pages (10,000 vacancies) and no
-// more; page 501 answers {"isLast": true} with no cards. A tenant stating more than the window
-// can never be listed whole, so its crawl fails on the first page rather than walk 500 pages,
-// and fullBoardListing never sweeps it on a partial list.
+// more; page 501 answers {"isLast": true} with no cards. A tenant stating more is listed province
+// by province (listByProvince).
 const pandapeMaxPages = 500
 
-// PandapeListingWindow is how many vacancies the pager can list for one tenant. Exported for
-// cmd/harvest-boards, which does not propose a tenant stating more.
+// PandapeListingWindow is how many vacancies the pager can list for one tenant, or one province of
+// it. Exported for cmd/harvest-boards, which does not propose a tenant stating more.
 const PandapeListingWindow = pandapeMaxPages * pandapePageSize
 
 // PandapeRequestInterval paces every request of a run, listing and detail alike: one origin
@@ -111,8 +110,8 @@ func newPandape(d pandapeDomain, c pandapeHTTP) pandape {
 func (s pandape) Provider() string { return s.domain.provider }
 
 // fullBoardListing: every page states the tenant's total and whether it is the last; the walk
-// ends only on isLast and fails unless the distinct vacancies read reach the stated total. Any
-// page failing, a page that adds nothing before the end, and the page cap all fail the crawl.
+// ends only on isLast and fails unless the distinct vacancies read reach the stated total, but for
+// pandapeMayMiss. Any page failing, an empty page before the end, and the page cap all fail the crawl.
 func (pandape) FullBoardListing() {}
 
 // emptyBoardListing: an unknown tenant answers 404, and an emptied one answers 200 with the
@@ -170,6 +169,21 @@ func (d pandapeDomain) site(board string) string { return "https://" + board + "
 func (d pandapeDomain) vacancyURL(board, id string) string { return d.site(board) + "/Detail/" + id }
 
 func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) {
+	cards, err := s.listPart(ctx, board, "")
+	var past pandapePastWindow
+	if errors.As(err, &past) {
+		return s.listByProvince(ctx, board, int(past))
+	}
+	return cards, err
+}
+
+// pandapeMayMiss is how many of the stated vacancies a walk may miss. One taken down while the walk
+// runs moves the rest up a place, and the walk skips the one that crosses a page: in the five weeks
+// to 2027-01-02 that failed 66 walks over 1 to 13 of up to 8,493. A page missed still fails.
+func pandapeMayMiss(total int) int { return min(total/100, pandapePageSize-1) }
+
+// listPart lists the tenant's vacancies in one province, or all of them when it is empty.
+func (s pandape) listPart(ctx context.Context, board, province string) ([]pandapeCard, error) {
 	var cards []pandapeCard
 	ids := map[string]bool{}
 	total := -1
@@ -177,9 +191,9 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 		if page > pandapeMaxPages {
 			return nil, fmt.Errorf("pandape: no end of the listing after %d pages", pandapeMaxPages)
 		}
-		rows, err := s.listPage(ctx, board, page, pandapePageSize)
+		rows, err := s.listPage(ctx, board, province, page, pandapePageSize)
 		if err == nil && rows.none {
-			rows, err = s.listHalves(ctx, board, page)
+			rows, err = s.listHalves(ctx, board, province, page)
 		}
 		if err != nil {
 			var se *StatusError
@@ -190,11 +204,11 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 		}
 		if page == 1 {
 			if rows.none {
-				return nil, nil // the career site has no vacancies now
+				return nil, nil // no vacancies now
 			}
 			total = rows.total
 			if total > PandapeListingWindow {
-				return nil, fmt.Errorf("pandape: the career site states %d vacancies, past the pager's %d-page window", total, pandapeMaxPages)
+				return nil, pandapePastWindow(total)
 			}
 		}
 		for _, c := range rows.cards {
@@ -206,7 +220,7 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 		if rows.last {
 			// More than the total is fine — a vacancy published mid-walk shifts the pages and
 			// the total was read before it existed. Fewer is a walk that missed some.
-			if len(cards) < total {
+			if total-len(cards) > pandapeMayMiss(total) {
 				return nil, fmt.Errorf("pandape: read %d vacancies, the career site states %d", len(cards), total)
 			}
 			return cards, nil
@@ -241,13 +255,16 @@ func (s pandape) noListing(ctx context.Context, board string) error {
 	return fmt.Errorf("pandape: board %q: %w: %s", board, ErrBoardMoved, final)
 }
 
-// listPage reads one page of the listing at size vacancies a page.
-func (s pandape) listPage(ctx context.Context, board string, page, size int) (pandapeRows, error) {
+// listPage reads one page of the listing, or of one province's part of it, at size vacancies a page.
+func (s pandape) listPage(ctx context.Context, board, province string, page, size int) (pandapeRows, error) {
 	if err := s.limiter.Wait(ctx); err != nil {
 		return pandapeRows{}, err
 	}
 	var resp pandapePage
 	form := url.Values{"PageNumber": {strconv.Itoa(page)}, "PageSize": {strconv.Itoa(size)}}
+	if province != "" {
+		form.Set("IdLocation2List", province)
+	}
 	if err := s.http.PostFormJSON(ctx, s.domain.site(board)+"/ListVacancies", form, &resp); err != nil {
 		return pandapeRows{}, err
 	}
@@ -268,10 +285,10 @@ func (s pandape) listPage(ctx context.Context, board string, page, size int) (pa
 // the pager answers "no vacancies" for a page in the middle of a listing while it serves the same
 // rows at another page size (page 76 of 327, 2026-12-24), so that answer counts only when both
 // halves repeat it.
-func (s pandape) listHalves(ctx context.Context, board string, page int) (pandapeRows, error) {
+func (s pandape) listHalves(ctx context.Context, board, province string, page int) (pandapeRows, error) {
 	rows := pandapeRows{last: true, none: true}
 	for n := 2*page - 1; n <= 2*page; n++ {
-		half, err := s.listPage(ctx, board, n, pandapePageSize/2)
+		half, err := s.listPage(ctx, board, province, n, pandapePageSize/2)
 		if err != nil {
 			return pandapeRows{}, err
 		}
@@ -289,7 +306,8 @@ var pandapeDetailPath = regexp.MustCompile(`^/Detail/(\d+)$`)
 // parsePandapeCards reads the vacancy cards of one listing fragment: an <a class="card-vacancy">
 // linking /Detail/<id>, wrapping the title (h3[title]) and facts each led by an icon. The icon
 // names differ between the card and the vacancy page, so a fact is identified by its icon here
-// and only here.
+// and only here. A draft's h3 is empty, and its card counts towards the stated total all the same.
+// A card without an h3 is a changed markup: left out, it makes the walk fall short and fail.
 func parsePandapeCards(fragment string) ([]pandapeCard, error) {
 	root, err := xhtml.Parse(strings.NewReader(fragment))
 	if err != nil {
@@ -304,10 +322,11 @@ func parsePandapeCards(fragment string) ([]pandapeCard, error) {
 		if m == nil {
 			return false
 		}
-		c := pandapeCard{ID: m[1]}
-		if h := firstByTag(n, "h3"); h != nil {
-			c.Title = strings.Join(strings.Fields(textContent(h)), " ")
+		h := firstByTag(n, "h3")
+		if h == nil {
+			return false
 		}
+		c := pandapeCard{ID: m[1], Title: strings.Join(strings.Fields(textContent(h)), " ")}
 		walk(n, func(i *xhtml.Node) bool {
 			if i.Type != xhtml.ElementNode || i.Data != "i" || !HasClass(i, "icon") {
 				return true
@@ -335,9 +354,7 @@ func parsePandapeCards(fragment string) ([]pandapeCard, error) {
 			}
 			return true
 		})
-		if c.Title != "" {
-			out = append(out, c)
-		}
+		out = append(out, c)
 		return false
 	})
 	return out, nil
@@ -354,7 +371,7 @@ func (s pandape) hydrate(ctx context.Context, board string, e CompanyEntry, card
 			refreshed = append(refreshed, Job{ExternalID: c.ID, URL: s.domain.vacancyURL(board, c.ID), Title: c.Title, Company: e.Company, SeenRefresh: true})
 			continue
 		}
-		if len(unseen) < s.maxNewPerBoard {
+		if c.Title != "" && len(unseen) < s.maxNewPerBoard {
 			unseen = append(unseen, c)
 		}
 	}
