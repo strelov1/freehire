@@ -47,6 +47,7 @@ import "./data-tags.tsp";
 import "./job-wire.tsp";
 import "./companies.tsp";
 import "./events.tsp";
+import "./certifications.tsp";
 import "./search.tsp";
 import "./resume.tsp";
 import "./cv.tsp";

@@ -394,6 +394,7 @@ func Register(app *fiber.App, cfg Config) {
 		searchHandlers:               searchH,
 		companiesHandlers:            companiesH,
 		eventsHandlers:               &eventsHandlers{queries: queries},
+		certHandlers:                 &certHandlers{queries: queries},
 		cvHandlers:                   cvH,
 		inboxHandlers:                inboxH,
 		recruiterContactHandlers:     &recruiterContactHandlers{queries: queries, plans: plans, finder: cfg.RecruiterContacts}}

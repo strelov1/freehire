@@ -80,6 +80,7 @@ hire
 /import-yc
 /ingest
 /ingest-events
+/ingest-certifications
 /ingest-scheduler
 /limit-nudge-mail
 /linkedin-auth

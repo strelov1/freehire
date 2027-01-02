@@ -55,6 +55,10 @@
       "description": "Public reads of upcoming hackathons, conferences, CTFs and programming contests, crawled from public event platforms. Separate from jobs: an event has dates, a format and prizes, and its page keeps answering after it ends."
     },
     {
+      "name": "Certifications",
+      "description": "Public reads of professional certifications and how many open postings name each. Gathered from the issuers' own programme lists; free of partner links."
+    },
+    {
       "name": "Search",
       "description": "Full-text job search with the shared filter vocabulary, facet counts, similar jobs and the reference data behind search."
     },
@@ -1384,6 +1388,197 @@
           {
             "PersonalApiKey": []
           }
+        ]
+      }
+    },
+    "/certifications": {
+      "get": {
+        "operationId": "listCertifications",
+        "summary": "List certifications by job demand.",
+        "description": "Professional certifications (cloud, security, project management, finance, safety and\nmore), each with the number of open postings that name it. Most asked for first;\n`sort=name` orders alphabetically. Repeat a facet param to OR its values.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words to match in the name, issuer, skills and summary. (e.g. `kubernetes`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "issuer",
+            "in": "query",
+            "required": false,
+            "description": "Issuer name, any case; repeatable. (e.g. `AWS`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "`cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,\n`finance`, `safety` or `other`; repeatable. (e.g. `security`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "`foundational`, `associate`, `professional` or `expert`; repeatable.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "`demand` (default) or `name`.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, 1–100. (e.g. `20`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip. (e.g. `0`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificationList"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "slug": "cissp",
+                      "name": "Certified Information Systems Security Professional (CISSP)",
+                      "issuer": "ISC2",
+                      "category": "security",
+                      "level": "expert",
+                      "url": "https://www.isc2.org/certifications/cissp",
+                      "skills": [
+                        "cybersecurity"
+                      ],
+                      "search_phrase": "CISSP",
+                      "job_count": 12000,
+                      "job_count_at": "2027-01-02T03:00:00Z",
+                      "closed_at": null
+                    }
+                  ],
+                  "meta": {
+                    "total": 1,
+                    "limit": 20,
+                    "offset": 0
+                  },
+                  "issuers": [
+                    {
+                      "name": "ISC2",
+                      "certifications": 6
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Certifications"
+        ],
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/certifications/{slug}": {
+      "get": {
+        "operationId": "getCertification",
+        "summary": "Get one certification.",
+        "description": "One certification by slug, also after it is withdrawn (`closed_at` is then set). `404` when unknown.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Certification"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Certifications"
+        ],
+        "security": [
+          {}
         ]
       }
     },
@@ -17714,6 +17909,140 @@
             "type": "string"
           }
         }
+      },
+      "Certification": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "issuer",
+          "category",
+          "url",
+          "skills",
+          "job_count",
+          "job_count_at",
+          "closed_at"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Stable URL key of the certification page (`/certifications/{slug}`)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "Who awards it (`AWS`, `ISC2`, `PMI`, …)."
+          },
+          "category": {
+            "type": "string",
+            "description": "`cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`,\n`finance`, `safety` or `other`."
+          },
+          "level": {
+            "type": "string",
+            "description": "`foundational`, `associate`, `professional` or `expert`; absent when it has no level."
+          },
+          "url": {
+            "type": "string",
+            "description": "The issuer's own page."
+          },
+          "summary": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search_phrase": {
+            "type": "string",
+            "description": "The phrase the job search finds this certification by: `job_count` is the total of\n`/jobs/search?q=\"<search_phrase>\"`. Absent when the name cannot be searched reliably."
+          },
+          "job_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Open postings matching the phrase at the last count. Null when not counted."
+          },
+          "job_count_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set once its issuer's list stopped carrying it; its page still answers."
+          }
+        },
+        "description": "A professional certification, with how many open postings name it."
+      },
+      "CertificationIssuer": {
+        "type": "object",
+        "required": [
+          "name",
+          "certifications"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "certifications": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many certifications it has listed."
+          }
+        },
+        "description": "One issuer of the list's filter."
+      },
+      "CertificationList": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta",
+          "issuers"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Certification"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListMeta"
+          },
+          "issuers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CertificationIssuer"
+            }
+          }
+        },
+        "description": "A page of certifications, with the issuers a filter can name."
       },
       "ChangeWebhook": {
         "type": "object",

@@ -5718,6 +5718,261 @@ func (s *CategoryMeta) SetCategory(val string) {
 	s.Category = val
 }
 
+// A professional certification, with how many open postings name it.
+// Ref: #/components/schemas/Certification
+type Certification struct {
+	// Stable URL key of the certification page (`/certifications/{slug}`).
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	// Who awards it (`AWS`, `ISC2`, `PMI`, …).
+	Issuer string `json:"issuer"`
+	// `cloud`, `security`, `devops`, `data`, `networking`, `project_management`, `agile`, `finance`,
+	// `safety` or `other`.
+	Category string `json:"category"`
+	// `foundational`, `associate`, `professional` or `expert`; absent when it has no level.
+	Level OptString `json:"level"`
+	// The issuer's own page.
+	URL     string    `json:"url"`
+	Summary OptString `json:"summary"`
+	Skills  []string  `json:"skills"`
+	// The phrase the job search finds this certification by: `job_count` is the total of
+	// `/jobs/search?q="<search_phrase>"`. Absent when the name cannot be searched reliably.
+	SearchPhrase OptString `json:"search_phrase"`
+	// Open postings matching the phrase at the last count. Null when not counted.
+	JobCount   NilInt64    `json:"job_count"`
+	JobCountAt NilDateTime `json:"job_count_at"`
+	// Set once its issuer's list stopped carrying it; its page still answers.
+	ClosedAt NilDateTime `json:"closed_at"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *Certification) GetSlug() string {
+	return s.Slug
+}
+
+// GetName returns the value of Name.
+func (s *Certification) GetName() string {
+	return s.Name
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *Certification) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetCategory returns the value of Category.
+func (s *Certification) GetCategory() string {
+	return s.Category
+}
+
+// GetLevel returns the value of Level.
+func (s *Certification) GetLevel() OptString {
+	return s.Level
+}
+
+// GetURL returns the value of URL.
+func (s *Certification) GetURL() string {
+	return s.URL
+}
+
+// GetSummary returns the value of Summary.
+func (s *Certification) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetSkills returns the value of Skills.
+func (s *Certification) GetSkills() []string {
+	return s.Skills
+}
+
+// GetSearchPhrase returns the value of SearchPhrase.
+func (s *Certification) GetSearchPhrase() OptString {
+	return s.SearchPhrase
+}
+
+// GetJobCount returns the value of JobCount.
+func (s *Certification) GetJobCount() NilInt64 {
+	return s.JobCount
+}
+
+// GetJobCountAt returns the value of JobCountAt.
+func (s *Certification) GetJobCountAt() NilDateTime {
+	return s.JobCountAt
+}
+
+// GetClosedAt returns the value of ClosedAt.
+func (s *Certification) GetClosedAt() NilDateTime {
+	return s.ClosedAt
+}
+
+// SetSlug sets the value of Slug.
+func (s *Certification) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetName sets the value of Name.
+func (s *Certification) SetName(val string) {
+	s.Name = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *Certification) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetCategory sets the value of Category.
+func (s *Certification) SetCategory(val string) {
+	s.Category = val
+}
+
+// SetLevel sets the value of Level.
+func (s *Certification) SetLevel(val OptString) {
+	s.Level = val
+}
+
+// SetURL sets the value of URL.
+func (s *Certification) SetURL(val string) {
+	s.URL = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *Certification) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetSkills sets the value of Skills.
+func (s *Certification) SetSkills(val []string) {
+	s.Skills = val
+}
+
+// SetSearchPhrase sets the value of SearchPhrase.
+func (s *Certification) SetSearchPhrase(val OptString) {
+	s.SearchPhrase = val
+}
+
+// SetJobCount sets the value of JobCount.
+func (s *Certification) SetJobCount(val NilInt64) {
+	s.JobCount = val
+}
+
+// SetJobCountAt sets the value of JobCountAt.
+func (s *Certification) SetJobCountAt(val NilDateTime) {
+	s.JobCountAt = val
+}
+
+// SetClosedAt sets the value of ClosedAt.
+func (s *Certification) SetClosedAt(val NilDateTime) {
+	s.ClosedAt = val
+}
+
+// One issuer of the list's filter.
+// Ref: #/components/schemas/CertificationIssuer
+type CertificationIssuer struct {
+	Name string `json:"name"`
+	// How many certifications it has listed.
+	Certifications int64 `json:"certifications"`
+}
+
+// GetName returns the value of Name.
+func (s *CertificationIssuer) GetName() string {
+	return s.Name
+}
+
+// GetCertifications returns the value of Certifications.
+func (s *CertificationIssuer) GetCertifications() int64 {
+	return s.Certifications
+}
+
+// SetName sets the value of Name.
+func (s *CertificationIssuer) SetName(val string) {
+	s.Name = val
+}
+
+// SetCertifications sets the value of Certifications.
+func (s *CertificationIssuer) SetCertifications(val int64) {
+	s.Certifications = val
+}
+
+// A page of certifications, with the issuers a filter can name.
+// Ref: #/components/schemas/CertificationList
+type CertificationList struct {
+	Data    []Certification       `json:"data"`
+	Meta    ListMeta              `json:"meta"`
+	Issuers []CertificationIssuer `json:"issuers"`
+}
+
+// GetData returns the value of Data.
+func (s *CertificationList) GetData() []Certification {
+	return s.Data
+}
+
+// GetMeta returns the value of Meta.
+func (s *CertificationList) GetMeta() ListMeta {
+	return s.Meta
+}
+
+// GetIssuers returns the value of Issuers.
+func (s *CertificationList) GetIssuers() []CertificationIssuer {
+	return s.Issuers
+}
+
+// SetData sets the value of Data.
+func (s *CertificationList) SetData(val []Certification) {
+	s.Data = val
+}
+
+// SetMeta sets the value of Meta.
+func (s *CertificationList) SetMeta(val ListMeta) {
+	s.Meta = val
+}
+
+// SetIssuers sets the value of Issuers.
+func (s *CertificationList) SetIssuers(val []CertificationIssuer) {
+	s.Issuers = val
+}
+
+// One certification page in the sitemap.
+// Ref: #/components/schemas/CertificationSitemapEntry
+type CertificationSitemapEntry struct {
+	Slug    string    `json:"slug"`
+	Lastmod time.Time `json:"lastmod"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *CertificationSitemapEntry) GetSlug() string {
+	return s.Slug
+}
+
+// GetLastmod returns the value of Lastmod.
+func (s *CertificationSitemapEntry) GetLastmod() time.Time {
+	return s.Lastmod
+}
+
+// SetSlug sets the value of Slug.
+func (s *CertificationSitemapEntry) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetLastmod sets the value of Lastmod.
+func (s *CertificationSitemapEntry) SetLastmod(val time.Time) {
+	s.Lastmod = val
+}
+
+// A single item: `{"data": ...}`.
+type CertificationSitemapOK struct {
+	Data []CertificationSitemapEntry `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CertificationSitemapOK) GetData() []CertificationSitemapEntry {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CertificationSitemapOK) SetData(val []CertificationSitemapEntry) {
+	s.Data = val
+}
+
 // A webhook subscription to the change feed. The secret is never part of it after creation.
 // Ref: #/components/schemas/ChangeWebhook
 type ChangeWebhook struct {
@@ -14020,6 +14275,21 @@ func (s *GetCVTailorContextOK) GetData() jx.Raw {
 
 // SetData sets the value of Data.
 func (s *GetCVTailorContextOK) SetData(val jx.Raw) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type GetCertificationOK struct {
+	Data Certification `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *GetCertificationOK) GetData() Certification {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *GetCertificationOK) SetData(val Certification) {
 	s.Data = val
 }
 

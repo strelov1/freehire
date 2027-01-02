@@ -158,3 +158,8 @@ export type MyJobsFilter = 'all' | 'viewed' | 'saved' | 'applied' | 'board' | 'd
 export type TechEvent = components['schemas']['TechEvent'];
 /** One open event page for the sitemap. */
 export type TechEventSitemapEntry = components['schemas']['TechEventSitemapEntry'];
+
+/** A professional certification — the /certifications pages. */
+export type Certification = components['schemas']['Certification'];
+export type CertificationList = components['schemas']['CertificationList'];
+export type CertificationSitemapEntry = components['schemas']['CertificationSitemapEntry'];
