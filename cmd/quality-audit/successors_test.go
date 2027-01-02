@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
+	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/qualityaudit"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -157,6 +159,7 @@ func movesFixture() successorReport {
 		{Provider: "pandape", Board: "a", SuccessorProvider: "pandape", SuccessorBoard: "b", SuccessorStatus: "absent", LastError: "board no longer exists on the platform"},
 		{Provider: "careerplug", Board: "franchise", SuccessorProvider: "careerplug", SuccessorBoard: "network", SuccessorStatus: "active", LastError: "GET https://franchise.careerplug.com/jobs: WAF challenge"},
 		{Provider: "pandape", Board: "x", SuccessorProvider: "pandape", SuccessorBoard: "y", SuccessorStatus: "active", LastError: `pandape: board "x": board no longer exists on the platform`},
+		{Provider: "pandape", Board: "renamed", SuccessorProvider: "pandape", SuccessorBoard: "z", SuccessorStatus: "active", LastError: fmt.Sprintf(`pandape: board "renamed": %v: https://z.pandape.infojobs.com.br/`, sources.ErrBoardMoved)},
 		{Provider: "softgarden", Board: "recovered", SuccessorProvider: "softgarden", SuccessorBoard: "z", SuccessorStatus: "active", LastError: "lookup kariera.example: no such host"},
 	}}
 }
@@ -169,11 +172,11 @@ func TestApplyMovesRetiresOnlyRenamedTenants(t *testing.T) {
 	if err := applyMoves(context.Background(), applier, &report, 100, true); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(applier.retired, " "); got != "trakstar/old pandape/x" {
-		t.Fatalf("retired %q, want trakstar/old pandape/x", got)
+	if got := strings.Join(applier.retired, " "); got != "trakstar/old pandape/x pandape/renamed" {
+		t.Fatalf("retired %q, want trakstar/old pandape/x pandape/renamed", got)
 	}
 	for _, m := range report.Moves {
-		want := m.Board == "old" || m.Board == "x"
+		want := m.Board == "old" || m.Board == "x" || m.Board == "renamed"
 		if m.Retired != want || (want && m.ClosedJobs != 4) {
 			t.Fatalf("%s: retired=%v closed=%d", m.Board, m.Retired, m.ClosedJobs)
 		}
