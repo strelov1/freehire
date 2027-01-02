@@ -71,7 +71,7 @@ describe('account page — email change dialog', () => {
 
     await requestCode('taken@example.test');
 
-    await waitFor(() => expect(screen.getByText('Another freehire account already uses this email.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Another account already uses this email.')).toBeTruthy());
     expect(screen.queryByLabelText('Code')).toBeNull();
   });
 
@@ -93,7 +93,7 @@ describe('account page — email change dialog', () => {
     await fireEvent.input(screen.getByLabelText('Code'), { target: { value: '000000' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    await waitFor(() => expect(screen.getByText(/That code is wrong or has expired/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Wrong or expired code/)).toBeTruthy());
     expect(screen.getByLabelText('Code')).toBeTruthy();
     expect(invalidateAll).not.toHaveBeenCalled();
   });

@@ -42,14 +42,14 @@
     <h2 class="text-lg font-semibold tracking-tight">Invite a friend</h2>
     {#if summary}
       <p class="text-sm text-muted-foreground">
-        They get {summary.percent_off}% off their first month. You get {summary.percent_off}% off your next one, once
-        they have actually paid.
+        They get {summary.percent_off}% off their first month. You get {summary.percent_off}% off your next one once
+        they pay.
       </p>
     {/if}
   </header>
 
   {#if error}
-    <p class="text-sm text-destructive">Your invite link could not be loaded. Please try again in a moment.</p>
+    <p class="text-sm text-destructive">Could not load your invite link. Try again shortly.</p>
   {:else if summary}
     <section class="flex flex-col gap-2">
       <label for="invite-link" class="text-sm text-muted-foreground">Your link</label>
@@ -88,7 +88,7 @@
     </section>
 
     <p class="text-sm text-muted-foreground">
-      Credit is applied to your next invoice automatically. If you are not on Pro yet, it waits until you are.
+      Credit applies to your next invoice automatically. Without Pro, it waits until you subscribe.
     </p>
   {/if}
 </div>
