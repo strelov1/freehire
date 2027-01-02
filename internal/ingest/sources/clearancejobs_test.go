@@ -32,6 +32,15 @@ type clearancejobsFake struct {
 
 	mu    sync.Mutex
 	pages []string
+	lost  map[string]int // how many requests to an address get no answer before one does
+}
+
+// lose reports whether this request to u gets no answer.
+func (f *clearancejobsFake) lose(u string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lost[u]--
+	return f.lost[u] >= 0
 }
 
 func newClearancejobsFake() *clearancejobsFake {
@@ -51,9 +60,15 @@ func clearancejobsFixture(name string) string {
 	return string(raw)
 }
 
-func (f *clearancejobsFake) GetStream(_ context.Context, u, _ string, fn func(io.Reader) error) error {
+func (f *clearancejobsFake) GetStream(ctx context.Context, u, _ string, fn func(io.Reader) error) error {
+	if err := bounded(ctx, clearancejobsRequestTimeout); err != nil {
+		return err
+	}
 	if err := f.failMap[u]; err != nil {
 		return err
+	}
+	if f.lost != nil && f.lose(u) {
+		return &StatusError{Method: "GET", Code: 403, URL: u}
 	}
 	name, ok := f.files[u]
 	if !ok {
@@ -68,6 +83,9 @@ func (f *clearancejobsFake) GetHTML(_ context.Context, u string) (*html.Node, er
 	f.mu.Unlock()
 	if f.pageErr != nil {
 		return nil, f.pageErr
+	}
+	if f.lost != nil && f.lose(u) {
+		return nil, context.DeadlineExceeded // the client's own timeout
 	}
 	p, ok := clearancejobsParsePosting(u)
 	if !ok || p.id == 100 || f.gone[p.id] {
@@ -176,6 +194,44 @@ func TestClearancejobsFailsWhenASitemapFails(t *testing.T) {
 	f.failMap = map[string]error{clearancejobsXMLBase + "job_postings_2.xml": errors.New("boom")}
 	if _, err := fastClearancejobs(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true }); err == nil {
 		t.Fatal("a short sitemap list must fail the crawl")
+	}
+}
+
+// Each request goes out through another proxy exit, and some are refused or get no answer. One
+// sitemap file or boundary probe lost would fail the run.
+func TestClearancejobsAsksAgainForWhatWasLost(t *testing.T) {
+	f := newClearancejobsFake()
+	s := fastClearancejobs(f)
+	postings, err := s.list(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.lost = map[string]int{clearancejobsSitemapIndex: clearancejobsRetries, clearancejobsXMLBase + "job_postings_2.xml": 1}
+	for _, p := range postings {
+		f.lost[p.url] = 1
+	}
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byID := jobsByID(jobs); len(byID) != 3 || byID["400"].Title == "" || byID["400"].Unreadable {
+		t.Errorf("got %+v, want 300, 400 and 500 read", jobs)
+	}
+}
+
+// A run cut in the middle of its reads closes nothing, so they stop before its end.
+func TestClearancejobsStopsNearTheEndOfTheRun(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	f := newClearancejobsFake()
+	jobs, err := fastClearancejobs(f).FetchNew(ctx, CompanyEntry{}, func(id string) bool { return id == "300" })
+	if err != nil || len(jobs) != 1 || !jobs[0].SeenRefresh {
+		t.Errorf("got %+v, err %v; want the stored posting refreshed", jobs, err)
+	}
+	for _, u := range f.pages {
+		if p, _ := clearancejobsParsePosting(u); p.id > 300 {
+			t.Errorf("asked for %s, want only the boundary probes", u)
+		}
 	}
 }
 

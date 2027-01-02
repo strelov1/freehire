@@ -3,6 +3,8 @@ package sources
 import (
 	"context"
 	"errors"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,6 +95,36 @@ func TestTalentsoftListingWalksEveryPage(t *testing.T) {
 	}
 	if len(f.gets) != 2 {
 		t.Errorf("requests = %q, want the two listing pages", f.gets)
+	}
+}
+
+// Bourbon prints its company name cut off in the middle of a tag: "</" and the list's own closing
+// tag read as one comment, so the browser and the parser both nest the next row inside this one.
+func TestTalentsoftReadsRowsNestedByACutOffTag(t *testing.T) {
+	row := func(id, title, last string) string {
+		return `<li class="ts-offer-list-item"><h3><a class="ts-offer-list-item__title-link" href="/job/job-x_` + id + `.aspx">` + title + `</a></h3>
+<ul class="ts-offer-list-item__description "><li>Ref. : ` + id + `</li><li>15/07/2026</li><li class="noBorder">` + last + `
+</ul>
+</li>`
+	}
+	root, err := html.Parse(strings.NewReader("<ul>" + row("2228", "Second Mate", "BOURBON SHIPS MARINE</") +
+		row("2229", "Chief Mate", "BOURBON SHIPS MARINE</") + row("2230", "Third Engineer", "Marseille</li>") + "</ul>"))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	var got []string
+	for _, p := range talentsoftRows(&url.URL{Scheme: "https", Host: tsHost}, root) {
+		got = append(got, p.id+" "+p.title+" "+strings.Join(p.rowItems, "|"))
+	}
+
+	want := []string{
+		"2228 Second Mate Ref. : 2228|15/07/2026|BOURBON SHIPS MARINE",
+		"2229 Chief Mate Ref. : 2229|15/07/2026|BOURBON SHIPS MARINE",
+		"2230 Third Engineer Ref. : 2230|15/07/2026|Marseille",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows = %q, want %q", got, want)
 	}
 }
 

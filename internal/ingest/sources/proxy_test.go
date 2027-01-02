@@ -191,8 +191,9 @@ func TestRedactProxyStripsPassword(t *testing.T) {
 }
 
 // naukri's posting API refuses the one fixed proxy exit ("recaptcha required") and serves the
-// rotating gateway, a fresh exit per request; every other proxied provider keeps the fixed
-// exit, and without a rotating gateway naukri keeps it too.
+// rotating gateway, a fresh exit per request, and clearancejobs refuses an exit after a few dozen
+// pages; every other proxied provider keeps the fixed exit, and without a rotating gateway naukri
+// keeps it too.
 func TestProxyForSendsOnlyTheRotatingProvidersThroughTheGateway(t *testing.T) {
 	fixed, _ := url.Parse("http://user:pass@203.0.113.7:5987")
 	rotating, _ := url.Parse("http://user-rotate:pass@p.example:80")
@@ -201,6 +202,9 @@ func TestProxyForSendsOnlyTheRotatingProvidersThroughTheGateway(t *testing.T) {
 	}
 	if got := proxyFor("workable", fixed, rotating); got != rotating {
 		t.Errorf("workable proxy = %v, want the rotating gateway", got)
+	}
+	if got := proxyFor("clearancejobs", fixed, rotating); got != rotating {
+		t.Errorf("clearancejobs proxy = %v, want the rotating gateway", got)
 	}
 	if got := proxyFor("enlizt", fixed, rotating); got != fixed {
 		t.Errorf("enlizt proxy = %v, want the fixed exit", got)
