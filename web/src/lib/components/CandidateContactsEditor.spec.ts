@@ -24,9 +24,7 @@ describe('CandidateContactsEditor — Russian locale', () => {
 
     expect(screen.getByText('Ваши контакты')).toBeTruthy();
     expect(
-      screen.getByText(
-        'Редактируйте без повторной загрузки. Новый разбор резюме заполняет только пустые поля — он не перезапишет то, что вы ввели.',
-      ),
+      screen.getByText('Редактируйте без повторной загрузки. Новое резюме заполняет только пустые поля.'),
     ).toBeTruthy();
     expect(screen.getByPlaceholderText('Полное имя')).toBeTruthy();
     expect(screen.getByPlaceholderText('Email')).toBeTruthy();

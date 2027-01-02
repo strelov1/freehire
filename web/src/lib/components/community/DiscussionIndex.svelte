@@ -47,13 +47,13 @@
   <header class="discussion__head">
     <div>
       <h2>Discussion</h2>
-      <p class="discussion__sub">Anonymous — you post under a pseudonym, not your name.</p>
+      <p class="discussion__sub">You post under a pseudonym, not your name.</p>
     </div>
     <Button href={newHref}>Start a topic</Button>
   </header>
 
   {#if threads.length === 0}
-    <p class="empty">No topics yet — be the first to start one.</p>
+    <p class="empty">No topics yet. Be the first to start one.</p>
   {:else}
     <ul class="thread-list">
       {#each threads as t (t.id)}

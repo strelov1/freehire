@@ -60,7 +60,7 @@
 
   {#if recovering}
     <p class="mt-6 flex items-center justify-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-      <Loader class="size-3.5 animate-spin" aria-hidden="true" /> Connection dropped — waiting for your result…
+      <Loader class="size-3.5 animate-spin" aria-hidden="true" /> Connection dropped. Waiting for your result…
     </p>
   {/if}
 

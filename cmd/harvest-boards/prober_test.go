@@ -147,6 +147,7 @@ func TestWorkdayProbe(t *testing.T) {
 	getter := fakeGetter{
 		"https://aig.wd1.myworkdayjobs.com/wday/cxs/aig/early_careers/jobs": `{"total":9,"jobPostings":[{"title":"x"}]}`,
 		"https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/empty/jobs":       `{"total":0,"jobPostings":[]}`,
+		"https://acme.impl-wd5.myworkdayjobs.com/wday/cxs/acme/demo/jobs":   `{"total":4,"jobPostings":[{"title":"x"}]}`,
 	}
 	// live: the tenant is a token derived from the board id, not a name Workday published,
 	// so the prober reports none; count = total
@@ -160,6 +161,10 @@ func TestWorkdayProbe(t *testing.T) {
 	// absent (getter error) => skip
 	if name, n, err := p.probe(context.Background(), getter, "gone.wd1.myworkdayjobs.com/site"); err != nil || name != "" || n != 0 {
 		t.Errorf("gone: got (%q,%d,%v), want (\"\",0,nil)", name, n, err)
+	}
+	// an implementation tenant, which the catalogue refuses => skip
+	if _, n, err := p.probe(context.Background(), getter, "acme.impl-wd5.myworkdayjobs.com/demo"); err != nil || n != 0 {
+		t.Errorf("implementation tenant: got (%d,%v), want (0,nil)", n, err)
 	}
 	// malformed board id => skip
 	if _, n, err := p.probe(context.Background(), getter, "no-slash"); err != nil || n != 0 {

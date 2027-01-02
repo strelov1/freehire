@@ -12,7 +12,7 @@ export const messages = defineMessages(
     submitting: 'Checking…',
     // A malformed link is the only client-side failure; anything else the intake
     // recognises comes back as an outcome, not an error.
-    submitFailed: 'Could not submit the link. Please try again.',
+    submitFailed: 'Could not submit the link. Try again.',
     listHeading: 'My contributions',
     loadError: "Couldn't load your contributions.",
     empty: 'No boards yet. Paste an ATS or LinkedIn job link to get started.',

@@ -100,7 +100,7 @@ describe('SaveSearchAlert', () => {
     vi.mocked(savedSearches.create).mockRejectedValueOnce(new Error('network'));
     render(SaveSearchAlert, { query: 'seniority=senior', alerts: 'manage' });
     await fireEvent.click(screen.getByText('Get new-job alerts'));
-    await vi.waitFor(() => expect(screen.getByText('Could not save. Please try again.')).toBeTruthy());
+    await vi.waitFor(() => expect(screen.getByText('Could not save. Try again.')).toBeTruthy());
     expect(goto).not.toHaveBeenCalled();
   });
 });

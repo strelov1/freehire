@@ -60,7 +60,7 @@
   <div class="min-w-0 flex-1">
     <h3 class="text-sm font-semibold text-brand-strong">Referral available at {companyName}</h3>
     <p class="text-xs text-brand-strong/80">
-      An employee here can refer you. The referrer stays anonymous and reaches out to you directly if interested.
+      An employee here can refer you. They stay anonymous and contact you if interested.
     </p>
   </div>
   <Button variant="primary" size="sm" onclick={ask} disabled={loading}>Ask for a referral</Button>

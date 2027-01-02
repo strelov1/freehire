@@ -26,10 +26,7 @@
 
 <div class="flex flex-col gap-2 border-t pt-3">
   <p class="text-sm font-medium">How did it go?</p>
-  <p class="text-muted-foreground text-xs">
-    They see your rating only once they have rated you too, or a week after the mock — so neither of you can answer the
-    other's.
-  </p>
+  <p class="text-muted-foreground text-xs">They see your rating after they rate you, or a week after the mock.</p>
   <div class="flex gap-1" role="radiogroup" aria-label="Rating">
     {#each [1, 2, 3, 4, 5] as value (value)}
       <button

@@ -30,30 +30,30 @@
   const freshness = [
     {
       title: 'Crawled regularly',
-      body: 'Your board is polled on a schedule — about once a day. New roles show up in the catalogue and search within a few hours of being published.',
+      body: 'We poll your board about once a day. New roles reach search within a few hours of that crawl.',
     },
     {
       title: 'Normalized & deduplicated',
-      body: 'Postings are parsed into one shared schema, enriched and deduplicated against every other source, so a role that appears twice is shown once.',
+      body: 'Postings get one schema, enrichment and deduplication across sources, so a role shows once.',
     },
     {
       title: 'Auto-closes when you remove a role',
-      body: 'Take a vacancy down and it closes on its own once it stops appearing in your board — no action needed on your side. Your ATS stays the source of truth.',
+      body: 'Take a vacancy off your board and it closes automatically.',
     },
   ];
 
   const benefits = [
     {
       title: 'Free & open-source',
-      body: 'freehire does not charge employers to list their jobs: no fees, no paywall, no upsell.',
+      body: 'Listing is free: no listing fee and no paywall.',
     },
     {
       title: 'A developer audience',
-      body: 'Your roles land in one normalized feed alongside Greenhouse, Lever and Ashby boards — searchable by stack, seniority and location.',
+      body: 'Your roles sit beside Greenhouse, Lever and Ashby boards, searchable by stack, seniority and location.',
     },
     {
       title: 'You stay in control',
-      body: 'There is no second copy to maintain. We read your ATS; what you publish there is exactly what gets listed, and what you remove gets closed.',
+      body: 'There is no second copy to maintain. We read your ATS.',
     },
   ];
 </script>
@@ -66,8 +66,8 @@
       Get your whole job board indexed.
     </h1>
     <p class="max-w-xl text-lg leading-relaxed text-muted-foreground">
-      Want your openings here? If you use a supported ATS, add your board with one line — or contribute an adapter for
-      your own. freehire crawls it regularly and folds the roles into one clean, searchable feed of tech jobs.
+      On a supported ATS, add your board with one line. Otherwise, contribute an adapter. freehire crawls it into a
+      searchable feed of tech jobs.
     </p>
     <div class="flex flex-wrap items-center gap-3">
       <Button href={repoUrl} variant="primary" size="lg">Add your board on GitHub</Button>
@@ -86,8 +86,8 @@
           <h3 class="text-base font-semibold tracking-tight">You already use a supported ATS</h3>
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          Open an issue or pull request adding one entry to the matching board file under
-          <code class="font-mono text-foreground">sources/</code>. That's the whole change:
+          Open an issue or pull request adding one entry to your ATS file under
+          <code class="font-mono text-foreground">sources/</code>:
         </p>
         <pre
           class="overflow-x-auto rounded-lg border border-border bg-secondary/60 p-3 font-mono text-sm leading-relaxed"
@@ -114,9 +114,9 @@
           <h3 class="text-base font-semibold tracking-tight">Your ATS isn't on the list yet</h3>
         </div>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          freehire is open source, so a new platform is one adapter in
-          <code class="font-mono text-foreground">internal/sources</code> — a small reader over your public job API.
-          Send it as a pull request, or open an issue asking for the platform and point us at your careers page.
+          A new platform is one adapter in
+          <code class="font-mono text-foreground">internal/sources</code> that reads your public job API. Send a pull
+          request, or open an issue with your careers page.
         </p>
         <div class="flex flex-wrap gap-3">
           <Button href={repoUrl} variant="outline" size="sm">View the source</Button>
@@ -132,17 +132,17 @@
     <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
       <div class="flex flex-col gap-4">
         <p class="text-sm leading-relaxed text-muted-foreground">
-          Rather push than be pulled? Mint an
+          Prefer to push? Create an
           <a
             href={resolve('/my/integrations/api-keys')}
             class="font-medium text-foreground underline-offset-4 hover:underline"
           >
             API key
           </a>
-          and post roles straight to freehire — one call per vacancy, from your own systems or the
+          and post roles, one call per vacancy, from your systems or the
           <a href={resolve('/cli')} class="font-medium text-foreground underline-offset-4 hover:underline">
             freehire CLI
-          </a>. Submissions go through the same moderator review as everything else, then join the catalogue.
+          </a>. A moderator reviews them before they appear.
         </p>
         <p class="text-sm leading-relaxed text-muted-foreground">
           See the
@@ -159,7 +159,7 @@
       <pre
         class="overflow-x-auto rounded-lg border border-border bg-secondary/60 p-3 font-mono text-sm leading-relaxed"
       ><span
-          class="text-muted-foreground"># POST a vacancy — goes to moderation review</span
+          class="text-muted-foreground"># POST a vacancy, which goes to moderation</span
         >
 curl -X POST https://freehire.me/api/v1/submissions \
   -H <span class="text-foreground">"Authorization: Bearer $FREEHIRE_API_KEY"</span> \
@@ -210,7 +210,7 @@ curl -X POST https://freehire.me/api/v1/submissions \
   <section class="flex flex-col items-start gap-4 rounded-lg border border-border bg-secondary/40 p-6">
     <h2 class="text-xl font-semibold tracking-tight">Ready to list your board?</h2>
     <p class="max-w-xl text-sm leading-relaxed text-muted-foreground">
-      Open an issue on GitHub and we'll take it from there. Questions first? Reach the community on Telegram.
+      Open an issue on GitHub. Questions? Ask the community on Telegram.
     </p>
     <div class="flex flex-wrap gap-3">
       <Button href="{repoUrl}/issues/new" variant="primary" size="lg">Open an issue on GitHub</Button>

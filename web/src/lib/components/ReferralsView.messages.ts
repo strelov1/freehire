@@ -27,7 +27,7 @@ export const messages = defineMessages(
         contacted: 'Contacted',
         declined: 'Declined',
       },
-      footnote: 'No notifications here — the referrer contacts you over the channel you left.',
+      footnote: 'No notifications here. The referrer contacts you on the channel you left.',
     },
     offers: {
       lead: 'Companies you can refer into.',
@@ -51,10 +51,10 @@ export const messages = defineMessages(
       withdrawing: 'Removing…',
       errors: {
         duplicate: 'You already offered to refer for this company.',
-        unknownCompany: "We don't have that company — check the slug in its page URL.",
+        unknownCompany: 'Company not found. Check the slug in its page URL.',
         badLinkedin: 'Enter a valid LinkedIn profile URL.',
         uploadUnavailable: 'File upload is unavailable right now.',
-        generic: 'Could not submit the offer. Please try again.',
+        generic: 'Could not submit the offer. Try again.',
       },
       withdrawDialog: {
         // "Stop being a referrer for <company>?" — the company is supplied by the view.
@@ -73,7 +73,7 @@ export const messages = defineMessages(
       viewCv: 'View CV',
       markContacted: 'Mark contacted',
       decline: 'Decline',
-      footnote: "The seeker's identity is never shown — only the contact they chose to share. You reach out directly.",
+      footnote: "We don't show the seeker's identity, only the contact they shared. Reach out directly.",
     },
   },
   {
@@ -100,7 +100,7 @@ export const messages = defineMessages(
           contacted: 'Связались',
           declined: 'Отклонён',
         },
-        footnote: 'Уведомлений здесь нет — рекомендатель свяжется с вами по тому контакту, который вы оставили.',
+        footnote: 'Уведомлений здесь нет. Рекомендатель напишет по оставленному контакту.',
       },
       offers: {
         lead: 'Компании, куда вы можете рекомендовать.',
@@ -124,7 +124,7 @@ export const messages = defineMessages(
         withdrawing: 'Удаляем…',
         errors: {
           duplicate: 'Вы уже предложили рекомендовать в эту компанию.',
-          unknownCompany: 'Такой компании у нас нет — проверьте слаг в адресе её страницы.',
+          unknownCompany: 'Компания не найдена. Проверьте слаг в адресе её страницы.',
           badLinkedin: 'Укажите корректную ссылку на профиль LinkedIn.',
           uploadUnavailable: 'Загрузка файлов сейчас недоступна.',
           generic: 'Не удалось отправить заявку. Попробуйте ещё раз.',
@@ -144,8 +144,7 @@ export const messages = defineMessages(
         viewCv: 'Открыть CV',
         markContacted: 'Связался',
         decline: 'Отклонить',
-        footnote:
-          'Личность соискателя не показывается — только тот контакт, который он решил оставить. Вы связываетесь напрямую.',
+        footnote: 'Личность соискателя не показываем, только контакт, который он оставил. Свяжитесь напрямую.',
       },
     },
   },

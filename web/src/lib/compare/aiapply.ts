@@ -6,12 +6,12 @@ export const aiapply: Rival = {
   name: 'AIApply',
   summary: 'An AI kit for resumes, cover letters and interviews, with auto-apply credits.',
   description:
-    'AIApply and freehire both write tailored applications and both can apply for you. Compare their prices, what is free, auto-apply, interview help and what each does better.',
+    'AIApply and freehire both write tailored applications and can apply for you. Compare prices, what is free, auto-apply and interview help.',
   verdict: (t) => ({
     short: 'AIApply is the bigger AI writing and interview kit; freehire starts from a free job search.',
     rival:
-      'Pick AIApply if you want a live interview copilot and auto-apply credits that never expire. Its Interview Buddy suggests answers during Zoom, Meet and Teams calls, and its free plan writes cover letters and scans resumes.',
-    freehire: `Pick freehire if you want the job search itself free, with ${t.jobs} jobs, alerts and a tracker, and one price for the AI: ${t.pro}. AIApply charges $29 a month for Pro and sells auto-apply separately. freehire applies only to jobs you queue and never guesses an answer only you can give.`,
+      'Pick AIApply if you want a live interview copilot and auto-apply credits that never expire. Interview Buddy suggests answers during Zoom, Meet and Teams calls. Its free plan writes cover letters and scans resumes.',
+    freehire: `Pick freehire if you want a free job search with ${t.jobs} jobs, alerts and a tracker, and one price for the AI: ${t.pro}. AIApply charges $29 a month for Pro and sells auto-apply separately. freehire applies only to queued jobs and never guesses an answer only you can give.`,
   }),
   cells: {
     'price-shown': { text: 'No, its pricing link opens the homepage', sources: ['home'] },
@@ -57,59 +57,59 @@ export const aiapply: Rival = {
   differences: (t) => [
     {
       title: 'What is free',
-      body: `AIApply's free plan is for writing: cover letters, a resume scanner and its job board. freehire's free plan is for the search: ${t.jobs} jobs, saved-search alerts by email, Telegram or push, a tracker, an inbox for employer replies and ghost-job warnings. freehire keeps all AI writing on Pro.`,
+      body: `AIApply's free plan covers writing: cover letters, a resume scanner and its job board. freehire's covers the search: ${t.jobs} jobs, saved-search alerts by email, Telegram or push, a tracker, an inbox for employer replies and ghost-job warnings. freehire keeps AI writing on Pro.`,
     },
     {
       title: 'How auto-apply is paid for',
-      body: `AIApply sells auto-apply as credits, one per application, that never expire; Simplify reported plans from $49 a month for 100 applications. freehire includes auto-apply in ${t.pro}, ${t.autoApply}.`,
+      body: `AIApply sells auto-apply as credits, one per application, that never expire. Simplify reported plans from $49 a month for 100 applications. freehire includes auto-apply in ${t.pro}, ${t.autoApply}.`,
     },
     {
       title: 'Who checks the application',
-      body: 'AIApply says you can review drafts before it sends them. freehire sends an application on its own when it knows every required answer, and stops to ask you when it does not. A setting makes it wait for your approval on every application.',
+      body: 'AIApply says you can review drafts before it sends them. freehire sends on its own when it knows every required answer, and asks when it does not. A setting makes it wait for your approval every time.',
     },
     {
       title: 'Interviews',
-      body: 'AIApply has a live interview copilot; freehire does not. freehire offers free practice questions drawn from the posting, and AI interview practice on Pro.',
+      body: 'AIApply has a live interview copilot and freehire does not. freehire offers free practice questions from the posting, and AI interview practice on Pro.',
     },
   ],
   rivalBetter: [
     {
       title: 'Live interview help',
-      body: 'Interview Buddy suggests answers on your screen during real Zoom, Meet and Teams interviews. freehire only helps you rehearse beforehand.',
+      body: 'Interview Buddy suggests answers on screen during real Zoom, Meet and Teams interviews. freehire only helps you rehearse.',
     },
     {
       title: 'Free cover letters',
-      body: "AIApply's free plan writes unlimited cover letters; on freehire they need Pro.",
+      body: "AIApply's free plan writes unlimited cover letters. On freehire they need Pro.",
     },
     {
       title: 'Credits that never expire',
-      body: "You buy applications in packs, and they keep until you use them, with no daily cap. freehire's auto-apply has a daily allowance.",
+      body: "Application packs keep until you use them, with no daily cap. freehire's auto-apply has a daily allowance.",
     },
     {
       title: 'A student discount',
       body: 'AIApply gives 40% off with a verified student email.',
     },
   ],
-  together: 'You can find and track jobs on freehire and keep AIApply for its live interview copilot.',
+  together: 'Find and track jobs on freehire, and keep AIApply for its live interview copilot.',
   faq: (t) => [
     {
       question: 'Is AIApply free?',
       answer:
-        'Partly. Its free plan includes unlimited cover letters, a resume scanner and its job board. Pro costs $29 a month, or $12 a month billed yearly, and AIApply sells auto-apply credits separately. It does not show prices on a public pricing page.',
+        'Partly. Its free plan has unlimited cover letters, a resume scanner and its job board. Pro costs $29 a month, or $12 a month billed yearly, and auto-apply credits are sold separately. AIApply shows no prices on a public pricing page.',
     },
     {
       question: 'How much does AIApply auto-apply cost?',
       answer:
-        'AIApply sells it as credits, one per application, in packs such as 100 or 250, priced after you sign up. Simplify reported $49 a month for up to 100 applications on 23 November 2026.',
+        'AIApply sells credits, one per application, in packs such as 100 or 250, priced after sign-up. Simplify reported $49 a month for up to 100 applications on 23 November 2026.',
     },
     {
       question: 'What is a free alternative to AIApply?',
-      answer: `For finding and tracking jobs, freehire is free. Search, alerts, the tracker and the inbox cost nothing. Its AI tools for tailoring, cover letters, autofill and auto-apply are in Pro, which is ${t.proPrices}.`,
+      answer: `freehire is free for finding and tracking jobs: search, alerts, tracker and inbox. The AI tools for tailoring, cover letters, autofill and auto-apply are in Pro, which is ${t.proPrices}.`,
     },
     {
       question: 'Does freehire have a live interview assistant like Interview Buddy?',
       answer:
-        'No. freehire gives free practice questions drawn from the posting and AI interview practice on Pro, both before the interview.',
+        'No. freehire offers free practice questions from the posting and AI interview practice on Pro, both before the interview.',
     },
   ],
   sources: {
