@@ -257,7 +257,7 @@ func beesitePageDescription(root *html.Node) string {
 		if n.Type != html.ElementNode || n.Data != "script" || Attr(n, "type") != "application/ld+json" {
 			return true
 		}
-		raw := flexjson.SanitizeControlChars([]byte(textContent(n)))
+		raw := flexjson.SanitizeStrings([]byte(textContent(n)))
 		if i := bytes.IndexAny(raw, "[{"); i > 0 {
 			raw = raw[i:]
 		}

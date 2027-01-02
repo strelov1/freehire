@@ -77,12 +77,14 @@ var scraplingProviders = map[string]scraplingProvider{
 		f.httpClient.Jar = jar
 		return NewInfoJobsBR(f)
 	}},
-	// Njoyn (CGI): Radware walls the crawl host's IP and the site refuses an IP it decides is
-	// crawling too fast (XWP10022) — the fixed proxy exit drew that ban within one run. HTTP + proxy
-	// leaves through the rotating gateway and served the listing and posting pages (2026-11-18).
-	// The adapter keeps its own 5 s pace. proxiedProviders stays the fallback without the tier.
+	// Only CGI: the site refuses an IP it decides is crawling too fast (XWP10022), and the fixed
+	// proxy exit drew that ban within one run. HTTP + proxy leaves through the rotating gateway and
+	// served the listing and posting pages (2026-11-18). The other clients are read directly
+	// (njoynHostSplit); they share the crawl host's address, so they share the adapter's 5 s pace.
+	// proxiedProviders stays the fallback without the tier.
 	"njoyn": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewNjoyn(f)
+		direct := pacedHTMLGetter(NewClient(), njoynRequestInterval, 1)
+		return NewNjoyn(njoynHostSplit{direct: direct, rotating: f})
 	}},
 	// Only the boards on a host in sitemapldjsonTierHosts (TokyoDev): its posting pages answer
 	// 403 to every plain client from the crawl host, and the impersonating fetcher from the crawl
