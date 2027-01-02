@@ -148,7 +148,7 @@ describe('/onboarding', () => {
     expect(field()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
     expect((screen.getByRole('button', { name: /Show jobs/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole('link', { name: /I just want to browse jobs/ }).getAttribute('href')).toBe('/jobs');
+    expect(screen.getByRole('link', { name: /Browse jobs/ }).getAttribute('href')).toBe('/jobs');
     // LinkedIn is no step in front of the results.
     expect(screen.queryByRole('link', { name: /LinkedIn/ })).toBeNull();
     await Promise.resolve();
@@ -381,7 +381,7 @@ describe('/onboarding', () => {
   it('drops an unsafe destination instead of following it out of the site', async () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=https%3A%2F%2Fevil.example%2F');
     render(Page);
-    await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
+    await fireEvent.click(screen.getByRole('link', { name: /Browse jobs/ }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/jobs'));
   });
 

@@ -4,8 +4,7 @@
   import { APP_STORE_ID, APP_STORE_URL } from '#lib/appLinks.js';
   import { Button, ProviderIcon } from '#lib/ui/index.js';
 
-  const description =
-    'Search tech jobs from company career pages, see how they match your skills, and track your applications with freehire for iPhone.';
+  const description = 'Search tech jobs from company career pages, check your skill match and track applications.';
 </script>
 
 <Seo
@@ -44,20 +43,16 @@
     <div>
       <h2 class="text-lg font-semibold tracking-tight">Find tech jobs</h2>
       <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Filter job listings by tech stack, seniority, location, and work mode.
+        Filter by stack, seniority, location and work mode.
       </p>
     </div>
     <div>
       <h2 class="text-lg font-semibold tracking-tight">See where you match</h2>
-      <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Compare job requirements with your profile to see which skills line up.
-      </p>
+      <p class="mt-2 text-sm leading-relaxed text-muted-foreground">See which required skills your profile has.</p>
     </div>
     <div>
       <h2 class="text-lg font-semibold tracking-tight">Track applications</h2>
-      <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Save roles and follow each application through interviews and offers.
-      </p>
+      <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Save roles and track each application to offer.</p>
     </div>
   </section>
 </div>
