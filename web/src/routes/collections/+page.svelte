@@ -25,7 +25,7 @@
 
 <Seo
   title="Collections · freehire"
-  description="Curated collections of open tech jobs — remote by region, languages, frameworks, seniority, Y Combinator–backed companies, Big Tech, and more."
+  description="Curated collections of open tech jobs by remote region, language, framework, seniority, Y Combinator, Big Tech and more."
   {canonical}
 />
 
@@ -33,7 +33,7 @@
   <header class="mb-8">
     <h1 class="text-2xl font-semibold tracking-tight">Collections</h1>
     <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Curated groups of roles and companies, with their open jobs in one feed.
+      Open jobs from curated groups of roles and companies.
     </p>
   </header>
 

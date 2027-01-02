@@ -53,7 +53,7 @@ export const EVENT_LANDINGS = [
     heading: 'Upcoming hackathons',
     title: 'Upcoming hackathons — online and in person · freehire',
     description:
-      'Upcoming hackathons, online and in person, with dates, prizes and registration deadlines — gathered from Devpost, MLH, Devfolio and more.',
+      'Upcoming online and in-person hackathons from Devpost, MLH, Devfolio and more, with dates, prizes and registration deadlines.',
   },
   {
     path: '/events/conferences',
