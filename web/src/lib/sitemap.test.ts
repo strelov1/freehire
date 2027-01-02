@@ -8,6 +8,7 @@ import {
   comparePaths,
   contributorPaths,
   blogPaths,
+  certificationSitemapPaths,
   eventSitemapPaths,
   roleLandingPaths,
   skillGlossaryPaths,
@@ -238,6 +239,15 @@ describe('retryableSitemap', () => {
   it('passes a built sitemap through', async () => {
     const res = await retryableSitemap(async () => xmlResponse(urlsetXml([])));
     expect(res.status).toBe(200);
+  });
+});
+
+describe('certificationSitemapPaths', () => {
+  it('lists every certification, undated', () => {
+    expect(certificationSitemapPaths(['cissp', 'pmp'])).toEqual([
+      { path: '/certifications/cissp' },
+      { path: '/certifications/pmp' },
+    ]);
   });
 });
 
