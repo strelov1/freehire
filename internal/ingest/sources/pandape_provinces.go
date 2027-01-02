@@ -41,6 +41,9 @@ func (s pandape) listByProvince(ctx context.Context, board string, total int) ([
 			}
 		}
 	}
+	// A vacancy that names no province is in no part, so one stored before its site outgrew the pager
+	// closes as unseen. That loss is accepted: it was two vacancies of 12,083 at most, and the 500
+	// unfiltered pages it would take to look for them need not reach them either.
 	if total-len(cards) > total/100 {
 		return nil, fmt.Errorf("pandape: the provinces name %d vacancies, the career site states %d", len(cards), total)
 	}

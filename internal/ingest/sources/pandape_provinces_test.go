@@ -24,8 +24,9 @@ type pdTenant struct {
 	refused string
 	// lost leaves that many vacancies out of every listing that states them.
 	lost int
-	// nameless is the vacancy whose card carries no title.
+	// nameless is the vacancy whose card carries no title; untitled leaves the title off every card.
 	nameless int
+	untitled bool
 	gets     []string
 }
 
@@ -49,7 +50,7 @@ func (f *pdTenant) PostFormJSON(_ context.Context, u string, v url.Values, out a
 	var view strings.Builder
 	for _, id := range ids[from:to] {
 		title := "Repositor"
-		if f.nameless > 0 && id == f.nameless {
+		if f.untitled || f.nameless > 0 && id == f.nameless {
 			title = ""
 		}
 		fmt.Fprintf(&view, `<a class="card card-vacancy" href="/Detail/%d"><h3>%s</h3></a>`, id, title)
@@ -141,5 +142,11 @@ func TestPandapeCountsAVacancyWithoutATitle(t *testing.T) {
 	}
 	if len(jobs) != 6 || len(f.gets) != 0 {
 		t.Errorf("got %d vacancies and asked for %v, want the six stored ones refreshed and no page read", len(jobs), f.gets)
+	}
+	if _, err := (&pdTenant{total: 21, nameless: 20}).list(); err != nil {
+		t.Errorf("the draft is alone on the last page: %v", err)
+	}
+	if jobs, err := (&pdTenant{total: 7, untitled: true}).list(); err == nil {
+		t.Errorf("no card has a title: listed %d vacancies and no error, want a failed crawl", len(jobs))
 	}
 }

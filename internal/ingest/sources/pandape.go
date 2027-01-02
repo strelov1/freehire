@@ -307,12 +307,14 @@ var pandapeDetailPath = regexp.MustCompile(`^/Detail/(\d+)$`)
 // linking /Detail/<id>, wrapping the title (h3[title]) and facts each led by an icon. The icon
 // names differ between the card and the vacancy page, so a fact is identified by its icon here
 // and only here. A draft may have no title; its card counts towards the stated total all the same.
+// Cards that all lack one are a changed markup, which would hide every new vacancy if it passed.
 func parsePandapeCards(fragment string) ([]pandapeCard, error) {
 	root, err := xhtml.Parse(strings.NewReader(fragment))
 	if err != nil {
 		return nil, err
 	}
 	var out []pandapeCard
+	titled := false
 	walk(root, func(n *xhtml.Node) bool {
 		if n.Type != xhtml.ElementNode || n.Data != "a" || !HasClass(n, "card-vacancy") {
 			return true
@@ -324,6 +326,7 @@ func parsePandapeCards(fragment string) ([]pandapeCard, error) {
 		c := pandapeCard{ID: m[1]}
 		if h := firstByTag(n, "h3"); h != nil {
 			c.Title = strings.Join(strings.Fields(textContent(h)), " ")
+			titled = titled || c.Title != ""
 		}
 		walk(n, func(i *xhtml.Node) bool {
 			if i.Type != xhtml.ElementNode || i.Data != "i" || !HasClass(i, "icon") {
@@ -355,6 +358,9 @@ func parsePandapeCards(fragment string) ([]pandapeCard, error) {
 		out = append(out, c)
 		return false
 	})
+	if len(out) > 1 && !titled {
+		return nil, fmt.Errorf("pandape: none of %d vacancy cards has a title", len(out))
+	}
 	return out, nil
 }
 
