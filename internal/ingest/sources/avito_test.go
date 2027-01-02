@@ -138,6 +138,7 @@ func TestAvitoFailsWhenItReadsNothing(t *testing.T) {
 		"a sitemap is not served":      (&routedHTTP{}).routeErr("sitemap-iblock-29.xml", down).route("career.avito.com/sitemap.xml", sitemapIndexXML("https://career.avito.com/sitemap-iblock-29.xml")),
 		"the sitemap names no vacancy": avitoSite("https://career.avito.com/vacancies/prodazhi/19548/"),
 		"no vacancy can be read":       avitoSite(avitoGo).routeErr("publications/", down),
+		"every vacancy answers 404":    avitoSite(avitoGo, avitoDesigner).routeErr("publications/", &StatusError{Code: http.StatusNotFound}),
 	} {
 		if jobs, err := NewAvito(site).Fetch(context.Background(), avitoEntry); err == nil {
 			t.Errorf("%s: Fetch() = %+v, want an error", name, jobs)

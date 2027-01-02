@@ -68,16 +68,19 @@ func (a avito) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, errors.New("avito: the sitemap names no vacancy")
 	}
 
-	var answered atomic.Int64
+	var read atomic.Int64
 	jobs := fetchDetails(pages, defaultDetailWorkers, func(page string) (Job, bool) {
 		j, ok, err := a.detail(ctx, e, page)
 		if err != nil {
 			return unreadableDetail(j.ExternalID, page, e.Company), true
 		}
-		answered.Add(1)
+		if ok {
+			read.Add(1)
+		}
 		return j, ok
 	})
-	if answered.Load() == 0 {
+	// A moved JSON would answer 404 for every vacancy the sitemap still names.
+	if read.Load() == 0 {
 		return nil, fmt.Errorf("avito: listed %d vacancies and read none of them", len(pages))
 	}
 	return jobs, nil
