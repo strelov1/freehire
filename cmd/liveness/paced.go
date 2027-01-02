@@ -41,7 +41,7 @@ func (v pacedVerdict) threshold() int32 {
 	return closeThreshold
 }
 
-// pacedPass is a source probed one request at a time instead of on applyVerdicts' fan-out:
+// pacedPass is a source probed at its own pace instead of on applyVerdicts' fan-out:
 // its rate limit is per IP and shared with the crawl, so pacing must hold across the whole
 // pass and a refusal must end it before it holds the crawl in the limit too — unless the pass
 // probes through rotating exits (refusalPause), where a refusal names one exit, not the host.
@@ -60,6 +60,9 @@ type pacedPass struct {
 	refusalLimit int
 	// interval spaces consecutive probes.
 	interval time.Duration
+	// workers is how many probes may be in flight, for a source that answers slower than interval.
+	// They keep the interval between them; zero means one.
+	workers int
 	// maxPerRun bounds one run, so a backlog is worked off across runs instead of in one
 	// pass that outlives the timer.
 	maxPerRun int
@@ -112,8 +115,8 @@ func alternateEnds(s []candidate) {
 	}
 }
 
-// applyPaced probes a bounded sample of one source's candidates one at a time, in the pass's own
-// order, spaced by p.interval, and stops at the first refusal unless the pass backs off.
+// applyPaced probes a bounded sample of one source's candidates in the pass's own order, dealt out
+// to its workers in turn.
 func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates []candidate, p pacedPass) {
 	if len(candidates) == 0 {
 		return
@@ -123,11 +126,27 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 		s.skip(candidates[p.maxPerRun:])
 		candidates = candidates[:p.maxPerRun]
 	}
+	workers := max(p.workers, 1)
+	p.interval *= time.Duration(workers)
+	shares := make([][]candidate, workers)
+	for i, c := range candidates {
+		shares[i%workers] = append(shares[i%workers], c)
+	}
+	var wg sync.WaitGroup
+	for _, share := range shares {
+		wg.Go(func() { s.probeShare(ctx, queries, share, p) })
+	}
+	wg.Wait()
+}
+
+// probeShare probes one worker's candidates one at a time, spaced by p.interval, and stops at the
+// first refusal unless the pass backs off.
+func (s *stats) probeShare(ctx context.Context, queries verdictStore, candidates []candidate, p pacedPass) {
 	var probed []int64
 	refusals := 0
 	tick := time.NewTicker(p.interval)
 	touch := func() {
-		// One write per pass, after the probes: an unanswered (refused) probe is not memory.
+		// One write per worker, after the probes: an unanswered (refused) probe is not memory.
 		if len(probed) == 0 || queries == nil {
 			return
 		}

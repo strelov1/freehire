@@ -48,7 +48,11 @@ func linkedInClient(direct *http.Client) (*http.Client, bool) {
 // guest posting URL itself (an unknown id answers 404; every listed posting sampled answered 200).
 // Through the proxy each request leaves from a new exit IP, so a refusal names one throttled
 // exit and is retried; a refusal on every attempt pauses the pass, and only three in a row
-// stop it. Never-probed postings are read from both ends of the pool: the most recently unseen
+// stop it. LinkedIn refuses two exits in three at any load we put on them (2026-12-31 to
+// 2027-01-02), and the fetch tier tries three exits an attempt: three attempts ended refused once
+// in 37 probes and spent up to five hours of a run on pauses; six do once in 1,350. An answer
+// takes about four seconds, so two workers stay under the pace of one probe a second.
+// Never-probed postings are read from both ends of the pool: the most recently unseen
 // are the ones visitors still open, and the longest unseen are the likeliest closed (23 of 26
 // sampled past 30 days, against 12 of 26 in the first week, 2026-12-24).
 func linkedInPass(client *http.Client, proxied bool) pacedPass {
@@ -57,7 +61,7 @@ func linkedInPass(client *http.Client, proxied bool) pacedPass {
 	if proxied {
 		// The fetch tier retries a stalled exit itself (up to ~40 s each); a shorter deadline here
 		// would cancel that recovery and turn it into an uncertain verdict.
-		p.interval, attempts, timeout = time.Second, 3, linkedInProxyTimeout
+		p.interval, p.workers, attempts, timeout = time.Second, 2, 6, linkedInProxyTimeout
 		p.maxPerRun = int(worker.EnvInt32OrDefault("LINKEDIN_LIVENESS_MAX_PER_RUN", 6000))
 		p.refusalPause, p.refusalLimit = time.Minute, 3
 	}

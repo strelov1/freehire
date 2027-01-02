@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -312,4 +313,55 @@ func TestApplyPacedTwoRunsOverABiggerPoolProbeDisjointRows(t *testing.T) {
 	if got, want := run(), []int64{5, 6, 7, 8}; !slices.Equal(got, want) {
 		t.Errorf("run 2 read %v, want the four rows run 1 did not touch %v", got, want)
 	}
+}
+
+// An answer through the proxy takes longer than the interval, so one worker cannot hold the pace.
+// Two do, still no faster than the pass's own interval, and between them read the whole slice.
+func TestApplyPacedSharesTheSliceBetweenWorkers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var read []int64
+		start := time.Now()
+		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 20, workers: 2,
+			check: func(_ context.Context, c candidate) pacedVerdict {
+				time.Sleep(4 * time.Second)
+				mu.Lock()
+				defer mu.Unlock()
+				read = append(read, c.id)
+				return pacedVerdict{verdict: liveness.Uncertain}
+			}}
+		cands := make([]candidate, 21)
+		for i := range cands {
+			cands[i] = candidate{id: int64(i), source: "x"}
+		}
+		var st stats
+		st.applyPaced(t.Context(), nil, cands, p)
+		took := time.Since(start)
+		slices.Sort(read)
+		if want := []int64{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19}; !slices.Equal(read, want) {
+			t.Errorf("read %v, want each of the first 20 once", read)
+		}
+		if got := st.skippedIDs(); !slices.Equal(got, []int64{20}) {
+			t.Errorf("skipped %v, want only the one past the cap", got)
+		}
+		if took != 40*time.Second {
+			t.Errorf("20 probes of 4 s took %s, want 40s with two workers", took)
+		}
+	})
+}
+
+// Quick answers must not let the workers run past the pass's pace together.
+func TestApplyPacedWorkersHoldTheIntervalTogether(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		p := pacedPass{source: "x", interval: time.Second, maxPerRun: 20, workers: 2,
+			check: func(context.Context, candidate) pacedVerdict {
+				return pacedVerdict{verdict: liveness.Uncertain}
+			}}
+		var st stats
+		st.applyPaced(t.Context(), nil, make([]candidate, 20), p)
+		if took := time.Since(start); took != 18*time.Second {
+			t.Errorf("20 instant probes took %s, want 18s: each worker starts one every two intervals", took)
+		}
+	})
 }
