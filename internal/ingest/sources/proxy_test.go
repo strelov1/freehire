@@ -267,5 +267,8 @@ func TestApplyProxyEgressSendsRotatingProvidersThroughTheGateway(t *testing.T) {
 		}
 	}
 	check("cake", registry["cake"].(cake).http.(*Client).httpClient)
+	jobkorea := registry["jobkorea"].(jobkorea).http.(*Client)
+	check("jobkorea", jobkorea.httpClient)
+	check("jobkorea stream", jobkorea.streamClient)
 	check("workable retry", registry["workable"].(workable).http.(rateLimitedJSONGetter).inner.(*Client).refusalClient)
 }

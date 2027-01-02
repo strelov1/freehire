@@ -93,7 +93,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"neogov":         {scraplingfetch.ModeHTTP, true},
 		"njoyn":          {scraplingfetch.ModeHTTP, true},
 		"linkedin":       {scraplingfetch.ModeHTTP, true},
-		"echojobs":       {scraplingfetch.ModeHTTP, true},
+		"echojobs":       {scraplingfetch.ModeBrowser, true},
 		"wuzzuf":         {scraplingfetch.ModeBrowser, false},
 		"occ":            {scraplingfetch.ModeHTTP, true},
 		"hellowork":      {scraplingfetch.ModeHTTP, false},
@@ -418,8 +418,11 @@ func TestScraplingAggregatorBudgetsAndPacing(t *testing.T) {
 	if sl.Limit() != rate.Every(time.Second) || sl.Burst() != 1 || s.maxNewPerRun != 1500 || s.deadlineMargin != 5*time.Minute {
 		t.Fatal("SpainJobs pacing or hydration budget changed")
 	}
-	sg := s.http.(nextExitSitemap)
-	for _, c := range []any{sg.site, sg.sitemap} {
+	pages, sitemap := s.http.(nextExitSitemap).site.(rateLimitedResolvedGetter), s.http.(nextExitSitemap).sitemap.(rateLimitedXMLGetter)
+	if pages.limiter != sitemap.limiter || pages.limiter.(*rate.Limiter).Limit() != sl.Limit() {
+		t.Fatal("SpainJobs' repeated asks left the pace of its first ones")
+	}
+	for _, c := range []any{pages.inner, sitemap.inner} {
 		if c, ok := c.(*Client); !ok || !isScrapling(c) {
 			t.Fatal("SpainJobs bypasses Scrapling")
 		}

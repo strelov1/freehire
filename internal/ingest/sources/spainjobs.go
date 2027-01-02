@@ -65,6 +65,16 @@ func NewSpainJobs(c sitemapBoardHTTP) Source {
 	}
 }
 
+// spainjobsPastTheWall asks for a refused sitemap or page again from another exit (nextExit), at
+// the same one request a second: the adapter's own limiter covers only the first ask of each.
+func spainjobsPastTheWall(f *Client) nextExitSitemap {
+	limiter := rate.NewLimiter(rate.Every(spainjobsRequestInterval), 1)
+	return nextExitSitemap{
+		nextExit: nextExit{rateLimitedResolvedGetter{inner: f, limiter: limiter}},
+		sitemap:  rateLimitedXMLGetter{inner: f, limiter: limiter},
+	}
+}
+
 func (spainjobs) Provider() string { return "spainjobs" }
 
 // One national board, no per-tenant id.

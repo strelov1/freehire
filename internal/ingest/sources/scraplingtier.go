@@ -96,7 +96,7 @@ var scraplingProviders = map[string]scraplingProvider{
 	// Cloudflare refuses direct egress; HTTP + proxy serves the sitemaps and posting bodies, and
 	// since 2026-11-28 refuses some of the proxy's exits as well.
 	"spainjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewSpainJobs(nextExitSitemap{nextExit{f}, f})
+		return NewSpainJobs(spainjobsPastTheWall(f))
 	}},
 	// 405 to the crawl host's IP; through the proxy, a GeeTest challenge from the sixth listing
 	// page on a plain client; a browser over the same proxy passes.
@@ -189,14 +189,15 @@ var scraplingProviders = map[string]scraplingProvider{
 	"neogov": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewNeogov(f)
 	}},
-	// Vercel's bot firewall: 403 to the crawl host's IP in any client and, since 2026-10-25, to
-	// the browser over the proxy. Two asks in five through the proxy are served, sitemap and pages
-	// alike.
-	"echojobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewEchoJobs(nextExitSitemap{nextExit{f}, f})
+	// Vercel's bot firewall: 403 to the crawl host's IP in any client and, since 2026-10-25, to the
+	// browser over the proxy, so the source is dark. nextExit over http + proxy reads it (two asks
+	// in five are served, 2027-01-02) and is left out on purpose: the site now sells its apply links
+	// to paying members and lists a posting for 180 days, filled or not.
+	"echojobs": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
+		return NewEchoJobs(f)
 	}},
-	// The same firewall, on the posting pages only and since 2026-11-23. The 9 MB sitemap is not
-	// behind it and stays on a plain client.
+	// The same firewall, on the posting pages only and since 2026-11-23; two asks in five are
+	// served. The 9 MB sitemap is not behind it and stays on a plain client.
 	"dsml": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewDSML(struct {
 			XMLGetter

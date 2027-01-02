@@ -27,12 +27,11 @@ func TestChallengedSitesAreAskedAgain(t *testing.T) {
 		pause    time.Duration
 	}{
 		{"bayt", NewBayt(nil), 1, 0},
-		{"echojobs", NewEchoJobs(nil), 1, 0},
 		{"gulftalent", NewGulfTalent(nil), 1, 0},
 		{"halyk", NewHalyk(nil), 1, 0},
 		{"occ", NewOCC(nil), 1, 0},
 		{"skipthedrive", NewSkipTheDrive(nil), 1, skipthedriveRequestInterval},
-		{"spainjobs", NewSpainJobs(nil), 1, 0},
+		{"spainjobs", NewSpainJobs(nil), 1, spainjobsRequestInterval},
 		{"startupjobs", NewStartupJobs(nil, nil, nil, 0), startupjobsDetailBurst, startupjobsDetailInterval},
 		{"tenstreet", NewTenstreet(nil), tenstreetRequestBurst, tenstreetRequestInterval},
 	} {

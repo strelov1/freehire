@@ -414,13 +414,15 @@ func TestKariyerNetStopsAtAWall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, left := readPostings(jobs), unreadableMarkers(jobs)
-	if len(read) == 0 || len(read)+len(left) != len(rows) || len(f.read) == len(rows) {
-		t.Errorf("read %d and left %d of %d postings after %d asks", len(read), len(left), len(rows), len(f.read))
-	}
-	for _, j := range left {
-		if !j.Deferred || j.SeenRefresh {
+	read := 0
+	for _, j := range jobs {
+		if f.details[j.ExternalID] != "" && !j.Unreadable && !j.SeenRefresh {
+			read++
+		} else if !j.Unreadable || !j.Deferred || j.SeenRefresh {
 			t.Errorf("posting %s is left as %+v, want it deferred", j.ExternalID, j)
 		}
+	}
+	if read == 0 || len(jobs) != len(rows) || len(f.read) == len(rows) {
+		t.Errorf("read %d postings and returned %d of %d after %d asks", read, len(jobs), len(rows), len(f.read))
 	}
 }
