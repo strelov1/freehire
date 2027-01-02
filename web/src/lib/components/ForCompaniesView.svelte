@@ -30,7 +30,7 @@
   const freshness = [
     {
       title: 'Crawled regularly',
-      body: 'We poll your board about once a day. New roles reach search within a few hours of that crawl.',
+      body: 'We poll most boards several times a day. New roles reach search within hours.',
     },
     {
       title: 'Normalized & deduplicated',

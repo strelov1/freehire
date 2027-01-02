@@ -397,7 +397,7 @@
       <span class="text-muted-foreground">companies</span>
     </p>
     <p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
-      Every open role traces back to one of them, crawled where it was posted, not a copy of a copy.
+      Most roles are crawled from the company's own board. Matching copies from aggregators merge into it.
     </p>
   </div>
 </div>
