@@ -112,16 +112,31 @@ had poisoned the spike's measurements: `neogov` (the crawl host's IP times out a
 `http` + proxy reads the XHR listing and the detail pages) and `echojobs` (Vercel's checkpoint:
 `http` + proxy drew a 429 about half the time, `browser` + proxy passed 10 of 10). echojobs used
 to have a chromedp browser tier of its own (`browsertier.go`, freehire#2588); the checkpoint
-began answering it with a 403 and it was deleted in favour of this row.
+began answering it with a 403 and it was deleted in favour of this row. Since 2026-10-25 the
+checkpoint refuses the tier's browser too, and echojobs is dark. `nextExit` below reads it, but on
+2027-01-02 every apply link was behind a paid membership, a posting stayed listed for 180 days
+whether or not it was filled, and 34 of 45 sampled were open at the employer already, so the row was
+left alone.
 
 **`nextExit` is for a site that challenges addresses, not clients.** Since 2026-12-21 Cloudflare
 gives the crawl host's own IP an interactive challenge on several sites, and no browser passes
 it. Most of the rotating proxy's exits are challenged too, but some are served, so bayt, occ,
 startupjobs and tenstreet go through `http` + proxy and ask for a refused page again, up to
-`nextExitAsks` times. A paced site hands it the paced getter, so that every ask waits its turn,
-and `nextExitWindow` keeps one page inside the time a run leaves free at its end. Measure the
-share of asks that pass before adding a row (2026-12-24: 5 to 9 of 12 on these four; 0 or 1 of 12
-on wuzzuf, indeed, jobbankdk, gradcracker, itviec and civilservicejobs, where it does not help).
+`nextExitAsks` times. `nextExitSitemap` does the same for a sitemap: gulftalent and spainjobs are
+refused there too. A paced site hands it the paced getter, so that every ask waits its turn, and
+`nextExitWindow` keeps one page inside the time a run leaves free at its end. Measure the share of
+asks that pass before adding a row (2026-12-24: 5 to 9 of 12 on the first four; 0 or 1 of 12 on
+wuzzuf, indeed, jobbankdk, gradcracker, itviec and civilservicejobs, where it does not help.
+2027-01-02: two in five on dsml, two in three to three in four on gulftalent, spainjobs and halyk).
+
+**Walls move, so a row ages.** Ten sources went blind between November 2026 and January 2027 because
+the address or the client their row used stopped being served, while another route of the same tier
+was. When a source fails with a 403, a 429 or no answer, try its failing address on every route
+before touching the adapter: plain from the crawl host, plain through the fixed and the rotating
+proxy, and the fetcher with and without the proxy, several asks each. A wall can also answer 200:
+skipthedrive shows some exits a waiting page, which read as an empty listing page until
+`skipthedriveSite` made it a refusal. So check a new route with a crawl, not with one page, and after
+a long outage open a few postings first: the site may have changed what it offers, as echojobs did.
 
 It replaced the hosted Firecrawl tier, which carried bayt, gulftalent, wellfound, wantapply's
 sitemap and hh's detail pages at a credit per page and ran out of credits in 2026-10.

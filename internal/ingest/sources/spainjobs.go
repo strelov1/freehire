@@ -65,6 +65,16 @@ func NewSpainJobs(c sitemapBoardHTTP) Source {
 	}
 }
 
+// spainjobsPastTheWall asks for a refused sitemap or page again from another exit (nextExit), at
+// the same one request a second: the adapter's own limiter covers only the first ask of each.
+func spainjobsPastTheWall(f *Client) nextExitSitemap {
+	limiter := rate.NewLimiter(rate.Every(spainjobsRequestInterval), 1)
+	return nextExitSitemap{
+		nextExit: nextExit{rateLimitedResolvedGetter{inner: f, limiter: limiter}},
+		sitemap:  rateLimitedXMLGetter{inner: f, limiter: limiter},
+	}
+}
+
 func (spainjobs) Provider() string { return "spainjobs" }
 
 // One national board, no per-tenant id.
@@ -228,10 +238,10 @@ func (s spainjobs) detail(ctx context.Context, p spainjobsPosting) (Job, bool, e
 	return job, ok, nil
 }
 
-// spainjobsTitleSuffix is the page title's shape: "<role> at <employer> | SpainJobs.io", with the
-// city in parentheses after the employer on some ("Emergency Nurse at Marlex Recruiting
-// (Valencia) | SpainJobs.io").
-var spainjobsTitleSuffix = regexp.MustCompile(`^(.*) at (.+?)(?: \([^)]*\))? \| SpainJobs\.io$`)
+// spainjobsPageTitle is the page title's shape: "<role> at <employer>", with the city in
+// parentheses after the employer on some ("Emergency Nurse at Marlex Recruiting (Valencia)") and,
+// until the end of 2026, " | SpainJobs.io" after it all.
+var spainjobsPageTitle = regexp.MustCompile(`^(.*) at (.+?)(?: \([^)]*\))?(?: \| SpainJobs\.io)?$`)
 
 // spainjobsFromPage reads an advert from a page that carries no JobPosting: the role from the
 // h1, the employer from the page title, the body from the advert's own section.
@@ -240,7 +250,7 @@ func spainjobsFromPage(root *html.Node) spainjobsLD {
 	if h1 := firstByTag(root, "h1"); h1 != nil {
 		ld.Title = textContent(h1)
 	}
-	if m := spainjobsTitleSuffix.FindStringSubmatch(strings.TrimSpace(titleText(root))); m != nil {
+	if m := spainjobsPageTitle.FindStringSubmatch(strings.TrimSpace(titleText(root))); m != nil {
 		ld.HiringOrganization.Name = m[2]
 	}
 	if advert := firstByID(root, "job-advert"); advert != nil {

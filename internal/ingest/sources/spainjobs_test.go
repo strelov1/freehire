@@ -125,6 +125,24 @@ func TestSpainJobsHydratesNewPostings(t *testing.T) {
 	}
 }
 
+// A page with no JobPosting names its employer only in its title, which has lost the site's name.
+func TestSpainJobsReadsTheEmployerFromThePageTitle(t *testing.T) {
+	for title, want := range map[string]string{
+		"Accounting Assistant at IMAN Temporing | SpainJobs.io":     "IMAN Temporing",
+		"VTC Driver at Randstad España (L'Hospitalet de Llobregat)": "Randstad España",
+		"Cleaner with Disability Certificate (≥33%) at Grupo SIFU":  "Grupo SIFU",
+		"Page not found": "",
+	} {
+		root, err := html.Parse(strings.NewReader("<title>" + title + "</title>"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := spainjobsFromPage(root).HiringOrganization.Name; got != want {
+			t.Errorf("employer in %q = %q, want %q", title, got, want)
+		}
+	}
+}
+
 func TestSpainJobsReadsASingleFigureSalary(t *testing.T) {
 	f := &spainjobsFake{}
 	jobs, err := newTestSpainJobs(f).Fetch(context.Background(), CompanyEntry{})

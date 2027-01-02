@@ -385,8 +385,8 @@ func TestKariyerNetFailsWhenAnAreaNeverEnds(t *testing.T) {
 	}
 }
 
-// Once the wall refuses everything, the run stops asking for the rest of its budget, and a run that
-// read nothing fails.
+// Once the wall refuses everything, the run stops asking for the rest of its budget. A run that read
+// nothing fails.
 func TestKariyerNetStopsAtAWall(t *testing.T) {
 	f := &kariyernetFake{refused: map[string]bool{}}
 	var rows []string
@@ -401,5 +401,28 @@ func TestKariyerNetStopsAtAWall(t *testing.T) {
 	// The other workers may have asked already when the last of the row is refused.
 	if most := kariyernetMaxUnread + kariyernetDetailWorkers - 1; len(f.read) > most {
 		t.Errorf("asked for %d postings, want at most %d", len(f.read), most)
+	}
+
+	// What was read before the wall is kept, and every other posting is left for later, asked for or
+	// not. One readable posting per worker, so that none of them meets the wall before one was read.
+	f.details, f.read = map[string]string{}, nil
+	for i := 1; i <= kariyernetDetailWorkers; i++ {
+		f.details[strconv.Itoa(i)] = kariyernetDetailFor(i, nil)
+		delete(f.refused, strconv.Itoa(i))
+	}
+	jobs, err := NewKariyerNet(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := 0
+	for _, j := range jobs {
+		if f.details[j.ExternalID] != "" && !j.Unreadable && !j.SeenRefresh {
+			read++
+		} else if !j.Unreadable || !j.Deferred || j.SeenRefresh {
+			t.Errorf("posting %s is left as %+v, want it deferred", j.ExternalID, j)
+		}
+	}
+	if read == 0 || len(jobs) != len(rows) || len(f.read) == len(rows) {
+		t.Errorf("read %d postings and returned %d of %d after %d asks", read, len(jobs), len(rows), len(f.read))
 	}
 }
