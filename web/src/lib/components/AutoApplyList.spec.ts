@@ -56,7 +56,7 @@ describe('Activity auto-apply list', () => {
     expect(link.getAttribute('href')).toBe('/my/tracking/engineer-abc?tab=auto_apply');
     expect(screen.getByText('Needs attention')).toBeTruthy();
     expect(screen.getByText('Submitted')).toBeTruthy();
-    expect(screen.getByText('Open the application to see what stopped it and what to do next.')).toBeTruthy();
+    expect(screen.getByText('Open it to see why it stopped and what to do next.')).toBeTruthy();
   });
 
   it('does not call an attempt the employer already held submitted', async () => {
@@ -73,9 +73,7 @@ describe('Activity auto-apply list', () => {
     });
     render(AutoApplyList);
     expect(await screen.findByText('Already applied')).toBeTruthy();
-    expect(
-      screen.getByText("The employer's site says your application is already there. We won't send it again."),
-    ).toBeTruthy();
+    expect(screen.getByText("The employer's site says you already applied. We won't send it again.")).toBeTruthy();
     expect(screen.queryByText('Submitted')).toBeNull();
   });
 

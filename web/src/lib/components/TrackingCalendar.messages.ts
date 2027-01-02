@@ -17,9 +17,9 @@ export const messages = defineMessages(
     joinLink: 'join',
     nothingThisDay: 'Nothing happened on this day.',
     connectBanner: {
-      lead: 'Connect your calendar and the interviews you accept will appear here, on the day they are due.',
+      lead: 'Connect your calendar to see accepted interviews here, on their day.',
       detail:
-        'Only meetings we can attach to one of your applications are stored — the rest of your calendar is read and discarded. While our Google app is awaiting verification the connection works for approved test accounts only.',
+        'We store only meetings we can attach to your applications. The rest of your calendar is read and discarded. While our Google app awaits verification, only approved test accounts can connect.',
       cta: 'Connect in Integrations',
     },
   },
@@ -45,9 +45,9 @@ export const messages = defineMessages(
       joinLink: 'подключиться',
       nothingThisDay: 'В этот день ничего не было.',
       connectBanner: {
-        lead: 'Подключите календарь — собеседования, которые вы приняли, будут появляться здесь в свой день.',
+        lead: 'Подключите календарь, и принятые собеседования появятся здесь в свой день.',
         detail:
-          'Сохраняются только встречи, которые можно привязать к одной из ваших заявок — остальной календарь читается и отбрасывается. Пока наше приложение Google не прошло проверку, подключение работает только для одобренных тестовых аккаунтов.',
+          'Сохраняются только встречи по вашим заявкам. Остальной календарь читается и отбрасывается. Пока наше приложение Google не проверено, подключиться могут только одобренные тестовые аккаунты.',
         cta: 'Подключить в Интеграциях',
       },
     },

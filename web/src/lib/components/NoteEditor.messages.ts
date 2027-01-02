@@ -5,7 +5,7 @@ export const messages = defineMessages(
     defaultPlaceholder: 'Notes…',
     saving: 'Saving…',
     saved: 'Saved',
-    saveFailed: "Couldn't save — your text is still here.",
+    saveFailed: "Couldn't save. Your text is still here.",
     retry: 'Retry',
     toolbar: {
       bold: 'Bold',
@@ -22,7 +22,7 @@ export const messages = defineMessages(
       defaultPlaceholder: 'Заметки…',
       saving: 'Сохраняем…',
       saved: 'Сохранено',
-      saveFailed: 'Не удалось сохранить — текст остался здесь.',
+      saveFailed: 'Не удалось сохранить. Текст остался здесь.',
       retry: 'Повторить',
       toolbar: {
         bold: 'Жирный',
