@@ -22,13 +22,14 @@ import (
 
 // mcfFake serves the pages it holds by number and, past the last, an empty one that states the same
 // total, as the portal does. A page it does not hold is refused for good, and one in refusals that
-// many times first. A refusal is refusal's body, or a 503 without one.
+// many times first. A refusal is refusal's body, or a 503 without one. An answer is kept under its
+// address and given again there.
 type mcfFake struct {
 	mu       sync.Mutex
 	pages    map[int]string
 	refusals map[int]int
 	refusal  string
-	asked    []url.Values
+	kept     map[string]string
 }
 
 func (f *mcfFake) GetJSON(_ context.Context, raw string, v any) error {
@@ -42,7 +43,9 @@ func (f *mcfFake) GetJSON(_ context.Context, raw string, v any) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked = append(f.asked, u.Query())
+	if body, ok := f.kept[raw]; ok {
+		return json.Unmarshal([]byte(body), v)
+	}
 	body, ok := f.pages[n]
 	if len(f.pages) > 0 {
 		if last := slices.Max(slices.Collect(maps.Keys(f.pages))); n > last {
@@ -60,6 +63,10 @@ func (f *mcfFake) GetJSON(_ context.Context, raw string, v any) error {
 		}
 		body = f.refusal
 	}
+	if f.kept == nil {
+		f.kept = map[string]string{}
+	}
+	f.kept[raw] = body
 	return json.Unmarshal([]byte(body), v)
 }
 
@@ -142,11 +149,12 @@ func TestMyCareersFutureOverseasLocation(t *testing.T) {
 	}
 }
 
-// Pages overlap as postings are published, and a page may name a posting without its employer. That
-// cannot be stored, but a row stored before must be refreshed, or the source's close would take it.
+// Pages overlap as postings are published, and a page may name a posting without its employer or
+// title. That cannot be stored, but a row stored before must be refreshed, or the source's close would
+// take it.
 func TestMyCareersFutureEmitsEachPostingOnce(t *testing.T) {
 	newest := mcfPostings(0, 100)
-	newest[20].PostedCompany.Name = ""
+	newest[20].PostedCompany.Name, newest[21].Title = "", " "
 	newest[99].PostedCompany.Name = ""
 	jobs, err := crawlMCF(&mcfFake{pages: map[int]string{
 		0: mcfListing(t, 253, newest),
@@ -165,10 +173,11 @@ func TestMyCareersFutureEmitsEachPostingOnce(t *testing.T) {
 			stored[j.ExternalID] = true
 		}
 	}
-	if len(jobs) != 250 || len(stored) != 249 || !stored["u99"] {
-		t.Errorf("emitted %d jobs, %d of them postings to store, want 250 and 249, u99 among them", len(jobs), len(stored))
+	if len(jobs) != 250 || len(stored) != 248 || !stored["u99"] {
+		t.Errorf("emitted %d jobs, %d of them postings to store, want 250 and 248, u99 among them", len(jobs), len(stored))
 	}
-	if want := []string{"u20 https://www.mycareersfuture.gov.sg/job/u20"}; !slices.Equal(deferred, want) {
+	slices.Sort(deferred)
+	if want := []string{"u20 https://www.mycareersfuture.gov.sg/job/u20", "u21 https://www.mycareersfuture.gov.sg/job/u21"}; !slices.Equal(deferred, want) {
 		t.Errorf("deferred %v, want %v", deferred, want)
 	}
 }
@@ -217,29 +226,32 @@ func TestMyCareersFutureReadsPagesSideBySide(t *testing.T) {
 	}
 }
 
-// The portal answers a known address from its cache, so each walk asks under addresses of its own.
-func TestMyCareersFutureStampsEachWalk(t *testing.T) {
+// The portal keeps what it answered to the walk before.
+func TestMyCareersFutureReadsTheListingAnew(t *testing.T) {
 	f := mcfPortal(t, 130)
-	stamps := map[string]bool{}
-	for walk := 1; walk <= 2; walk++ {
-		if _, err := crawlMCF(f); err != nil {
-			t.Fatal(err)
-		}
-		for _, q := range f.asked {
-			stamps[q.Get("walk")] = true
-		}
-		if len(stamps) != walk || stamps[""] {
-			t.Fatalf("after %d walks the pages carry %d stamps, want one a walk", walk, len(stamps))
-		}
+	if _, err := crawlMCF(f); err != nil {
+		t.Fatal(err)
+	}
+	f.pages = mcfPortal(t, 140).pages
+	if jobs, err := crawlMCF(f); err != nil || len(jobs) != 140 {
+		t.Errorf("the second walk: got %d jobs, err %v; want the 140 listed by then", len(jobs), err)
 	}
 }
 
-// Postings published during the walk push the oldest ones past the end it began with.
-func TestMyCareersFutureReadsOnePagePastTheEnd(t *testing.T) {
-	f := mcfPortal(t, 200)
-	f.pages[1], f.pages[2] = mcfListing(t, 201, mcfPostings(99, 199)), mcfListing(t, 201, mcfPostings(199, 200))
-	if jobs, err := crawlMCF(f); err != nil || len(jobs) != 200 || len(f.asked) != 3 {
-		t.Fatalf("got %d jobs over %d pages, err %v; want all 200 over 3", len(jobs), len(f.asked), err)
+// Postings published during the walk push the oldest ones on. The walk follows those, and answers for
+// what was listed when it began.
+func TestMyCareersFutureFollowsAGrowingListing(t *testing.T) {
+	f := mcfPortal(t, 1200)
+	for n := range 9 { // read before the newest 200 came
+		f.pages[n] = mcfListing(t, 1000, mcfPostings(100*n+200, 100*n+300))
+	}
+	if jobs, err := crawlMCF(f); err != nil || len(jobs) != 1000 {
+		t.Errorf("200 came before the tenth page: got %d jobs, err %v; want the 1000 listed at first", len(jobs), err)
+	}
+	f = mcfPortal(t, 201)
+	f.pages[0] = mcfListing(t, 200, mcfPostings(1, 101))
+	if jobs, err := crawlMCF(f); err != nil || len(jobs) != 200 {
+		t.Errorf("one came and left one for the page past the end: got %d jobs, err %v; want the 200 listed before it", len(jobs), err)
 	}
 }
 
@@ -271,7 +283,7 @@ func TestMyCareersFutureMayMissAFew(t *testing.T) {
 
 // The source is swept by source, so a walk that misses part of the listing must fail. What it read
 // is emitted all the same: the pipeline saves it as it arrives. At 6,000 postings one page is under
-// the tolerance on the total, so its own check has to catch it.
+// the tolerance on the total, so only its own check can catch it.
 func TestMyCareersFutureFailsOnAnIncompleteListing(t *testing.T) {
 	for name, tt := range map[string]struct {
 		total   int
@@ -283,7 +295,7 @@ func TestMyCareersFutureFailsOnAnIncompleteListing(t *testing.T) {
 		"a page answers short":          {6000, func(p map[int]string) { p[30] = mcfListing(t, 6000, mcfPostings(3000, 3099)) }, 2800},
 		"the last page answers empty":   {6000, func(p map[int]string) { p[59] = mcfListing(t, 6000, nil) }, 5700},
 		"the last page holds no answer": {6000, func(p map[int]string) { p[59] = `{}` }, 5700},
-		"a page repeats another":        {6000, func(p map[int]string) { p[40] = p[39] }, 3800},
+		"a page states a tiny listing":  {6000, func(p map[int]string) { p[58] = `{"results":[],"total":1}` }, 5600},
 		"over 2% is repeats": {6000, func(p map[int]string) {
 			p[10], p[20] = mcfListing(t, 6000, mcfPostings(940, 1040)), mcfListing(t, 6000, mcfPostings(1939, 2039))
 		}, 5879},

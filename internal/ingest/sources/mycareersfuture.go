@@ -3,6 +3,8 @@ package sources
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
+	"strings"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -21,9 +23,10 @@ type mycareersfuture struct {
 }
 
 const (
-	// mcfListURL ends in the walk's own stamp, which the portal ignores. It keeps an answer under its
-	// address for an hour, and pages kept from different moments repeat some postings and hide others.
-	mcfListURL  = "https://api.mycareersfuture.gov.sg/v2/jobs?limit=%d&page=%d&walk=%d"
+	// mcfListURL ends in a number of the request's own, which the portal ignores. It keeps an answer
+	// under its address for an hour: pages kept from different moments repeat some postings and hide
+	// others, and a page asked for again would answer as before.
+	mcfListURL  = "https://api.mycareersfuture.gov.sg/v2/jobs?limit=%d&page=%d&nonce=%d"
 	mcfJobURL   = "https://www.mycareersfuture.gov.sg/job/%s"
 	mcfPageSize = 100
 	// mcfRequestInterval paces the walk. Of 42 walks in the six days to 2027-01-02, the portal cut
@@ -41,8 +44,8 @@ const (
 	// takes about as long as the pace, and a walk that waited on its own writes would not end in
 	// time.
 	mcfReadAhead = 20
-	// mcfMinShare is how much of the stated total a walk must read. Postings taken down during it move
-	// the rest up, past the page being read.
+	// mcfMinShare is how much of the total its first page states a walk must read. Postings taken down
+	// and published during it move others past the page being read.
 	mcfMinShare = 0.98
 )
 
@@ -61,9 +64,9 @@ func (mycareersfuture) Boardless() {}
 func (mycareersfuture) Aggregator() {}
 
 // fullCatalog: FetchStream fails on a page that is not whole and on a walk that falls short of the
-// stated total, so a posting it did not see is gone. On 2027-01-02 the portal had closed all 110
-// sampled postings unseen for over two days, and none of 12 listed ones; the company-scoped close
-// alone had left 53,288 such rows open.
+// stated total, so a posting no walk has named for two days is gone. On 2027-01-02 the portal had
+// closed all 110 sampled ones, and none of 12 listed ones; the company-scoped close alone had left
+// 53,288 such rows open.
 func (mycareersfuture) FullCatalog() {}
 
 // mcfPage is one page of the v2 list; Total is the size of the catalogue, stated on every page.
@@ -138,10 +141,11 @@ func (s mycareersfuture) FetchStream(ctx context.Context, _ CompanyEntry, emit f
 	}()
 
 	usable := make(map[string]bool) // every uuid named, and whether its posting was emitted
-	emitted, total := 0, 0
+	emitted, listed := 0, 0
 	for page := range pages {
-		total = max(total, page.Total)
-		named := len(usable)
+		if listed == 0 {
+			listed = page.Total // when the walk began
+		}
 		for _, p := range page.Results {
 			if usable[p.UUID] {
 				continue
@@ -153,19 +157,15 @@ func (s mycareersfuture) FetchStream(ctx context.Context, _ CompanyEntry, emit f
 				emit(job)
 			}
 		}
-		// One page is under the tolerance on the total below, so a full one that only repeats what
-		// was read, and so hides its own postings, is caught here.
-		if len(page.Results) == mcfPageSize && len(usable) == named {
-			return fmt.Errorf("mycareersfuture: a page past the first %d postings only repeats them", named)
-		}
 	}
 	if walkErr != nil {
 		return walkErr
 	}
-	if float64(emitted) < mcfMinShare*float64(total) {
-		return fmt.Errorf("mycareersfuture: read %d of the %d postings the listing states", emitted, total)
+	if float64(emitted) < mcfMinShare*float64(listed) {
+		return fmt.Errorf("mycareersfuture: read %d of the %d postings listed when the walk began", emitted, listed)
 	}
-	// A posting listed without its employer cannot be stored, and one stored before must not close.
+	// A posting listed without its title or employer cannot be stored, and one stored before must not
+	// close.
 	for uuid, ok := range usable {
 		if !ok && uuid != "" {
 			emit(deferredDetail(uuid, fmt.Sprintf(mcfJobURL, uuid), ""))
@@ -174,45 +174,59 @@ func (s mycareersfuture) FetchStream(ctx context.Context, _ CompanyEntry, emit f
 	return nil
 }
 
-// walk reads every page of the listing into pages, mcfReaders at a time. The first one tells how many
-// there are; one more is read, as postings published meanwhile push the oldest ones on.
+// walk reads every page of the listing into pages: those the first one promises mcfReaders at a time,
+// then on to the end, which postings published meanwhile push out.
 func (s mycareersfuture) walk(ctx context.Context, pages chan<- mcfPage) error {
-	stamp := time.Now().UnixNano()
-	first, err := s.page(ctx, 0, stamp)
+	first, err := s.page(ctx, 0, 1)
 	if err != nil {
 		return err
 	}
 	pages <- first // there is room: nothing else is read yet
+	least := max(1, int(mcfMinShare*float64(first.Total)))
+	// read hands page n on and returns the total it states.
+	read := func(ctx context.Context, n int) (int, error) {
+		page, err := s.page(ctx, n, least)
+		if err != nil {
+			return 0, err
+		}
+		select {
+		case pages <- page:
+			return page.Total, nil
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
 	last := (first.Total - 1) / mcfPageSize
-	g, ctx := errgroup.WithContext(ctx)
+	g, readCtx := errgroup.WithContext(ctx)
 	g.SetLimit(mcfReaders)
-	for n := 1; n <= last+1; n++ {
+	for n := 1; n <= last; n++ {
 		g.Go(func() error {
-			page, err := s.page(ctx, n, stamp)
-			if err != nil {
-				return err
-			}
-			select {
-			case pages <- page:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
+			_, err := read(readCtx, n)
+			return err
 		})
 	}
-	return g.Wait()
+	if err := g.Wait(); err != nil {
+		return err
+	}
+	for n := last + 1; ; n++ {
+		if total, err := read(ctx, n); err != nil || total <= (n+1)*mcfPageSize {
+			return err
+		}
+	}
 }
 
 // page reads one page of the listing. It holds exactly what the total it states leaves for it, so one
-// that holds less counts as refused: passed over, it would close the postings it hides.
-func (s mycareersfuture) page(ctx context.Context, n int, stamp int64) (mcfPage, error) {
+// that holds less, or states a total under least, counts as refused: passed over, it would close the
+// postings it hides.
+func (s mycareersfuture) page(ctx context.Context, n, least int) (mcfPage, error) {
 	var page mcfPage
 	err := retryWhile(ctx, mcfMaxRetries, s.retryBase, isRefusedOrTransient, func() error {
-		page = mcfPage{} // a refused answer may have filled it
-		if err := s.http.GetJSON(ctx, fmt.Sprintf(mcfListURL, mcfPageSize, n, stamp), &page); err != nil {
+		page = mcfPage{}      // a refused answer may have filled it
+		nonce := rand.Int64() //nolint:gosec // Only makes the address new.
+		if err := s.http.GetJSON(ctx, fmt.Sprintf(mcfListURL, mcfPageSize, n, nonce), &page); err != nil {
 			return err
 		}
-		if due := min(page.Total-n*mcfPageSize, mcfPageSize); page.Total == 0 || len(page.Results) < due {
+		if due := min(page.Total-n*mcfPageSize, mcfPageSize); page.Total < least || len(page.Results) < due {
 			return fmt.Errorf("it holds %d postings of a listing of %d", len(page.Results), page.Total)
 		}
 		return nil
@@ -224,10 +238,10 @@ func (s mycareersfuture) page(ctx context.Context, n int, stamp int64) (mcfPage,
 }
 
 // toJob maps an inline posting to a Job, returning ok=false for an unusable posting (no
-// uuid, which would collide on the dedup key, or no company which would break the slug).
+// uuid, which would collide on the dedup key, no company, which would break the slug, or no title).
 // The public job page is keyed by uuid.
 func (p mcfPosting) toJob() (Job, bool) {
-	if p.UUID == "" || p.PostedCompany.Name == "" {
+	if p.UUID == "" || strings.TrimSpace(p.PostedCompany.Name) == "" || strings.TrimSpace(p.Title) == "" {
 		return Job{}, false
 	}
 	location := "Singapore"
