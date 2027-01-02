@@ -23,7 +23,7 @@
 
 <Seo
   title="How freehire works — from a job board to your search results | freehire"
-  description="How a posting becomes searchable on freehire: crawled straight from the source, tagged, checked for duplicates across every board, and rebuilt into the live search index — five steps, no person touching a listing."
+  description="How a posting becomes searchable on freehire: crawled straight from the source, tagged, checked for duplicates across every board, and added to the live search index — five steps, no person touching a listing."
   {canonical}
   {jsonLd}
 />

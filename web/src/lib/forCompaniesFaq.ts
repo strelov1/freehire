@@ -23,7 +23,7 @@ export const FOR_COMPANIES_FAQ: FaqItem[] = [
   },
   {
     question: 'How quickly do new roles appear?',
-    answer: 'We poll your board roughly once a day. A new role reaches search within a few hours of that crawl.',
+    answer: 'We poll most boards several times a day, and a new role reaches search within hours.',
   },
   {
     question: 'What happens when we take a role down?',
