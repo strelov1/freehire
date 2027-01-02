@@ -110,9 +110,7 @@
     <Card class="flex flex-col gap-3 p-4">
       <p class="text-sm font-medium">How was it?</p>
       {#if reviewed}
-        <p class="text-muted-foreground text-sm">
-          Saved. Sending it again replaces this one rather than adding another.
-        </p>
+        <p class="text-muted-foreground text-sm">Saved. Sending again replaces it.</p>
       {/if}
       <label class="text-sm">
         <span class="text-muted-foreground">Rating</span>
