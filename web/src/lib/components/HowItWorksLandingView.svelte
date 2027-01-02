@@ -22,8 +22,7 @@
       Five steps before a posting reaches you.
     </h1>
     <p class="max-w-xl text-base leading-relaxed text-muted-foreground">
-      Crawled, tagged, checked for duplicates, and rebuilt into the index you search — automatically, with no person
-      touching an individual listing.
+      Crawled, tagged, deduplicated and indexed, with no person touching a listing.
     </p>
     <div class="flex flex-wrap gap-3">
       <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>
@@ -40,7 +39,7 @@
   <section class="flex flex-col gap-6">
     <SectionLabel text="The pipeline" as="h2" />
     <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      Follow one posting below — the picture at each step is that same job, at that stage.
+      Each picture below shows the same posting at that stage.
     </p>
 
     <!-- A grid at five-abreast read as five similar boxes, not a sequence — a
@@ -97,9 +96,7 @@
 
   <section class="flex flex-col items-start gap-4 rounded-lg border border-border p-6">
     <h2 class="text-lg font-semibold tracking-tight">See it running on the real catalogue</h2>
-    <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      This pipeline runs on every job you'll find here.
-    </p>
+    <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">Every job here goes through this pipeline.</p>
     <div class="flex flex-wrap gap-3">
       <Button href={resolve('/jobs')} variant="primary">Browse jobs</Button>
       <Button href={resolve('/open')} variant="ghost">See the live catalogue</Button>

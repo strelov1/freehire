@@ -10,41 +10,41 @@ export const GHOST_FAQ: FaqItem[] = [
   {
     question: 'What is a ghost job?',
     answer:
-      "A posting nobody is actually working to fill — kept up to collect CVs, to look like the company is growing, or simply because nobody took it down. Studies put it between 18% and 27% of listings; Greenhouse, which can see its own customers' hiring pipelines, reported 18–22% per quarter with 70% of its employers having listed at least one.",
+      "A posting nobody is working to fill. It stays up to collect CVs, to suggest growth, or because nobody took it down. Studies put the share at 18–27% of listings. Greenhouse, which sees its customers' pipelines, reported 18–22% per quarter, and 70% of its employers had listed one.",
   },
   {
     question: 'Does freehire say a company is lying?',
     answer:
-      'No, and it is built so that it cannot. The system observes two things: how a posting behaves, and what happened to people who applied. It never observes intent, so the strongest thing it will say is that a posting may be inactive — always beside the specific facts that led there. "Open 240 days, found only on an aggregator" is checkable; "this employer is not really hiring" is a claim about someone\'s state of mind.',
+      'No. It sees how a posting behaves and what happened to applicants, never intent. The strongest verdict is that a posting may be inactive, shown with the facts behind it. You can check "open 240 days, found only on an aggregator".',
   },
   {
     question: 'How many signals does it take before I see anything?',
     answer:
-      'Two. A single signal is weak on its own — a genuinely hard senior role stays open a long time, and a company can be missing from our board coverage for reasons of its own — so one criterion alone shows nothing at all. You always see how many fired out of how many were checked.',
+      'Two. One signal alone is weak and shows nothing, since a hard senior role can stay open for months and our board coverage has gaps. You see how many fired out of how many were checked.',
   },
   {
     question: 'Why does it sometimes say "no data" instead of a verdict?',
     answer:
-      'Because that is the honest answer, and it tells you why the warning is not stronger. A posting flagged on two structural criteria with nothing known about applicants is a very different thing from one several people reported. Hiding the empty rows would leave you guessing which of the two you are looking at.',
+      'It tells you why the warning is not stronger. Two structural flags with no applicant data differ from several user reports, and empty rows show which you have.',
   },
   {
     question: 'Do you use my applications to flag jobs for other people?',
     answer:
-      'Only as an anonymous count, and only above a threshold. Nothing you wrote, no dates, no identity — and no count at all until at least two different people have contributed, because a count of one would point straight at the single person who applied. Below that threshold the number is absent from the response, not hidden in it.',
+      'Only as an anonymous count, with no notes, dates or identity. The count appears once at least two people have contributed, so it cannot point at one applicant. Below that, the response does not contain it.',
   },
   {
     question: 'An unanswered application means the job is fake, then?',
     answer:
-      'No — that is why it takes two people and a second signal. Recruiters go quiet for ordinary reasons, and a silence only counts at all if your mailbox is connected, so a reply would have been seen. Where we cannot observe replies we count nothing, since a gap in our data is not an employer ignoring you.',
+      'No, so it takes two people and a second signal. Recruiters go quiet for ordinary reasons. Silence counts only if your mailbox is connected, so we would have seen a reply.',
   },
   {
     question: 'I applied and never heard back. How do I report it?',
     answer:
-      'Open the job, choose Report, and pick "No response". It asks one thing: when you applied. That date is what separates a real silence from impatience, and it is what makes your report useful to the next person. You can withdraw it if the employer eventually answers.',
+      'Open the job, choose Report and pick "No response". Enter when you applied, which separates real silence from impatience. You can withdraw the report if the employer answers.',
   },
   {
     question: 'Does a flagged job get hidden or pushed down?',
     answer:
-      'Neither. It keeps its place in search and in every list, and the mark disappears when the posting closes. The point is to tell you before you spend an hour on an application, not to make the decision for you.',
+      'Neither. It keeps its place in search and every list. The mark tells you before you spend an hour applying, and disappears when the posting closes.',
   },
 ];

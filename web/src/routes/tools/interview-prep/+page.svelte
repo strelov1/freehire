@@ -13,7 +13,7 @@
 
   const title = 'Interview prep';
   const description =
-    'Pick a Freehire job to practice questions based on its posting and find examples you can use in your answers.';
+    'Pick a Freehire job to practice questions based on its posting and find examples for your answers.';
   const slug = $derived(page.url.searchParams.get('job'));
   const userID = $derived(currentUser()?.id);
   type SheetResult =
@@ -148,7 +148,7 @@
         <Button class="mt-3" variant="outline" onclick={() => attempt++}>Try again</Button>
       {:else if sheet.examples?.length}
         <p class="mt-2 text-sm text-muted-foreground">
-          Review these examples from your Experience Bank and fill in the details for a STAR answer.
+          Fill in the details of these Experience Bank examples for a STAR answer.
         </p>
         <ul class="ph-no-capture mt-4 divide-y divide-border border-y border-border">
           {#each sheet.examples as example, i (i)}
@@ -165,9 +165,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="mt-2 text-sm text-muted-foreground">
-          Add an achievement or upload a CV to find examples for this posting.
-        </p>
+        <p class="mt-2 text-sm text-muted-foreground">Add an achievement or upload a CV to get examples.</p>
         <div class="mt-3 flex flex-wrap gap-2">
           <Button variant="outline" href={resolve('/my/profile/experience')}>Open Experience Bank</Button>
           <Button variant="outline" href={resolve('/my/profile')}>Upload a CV</Button>
