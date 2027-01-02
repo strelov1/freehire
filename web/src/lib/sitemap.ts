@@ -322,10 +322,10 @@ export function courseSitemapOffsets(total: number): number[] {
   return Array.from({ length: Math.ceil(total / COURSE_SITEMAP_CHUNK) }, (_, i) => i * COURSE_SITEMAP_CHUNK);
 }
 
-/** Sitemap entries for course pages, dated with the day each was first listed: the last
- *  crawl advances on every unchanged re-read, so it is no honest lastmod. */
-export function courseSitemapPaths(courses: readonly { slug: string; lastmod: string }[]): PathEntry[] {
-  return courses.map(({ slug, lastmod }) => ({ path: `/courses/${slug}`, lastmod }));
+/** Sitemap entries for course pages, undated: the API's time is when a course was first
+ *  listed, and nothing records when its page last changed. */
+export function courseSitemapPaths(courses: readonly { slug: string }[]): PathEntry[] {
+  return courses.map(({ slug }) => ({ path: `/courses/${slug}` }));
 }
 
 /** A sitemap path with the date its content last changed, before an origin is

@@ -278,9 +278,10 @@ describe('course sitemaps', () => {
     ]);
   });
 
-  it('lists each course page with its date', () => {
-    expect(courseSitemapPaths([{ slug: 'go', lastmod: '2027-01-01T00:00:00Z' }])).toEqual([
-      { path: '/courses/go', lastmod: '2027-01-01T00:00:00Z' },
-    ]);
+  // The day a course was first listed is not the day its page last changed.
+  it('lists each course page undated', () => {
+    const entry = { slug: 'go', lastmod: '2027-01-01T00:00:00Z' };
+
+    expect(courseSitemapPaths([entry])).toEqual([{ path: '/courses/go' }]);
   });
 });

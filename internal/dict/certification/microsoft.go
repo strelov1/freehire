@@ -9,7 +9,7 @@ var microsoftAliases = map[string]string{
 	"ai transformation leader":                                             "ai-transformation-leader",
 	"azure cosmos db ai developer associate":                               "azure-cosmos-db-developer-specialty",
 	"identity and access administrator associate":                          "identity-and-access-administrator",
-	"multi-agent ai solutions expert":                                      "multi-agent-ai-solutions-expert",
+	"multi agent ai solutions expert":                                      "multi-agent-ai-solutions-expert",
 	"azure fundamentals":                                                   "azure-fundamentals",
 	"fabric data engineer associate":                                       "fabric-data-engineer-associate",
 	"security operations analyst associate":                                "security-operations-analyst",

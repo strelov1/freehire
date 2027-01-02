@@ -8,7 +8,5 @@ export const GET: RequestHandler = ({ url, fetch }) =>
   retryableSitemap(async () => {
     const offset = Math.max(0, Math.trunc(Number(url.searchParams.get('offset'))) || 0);
     const courses = await serverApi(fetch).courseSitemap(offset);
-    return xmlResponse(
-      urlsetXml(courseSitemapPaths(courses).map(({ path, lastmod }) => ({ loc: `${url.origin}${path}`, lastmod }))),
-    );
+    return xmlResponse(urlsetXml(courseSitemapPaths(courses).map(({ path }) => ({ loc: `${url.origin}${path}` }))));
   });

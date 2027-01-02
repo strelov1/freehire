@@ -96,7 +96,8 @@ func nameIn(name string) int {
 		return nowhere
 	case strings.Contains(name, "certified"),
 		strings.HasPrefix(name, "comptia "), strings.HasPrefix(name, "google cloud "),
-		strings.HasSuffix(name, " associate"), strings.HasSuffix(name, " expert"):
+		strings.HasSuffix(name, " associate"), strings.HasSuffix(name, " expert"),
+		strings.HasSuffix(name, " specialty"):
 		return anywhere
 	case strings.HasSuffix(name, " fundamentals"):
 		return inTitle
@@ -108,10 +109,9 @@ func nameIn(name string) int {
 // in a description too, both by their words; longestName is the most words one has.
 var titleNames, bodyNames, longestName = func() (title, body map[string]string, longest int) {
 	title, body = map[string]string{}, map[string]string{}
-	for name, slug := range merged(aliases, catalogueAliases, microsoftAliases) {
-		where := nameIn(name)
+	index := func(name, slug string, where int) {
 		if where == nowhere {
-			continue
+			return
 		}
 		w := words(name)
 		longest = max(longest, len(w))
@@ -120,12 +120,20 @@ var titleNames, bodyNames, longestName = func() (title, body map[string]string, 
 			body[strings.Join(w, " ")] = slug
 		}
 	}
+	for name, slug := range merged(aliases, catalogueAliases, microsoftAliases) {
+		index(name, slug, nameIn(name))
+	}
+	// The vendor's own "… Certified:" makes a name the programme, whatever it ends in.
+	for name, slug := range microsoftAliases {
+		index("microsoft certified "+name, slug, anywhere)
+		index("github certified "+name, slug, anywhere)
+	}
 	return title, body, longest
 }()
 
 // A hyphenated run of capitals and digits, whole, so that a code inside a longer one is not
 // read.
-var codeLike = regexp.MustCompile(`[A-Z0-9]+(?:-[A-Z0-9]+)+`)
+var codeLike = regexp.MustCompile(`\b[A-Z0-9]+(?:-[A-Z0-9]+)+\b`)
 
 // Mentioned returns the certifications a text about one subject names outright, such as a
 // course by its title and description: an exam code, or a programme's name, in either, and

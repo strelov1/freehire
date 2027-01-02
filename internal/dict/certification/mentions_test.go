@@ -37,6 +37,10 @@ func TestMentioned(t *testing.T) {
 		{"another credential of a similar name", "Agile", "Part of the Microsoft Project Management Professional Certificate.", nil},
 		{"the programme itself", "Agile", "Get ready for the Project Management Professional exam.", []string{"pmp"}},
 		{"a generic phrase", "Start here", "Get certified in cybersecurity.", nil},
+		{"a specialty, named in the text", "SAP", "Moves you towards Azure for SAP Workloads Specialty.", []string{"azure-for-sap-workloads-specialty"}},
+		{"a name Microsoft qualifies", "Agents", "Prepare for GitHub Certified: Agentic AI Developer.", []string{"agentic-ai-developer"}},
+		{"the same name as a topic", "Agents", "Become an agentic AI developer.", nil},
+		{"a code glued to letters", "Parts", "Order part fooAZ-900bar.", nil},
 		{"a code inside a longer one", "Parts", "Order part X-AZ-900-7 or az-900 today.", nil},
 	}
 	for _, tc := range cases {
@@ -73,6 +77,17 @@ func TestMentionTablesKeepToTheDictionary(t *testing.T) {
 	for _, n := range append(slices.Clone(textNames), titleOnlyNames...) {
 		if len(CanonicalizeListed([]string{n})) != 1 {
 			t.Errorf("name %q is not in the dictionary", n)
+		}
+	}
+}
+
+// A lookup collapses hyphens, underscores and spaces, so a key that holds one is never found.
+func TestAliasKeysAreNormalized(t *testing.T) {
+	for _, table := range []map[string]string{aliases, catalogueAliases, microsoftAliases} {
+		for name := range table {
+			if name != normalize(name) {
+				t.Errorf("alias %q is looked up as %q", name, normalize(name))
+			}
 		}
 	}
 }
