@@ -35,7 +35,7 @@
     try {
       await ensureSaved(QUERY, savedSearches);
     } catch (e) {
-      error = e instanceof ApiError ? e.message : 'Could not create the alert. Please try again.';
+      error = e instanceof ApiError ? e.message : 'Could not create the alert. Try again.';
     } finally {
       busy = false;
     }

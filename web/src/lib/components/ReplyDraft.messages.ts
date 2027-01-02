@@ -6,7 +6,7 @@ export const messages = defineMessages(
     draftReply: 'Draft reply',
     heading: 'Reply draft',
     building: 'Writing your reply…',
-    failed: "Couldn't draft a reply. Please try again.",
+    failed: "Couldn't draft a reply. Try again.",
     viewPlans: 'View plans',
     to: 'To',
     subject: 'Subject',

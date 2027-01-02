@@ -6,8 +6,7 @@ export const messages = defineMessages(
   {
     loadError: "Couldn't load your market pulse.",
     emptyTitle: 'No skill trend yet',
-    emptyBody:
-      'Add skills to your profile, or check back in a week — a trend needs at least one skill that has shown up in an open role.',
+    emptyBody: 'Add profile skills or check back in a week. A trend needs one skill seen in an open role.',
     emptyButton: 'Go to profile',
     searchPlaceholder: 'Find a skill…',
     searchAriaLabel: 'Filter skills',
@@ -22,7 +21,7 @@ export const messages = defineMessages(
       loadError: 'Не удалось загрузить ваш пульс рынка.',
       emptyTitle: 'Пока нет тренда по навыкам',
       emptyBody:
-        'Добавьте навыки в профиль или зайдите через неделю — для тренда нужен хотя бы один навык, который встретился в открытой вакансии.',
+        'Добавьте навыки в профиль или зайдите через неделю. Для тренда нужен хотя бы один навык из открытой вакансии.',
       emptyButton: 'Перейти в профиль',
       searchPlaceholder: 'Найти навык…',
       searchAriaLabel: 'Фильтр по навыкам',
