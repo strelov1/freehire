@@ -1,7 +1,7 @@
 ---
 title: Who collects your data when an AI interviews you — and why
 date: 2026-09-09
-summary: You sat through a 30-minute interview with a bot and never heard back. Here is exactly what was recorded, who keeps it, what they are allowed to do with it, and how to check before you press start.
+summary: You did a 30-minute interview with a bot and never heard back. Here is what was recorded, who keeps it, what they may do with it, and how to check before you press start.
 type: article
 tags:
   - job-seekers
@@ -19,24 +19,17 @@ whole post is a question:
 > hired through this? It all looks like a way to collect data for training AI,
 > especially considering that the interview itself is conducted by AI.
 
-Nobody answered. So we went looking — through the companies' own legal documents,
-court filings, funding rounds and five subreddits.
+Nobody answered, so we read the companies' legal documents, court filings, funding rounds
+and five subreddits. They were half right, and the companies say so in plain English.
 
-They were half right. And the half that is right is written down, in plain
-English, by the companies themselves.
-
-This article is about *your* data: what gets taken, who takes it, why it is
-worth money, and what you can do about it.
+Here is what gets taken from *you*, who takes it, why it is worth money and what you can do.
 
 ---
 
 ## 1. What actually gets recorded
 
-Most candidates assume an AI interview is a video call that gets transcribed.
-It is considerably more than that.
-
-Here is the list, quoted from micro1's Candidate Privacy Notice — a document
-separate from the privacy policy you probably clicked past:
+An AI interview is more than a video call that gets transcribed. This is from
+micro1's Candidate Privacy Notice, a document separate from its privacy policy:
 
 > *Audio and video recordings* of your AI interview sessions.
 > *Screen sharing recordings* for technical assessments.
@@ -45,29 +38,23 @@ separate from the privacy policy you probably clicked past:
 > *Behavioral and performance analytics* (e.g., information collected from our
 > proctoring tools to assess the integrity of your interviews).
 
-So: your face, your voice, your screen, and telemetry about how you behaved while
-being watched.
+So: your face, your voice, your screen and how you behaved while being watched.
+"Proctoring tools" means something monitors you for cheating, and its output is stored too.
 
-That last line is the one nobody reads. "Proctoring tools" means something is
-monitoring you for signs of cheating — and whatever that produces is stored
-alongside the rest.
-
-*The document that covers this is not the one you think.* micro1's main privacy
-policy explicitly excludes the interview:
+*The interview has its own document.* micro1's main privacy policy excludes it:
 
 > This Privacy Policy does not apply to candidates engaging with our AI
 > interviewer (Zara). If you are a candidate for a role with micro1, please review
 > our separate Candidate Privacy Notice.
 
-If a company splits its policy like that, the interesting terms are always in the
-second document.
+When a company splits its policy like that, read the second document.
 
 ---
 
 ## 2. Who is collecting it
 
-Three different kinds of company are running AI interviews right now, and people
-constantly confuse them. The difference determines what happens to your recording.
+Three kinds of company run AI interviews right now. Which one you face decides
+what happens to your recording.
 
 | Type | Who | What they actually sell | Where your data sits |
 | --- | --- | --- | --- |
@@ -75,20 +62,15 @@ constantly confuse them. The difference determines what happens to your recordin
 | *Expert marketplaces* | Mercor, micro1, Handshake AI, Turing, Surge | Vetted humans who train AI models | Core to the business |
 | *Interviewer software* | Alex (ex-Apriora), Ribbon, HeyMilo, Fika, JobTwine, Humanly | An interview bot sold to ordinary employers | A by-product — but at enormous volume |
 
-The middle row is the one to understand. *These are not recruiting companies that
-use AI. They are data companies that recruit.* They pay people to write, grade
-and label the material frontier AI models are trained on. The interview is the
-turnstile onto that production line — not a step toward a job at a company.
-
-micro1 is the clearest case: it _started_ as an AI recruiter and became a data
-company. The recruiter is still there. It is now the front door.
+*The middle row is data companies that recruit.* They pay people to write, grade and label
+training material for frontier AI models. The interview is the entrance to that work, not a
+job at a company. micro1 _started_ as an AI recruiter and became a data company.
 
 ---
 
 ## 3. What they are allowed to do with it
 
-This is the part worth reading twice. From the same micro1 Candidate Privacy
-Notice:
+From the same micro1 Candidate Privacy Notice:
 
 > We *reserve the right to use de-identified information collected from
 > interviews, including audio, video, transcripts, and assessment results, to
@@ -96,32 +78,29 @@ Notice:
 > of any doubt, we do not share your data, de-identified or otherwise, with AI
 > model companies for the purposes of training their models.
 
-Read carefully, that says two things:
+That says two things:
 
 - ✅ Your recording is *not* handed to OpenAI or Anthropic to train their models.
-- ⚠️ Your recording *may be used to train the company's own model* — the same
+- ⚠️ Your recording *may be used to train the company's own model*, the same
   interviewer that assessed you.
 
 ### And this is a choice, not a technical necessity
 
-If this were simply how AI interviewing works, everyone in the category would say
-the same thing. They don't.
-
-Mercor — a direct competitor, same mechanic, same market — publishes the opposite
-commitment in its talent documentation:
+Mercor, a direct competitor, publishes the opposite commitment in its talent
+documentation:
 
 > Your interview data will not be employed to train AI models; instead, we procure
 > additional training data separately as required.
 
-One company reserves the right. The other gives it up. *Same market, opposite
-promise.* That is what makes it worth knowing which one you are talking to.
+One company reserves the right and the other gives it up. So find out which one
+you are talking to.
 
 ---
 
 ## 4. Why your interview is worth money
 
-The motive is not hidden. micro1's CEO, Ali Ansari, posted it to LinkedIn in
-January. It got 968 likes:
+micro1's CEO, Ali Ansari, posted the motive to LinkedIn in January. It got 968
+likes:
 
 > human data will be a $1 trillion/year market
 
@@ -133,24 +112,21 @@ Behind that sentence:
 | *micro1* | Gross run rate went $100M → *$500M* in eight months. Valuation went $80M → $2.5B after it pivoted from recruiting into data |
 | *The market* | Each frontier AI lab reportedly spends on the order of *$1B a year* on human training data |
 
-And the volume that implies: micro1 says it runs *3,000+ AI interviews a day*.
-Alex, which sells an interview bot to ordinary employers, says it has run over a
-million screening interviews.
+micro1 says it runs *3,000+ AI interviews a day*. Alex, which sells an interview
+bot to ordinary employers, says it has run over a million screening interviews.
 
-At that scale, recordings are not a by-product of hiring. They are inventory.
+At that scale, recordings are inventory.
 
 ---
 
 ## 5. What people who went through it say
 
-We pulled the primary threads rather than the review-site summaries. Five
-companies, five dedicated subreddits: `r/micro1_ai`, `r/mercor_ai` (plus a
-separate `r/FuckMercor`), `r/joinhandshakeai`, `r/outlier_ai`, `r/alignerr`.
+We read the primary threads, not review-site summaries, in five company
+subreddits: `r/micro1_ai`, `r/mercor_ai` (plus a separate `r/FuckMercor`),
+`r/joinhandshakeai`, `r/outlier_ai`, `r/alignerr`.
 
-The striking thing is that *the complaints have the same shape across all five*:
-endless onboarding, removal from a project without pay, deactivation without
-explanation, months of an empty dashboard. That is the description of a process,
-not five coincidences.
+*The complaints match across all five*: endless onboarding, removal from a project without
+pay, unexplained deactivation and months of an empty dashboard.
 
 The sharpest account is in `r/RemoteJobs`, titled "Beware of micro1", 119 upvotes.
 The author describes themselves as a research engineer at two of the world's
@@ -164,7 +140,7 @@ Second comment, 48 upvotes:
 > micro1 just farms interviews. You are training their AI for free with the
 > promise of a job that will never come.
 
-Third, 20 upvotes — from someone who found the same document we did:
+Third, 20 upvotes, from someone who found the same document we did:
 
 > They use your face/video data... mention in their policies.
 
@@ -186,33 +162,32 @@ Under those same threads:
 > You could be making 2k a week for a few months if you're lucky... Then no
 > projects for several months. Rinse and repeat.
 
-*The honest summary is not "nobody gets paid."* It is that the money is real and
-lottery-shaped, while the data collection applies to everyone — including everyone
-who never earns a cent.
+*The summary is not "nobody gets paid."* The money is real but works like a lottery, while
+the data collection applies to everyone.
 
 ---
 
 ## 6. What the law says about your recording
 
-Here the person who opened that thread was more right than they knew.
+The person who opened that thread was more right than they knew.
 
 ### In the EU, your consent may not even be the relevant question
 
 Article 5(1)(f) of the EU AI Act has, since *2 February 2025*, prohibited AI
 systems that infer emotions in the workplace. The European Commission's guidelines
-explicitly extend "workplace" to candidates during selection and hiring —
-precisely because the power imbalance is already there before you are employed.
+extend "workplace" to candidates during selection and hiring, because the power
+imbalance exists before you are employed.
 
 It is a *prohibition, not a consent regime*. Agreeing to it does not make it
 lawful. Penalties reach €35M or 7% of global turnover, and France's CNIL has named
 recruitment a 2026 enforcement priority.
 
-Where the line falls matters:
+Where the line falls:
 
-- Sentiment analysis over a *text transcript* — outside the prohibition. Text is
+- Sentiment analysis over a *text transcript* is outside the prohibition. Text is
   not biometric data.
 - Scoring your *face, voice or body language* for confidence, enthusiasm or
-  "cultural fit" — inside it.
+  "cultural fit" is inside it.
 
 ### In the US, "de-identified" has already been tested in court
 
@@ -222,63 +197,56 @@ Northern District of Illinois *rejected that argument*. The case settled for
 *$3,750,000*, with claims open until October 2026.
 
 A de-identified voiceprint or faceprint is still biometric information under
-Illinois BIPA until it is actually deleted. Under GDPR, pseudonymisation is not
+Illinois BIPA until it is deleted. Under GDPR, pseudonymisation is not
 anonymisation.
 
-There is a further wrinkle worth knowing: collecting a recording under one lawful
-basis and _later_ deciding to train a model on it is a *new processing activity*
-that needs its own legal basis. "We reserve the right" is not obviously that.
+Also, collecting a recording under one lawful basis and _later_ deciding to train
+a model on it is a *new processing activity* that needs its own legal basis. "We
+reserve the right" is not obviously that.
 
 ---
 
 ## 7. How to check before you press start
 
-Not "avoid these companies." People genuinely earn on them. Just know which
-transaction you are in.
+People do earn on these platforms. Just know which transaction you are in.
 
 *Before the interview*
 
-1. *Find the candidate-specific privacy notice*, not the main policy. If the
-   main policy excludes the interview, a second document exists. Search the site
-   for "candidate privacy."
-2. *Search that document for the word "train."* Thirty seconds. It is the single
-   highest-value thing you can read.
-3. *Check what the role actually is.* "AI trainer," "generalist," "data
-   annotator," "expert contributor" mean gig work labelling AI output — not
-   employment at a company.
+1. *Find the candidate-specific privacy notice.* If the main policy excludes the
+   interview, a second document exists. Search the site for "candidate privacy."
+2. *Search that document for the word "train."* It takes thirty seconds and is
+   the most useful thing you can read.
+3. *Check what the role is.* "AI trainer," "generalist," "data annotator,"
+   "expert contributor" mean gig work labelling AI output, not employment at a
+   company.
 
 *During*
 
-4. *Notice what is being asked for.* Passport or government ID before any offer.
-   Proctoring that watches your face and your browser. These are choices the
-   company made, and you are allowed to weigh them.
+4. *Notice what they ask for.* Passport or government ID before any offer.
+   Proctoring that watches your face and your browser. The company chose these,
+   and you are allowed to weigh them.
 
 *After*
 
 5. *Ask what happens to the recording if you are rejected.* A company that
    cannot answer that in one sentence has told you something.
-6. *In the EU, you can ask for deletion* — and emotion inference in a hiring
-   interview is prohibited outright, regardless of what you agreed to.
-7. *Treat it as gig work.* Every balanced account we read said the same thing:
-   the trouble starts when you expect a salary.
+6. *In the EU, you can ask for deletion.* Emotion inference in a hiring interview
+   is prohibited, whatever you agreed to.
+7. *Treat it as gig work.* Every balanced account we read said the trouble starts
+   when you expect a salary.
 
 ---
 
 ## 8. What we could not confirm
 
-Being straight about this matters more than the headline.
+*"They post fake jobs" is testimony, not proof.* The most-cited source, a levels.fyi post
+naming micro1, Mercor and pesto.tech, has no screenshots, dates, numbers or examples, and two
+replies, one a joke. Almost every SEO blog on this subject launders it. The Reddit accounts
+above are specific and self-identifying, but still individual.
 
-*"They post fake jobs" is testimony, not proof.* The most-cited source for that
-accusation — a levels.fyi post naming micro1, Mercor and pesto.tech — contains no
-screenshots, no dates, no numbers and no examples. Two replies, one of them a
-joke. Almost every SEO blog on this subject launders that post. The Reddit
-accounts quoted above are more credible because they are specific and
-self-identifying, but they are still individual accounts.
-
-*Much of what you find searching this is written by interested parties* —
-competing vendors and CV services with a reason to sharpen the framing. And note
-that most results for "AI interview scam" are about the _opposite_ problem:
-fraudsters using AI to pose as candidates.
+*Interested parties write much of what you find*: competing vendors and CV services. Most
+results for "AI interview scam" are about the _opposite_ problem, fraudsters using AI to pose
+as candidates.
 
 *One inconsistency we can show directly.* On 5 September micro1's CEO announced
 the company was hiring 10,000 robotics trainers in seven days at $50–90/hour,
@@ -300,23 +268,17 @@ The company declined to say whether that data is ever deleted.
 
 ## The one-line version
 
-An AI interview is not always a step toward a job. Sometimes it is the product —
-and the thing being produced is a recording of your face, your voice and your
-screen, which the company may be entitled to train on whether or not you are ever
-hired.
-
-That is knowable in advance. It takes about thirty seconds and one search for the
-word "train."
+Sometimes an AI interview is the product: a recording of your face, voice and screen that the
+company may train on whether or not you are hired. Search for the word "train" first.
 
 ---
 
 ## Disclosure
 
-freehire lists micro1's postings — 203 of them in the catalogue as of today —
-along with those of most companies named here. We aggregate what employers
-publish; that is the job. It also means we are part of the pipe this article
-describes, which is exactly why we would rather write it than not.
+freehire lists micro1's postings, 203 in the catalogue as of today, and those of
+most companies named here. We aggregate what employers publish, so we are part of
+the pipe this article describes. That is why we would rather write it than not.
 
 If you have been through one of these interviews and can show what happened, the
-company discussion threads are open. The thread that started this one is still
-sitting there without a reply.
+company discussion threads are open. The thread that started this one still has
+no reply.
