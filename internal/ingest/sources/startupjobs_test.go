@@ -2,6 +2,7 @@ package sources
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -27,10 +28,11 @@ var startupjobsNow = time.Date(2026, 10, 14, 22, 0, 0, 0, time.UTC)
 var startupjobsSince = startupjobsNow.Add(-startupjobsWindowSpan).Unix()
 
 // startupjobsFakeIndex stands in for the Algolia index. It evaluates the adapter's created_at_i
-// numeric filters and objectID filters over its records and enforces the limits measured live
-// on 2026-10-14: a page is at most 100 hits, and nothing past the 500th hit of a query is
-// served — asking for it is a 400, exactly as Algolia answers it.
+// numeric filters and objectID filters over its records and enforces the limits measured live: a
+// page longer than the index allows is cut to that without a word, and nothing past the 500th hit
+// of a query is served — asking for it is a 400, exactly as Algolia answers it.
 type startupjobsFakeIndex struct {
+	pageSize      int // the longest page; 0 is startupjobsPageSize
 	mu            sync.Mutex
 	records       []map[string]any // the real hit shape, objectID/path/created_at_i varied
 	queries       int
@@ -57,9 +59,7 @@ func (f *startupjobsFakeIndex) PostJSONWithHeaders(_ context.Context, url string
 			}
 		}
 	}
-	if q.HitsPerPage > startupjobsPageSize {
-		return fmt.Errorf("fake: hitsPerPage %d is clamped by the real index", q.HitsPerPage)
-	}
+	perPage := min(q.HitsPerPage, cmp.Or(f.pageSize, startupjobsPageSize))
 	var ids map[string]bool
 	if q.Filters != "" {
 		ids = map[string]bool{}
@@ -81,17 +81,17 @@ func (f *startupjobsFakeIndex) PostJSONWithHeaders(_ context.Context, url string
 		}
 	}
 	page := []map[string]any{}
-	if q.HitsPerPage > 0 {
-		start := q.Page * q.HitsPerPage
+	if perPage > 0 {
+		start := q.Page * perPage
 		if start >= startupjobsWindow {
 			return &StatusError{Method: http.MethodPost, Code: http.StatusBadRequest, URL: url}
 		}
-		if end := min(start+q.HitsPerPage, len(matched), startupjobsWindow); start < end {
+		if end := min(start+perPage, len(matched), startupjobsWindow); start < end {
 			page = matched[start:end]
 		}
 	}
 	raw, err := json.Marshal(map[string]any{
-		"hits": page, "nbHits": len(matched), "page": q.Page, "hitsPerPage": q.HitsPerPage,
+		"hits": page, "nbHits": len(matched), "page": q.Page, "hitsPerPage": perPage,
 		"exhaustiveNbHits": !f.notExhaustive,
 	})
 	if err != nil {
@@ -399,39 +399,41 @@ func TestStartupJobsReadsTheRealSitemap(t *testing.T) {
 
 // The window walk must read everything since the sitemap through a window of 500, narrowing
 // whatever overflows it. The records are bunched the way the real index is — a dense recent
-// hour, a sparser rest of the window — so slices are both narrowed and widened.
+// hour, a sparser rest of the window — so slices are both narrowed and widened. A page shorter
+// than the one asked for, as the index answers since it cut its longest, loses none of them.
 func TestStartupJobsWalkReadsEveryPostingThroughTheWindow(t *testing.T) {
 	now := startupjobsNow.Unix()
 	var records []map[string]any
-	for i := range 2600 {
-		created := now - int64(i%3600) // 1,500 inside the last hour
-		if i >= 1500 {
-			created = startupjobsSince + int64(i-1500)*15 // the rest of the window
+	for i := range 1300 {
+		created := now - int64(i*4) // 900 inside the last hour
+		if i >= 900 {
+			created = startupjobsSince + int64(i-900)*25 // the rest of the window
 		}
 		records = append(records, startupjobsRecord(t, 9000000+i, created, "Backend Engineer", "Acme"))
 	}
 	records = append(records, startupjobsRecord(t, 1, startupjobsSince-1, "Older", "Acme")) // before the window
-	idx := &startupjobsFakeIndex{records: records}
-	s := newStartupjobsTest(newStartupjobsFakeSite(t), startupjobsFakeFeed{}, idx, 0)
 
-	budget := &startupjobsBudget{left: 1000}
-	hits, err := s.walk(context.Background(), startupjobsIndex{AppID: "4CQMTMMK73", APIKey: "k", Index: "Post_production"},
-		startupjobsSince, now, budget)
-	if err != nil {
-		t.Fatalf("walk: %v", err)
-	}
-	if len(hits) != 2600 {
-		t.Fatalf("walk read %d postings, want the 2600 in the window", len(hits))
-	}
-	ids := map[string]bool{}
-	for _, h := range hits {
-		if ids[h.ObjectID] || h.ObjectID == "1" {
-			t.Fatalf("posting %s read twice or from before the window", h.ObjectID)
+	for _, tc := range []struct{ pageSize, budget int }{
+		{startupjobsPageSize, startupjobsQueryBudget},
+		{startupjobsPageSize / 5, 1000},
+	} {
+		idx := &startupjobsFakeIndex{records: records, pageSize: tc.pageSize}
+		s := newStartupjobsTest(newStartupjobsFakeSite(t), startupjobsFakeFeed{}, idx, 0)
+		hits, err := s.walk(context.Background(), startupjobsIndex{AppID: "4CQMTMMK73", APIKey: "k", Index: "Post_production"},
+			startupjobsSince, now, &startupjobsBudget{left: tc.budget})
+		if err != nil {
+			t.Fatalf("walk over pages of %d: %v", tc.pageSize, err)
 		}
-		ids[h.ObjectID] = true
-	}
-	if spent := 1000 - budget.left; spent > startupjobsQueryBudget {
-		t.Errorf("walking 2600 postings spent %d queries, more than a run's %d", spent, startupjobsQueryBudget)
+		if len(hits) != 1300 {
+			t.Fatalf("walk over pages of %d read %d postings, want the 1300 in the window", tc.pageSize, len(hits))
+		}
+		ids := map[string]bool{}
+		for _, h := range hits {
+			if ids[h.ObjectID] || h.ObjectID == "1" {
+				t.Fatalf("posting %s read twice or from before the window", h.ObjectID)
+			}
+			ids[h.ObjectID] = true
+		}
 	}
 }
 
@@ -451,6 +453,25 @@ func TestStartupJobsWalkFailsOnASecondItCannotNarrow(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "cannot be narrowed") {
 		t.Errorf("error = %v, want the narrowing diagnosis", err)
+	}
+}
+
+// An answer that holds fewer ids than it was asked for loses none of them: the lookup asks again
+// for as many as it holds, and ends with its queries rather than failing the run.
+func TestStartupJobsBacklogFollowsAShorterAnswer(t *testing.T) {
+	var records []map[string]any
+	var backlog []string
+	for i := range 40 {
+		records = append(records, startupjobsRecord(t, 9000000+i, startupjobsSince-86400, "Backend Engineer", "Acme"))
+		backlog = append(backlog, strconv.Itoa(9000000+i))
+	}
+	s := newStartupjobsTest(newStartupjobsFakeSite(t), startupjobsFakeFeed{}, &startupjobsFakeIndex{records: records, pageSize: 10}, 0)
+	for queries, want := range map[int]int{5: 40, 3: 20} {
+		hits, err := s.lookupBacklog(context.Background(), startupjobsIndex{AppID: "a", APIKey: "k", Index: "i"},
+			backlog, &startupjobsBudget{left: queries})
+		if err != nil || len(hits) != want {
+			t.Errorf("%d queries read %d postings (%v), want %d", queries, len(hits), err, want)
+		}
 	}
 }
 

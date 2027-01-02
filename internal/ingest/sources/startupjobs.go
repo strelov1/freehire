@@ -26,7 +26,7 @@ import (
 //     It names no title or employer, so it refreshes what is stored and nothing else.
 //   - The CATALOGUE is a public Algolia index (Post_production): title, employer, place,
 //     workplace type, employment type, salary — everything but the body. Its search key allows
-//     about 100 queries per IP per hour and a query returns at most 100 hits, so the index cannot
+//     about 100 queries per IP per hour and a query returns at most 25 hits, so the index cannot
 //     be read whole in a run. The adapter reads only what it needs from it: the
 //     WINDOW — the postings created in the last startupjobsWindowSpan, or since an hour before
 //     the sitemap was generated if that is sooner — and a randomly chosen chunk of the postings
@@ -40,7 +40,7 @@ import (
 // because every stored posting is refreshed by every run until it leaves the site: by the
 // window while it is younger than startupjobsWindowSpan, by the sitemap from the first
 // generation after it was created, and the gap between the two (a posting created just after a
-// generation, out of the window six hours later, in the next sitemap within a day) stays far
+// generation, out of the window four hours later, in the next sitemap within a day) stays far
 // inside 48 hours as long as the sitemap is at most startupjobsSitemapMaxAge old — which the run
 // checks. A run that cannot produce both whole fails rather than refreshing less: any sitemap
 // file or Algolia query failing, a stale sitemap, a sitemap well short of the index's own
@@ -76,18 +76,19 @@ const (
 	// 400 "you can only fetch the 500 hits for this query". A slice is readable only when its
 	// nbHits fits this.
 	startupjobsWindow = 500
-	// startupjobsPageSize is what a query is answered with: hitsPerPage — and length — above
-	// 100 are silently clamped to 100.
-	startupjobsPageSize = 100
+	// startupjobsPageSize is what a query is answered with: hitsPerPage — and length — above 25
+	// are silently clamped to 25 (to 100 until 2026-12-25). The walk and the backlog lookup follow
+	// the size the answer states, so another cut costs queries and not postings.
+	startupjobsPageSize = 25
 	// startupjobsQueryBudget is how many Algolia queries one run may spend. The key allows about
 	// 100 an hour per IP and the provider runs every two hours. The window takes what it needs
 	// first; the backlog lookup takes what is left, up to its cap.
 	startupjobsQueryBudget = 80
-	// startupjobsWindowSpan is how far back the window reaches. Wide enough that every posting
-	// is read by several two-hourly runs while it is new; narrow enough that the window never
-	// competes with the budget. Reaching back to the sitemap instead would cost ~90 queries in
-	// the hours before 03:00, the whole budget and more.
-	startupjobsWindowSpan = 6 * time.Hour
+	// startupjobsWindowSpan is how far back the window reaches. Wide enough that two of the
+	// two-hourly runs read every posting while it is new; narrow enough that the window leaves the
+	// budget room: the busiest hours measured (935 postings in three, 2026-12-30) cost ~55 queries.
+	// Reaching back to the sitemap instead would cost ~170 in the hours before 03:00.
+	startupjobsWindowSpan = 4 * time.Hour
 	// startupjobsMaxBacklogQueries caps the backlog's share, so a cheap window early in the day
 	// does not spend the whole budget on postings that have waited weeks already.
 	startupjobsMaxBacklogQueries = 40
@@ -225,6 +226,7 @@ type startupjobsQuery struct {
 // false), and a walk that trusted one would verify a slice against the wrong number.
 type startupjobsResult struct {
 	Hits             []startupjobsHit `json:"hits"`
+	HitsPerPage      int              `json:"hitsPerPage"`
 	NbHits           int              `json:"nbHits"`
 	ExhaustiveNbHits bool             `json:"exhaustiveNbHits"`
 }
