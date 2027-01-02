@@ -5,12 +5,12 @@ export const simpleapply: Rival = {
   name: 'SimpleApply',
   summary: 'A done-for-you AI agent that applies across 20+ application systems.',
   description:
-    'SimpleApply and freehire can both apply to jobs for you. Compare what each costs, how much control you keep, which application systems they cover and what each does better.',
+    'SimpleApply and freehire can both apply to jobs for you. Compare cost, control and the application systems they cover.',
   verdict: (t) => ({
     short: "SimpleApply's agent picks jobs and applies to them; freehire applies only to the jobs you pick.",
     rival:
-      'Pick SimpleApply if you want an agent to find jobs and apply for you across Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems, with a human resume review and a money-back guarantee on strict conditions.',
-    freehire: `Pick freehire if you want to see the price before you sign up and to choose every job yourself. ${t.pro} is on the pricing page; SimpleApply publishes no prices. The search, alerts and tracker stay free, with no subscription.`,
+      'Pick SimpleApply if you want an agent to find jobs and apply across Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems, with a human resume review and a strictly conditional money-back guarantee.',
+    freehire: `Pick freehire if you want to see the price before sign-up and choose every job yourself. ${t.pro} is on the pricing page, while SimpleApply publishes no prices. Search, alerts and tracker need no subscription.`,
   }),
   cells: {
     'price-shown': { text: 'No, its pricing page returns 404', sources: ['pricing404'] },
@@ -37,11 +37,11 @@ export const simpleapply: Rival = {
   },
   costs: [],
   costNote:
-    'SimpleApply publishes no prices, so there is nothing to add up for it. ApplyAll reported about $50 a month in August 2026.',
+    'SimpleApply publishes no prices, so we cannot add up its cost. ApplyAll reported about $50 a month in August 2026.',
   differences: (t) => [
     {
       title: 'How much it decides for you',
-      body: "SimpleApply's agent can find matches and apply on its own once you enable it. freehire applies only to the jobs you queue and asks you whenever a required answer is missing. A setting makes it wait for your approval on every application.",
+      body: "SimpleApply's agent can find matches and apply on its own once enabled. freehire applies only to jobs you queue and asks when a required answer is missing. A setting makes it wait for your approval every time.",
     },
     {
       title: 'Where it can apply',
@@ -49,17 +49,17 @@ export const simpleapply: Rival = {
     },
     {
       title: 'Price',
-      body: `SimpleApply does not publish a price; ApplyAll reported about $50 a month. freehire Pro is ${t.proPrices}, and the search, alerts and tracker are free.`,
+      body: `SimpleApply publishes no price. ApplyAll reported about $50 a month. freehire Pro is ${t.proPrices}. Search, alerts and tracker are free.`,
     },
     {
       title: 'Guarantees',
-      body: 'SimpleApply pays your money back if you meet its conditions and get no interview request in the first 30 days. freehire makes no promise about interviews.',
+      body: 'SimpleApply refunds you if you meet its conditions and get no interview request in the first 30 days. freehire does not guarantee interviews.',
     },
   ],
   rivalBetter: [
     {
       title: 'More application systems',
-      body: "SimpleApply covers Workday and iCIMS, which freehire's auto-apply does not.",
+      body: "SimpleApply covers Workday and iCIMS. freehire's auto-apply does not.",
     },
     {
       title: 'People in the loop',
@@ -67,30 +67,29 @@ export const simpleapply: Rival = {
     },
     {
       title: 'A guarantee',
-      body: 'SimpleApply pays you back if you meet its conditions and get no interview request in your first month.',
+      body: 'SimpleApply refunds you if you meet its conditions and get no interview request in your first month.',
     },
   ],
-  together:
-    "You can use SimpleApply's agent for volume and freehire for the jobs you want to pick yourself, with alerts and a tracker for those.",
+  together: "Use SimpleApply's agent for volume. Use freehire, with alerts and a tracker, for jobs you pick yourself.",
   faq: (t) => [
     {
       question: 'How much does SimpleApply cost?',
-      answer: `SimpleApply does not publish its prices; its pricing page shows a 404. ApplyAll, which discloses a commercial relationship with SimpleApply, reported about $50 a month in August 2026. freehire Pro is ${t.proPrices}, shown before you sign up.`,
+      answer: `SimpleApply publishes no prices, and its pricing page shows a 404. ApplyAll, which discloses a commercial relationship with SimpleApply, reported about $50 a month in August 2026. freehire Pro is ${t.proPrices}, shown before sign-up.`,
     },
     {
       question: 'Does SimpleApply give refunds?',
       answer:
-        'Generally not, but it offers a money-back guarantee. You qualify only if you had a resume review and booked a feedback meeting within 10 days, kept Auto Apply on for the whole first month (or your first 300 applications on credits), and got no interview request in that time.',
+        'Generally not, but there is a money-back guarantee. To qualify, you need a resume review and a feedback meeting booked within 10 days, Auto Apply on for the whole first month (or your first 300 applications on credits) and no interview request in that time.',
     },
     {
       question: 'Which application systems does SimpleApply cover?',
       answer:
-        "It lists Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other application systems. freehire's auto-apply covers Greenhouse, Lever, Ashby and a few more.",
+        "It lists Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems. freehire's auto-apply covers Greenhouse, Lever, Ashby and a few more.",
     },
     {
       question: 'Can SimpleApply apply without me choosing each job?',
       answer:
-        'Yes. Its agent finds matches and applies automatically once you enable it. freehire never applies to a job you did not queue.',
+        'Yes. Its agent finds matches and applies automatically once enabled. freehire never applies to a job you did not queue.',
     },
   ],
   sources: {

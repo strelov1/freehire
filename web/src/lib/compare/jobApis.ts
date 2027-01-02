@@ -248,7 +248,7 @@ export function freehireApiCells(prices: ApiPrices, t: OurText): Record<ApiRow, 
       href: '/pricing',
     },
     sources: {
-      text: `Jobs at ${t.companies} companies, read from ${t.atsPlatforms} applicant-tracking systems and other job sources`,
+      text: `Jobs at ${t.companies} companies, from ${t.atsPlatforms} applicant-tracking systems and other sources`,
       href: '/sources',
     },
     fresh: { text: "On each source's own schedule; no fixed interval", href: '/status' },
@@ -278,21 +278,21 @@ export function jobApisFaq(prices: ApiPrices, t: OurText): FaqItem[] {
   return [
     {
       question: 'Is there a free job postings API for building a job board?',
-      answer: `For a prototype, yes: freehire answers without a key, TheirStack gives 350 jobs a month and Techmap 1,000. Publishing is another matter: Adzuna allows a free public job site with its branding and links, Techmap's FAQ allows job portals, TheirStack needs a paid plan, freehire needs ${plan}, and Jobicy and Remotive ask for credit and a link back.`,
+      answer: `For a prototype, yes: freehire answers without a key, TheirStack gives 350 jobs a month and Techmap 1,000. To publish jobs, Adzuna allows a free public job site with its branding and links, and Techmap's FAQ allows job portals. TheirStack needs a paid plan, freehire needs ${plan}, and Jobicy and Remotive ask for credit and a link back.`,
     },
     {
       question: 'Which APIs return jobs from company career sites?',
-      answer: `freehire reads ${t.atsPlatforms} applicant-tracking systems besides other sources, Fantastic.jobs covers 106, and TheirStack, Techmap and Coresignal read career pages alongside job boards.`,
+      answer: `freehire reads ${t.atsPlatforms} applicant-tracking systems and other sources. Fantastic.jobs covers 106. TheirStack, Techmap and Coresignal read career pages and job boards.`,
     },
     {
       question: 'Where can I get a live feed of software jobs with salaries?',
       answer:
-        'Any of these APIs returns salary when the posting states it, and many postings do not. freehire filters by salary and publishes a change feed of opened and closed jobs; TheirStack can push new matches to a webhook.',
+        'All of these APIs return salary when the posting states it, and many postings do not. freehire filters by salary and has a change feed of opened and closed jobs. TheirStack can push new matches to a webhook.',
     },
     {
       question: 'How were these facts checked?',
       answer:
-        "We read each company's own pricing, documentation and terms. Where a page did not say something, the table says Not found. If something is wrong or out of date, tell us through the support page and we will fix it.",
+        "We read each company's own pricing, documentation and terms. Where a page did not say, the table says Not found. Report errors through the support page.",
     },
   ];
 }
