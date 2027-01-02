@@ -27,7 +27,7 @@ export const messages = defineMessages(
     matchedOfTotal: '{matched} of {total}',
     untitledJob: 'Untitled role',
     movedTo: 'Moved {job} to {stage}.',
-    moveFailed: "Couldn't move {job} — it's back in {stage}. Try again.",
+    moveFailed: "Couldn't move {job}. It's back in {stage}. Try again.",
     moveFailedNoStage: "Couldn't move {job}. Try again.",
     notesFailed: "Couldn't save your notes for {job}. Open it to try again.",
     removeFailed: "Couldn't remove it from your board. Try again.",
@@ -35,12 +35,12 @@ export const messages = defineMessages(
     dismissError: 'Dismiss',
     emptyTitle: 'Your board is empty',
     emptyDescription:
-      'Track every application from first save to offer in one place. Save a job from any listing, or add one you applied to elsewhere.',
+      'Track applications from first save to offer. Save a listing or add a job you applied to elsewhere.',
     emptyFindJobs: 'Find jobs',
     emptyUploadCv: 'Upload your CV',
     addApplication: 'Add application',
     added: 'Added {job} to your board.',
-    addedNotShown: "Your application was added, but the board couldn't refresh. Reload the page to see it.",
+    addedNotShown: "Added, but the board couldn't refresh. Reload the page to see it.",
   },
   {
     ru: {
@@ -65,7 +65,7 @@ export const messages = defineMessages(
       matchedOfTotal: '{matched} из {total}',
       untitledJob: 'Без названия',
       movedTo: '{job}: перенесено в «{stage}».',
-      moveFailed: 'Не удалось перенести {job} — карточка вернулась в «{stage}». Попробуйте ещё раз.',
+      moveFailed: 'Не удалось перенести {job}. Карточка вернулась в «{stage}». Попробуйте ещё раз.',
       moveFailedNoStage: 'Не удалось перенести {job}. Попробуйте ещё раз.',
       notesFailed: 'Не удалось сохранить заметки к {job}. Откройте карточку, чтобы повторить.',
       removeFailed: 'Не удалось убрать с доски. Попробуйте ещё раз.',
@@ -73,7 +73,7 @@ export const messages = defineMessages(
       dismissError: 'Закрыть',
       emptyTitle: 'Доска пока пуста',
       emptyDescription:
-        'Здесь видно каждую заявку — от сохранения до оффера. Сохраните вакансию из любого списка или добавьте ту, на которую откликнулись в другом месте.',
+        'Все заявки от сохранения до оффера. Сохраните вакансию или добавьте ту, на которую откликнулись в другом месте.',
       emptyFindJobs: 'Найти вакансии',
       emptyUploadCv: 'Загрузить CV',
       addApplication: 'Добавить заявку',

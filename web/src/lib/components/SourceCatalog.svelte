@@ -141,7 +141,7 @@
 
 {#if sources === null}
   <p class="rounded-lg border border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-    The source catalogue is unavailable right now. It is rebuilt on a schedule — try again in a few minutes.
+    The source catalogue is unavailable. It rebuilds on a schedule. Try again in a few minutes.
   </p>
 {:else}
   <div class="mb-8">
@@ -170,7 +170,7 @@
 
   {#if sources.length === 0}
     <p class="rounded-lg border border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-      No sources are listed yet. The catalogue is measured on a schedule — check back shortly.
+      No sources yet. The catalogue is measured on a schedule.
     </p>
   {:else if grouped.length === 0}
     <p class="rounded-lg border border-border bg-muted/30 p-6 text-sm text-muted-foreground">
