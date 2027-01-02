@@ -365,7 +365,7 @@ mojposao aggregator fullBoardListing hydrating coverageGated
 mokahr fullBoardListing hydrating
 mts boardless
 mtslink boardless
-mycareersfuture boardless aggregator
+mycareersfuture boardless aggregator fullCatalog streaming
 mynavi aggregator hydrating coverageGated
 naukri aggregator sliceBoardListing hydrating coverageGated sweepGrace=336h0m0s
 naukrigulf boardless aggregator fullCatalog hydrating sweepGrace=72h0m0s
