@@ -67,7 +67,7 @@
       if (e instanceof Error && 'status' in e && e.status === 409) {
         await load(id, 'conflict');
         if (!alive || id !== cvId) return;
-        error = 'The saved selection changed in another tab. Your choices are still here. Review them and save again.';
+        error = 'Another tab changed the selection. Yours is still here, so review and save again.';
       } else error = e instanceof Error ? e.message : 'Could not save your selection.';
       announce(error, 'assertive');
     } finally {
@@ -139,13 +139,11 @@
       </details>
     {/if}
     {#if !view.available.length}
-      <p class="my-3 text-sm text-muted-foreground">
-        Add or confirm an achievement in your Experience Bank to get started.
-      </p>
+      <p class="my-3 text-sm text-muted-foreground">Add or confirm an achievement in your Experience Bank.</p>
     {/if}
     {#if invalid.length}
       <div class="my-3 text-xs text-destructive">
-        <p>{invalid.length} selected fact(s) are no longer available to cite.</p>
+        <p>{invalid.length} selected fact(s) can no longer be cited.</p>
         <button
           type="button"
           class="mt-1 underline"
@@ -193,7 +191,7 @@
       </button>
     </div>
     {#if !selected.length}
-      <p class="mt-2 text-xs text-muted-foreground">Select at least one confirmed experience to write a letter.</p>
+      <p class="mt-2 text-xs text-muted-foreground">Select at least one confirmed fact.</p>
     {:else if selected.length > 50}
       <p class="mt-2 text-xs text-destructive">Choose at most 50 facts.</p>
     {/if}

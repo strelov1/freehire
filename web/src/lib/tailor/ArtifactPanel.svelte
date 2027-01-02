@@ -290,12 +290,11 @@
           <div class="border-b border-border px-4 py-3">
             <p class="text-xs leading-snug text-muted-foreground">
               {#if job}
-                Replace this CV’s content from your current seed (experience bank and résumé, and refresh your base CV
-                too). Template and typography stay; this is not “undo last agent edit” alone — History undo covers that.
-                Edits are undoable from the history below.
+                Rebuilds this CV from your experience bank and résumé. Your base CV doesn’t change. Keeps template and
+                typography. Undo this, or single agent edits, in the history below.
               {:else}
-                Replace this CV’s content from your current CV (experience bank and résumé). Template and typography
-                stay, and the edits are undoable from the history below.
+                Rebuilds this CV from your experience bank and résumé. Keeps template and typography. You can undo it
+                below.
               {/if}
             </p>
             <button

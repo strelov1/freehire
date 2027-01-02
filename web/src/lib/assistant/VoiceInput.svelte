@@ -98,7 +98,7 @@
     if (disabled || requesting || phase !== 'idle') return;
     const container = pickContainer((type) => MediaRecorder.isTypeSupported(type));
     if (!container) {
-      onError('This browser cannot record audio in a format we can transcribe.');
+      onError('This browser can’t record audio we can transcribe.');
       return;
     }
     requesting = true;
@@ -107,7 +107,7 @@
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
-      if (!disposed) onError('The microphone is unavailable — check this site’s permission for it.');
+      if (!disposed) onError('Microphone unavailable. Check this site’s permission.');
       return;
     } finally {
       requesting = false;
