@@ -211,12 +211,13 @@ func (s cbop) page(ctx context.Context, p, size int) (*cbopResponse, error) {
 }
 
 // job maps an offer, or ok=false for one whose employer is withheld ("kontakt przez PUP" — the
-// labour office takes the applications; every offer reserved for registered jobseekers is one)
-// or that has no title or body.
+// labour office takes the applications; every offer reserved for registered jobseekers is one): a
+// row kept open would go on naming it. One with no title, employer or body cannot be stored but is
+// listed, so it is deferred, and a row stored before it lost them stays open.
 func (o cbopOffer) job() (Job, bool) {
 	title := strings.Join(strings.Fields(o.Title), " ")
 	employer := strings.Join(strings.Fields(o.Employer), " ")
-	if title == "" || employer == "" || strings.HasPrefix(strings.ToLower(employer), "kontakt przez") {
+	if strings.HasPrefix(strings.ToLower(employer), "kontakt przez") {
 		return Job{}, false
 	}
 	var body strings.Builder
@@ -227,8 +228,8 @@ func (o cbopOffer) job() (Job, bool) {
 	}
 	section("Zakres obowiązków", o.Duties)
 	section("Wymagania", o.Requirements)
-	if body.Len() == 0 {
-		return Job{}, false
+	if title == "" || employer == "" || body.Len() == 0 {
+		return deferredDetail(o.ID, cbopOfferURL+o.ID, employer), true
 	}
 	var facts []string
 	for _, f := range [][2]string{{"Rodzaj umowy", o.Contract}, {"Wymiar etatu", o.Hours}, {"Wynagrodzenie brutto", o.Pay}} {

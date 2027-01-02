@@ -133,6 +133,22 @@ func TestCBOPMapsOffers(t *testing.T) {
 	}
 }
 
+// An offer that lost its text or its title cannot be stored, but it is still listed, so the row
+// stored before must not read as unlisted. One whose employer is withheld stays dropped.
+func TestCBOPDefersAnOfferItCannotStore(t *testing.T) {
+	f := newCBOPFake(t, 5)
+	f.rows[0].Duties, f.rows[0].Requirements = "", ""
+	f.rows[1].Title = ""
+	jobs, err := newTestCBOP(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := jobsByID(jobs)
+	if len(jobs) != 4 || !byID[f.rows[0].ID+"-0"].Deferred || !byID[f.rows[1].ID+"-1"].Deferred {
+		t.Fatalf("got %+v, want the two incomplete offers deferred and the withheld one dropped", jobs)
+	}
+}
+
 func TestCBOPReadsAroundARefusedRow(t *testing.T) {
 	f := newCBOPFake(t, 250)
 	f.refuse[137] = true
