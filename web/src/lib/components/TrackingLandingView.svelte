@@ -77,32 +77,32 @@
     {
       key: 'silence',
       title: 'A day-counter when it goes quiet',
-      body: 'Once an application has gone unanswered past the point worth noticing, its card carries a day-counter — days since the last contact — so a stalled thread stays visible instead of aging quietly at the bottom of a column.',
+      body: 'After a while without an answer, a card shows the days since last contact.',
     },
     {
       key: 'inbox',
       title: 'Replies attach themselves',
-      body: 'Connect your mail and a recruiter reply is tagged with what it says, attached to the application it belongs to, and walks the card forward for you.',
+      body: 'Connect your mail and recruiter replies are tagged, attached to their applications and move cards forward.',
       href: resolve('/features/inbox'),
       cta: 'How the inbox works',
     },
     {
       key: 'notes',
       title: 'A note only you see',
-      body: "A contact's name, a red flag, the reason you applied — attach a private note to any card and it travels with it wherever it moves.",
+      body: 'Keep a contact, a red flag or your reason for applying on any card.',
     },
     {
       key: 'search',
       title: 'Search the board itself',
-      body: 'Once it is long, filter by company or role right on the board — the same search that narrows the list and calendar views.',
+      body: 'Filter by company or role on the board, as in the list and calendar.',
     },
   ];
 
   const views = [
     { key: 'board', title: 'Board', body: 'Drag a card through its stages by hand.' },
-    { key: 'list', title: 'List', body: 'Every application, one row each, sorted and filtered.' },
-    { key: 'pipeline', title: 'Pipeline', body: 'The funnel below — the shape of the whole search.' },
-    { key: 'calendar', title: 'Calendar', body: 'Anything with a date, an interview included.' },
+    { key: 'list', title: 'List', body: 'One row per application, sorted and filtered.' },
+    { key: 'pipeline', title: 'Pipeline', body: 'The funnel below, showing your whole search.' },
+    { key: 'calendar', title: 'Calendar', body: 'Dated items, such as interviews.' },
   ];
 </script>
 
@@ -115,8 +115,8 @@
       Every application, one board. Nothing falls through.
     </h1>
     <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-      Save what's worth a second look and freehire keeps it visible until it's resolved — through four stages, from
-      Preparing to Offer, with a day-counter when an employer goes quiet and a place for the notes only you need.
+      Saved jobs stay visible until resolved. Four stages run from Preparing to Offer, with a day counter for quiet
+      employers and private notes.
     </p>
     <div class="mt-9 flex flex-wrap items-center gap-3">
       <Button href={resolve('/my/tracking')} variant="primary" size="lg">Open Tracking</Button>
@@ -189,9 +189,7 @@
     <SectionLabel text="Every card, at a glance" />
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">The card tells you where things stand.</h2>
-      <p class="mt-5 leading-relaxed text-muted-foreground">
-        Nothing here is a control you have to open a panel to find. It's read straight off the card.
-      </p>
+      <p class="mt-5 leading-relaxed text-muted-foreground">You read it on the card, without opening a panel.</p>
     </div>
     <div class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
       {#each signals as s (s.key)}
@@ -217,10 +215,9 @@
   <section class="border-t border-border py-16 sm:py-20">
     <SectionLabel text="Nudges" />
     <div class="mt-6 max-w-2xl">
-      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">It follows up before you have to remember to.</h2>
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">It nudges you to follow up.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        The same silence a card's day-counter shows also goes out as a nudge — over email, Telegram or push — so a
-        stalled application doesn't just sit there. See what that looks like on the
+        Stalled applications also trigger a nudge by email, Telegram or push. See
         <a
           href={resolve('/features/notifications')}
           class="font-medium text-foreground underline-offset-4 hover:underline"
@@ -244,9 +241,8 @@
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">See where every application lands.</h2>
       <p class="mt-5 leading-relaxed text-muted-foreground">
-        As cards move through the board, freehire rolls them into one funnel — how many are still in Preparing, sitting
-        in Applied, in an active Interview loop, or turned into an Offer. Whatever settled moves to Closed: out of the
-        active board, never erased.
+        One funnel counts cards in Preparing, Applied, Interview and Offer. Settled ones move to Closed, off the board
+        but never erased.
       </p>
     </div>
     <figure class="mt-10 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -265,9 +261,7 @@
     <SectionLabel text="Four ways to look at it" />
     <div class="mt-6 max-w-2xl">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Board, List, Pipeline, Calendar.</h2>
-      <p class="mt-5 leading-relaxed text-muted-foreground">
-        Same applications, four tabs. Switch when the board isn't the shape you need right now.
-      </p>
+      <p class="mt-5 leading-relaxed text-muted-foreground">The same applications in four tabs.</p>
     </div>
     <div
       class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4"
@@ -290,8 +284,8 @@
           Or let a script keep the board current.
         </h2>
         <p class="mt-5 max-w-md leading-relaxed text-muted-foreground">
-          The freehire CLI drives the same board with one API key — save, apply, move a stage, leave a note — so your
-          own agent can keep it current without a browser.
+          With one API key, the freehire CLI saves, applies, moves stages and adds notes, so your agent can keep the
+          board current.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button href={resolve('/cli')} variant="primary" size="lg">Explore the CLI</Button>
@@ -304,7 +298,7 @@
           terminal
         </figcaption>
         <pre class="overflow-x-auto p-4 leading-relaxed"><span class="text-muted-foreground"
-            ># save or apply — either starts tracking it</span
+            ># save or apply starts tracking it</span
           >
 freehire <span class="text-foreground">apply &lt;slug&gt;</span>
 freehire <span class="text-foreground">save &lt;slug&gt;</span>
@@ -324,10 +318,9 @@ freehire <span class="text-foreground">note &lt;slug&gt; "referred by a former t
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
-      <h2 class="text-2xl font-semibold tracking-tight">Stop losing track of where you applied.</h2>
+      <h2 class="text-2xl font-semibold tracking-tight">Keep track of where you applied.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        Save the next job worth a second look and it's on the board — Preparing, Applied, Interview, Offer, tracked from
-        there on.
+        Save a job and it's on the board, from Preparing to Offer.
       </p>
       <div class="flex flex-wrap gap-3">
         <Button href={resolve('/jobs')} variant="primary" size="lg">Browse jobs</Button>

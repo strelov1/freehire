@@ -22,17 +22,17 @@
     {
       n: '01',
       title: 'Open a job',
-      body: 'Any live posting whose company has a website on record shows a "Who recruits here" block.',
+      body: 'Live postings from companies with a known website show "Who recruits here".',
     },
     {
       n: '02',
       title: 'Show the recruiters',
-      body: 'Up to three people whose title says they recruit, with their work email and how sure we are it reaches them.',
+      body: 'Up to three people with recruiting titles, their work email and our confidence in it.',
     },
     {
       n: '03',
       title: 'Write to one person',
-      body: 'Copy the address, or draft a short email from your CV and the vacancy, edit it, and send it from your own mail.',
+      body: 'Copy the address, or draft an email from your CV and the vacancy. Edit it and send from your own mail.',
     },
   ];
 </script>
@@ -46,8 +46,7 @@
         Skip the queue. Write to the person who hires.
       </h1>
       <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground text-pretty">
-        On a job page, see who recruits at that company and their work email, then send a short note of your own next to
-        your application.
+        See who recruits at the company, get their work email and send a short note beside your application.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
@@ -81,7 +80,7 @@
           </li>
         {/each}
       </ul>
-      <p class="text-xs text-muted-foreground">Example. Found from public sources.</p>
+      <p class="text-xs text-muted-foreground">Example. From public sources.</p>
     </div>
   </section>
 
@@ -100,7 +99,7 @@
     <div class="mt-6 grid gap-10 lg:grid-cols-2 lg:items-center">
       <div>
         <h2 class="text-balance max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-          Recruiter contacts are part of Pro{price ? ` — ${priceLabel(price)} a month` : ''}.
+          Recruiter contacts are part of Pro{price ? `, ${priceLabel(price)} a month` : ''}.
         </h2>
         <p class="mt-4 max-w-md text-muted-foreground text-pretty">
           Cancel any time. Search, alerts and tracking stay free.
@@ -133,7 +132,7 @@
   <!-- Closing CTA -->
   <section class="border-t border-border py-16 sm:py-20">
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
-      <h2 class="text-balance text-2xl font-semibold tracking-tight">An application, plus a person who reads it.</h2>
+      <h2 class="text-balance text-2xl font-semibold tracking-tight">Apply, and write to a person.</h2>
       <div class="flex flex-wrap items-center gap-3">
         <ProCheckoutButton {price} />
         <a href={resolve('/jobs')} class="text-sm font-medium text-muted-foreground hover:text-foreground">
