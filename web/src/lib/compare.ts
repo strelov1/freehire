@@ -188,24 +188,24 @@ export function hubFaq(t: OurText): FaqItem[] {
     {
       question: 'Which job search tools show their price before you sign up?',
       answer:
-        'Of these six, only freehire puts its paid plan on a public pricing page, and Hiring Cafe is free. Simplify, Jobright, AIApply and SimpleApply keep prices behind sign-up; the figures here come from their own blogs and comparison pages, or from the third parties we name.',
+        'Of these six, only freehire has its paid plan on a public pricing page, and Hiring Cafe is free. Simplify, Jobright, AIApply and SimpleApply keep prices behind sign-up. Their figures here come from their own blogs and comparison pages, or from third parties we name.',
     },
     {
       question: 'What is the best free job search engine?',
-      answer: `For a search over employers' own career pages, Hiring Cafe and freehire are both free. freehire lists jobs at ${t.companies} companies and adds Telegram and push alerts and ghost-job warnings; Hiring Cafe filters by the employer's funding and founding year and has a larger community.`,
+      answer: `Hiring Cafe and freehire both search employers' own career pages for free. freehire lists jobs at ${t.companies} companies and adds Telegram and push alerts and ghost-job warnings. Hiring Cafe filters by funding and founding year and has a larger community.`,
     },
     {
       question: 'Which of these tools apply to jobs for you?',
-      answer: `Five of them do: Simplify (Autopilot, on Simplify+), Jobright (its agent, on Turbo), AIApply (credits), SimpleApply (premium) and freehire (Pro, ${t.autoApply}). Hiring Cafe does not. They differ in who picks the jobs and what waits for your approval; each comparison page has the details.`,
+      answer: `Five do: Simplify (Autopilot, on Simplify+), Jobright (its agent, on Turbo), AIApply (credits), SimpleApply (premium) and freehire (Pro, ${t.autoApply}). Hiring Cafe does not. Each comparison page shows who picks the jobs and what waits for your approval.`,
     },
     {
       question: 'Which ones work with ChatGPT or Claude?',
       answer:
-        'freehire and Hiring Cafe run MCP servers, and Simplify connects to ChatGPT, Claude and Codex with daily limits. We found no connector for Jobright, AIApply or SimpleApply.',
+        'freehire and Hiring Cafe run MCP servers. Simplify connects to ChatGPT, Claude and Codex with daily limits. We found no connector for Jobright, AIApply or SimpleApply.',
     },
     {
       question: 'How were these facts checked?',
-      answer: `We read each company's own pages on ${checkedLabel()}. When a company does not publish something, usually a price, we say so and name the third party that reported it, with the date. If something is wrong or out of date, tell us through the support page and we will fix it.`,
+      answer: `We read each company's own pages on ${checkedLabel()}. When a company does not publish something, usually a price, we say so and name who reported it, with the date. Report errors through the support page.`,
     },
   ];
 }
@@ -299,7 +299,7 @@ export function freehireCells(o: OurFacts, t: OurText = ourText(o)): Record<RowK
       href: pricing,
     },
     jobs: {
-      text: `Jobs at ${t.companies} companies, read from ${t.atsPlatforms} applicant-tracking systems and other job sources`,
+      text: `Jobs at ${t.companies} companies, from ${t.atsPlatforms} applicant-tracking systems and other sources`,
       href: '/sources',
     },
     alerts: {
@@ -337,7 +337,7 @@ export function freehireCells(o: OurFacts, t: OurText = ourText(o)): Record<RowK
     agents: { mark: 'free', text: 'MCP server for Claude, ChatGPT and others, plus a CLI', href: '/mcp' },
     ghost: {
       mark: 'free',
-      text: 'Every posting checked; a warning, with the reasons, when one looks stale or reposted',
+      text: 'Every posting checked; stale or reposted ones get a warning with reasons',
       href: '/features/ghost-jobs',
     },
     'open-source': { mark: 'free', text: 'Yes, MIT licence', href: 'https://github.com/strelov1/freehire' },
