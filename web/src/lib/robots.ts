@@ -95,8 +95,8 @@ export function robotsBody(origin: string): string {
 Sitemap: ${origin}/sitemap.xml
 
 # Bots and agents: you do not have to scrape these pages.
-# The whole catalogue is a public, unauthenticated JSON API, and it returns more
-# than the HTML does: canonical skills, country and region codes, seniority,
+# The whole catalogue is a public JSON API with no authentication. It returns
+# more than the HTML: canonical skills, country and region codes, seniority,
 # work mode, salary bands.
 #
 # llms.txt:  ${origin}/llms.txt
@@ -107,8 +107,7 @@ Sitemap: ${origin}/sitemap.xml
 #
 # Please send a User-Agent naming your project, like
 #   acme/job-sync/1.4 (+https://github.com/acme/job-sync)
-# Not required, nothing checks it. It just lets us warn you before a limit
-# changes instead of you meeting a 429 cold.
+# It is optional. It lets us warn you before a limit changes.
 #
 # One search: GET ${origin}/api/v1/jobs/search?q=golang
 # Full descriptions in one call: GET ${origin}/api/v1/agent/jobs/search
