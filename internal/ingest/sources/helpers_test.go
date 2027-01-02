@@ -161,6 +161,12 @@ func (f *fakeHTTP) GetHTML(_ context.Context, url string) (*html.Node, error) {
 	return html.Parse(strings.NewReader(f.body))
 }
 
+// GetHTMLResolved is GetHTML for a page served at the address that was asked for.
+func (f *fakeHTTP) GetHTMLResolved(ctx context.Context, url string) (*html.Node, string, error) {
+	root, err := f.GetHTML(ctx, url)
+	return root, url, err
+}
+
 func (f *fakeHTTP) GetTextWithHeaders(_ context.Context, url string, headers map[string]string) (string, error) {
 	f.gotURL = url
 	f.gotHeaders = headers
