@@ -11,9 +11,7 @@
 <h2 class="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-balance">
   Tailoring CV <Badge variant="brand">Pro</Badge>
 </h2>
-<p class="mt-1 text-sm text-muted-foreground text-pretty">
-  Your CV rewritten for one job, in the words the posting uses. Recruiters skim — this one gets read.
-</p>
+<p class="mt-1 text-sm text-muted-foreground text-pretty">Your CV rewritten for one job, in the posting's words.</p>
 
 <div class="mt-6" aria-hidden="true" inert>
   <TailorWorkspacePreview />

@@ -4,7 +4,7 @@ import { defineMessages } from '#lib/i18n/t.js';
 // page's own catalog — only the part shared by both panes lives here.
 export const messages = defineMessages(
   {
-    leadSuffix: 'Changes here only affect CVs you create from now on — CVs you already have keep their own appearance.',
+    leadSuffix: 'Applies to new CVs only. Existing CVs keep their appearance.',
     loadFailed: 'Could not load your appearance defaults.',
     loading: 'Loading…',
     saveDefaults: 'Save defaults',
@@ -12,7 +12,7 @@ export const messages = defineMessages(
   },
   {
     ru: {
-      leadSuffix: 'Изменения касаются только новых резюме — уже созданные сохраняют собственное оформление.',
+      leadSuffix: 'Только для новых резюме. Уже созданные сохраняют своё оформление.',
       loadFailed: 'Не удалось загрузить настройки оформления по умолчанию.',
       loading: 'Загрузка…',
       saveDefaults: 'Сохранить настройки',
