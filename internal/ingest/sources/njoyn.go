@@ -68,8 +68,9 @@ func NewNjoyn(c HTMLGetter) Source {
 // one page each, and some answer a page with a redirect that only the address which asked may open:
 // through the rotating proxy the next request leaves from another one and is refused (XWP10026).
 //
-// A refusal through the proxy is of one address, so the page is asked for again from the next one.
-// From the crawl host it is of us, and asking again would keep it in force.
+// A refusal through the proxy is of one address, so the page is asked for again from the next one,
+// without waiting for the pace: no address is asked twice. From the crawl host it is of us, and
+// asking again would keep it in force.
 type njoynHostSplit struct{ direct, rotating HTMLGetter }
 
 func (s njoynHostSplit) GetHTML(ctx context.Context, link string) (*html.Node, error) {
