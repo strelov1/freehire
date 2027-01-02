@@ -1,6 +1,7 @@
 import { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT, OTEL_EXPORTER_OTLP_ENDPOINT } from '$app/env/private';
 import { PUBLIC_OTEL_ENVIRONMENT, PUBLIC_OTEL_SERVICE_VERSION } from '$app/env/public';
 import { createErrorTelemetry } from '#lib/errorTelemetry.js';
+import { ApiError } from '#lib/api.js';
 import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { hasSessionCookie } from '#lib/authCookie.js';
@@ -198,7 +199,7 @@ export const handle = sequence(permissionsPolicy, preloadPolicy, locale, cacheCo
 // SvelteKit 3 passes `kind` and no `status`: a thrown exception is 'unknown', and every
 // other kind carries its status on `error`. The old `status` field is always
 // undefined, which is how every 404 came back into the journal.
-const reportError: HandleServerError = (input) => {
+const reportError = (input: Parameters<HandleServerError>[0]): void => {
   if (input.kind !== 'unknown' && input.error.status >= 400 && input.error.status < 500) return;
   // A page's answer to a busy or slow API is a condition, not a defect (see isTransientPage).
   if (input.kind !== 'unknown' && isTransientPage(input.error)) return;
@@ -212,4 +213,13 @@ const reportError: HandleServerError = (input) => {
   }
   console.error((input.error as Error | undefined)?.stack ?? input.error);
 };
-export const handleError: HandleServerError = reportError;
+
+export const handleError: HandleServerError = (input) => {
+  // A `load` forwards the URL's query to the API and may leave its refusal uncaught. A 400
+  // there is the address's fault (a NUL byte, say), so answer it as one instead of a 500.
+  // The API records its own rejects, which keeps a malformed call of ours visible.
+  if (input.kind === 'unknown' && input.error instanceof ApiError && input.error.status === 400) {
+    return { status: 400, message: input.error.message };
+  }
+  return reportError(input);
+};

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log"
@@ -10,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-faster/jx"
 	"github.com/gofiber/fiber/v2"
@@ -145,9 +145,10 @@ func newContract(h contractHandlers) fiber.Handler {
 			return fiber.NewError(fiber.StatusNotFound, "not found")
 		}
 		query := queryValues(c)
-		// Postgres refuses a NUL byte in any text value, so one that reaches a query is a 500.
-		// No route has a use for it; refuse it here, as the decoder refuses a malformed param.
-		if hasNUL(c.Request().URI().Path()) || hasNULIn(query) {
+		// Postgres refuses a NUL byte or invalid UTF-8 in any text value, so one that reaches a
+		// query is a 500. No route has a use for either; refuse it here, as the decoder refuses
+		// a malformed param.
+		if !isPostgresText(string(c.Request().URI().Path())) || !isPostgresQuery(query) {
 			return fiber.NewError(fiber.StatusBadRequest, "invalid params")
 		}
 		c.Locals(localsContractQuery, query)
@@ -479,20 +480,15 @@ func contractIgnoredValues(values map[string][]string) jx.Raw {
 	return raw
 }
 
-func hasNUL(b []byte) bool { return bytes.IndexByte(b, 0) >= 0 }
+func isPostgresText(s string) bool { return utf8.ValidString(s) && strings.IndexByte(s, 0) < 0 }
 
-func hasNULIn(query url.Values) bool {
+func isPostgresQuery(query url.Values) bool {
 	for k, vals := range query {
-		if strings.IndexByte(k, 0) >= 0 {
-			return true
-		}
-		for _, v := range vals {
-			if strings.IndexByte(v, 0) >= 0 {
-				return true
-			}
+		if !isPostgresText(k) || slices.ContainsFunc(vals, func(v string) bool { return !isPostgresText(v) }) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // int64s widens rollup integers to the contract's int64, never nil: the field is a
