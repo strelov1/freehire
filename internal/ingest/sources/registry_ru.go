@@ -15,7 +15,7 @@ func ruCompanySources(c HTTPClient) []Source {
 		NewYandexCrowd(c),
 		NewOzon(c),
 		NewAvito(c),
-		// Kaspi.kz (Kazakhstan): the same sitemap + JobPosting ld+json shape as Avito.
+		// Kaspi.kz (Kazakhstan): a sitemap of vacancy pages, each with a JobPosting ld+json.
 		NewKaspi(c),
 		// Halyk Bank (Kazakhstan): one HTML listing, then a page per vacancy. The path
 		// number is a list position, not an id — see halyk.go.
