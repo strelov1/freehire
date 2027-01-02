@@ -18,7 +18,7 @@ describe('intakeOutcomeMessage', () => {
     const newCompany = intakeOutcomeMessage(link({ status: 'imported' }));
     const knownCompany = intakeOutcomeMessage(link({ status: 'imported', company_slug: 'acme' }));
     expect(newCompany).toMatch(/new to us/i);
-    expect(knownCompany).toMatch(/already carry this company/i);
+    expect(knownCompany).toMatch(/we have this company/i);
   });
 
   it('does not promise a crawl for a careers site nothing recognised', () => {

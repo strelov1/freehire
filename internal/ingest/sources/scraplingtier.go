@@ -282,12 +282,11 @@ var scraplingProviders = map[string]scraplingProvider{
 	"founditgulf": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewFounditGulf(f)
 	}},
-	// Only the posting pages. The first live run (2026-11-17, crawl host) was refused 1,460 of 1,500
-	// reads of the gateway's /job on every route (the Scrapling fetcher with and without the
-	// proxy, plain, plain over the proxy), while the posting page answers 200 through the fetcher
-	// over the proxy and 403 without it; the page carries the same posting in its server-rendered
-	// state. The search answers a plain client, so it stays on one.
-	"kariyernet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+	// Only the posting pages; the search answers a plain client and stays on one. Since about
+	// 2026-12-26 the pages sit behind HUMAN's bot wall, which refuses the impersonating fetcher on
+	// both routes. The browser from the crawl host's own IP is served about 60% of its tries and the
+	// adapter repeats the rest; over the proxy two of five tries timed out (2027-01-02).
+	"kariyernet": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return pacedKariyerNet(NewClient(), f)
 	}},
 	// Cloudflare's managed challenge (403) answers every plain client; the impersonating fetcher

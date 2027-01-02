@@ -143,6 +143,7 @@ Keep new package instructions in the corresponding block below.
 | **On-site applications** | [internal/ingest/directapply/AGENTS.md](internal/ingest/directapply/AGENTS.md) |
 | **Telegram** | [internal/ingest/telegram/AGENTS.md](internal/ingest/telegram/AGENTS.md) |
 | **Events** | [internal/ingest/events/AGENTS.md](internal/ingest/events/AGENTS.md) |
+| **Certifications** | [internal/ingest/certifications/AGENTS.md](internal/ingest/certifications/AGENTS.md) |
 
 ## `internal/engage`
 

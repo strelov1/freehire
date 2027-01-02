@@ -65,6 +65,7 @@ describe('sitemapIndexLocs', () => {
     expect(all).toContain(`${ORIGIN}/sitemap-pages.xml`);
     expect(all).toContain(`${ORIGIN}/sitemap-roles.xml?category=backend`);
     expect(all).toContain(`${ORIGIN}/sitemap-events.xml`);
+    expect(all).toContain(`${ORIGIN}/sitemap-certifications.xml`);
   });
 
   // Every entry must be an absolute URL on the given origin: a sitemap index naming a

@@ -43,3 +43,4 @@ Each file: an H1, one paragraph, then `Sub-features`, `How to get to it (user PO
 - [Public search API](./public-api.md): `/api/v1/jobs/search`, a posting by slug, the dropped-filter report.
 - Mobile account navigation: run `verify.sh web/e2e/account-shell.spec.ts` to check
   the drawer on CV readiness and profile pages at a 375px viewport.
+- [Certifications](./certifications.md): the list, a certification page, its job count and link.
