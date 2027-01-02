@@ -161,7 +161,7 @@ func (s startupjobs) readSlice(ctx context.Context, idx startupjobsIndex, filter
 			}
 		}
 		add(first.Hits)
-		for page := 1; page*startupjobsPageSize < first.NbHits; page++ {
+		for page := 1; page*first.HitsPerPage < first.NbHits; page++ {
 			res, err := s.page(ctx, idx, filters, page, budget)
 			if err != nil {
 				return nil, err
