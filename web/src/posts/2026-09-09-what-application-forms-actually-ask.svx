@@ -1,7 +1,7 @@
 ---
 title: What 647,795 application forms actually ask
 date: 2026-09-09
-summary: We keep copies of the application forms behind postings on five hiring platforms. Counting them shows how much a form asks of you, and how much that depends on your employer's ATS.
+summary: We counted application forms from five hiring platforms to see how much a form asks of you, and how much that depends on your employer's ATS.
 type: article
 tags:
   - ats
